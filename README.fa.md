@@ -56,6 +56,28 @@
 
 </div>
 
+## ساخت و انتشار خودکار (GitHub Actions)
+
+<div dir="rtl">
+
+این مخزن یک workflow آماده دارد (`.github/workflows/android.yml`) که روی سرورهای گیت‌هاب بیلد می‌گیرد — یعنی بدون نصب Android Studio هم می‌توان APK ساخت:
+
+- **بیلد دستی:** تب Actions ← «Android build» ← Run workflow ← انتخاب release یا debug؛ خروجی به‌صورت Artifact قابل دانلود است.
+- **انتشار نسخه:** تگ بزنید (مثلاً `git tag v1.0.0 && git push origin v1.0.0`) — بیلد release امضاشده ساخته و به‌همراه فایل `SHA256SUMS.txt` در صفحه‌ی Releases منتشر می‌شود.
+
+امضای release با این چهار Repository secret انجام می‌شود (مسیر: Settings ← Secrets and variables ← Actions):
+
+| Secret | مقدار |
+| --- | --- |
+| `KEYSTORE_BASE64` | محتوای base64 فایل keystore در یک خط |
+| `KEYSTORE_PASSWORD` | رمز keystore |
+| `KEY_ALIAS` | `aethergui` |
+| `KEY_PASSWORD` | رمز کلید (برای PKCS12 همان رمز keystore) |
+
+اگر این secretها تنظیم نشده باشند، بیلد دستی release به‌صورت «امضانشده» ساخته می‌شود و تگ‌ها با خطا متوقف می‌شوند. **فایل keystore و رمزهایش را جایی امن بکاپ کنید — به‌روزرسانی‌های بعدی فقط با همین امضا نصب می‌شوند.**
+
+</div>
+
 ## استفاده
 
 1. اولین اجرا: زبان و تم را از تنظیمات انتخاب کنید و در تب کانفیگ‌ها یک پروفایل بسازید (یا با QR از گوشی دیگر وارد کنید).

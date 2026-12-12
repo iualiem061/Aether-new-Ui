@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Single-tone layer for Android 13+ themed (monochrome) launcher icons.
+         The system tints this drawable; keep it pure white with alpha. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,22 L78,86 L64,86 L58,70 L38,70 L32,86 L30,86 Z M46,58 L54,38 L62,58 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.35"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:pathData="M28,52 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0" />
+</vector>

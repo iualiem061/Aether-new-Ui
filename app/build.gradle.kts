@@ -5,6 +5,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Release signing for CI. When the four KEYSTORE_* environment variables are set
+// (GitHub Actions repository secrets or a local export), assembleRelease signs
+// the APK with the decoded keystore. Without them the release APK is built
+// UNSIGNED — fine for local testing only, never distribute unsigned builds.
+val ciKeystoreB64: String? = providers.environmentVariable("KEYSTORE_BASE64").orNull
+val ciStorePass: String? = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
+val ciKeyAlias: String? = providers.environmentVariable("KEY_ALIAS").orNull
+val ciKeyPass: String? = providers.environmentVariable("KEY_PASSWORD").orNull
+val ciSigningReady =
+    ciKeystoreB64 != null && ciStorePass != null && ciKeyAlias != null && ciKeyPass != null
+
 android {
     namespace = "com.aethergui.app"
     compileSdk = 36
@@ -22,6 +33,23 @@ android {
         buildConfigField("String", "AETHER_RELEASES_URL", "\"https://github.com/CluvexStudio/Aether/releases\"")
     }
 
+    // Signed release builds when keystore secrets are present in the environment.
+    signingConfigs {
+        if (ciSigningReady) {
+            create("releaseEnv") {
+                val ksDir = File(rootProject.layout.buildDirectory.get().asFile, "ci-signing")
+                ksDir.mkdirs()
+                val ksFile = File(ksDir, "release.keystore")
+                ksFile.writeBytes(java.util.Base64.getDecoder().decode(ciKeystoreB64))
+                storeFile = ksFile
+                storeType = "PKCS12"
+                storePassword = ciStorePass
+                keyAlias = ciKeyAlias
+                keyPassword = ciKeyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -30,6 +58,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (ciSigningReady) {
+                signingConfig = signingConfigs.getByName("releaseEnv")
+            }
         }
         debug {
             isMinifyEnabled = false

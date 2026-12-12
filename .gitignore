@@ -8,3 +8,10 @@ local.properties
 .DS_Store
 .externalNativeBuild/
 .cxx/
+
+# Signing material must never be committed.
+*.jks
+*.keystore
+*.p12
+*.pem
+.ci-signing/
