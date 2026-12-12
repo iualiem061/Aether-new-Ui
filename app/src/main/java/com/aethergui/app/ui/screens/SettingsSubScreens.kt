@@ -158,7 +158,7 @@ private fun loadInstalledApps(context: android.content.Context): List<com.aether
     return runCatching {
         pm.queryIntentActivities(launcherIntent, 0)
             .mapNotNull { info ->
-                val app = info.applicationInfo ?: return@mapNotNull null
+                val app = info.activityInfo?.applicationInfo ?: return@mapNotNull null
                 com.aethergui.app.core.AppEntry(
                     packageName = app.packageName,
                     label = app.loadLabel(pm).toString(),

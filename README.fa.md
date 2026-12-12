@@ -25,9 +25,9 @@
 
 | ابزار | نسخه |
 | --- | --- |
-| Android Studio | 2025.2 به بعد (Otter یا جدیدتر) |
-| JDK | 17+ (همراه Android Studio موجود است) |
-| Android SDK | Platform 36 |
+| Android Studio | آخرین نسخه‌ی پایدار (پشتیبانی AGP 9.5، ۲۰۲۶) |
+| JDK | ۲۱+ (همراه Android Studio موجود است) |
+| Android SDK | Platform 37 |
 | فضای دیسک | حدود ۶ گیگ برای SDK و Gradle |
 
 ## ساخت قدم‌به‌قدم
@@ -100,7 +100,7 @@ AetherGUI/
 │       ├── service/              ← VpnService + tun2socks، سرویس SOCKS، Tile، حباب شناور
 │       ├── ui/                   ← تم Expressive، موشن، کامپوننت‌ها، پنج صفحه اصلی
 │       └── util/                 ← قالب‌بندی اعداد و ساخت QR
-├── gradle/                       ← wrapper (Gradle 8.14.9)
+├── gradle/                       ← wrapper (Gradle 9.9.4)
 └── app/build.gradle.kts          ← نسخه‌های پین‌شده وابستگی‌ها
 ```
 
@@ -117,7 +117,7 @@ AetherGUI/
 | مشکل | راه‌حل |
 | --- | --- |
 | خطای `Unsupported class file major version` | JDK 17+ تنظیم کنید (Gradle JDK در تنظیمات Studio) |
-| `Failed to find platform tools` | SDK Manager و Platform 36 را نصب کنید |
+| `Failed to find platform tools` | SDK Manager و Platform 37 را نصب کنید |
 | بیلد روی ویندوز و مسیرهای طولانی | پروژه را در مسیر کوتاه مثل `C:\src\AetherGUI` قرار دهید |
 | اتصال وصل می‌شود ولی اینترنت نیست | تب گزارش‌ها را ببینید؛ اغلب اسکن هنوز تمام نشده یا endpoint فیلتر شده — روش thorough یا SNI/peer دستی امتحان کنید |
 | APK نصب نمی‌شود | نسخه معماری را چک کنید؛ APK این پروژه برای arm64-v8a، armeabi-v7a و x86_64 ساخته می‌شود |

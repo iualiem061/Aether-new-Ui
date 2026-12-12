@@ -21,9 +21,9 @@ A native Android app (Kotlin + Compose, Material 3 Expressive) for the **[aether
 
 | Tool | Version |
 | --- | --- |
-| Android Studio | 2025.2+ (Otter or newer) |
-| JDK | 17+ (bundled with Android Studio) |
-| Android SDK | Platform 36 |
+| Android Studio | Latest stable (AGP 9.5 support, 2026.x) |
+| JDK | 21+ (bundled with Android Studio) |
+| Android SDK | Platform 37 |
 | Disk | ~6 GB for SDK and Gradle |
 
 ## Step-by-step build
@@ -79,7 +79,7 @@ AetherGUI/
 │       ├── ui/                   ← Expressive theme, motion, components, five screens
 │       └── util/                 ← number formatting and QR building
 ├── .github/workflows/android.yml ← CI: signed APK builds + releases
-├── gradle/                       ← wrapper (Gradle 8.14.9)
+├── gradle/                       ← wrapper (Gradle 9.9.4)
 └── app/build.gradle.kts          ← pinned dependency versions
 ```
 
@@ -96,7 +96,7 @@ AetherGUI/
 | Problem | Fix |
 | --- | --- |
 | `Unsupported class file major version` | Set JDK 17+ (Gradle JDK in Studio settings) |
-| `Failed to find platform tools` | Install Platform 36 via SDK Manager |
+| `Failed to find platform tools` | Install Platform 37 via SDK Manager |
 | Long paths on Windows | Keep the project in a short path like `C:\src\AetherGUI` |
 | Connects but no internet | Check the Logs tab — the scan may still be running or the endpoint filtered; try the thorough mode or manual SNI/peer |
 | APK won't install | Check the architecture; this APK covers arm64-v8a, armeabi-v7a and x86_64 |
