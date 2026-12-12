@@ -34,18 +34,9 @@ object AetherProcess {
 
     /** Absolute path of the bundled core for the ABI this device is running. */
     fun corePath(context: Context): String {
-        val abiDir = when {
-            android.os.Build.SUPPORTED_ABIS.firstOrNull() == "x86_64" -> "x86_64"
-            android.os.Build.SUPPORTED_ABIS.contains("x86_64") -> "x86_64"
-            android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a") -> "arm64-v8a"
-            else -> "armeabi-v7a"
-        }
-        // BuildConfig.ABI filter means only one lib lands in nativeLibraryDir, so
-        // the plain directory works on real devices; abiDir only matters for fat debug builds.
-        val dir = context.applicationInfo.nativeLibraryDir
-        val plain = File(dir, "libaether.so")
-        if (plain.exists()) return plain.absolutePath
-        return File(dir, "libaether.so").absolutePath
+        // BuildConfig ABI filtering means only one lib lands in nativeLibraryDir,
+        // so the plain directory works on real devices and emulators alike.
+        return File(context.applicationInfo.nativeLibraryDir, "libaether.so").absolutePath
     }
 
     /** Starts the core. Returns false when the process could not be spawned. */

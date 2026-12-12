@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.BuildConfig
@@ -202,6 +205,43 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                         }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            var portText by remember(settings.socksPort) { mutableStateOf(settings.socksPort.toString()) }
+                            Text(stringResource(R.string.socks_port), style = MaterialTheme.typography.bodyLarge)
+                            OutlinedTextField(
+                                value = portText,
+                                onValueChange = { raw ->
+                                    portText = raw.filter(Char::isDigit).take(5)
+                                    portText.toIntOrNull()?.let { n ->
+                                        if (n in 1..65535) {
+                                            ConnectionManager.settings.update { s -> s.copy(socksPort = n) }
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            )
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            var dnsText by remember(settings.dnsServers) { mutableStateOf(settings.dnsServers) }
+                            Text(stringResource(R.string.dns_servers), style = MaterialTheme.typography.bodyLarge)
+                            OutlinedTextField(
+                                value = dnsText,
+                                onValueChange = { raw ->
+                                    dnsText = raw
+                                    ConnectionManager.settings.update { s -> s.copy(dnsServers = raw.trim()) }
+                                },
+                                singleLine = true,
+                                supportingText = { Text(stringResource(R.string.dns_servers_hint)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            )
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         SettingSwitch(
                             label = stringResource(R.string.auto_reconnect),
                             hint = stringResource(R.string.auto_reconnect_hint),
@@ -324,6 +364,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     LanguageMode.SYSTEM to R.string.language_system,
                                     LanguageMode.FA to R.string.language_fa,
                                     LanguageMode.EN to R.string.language_en,
+                                    LanguageMode.AR to R.string.language_ar,
                                 )
                                 options.forEachIndexed { i, (mode, label) ->
                                     SegmentedButton(
@@ -491,6 +532,7 @@ private fun applyLanguage(mode: LanguageMode) {
         LanguageMode.SYSTEM -> androidx.core.os.LocaleListCompat.getEmptyLocaleList()
         LanguageMode.FA -> androidx.core.os.LocaleListCompat.forLanguageTags("fa")
         LanguageMode.EN -> androidx.core.os.LocaleListCompat.forLanguageTags("en")
+        LanguageMode.AR -> androidx.core.os.LocaleListCompat.forLanguageTags("ar")
     }
     androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(locales)
 }

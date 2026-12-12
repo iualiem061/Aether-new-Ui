@@ -1,6 +1,6 @@
-# Aether GUI
+# Aether
 
-A native Android GUI (Kotlin + Compose, Material 3 Expressive) for the **[aether](https://github.com/CluvexStudio/Aether)** core — an open-source censorship-circumvention client. The project bundles the aether core binary inside the APK and exposes all of its features through a Persian/English UI, with both a full-device VPN mode and a local SOCKS mode.
+A native Android app (Kotlin + Compose, Material 3 Expressive) for the **[aether](https://github.com/CluvexStudio/Aether)** core — an open-source censorship-circumvention client. The project bundles the aether core binary inside the APK and exposes all of its features through a Persian/Arabic/English UI, with both a full-device VPN mode and a local SOCKS mode. The brand name "Aether" stays untranslated in every locale.
 
 ## Features
 
@@ -13,7 +13,7 @@ A native Android GUI (Kotlin + Compose, Material 3 Expressive) for the **[aether
 - **Phone-to-phone hotspot sharing:** serve SOCKS5 on the local network with address display, QR and connection guides for Android/iOS/desktop
 - **Logs:** core log buffer with filtering, auto-follow, copy and share
 - **Look & feel:** Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, five accent colors, Vazirmatn font
-- **Language:** Persian, English and system-follow, with full RTL
+- **Language:** Persian, Arabic, English and system-follow, with full RTL
 - **Automation:** Quick Settings tile, connect on boot, watchdog auto-reconnect with backoff, Tasker broadcasts
 - **More:** biometric app lock, floating speed bubble, full backup/restore, core update check, WARP registration reset
 

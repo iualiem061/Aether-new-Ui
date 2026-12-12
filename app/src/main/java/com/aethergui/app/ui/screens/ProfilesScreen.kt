@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -201,7 +202,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     if (favourites.isNotEmpty()) {
-                        item(key = "fav-header") { SectionEyebrow("FAVOURITES", Modifier.padding(top = 16.dp)) }
+                        item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp)) }
                         items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
                             ProfileRow(
                                 profile = favourites[i],

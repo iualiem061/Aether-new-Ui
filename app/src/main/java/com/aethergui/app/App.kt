@@ -23,6 +23,7 @@ class App : Application() {
         when (ConnectionManager.settings.settings.value.language) {
             LanguageMode.FA -> AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("fa"))
             LanguageMode.EN -> AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
+            LanguageMode.AR -> AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
             LanguageMode.SYSTEM -> {}
         }
     }

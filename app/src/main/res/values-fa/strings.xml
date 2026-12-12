@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Aether GUI</string>
+    <string name="app_name">Aether</string>
 
     <!-- Tabs -->
     <string name="tab_home">خانه</string>
@@ -78,6 +78,7 @@
     <string name="profile_extra_args_hint">فلاگ‌های خام به انتهای دستور اجرا اضافه می‌شوند</string>
     <string name="profile_favorite">علاقه‌مندی</string>
     <string name="active_badge">فعال</string>
+    <string name="favorites_header">علاقه‌مندی‌ها</string>
     <string name="empty_profiles_title">هنوز کانفیگی نیست</string>
     <string name="empty_profiles_body">اولین کانفیگ مشخص می‌کند از چه روشی استفاده شود و endpoint چطور پیدا شود.</string>
     <string name="profiles_invalid_peer">Endpoint باید به شکل ip:port باشد</string>
@@ -141,6 +142,7 @@
     <string name="language_system">سیستم</string>
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
+    <string name="language_ar">العربية</string>
 
     <string name="group_connection">اتصال</string>
     <string name="default_mode">حالت پیش‌فرض</string>
@@ -242,7 +244,7 @@
     <string name="error_process_start">هسته aether اجرا نشد</string>
     <string name="error_file_read">خواندن آن فایل ممکن نشد</string>
     <string name="camera_permission">برای اسکن کد QR دوربین لازم است</string>
-    <string name="lock_title">Aether GUI قفل است</string>
+    <string name="lock_title">Aether قفل است</string>
     <string name="lock_unlock">باز کردن قفل</string>
     <string name="quick_settings_hint">اتصال و قطع از کاشی تنظیمات سریع</string>
 </resources>

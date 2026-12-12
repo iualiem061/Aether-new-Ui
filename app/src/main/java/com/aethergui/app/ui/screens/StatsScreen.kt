@@ -215,7 +215,7 @@ private fun DayBars(days: List<com.aethergui.app.core.DayUsage>, modifier: Modif
             val h = ((day.rx + day.tx).toFloat() / maxVal) * (size.height * 0.8f)
             val x = gap + i * (barW + gap)
             drawRoundRect(
-                color = androidx.compose.ui.graphics.Color(0xFF3B54C4),
+                color = MaterialTheme.colorScheme.primary,
                 topLeft = androidx.compose.ui.geometry.Offset(x, size.height - h - 4.dp.toPx()),
                 size = androidx.compose.ui.geometry.Size(barW, h.coerceAtLeast(4.dp.toPx())),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),

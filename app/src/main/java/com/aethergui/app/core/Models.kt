@@ -24,7 +24,7 @@ enum class TrafficMode { VPN, SOCKS }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
-enum class LanguageMode { SYSTEM, FA, EN }
+enum class LanguageMode { SYSTEM, FA, EN, AR }
 enum class SplitMode { BLACKLIST, WHITELIST }
 
 /** Lifecycle of the whole app connection, not just the core process. */

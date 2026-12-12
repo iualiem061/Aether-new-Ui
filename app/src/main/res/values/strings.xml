@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Aether GUI</string>
+    <string name="app_name">Aether</string>
 
     <!-- Tabs -->
     <string name="tab_home">Home</string>
@@ -78,6 +78,7 @@
     <string name="profile_extra_args_hint">Raw flags appended to the launch command</string>
     <string name="profile_favorite">Favourite</string>
     <string name="active_badge">Active</string>
+    <string name="favorites_header">Favourites</string>
     <string name="empty_profiles_title">No profiles yet</string>
     <string name="empty_profiles_body">A first profile picks the method and how the endpoint is found.</string>
     <string name="profiles_invalid_peer">Endpoint must look like ip:port</string>
@@ -141,6 +142,7 @@
     <string name="language_system">System</string>
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
+    <string name="language_ar">العربية</string>
 
     <string name="group_connection">Connection</string>
     <string name="default_mode">Default mode</string>
@@ -242,7 +244,7 @@
     <string name="error_process_start">The aether core could not start</string>
     <string name="error_file_read">Could not read that file</string>
     <string name="camera_permission">The camera is needed to scan QR codes</string>
-    <string name="lock_title">Aether GUI is locked</string>
+    <string name="lock_title">Aether is locked</string>
     <string name="lock_unlock">Unlock</string>
     <string name="quick_settings_hint">Connect and disconnect from the quick settings tile</string>
 </resources>
