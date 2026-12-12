@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.aethergui.app.ui.components
 
 import androidx.compose.foundation.Canvas
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.SpeedSample
+import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.theme.AetherTextStyles
 
 /** Mono eyebrow above sections and groups, per the kit's content voice. */
@@ -185,6 +188,7 @@ fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier) {
 }
 
 /** Library shape seat per method; each kind of thing keeps its own shape. */
+@Composable
 fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
     Method.MASQUE -> MaterialShapes.Pill.toShape()
     Method.WG -> MaterialShapes.Arrow.toShape()

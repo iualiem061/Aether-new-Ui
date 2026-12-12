@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.aethergui.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,7 @@ import com.aethergui.app.core.Method
 import com.aethergui.app.core.Noize
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ScanMode
+import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.components.SectionEyebrow
 import java.util.UUID
 

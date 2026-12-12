@@ -54,17 +54,21 @@ data class Profile(
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 ) {
-    /** Short label used on the home screen method chip. */
+    /** Short label used on the home screen method chip; delegates to [methodLabel]. */
     val methodLabel: String
-        get() = when (method) {
-            Method.MASQUE -> "MASQUE"
-            Method.WG -> "WireGuard"
-            Method.GOOL -> "gool"
-            Method.GOOL_CLASSIC -> "WiW"
-            Method.MIM -> "MiM"
-            Method.TOR -> "Tor"
-        }
+        get() = method.methodLabel
 }
+
+/** Method short label, usable on raw [Method] values (editor chips, avatars). */
+val Method.methodLabel: String
+    get() = when (this) {
+        Method.MASQUE -> "MASQUE"
+        Method.WG -> "WireGuard"
+        Method.GOOL -> "gool"
+        Method.GOOL_CLASSIC -> "WiW"
+        Method.MIM -> "MiM"
+        Method.TOR -> "Tor"
+    }
 
 @Serializable
 data class IpInfo(

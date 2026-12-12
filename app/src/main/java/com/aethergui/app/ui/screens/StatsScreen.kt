@@ -202,6 +202,7 @@ private fun DayBars(days: List<com.aethergui.app.core.DayUsage>, modifier: Modif
     }
     val last7 = days.take(7).reversed()
     val maxVal = last7.maxOf { it.rx + it.tx }.coerceAtLeast(1L)
+    val barColor = MaterialTheme.colorScheme.primary
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -215,7 +216,7 @@ private fun DayBars(days: List<com.aethergui.app.core.DayUsage>, modifier: Modif
             val h = ((day.rx + day.tx).toFloat() / maxVal) * (size.height * 0.8f)
             val x = gap + i * (barW + gap)
             drawRoundRect(
-                color = MaterialTheme.colorScheme.primary,
+                color = barColor,
                 topLeft = androidx.compose.ui.geometry.Offset(x, size.height - h - 4.dp.toPx()),
                 size = androidx.compose.ui.geometry.Size(barW, h.coerceAtLeast(4.dp.toPx())),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),

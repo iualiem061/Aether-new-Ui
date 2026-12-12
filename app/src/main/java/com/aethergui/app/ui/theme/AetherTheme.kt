@@ -51,7 +51,7 @@ fun vazirmatn(weight: Int): FontFamily = weightCache.getOrPut(weight) {
             resId = R.font.vazirmatn,
             weight = FontWeight(weight.coerceIn(100, 900)),
             variationSettings = FontVariation.Settings(
-                FontVariation.weight(weight.coerceIn(100, 900).toFloat()),
+                FontVariation.weight(weight.coerceIn(100, 900)),
             ),
         ),
     )

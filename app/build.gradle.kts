@@ -1,6 +1,9 @@
+import java.util.Base64
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // Kotlin support is built into AGP 9: no org.jetbrains.kotlin.android plugin.
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -18,7 +21,7 @@ val ciSigningReady =
 
 android {
     namespace = "com.aethergui.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.aethergui.app"
@@ -40,7 +43,7 @@ android {
                 val ksDir = File(rootProject.layout.buildDirectory.get().asFile, "ci-signing")
                 ksDir.mkdirs()
                 val ksFile = File(ksDir, "release.keystore")
-                ksFile.writeBytes(java.util.Base64.getDecoder().decode(ciKeystoreB64))
+                ksFile.writeBytes(Base64.getDecoder().decode(ciKeystoreB64))
                 storeFile = ksFile
                 storeType = "PKCS12"
                 storePassword = ciStorePass
@@ -77,10 +80,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     // The aether core and tun2socks engine are shipped as native libraries.
     packaging {
         jniLibs {
@@ -94,16 +93,26 @@ android {
     }
 }
 
+// Kotlin 2.5 removed the old kotlinOptions { jvmTarget } DSL; the compilerOptions
+// extension replaces it for Android modules too.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
-    // Compose
-    implementation("androidx.compose.ui:ui:1.13.1")
-    implementation("androidx.compose.ui:ui-graphics:1.13.1")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
-    implementation("androidx.compose.foundation:foundation:1.13.1")
-    implementation("androidx.compose.animation:animation:1.13.1")
+    // Compose 1.12.x + Material3 1.5.0: the Expressive wave with public APIs.
+    // material3 1.5.0 is built against compose 1.12; compose 1.13 would need
+    // compileSdk 37.1 (a minor SDK release), so 1.12.1 is the right pairing.
+    implementation("androidx.compose.ui:ui:1.12.1")
+    implementation("androidx.compose.ui:ui-graphics:1.12.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.12.1")
+    implementation("androidx.compose.foundation:foundation:1.12.1")
+    implementation("androidx.compose.animation:animation:1.12.1")
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    debugImplementation("androidx.compose.ui:ui-tooling:1.13.1")
+    debugImplementation("androidx.compose.ui:ui-tooling:1.12.1")
 
     // Activity / lifecycle / core
     implementation("androidx.core:core-ktx:1.19.1")

@@ -120,7 +120,7 @@ fun AppRoot() {
             Box(Modifier.weight(1f)) {
                 content(Modifier)
             }
-            SnackbarHost(snackbar, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(16.dp))
+            SnackbarHost(snackbar, Modifier.align(androidx.compose.ui.Alignment.Bottom).padding(16.dp))
         }
     }
 }

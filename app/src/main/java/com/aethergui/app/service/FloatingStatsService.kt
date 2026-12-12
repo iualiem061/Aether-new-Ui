@@ -48,8 +48,8 @@ class FloatingStatsService : android.app.Service() {
             val pad = (12 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad / 2, pad, pad / 2)
             background = android.graphics.drawable.GradientDrawable().apply {
-                color = 0xE6121A2E.toInt()
-                cornerRadius = 24 * resources.displayMetrics.density
+                setColor(0xE6121A2E.toInt())
+                setCornerRadius(24 * resources.displayMetrics.density)
             }
         }
         bubble = text

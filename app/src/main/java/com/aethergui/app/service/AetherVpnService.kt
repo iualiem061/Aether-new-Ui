@@ -5,18 +5,21 @@ import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import androidx.lifecycle.LifecycleService
-import androidx.lifecycle.lifecycleScope
 import com.aethergui.app.R
+import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.Settings
+import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.StatsBridge
 import com.aethergui.app.core.TrafficMode
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.amnezia.awg.hevtunnel.TProxyService
 import java.io.File
 import java.net.InetSocketAddress
@@ -29,9 +32,10 @@ import java.net.Socket
  * addDisallowedApplication(own package) so its upstream sockets reach the real
  * network instead of looping back into the VPN.
  */
-class AetherVpnService : LifecycleService() {
+class AetherVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var started = false
 
     override fun onCreate() {
@@ -40,7 +44,6 @@ class AetherVpnService : LifecycleService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_STOP -> {
                 stopEverything()
@@ -82,7 +85,7 @@ class AetherVpnService : LifecycleService() {
 
         // 2. tun2socks engine on the TUN descriptor.
         val config = writeTunnelConfig(socksPort)
-        lifecycleScope.launch(Dispatchers.IO) {
+        serviceScope.launch(Dispatchers.IO) {
             runCatching { TProxyService.TProxyStartService(config.absolutePath, fd.fd) }
             StatsBridge.tunnelStats = {
                 runCatching { TProxyService.TProxyGetStats() }.getOrNull()
@@ -90,7 +93,7 @@ class AetherVpnService : LifecycleService() {
             // 3. Wait for the core to report a working listener.
             val deadline = System.currentTimeMillis() + 300_000L
             while (isActive && System.currentTimeMillis() < deadline) {
-                if (!AetherProcessAlive) {
+                if (!AetherProcess.isRunning) {
                     // Watchdog in ConnectionManager restarts the core; tunnel stays up.
                     delay(2000)
                     continue
@@ -105,10 +108,7 @@ class AetherVpnService : LifecycleService() {
         }
     }
 
-    private val AetherProcessAlive: Boolean
-        get() = com.aethergui.app.core.AetherProcess.isRunning
-
-    private fun establishTunnel(settings: com.aethergui.app.core.Settings): ParcelFileDescriptor? {
+    private fun establishTunnel(settings: Settings): ParcelFileDescriptor? {
         return runCatching {
             val builder = Builder()
                 .setSession(getString(R.string.app_name))
@@ -124,9 +124,9 @@ class AetherVpnService : LifecycleService() {
             // Exclude this app so the core's own sockets bypass the tunnel.
             builder.addDisallowedApplication(packageName)
             when (settings.splitMode) {
-                com.aethergui.app.core.SplitMode.BLACKLIST ->
+                SplitMode.BLACKLIST ->
                     settings.splitPackages.forEach { runCatching { builder.addDisallowedApplication(it) } }
-                com.aethergui.app.core.SplitMode.WHITELIST -> {
+                SplitMode.WHITELIST -> {
                     settings.splitPackages.forEach { runCatching { builder.addAllowedApplication(it) } }
                 }
             }
@@ -186,7 +186,7 @@ class AetherVpnService : LifecycleService() {
         started = false
         runCatching { TProxyService.TProxyStopService() }
         StatsBridge.tunnelStats = null
-        tun?.let { runCatching { ParcelFileDescriptor.close(it) } }
+        tun?.let { fd -> runCatching { fd.close() } }
         tun = null
         ConnectionManager.onServiceStopped(TrafficMode.VPN, Intent(ACTION_STOP))
         stopForegroundCompat()
@@ -209,6 +209,7 @@ class AetherVpnService : LifecycleService() {
 
     override fun onDestroy() {
         if (started) stopEverything()
+        serviceScope.cancel()
         super.onDestroy()
     }
 
