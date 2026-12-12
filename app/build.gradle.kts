@@ -102,22 +102,23 @@ kotlin {
 }
 
 dependencies {
-    // Compose
-    implementation("androidx.compose.ui:ui:1.13.1")
-    implementation("androidx.compose.ui:ui-graphics:1.13.1")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
-    implementation("androidx.compose.foundation:foundation:1.13.1")
-    implementation("androidx.compose.animation:animation:1.13.1")
-    implementation("androidx.compose.material3:material3:1.5.0")
+    // Compose 1.11.x wave: compatible with compileSdk 36 / AGP 8.13 (the
+    // 1.12/1.13 wave requires compileSdk 37 and AGP 9.1).
+    implementation("androidx.compose.ui:ui:1.11.4")
+    implementation("androidx.compose.ui:ui-graphics:1.11.4")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.11.4")
+    implementation("androidx.compose.foundation:foundation:1.11.4")
+    implementation("androidx.compose.animation:animation:1.11.4")
+    implementation("androidx.compose.material3:material3:1.4.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    debugImplementation("androidx.compose.ui:ui-tooling:1.13.1")
+    debugImplementation("androidx.compose.ui:ui-tooling:1.11.4")
 
     // Activity / lifecycle / core
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-service:2.11.1")
+    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.activity:activity-compose:1.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-service:2.10.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
 
     // Per-app biometric lock
