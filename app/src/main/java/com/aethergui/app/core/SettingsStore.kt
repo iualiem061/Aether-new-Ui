@@ -17,7 +17,7 @@ data class Settings(
     val autoConnectBoot: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val amoled: Boolean = false,
-    val dynamicColor: Boolean = false,
+    val dynamicColor: Boolean = true,
     val accent: Accent = Accent.AETHER,
     val language: LanguageMode = LanguageMode.SYSTEM,
     val splitMode: SplitMode = SplitMode.BLACKLIST,
@@ -37,6 +37,17 @@ class SettingsStore(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    // v1.0.1: Material You dynamic colour became the default. Clear the one
+    // stored flag a single time so existing installs pick the new default
+    // too (unless the user chooses otherwise afterwards).
+    private val settingsVersion: Int = prefs.getInt("settings_version", 1)
+
+    init {
+        if (settingsVersion < 2) {
+            prefs.edit().remove("dynamic_color").putInt("settings_version", 2).apply()
+        }
+    }
+
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
@@ -49,7 +60,7 @@ class SettingsStore(context: Context) {
         autoConnectBoot = prefs.getBoolean("auto_connect_boot", false),
         themeMode = enumOr("theme_mode", ThemeMode.SYSTEM),
         amoled = prefs.getBoolean("amoled", false),
-        dynamicColor = prefs.getBoolean("dynamic_color", false),
+        dynamicColor = prefs.getBoolean("dynamic_color", true),
         accent = enumOr("accent", Accent.AETHER),
         language = enumOr("language", LanguageMode.SYSTEM),
         splitMode = enumOr("split_mode", SplitMode.BLACKLIST),

@@ -1,6 +1,12 @@
 Third-party notices for aether 2.5.0
 Target: x86_64-linux-android, features: tor
 
+UI fonts bundled in this app (SIL Open Font License 1.1; see the
+*-OFL.txt files beside this notice):
+  Vazirmatn (variable)      by Saber Rastikerdar and contributors
+  Space Grotesk (variable)  by Florian Karsten
+  JetBrains Mono (variable) by Philipp Nurullin and Konstantin Bulenkov
+
 aether links the Rust standard library and the 396 Rust crates below.
 The first entry is the standard library. Each crate's entry gives its
 version, license expression and source, followed by the license files

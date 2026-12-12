@@ -39,12 +39,29 @@ object AetherProcess {
         return File(context.applicationInfo.nativeLibraryDir, "libaether.so").absolutePath
     }
 
-    /** Starts the core. Returns false when the process could not be spawned. */
+    /**
+     * Starts the core. Returns false when the process could not be spawned,
+     * and records the underlying reason in the log buffer so the Logs tab
+     * shows exactly what failed (missing binary, permission, ENOEXEC …).
+     */
     fun start(context: Context, args: List<String>, env: Map<String, String> = emptyMap()): Boolean {
         if (isRunning) return true
         _phase.value = CorePhase.STARTING
+        // The APK ships with extractNativeLibs so the installer unpacks the
+        // bundled core here; nativeLibraryDir is the only exec-allowed path on
+        // API 29+ (exec from app data dirs is blocked by the W^X restriction).
+        val binary = File(corePath(context))
+        if (!binary.exists()) {
+            append("[-] core binary not found: ${binary.absolutePath}")
+            append("[-] nativeLibraryDir: ${binary.parentFile?.list()?.joinToString(" ") ?: "(empty)"}")
+            lastExitCode = Int.MIN_VALUE
+            return false
+        }
+        if (!binary.canExecute() && !binary.setExecutable(true, false)) {
+            append("[-] core binary not executable: ${binary.absolutePath}")
+        }
         return try {
-            val pb = ProcessBuilder(listOf(corePath(context)) + args)
+            val pb = ProcessBuilder(listOf(binary.absolutePath) + args)
                 .redirectErrorStream(true)
             pb.environment()["HOME"] = context.filesDir.absolutePath
             pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
@@ -56,7 +73,8 @@ object AetherProcess {
                 start()
             }
             true
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            append("[-] core launch failed: ${t.message ?: t.javaClass.simpleName}")
             lastExitCode = Int.MIN_VALUE
             false
         }
