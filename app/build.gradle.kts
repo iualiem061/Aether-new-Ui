@@ -102,16 +102,17 @@ kotlin {
 }
 
 dependencies {
-    // Compose 1.13.x + Material3 1.5 wave: public Material 3 Expressive APIs.
-    // Requires compileSdk 37 and AGP 9.1+ (see the AAR metadata).
-    implementation("androidx.compose.ui:ui:1.13.1")
-    implementation("androidx.compose.ui:ui-graphics:1.13.1")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
-    implementation("androidx.compose.foundation:foundation:1.13.1")
-    implementation("androidx.compose.animation:animation:1.13.1")
+    // Compose 1.12.x + Material3 1.5.0: the Expressive wave with public APIs.
+    // material3 1.5.0 is built against compose 1.12; compose 1.13 would need
+    // compileSdk 37.1 (a minor SDK release), so 1.12.1 is the right pairing.
+    implementation("androidx.compose.ui:ui:1.12.1")
+    implementation("androidx.compose.ui:ui-graphics:1.12.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.12.1")
+    implementation("androidx.compose.foundation:foundation:1.12.1")
+    implementation("androidx.compose.animation:animation:1.12.1")
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    debugImplementation("androidx.compose.ui:ui-tooling:1.13.1")
+    debugImplementation("androidx.compose.ui:ui-tooling:1.12.1")
 
     // Activity / lifecycle / core
     implementation("androidx.core:core-ktx:1.19.1")
