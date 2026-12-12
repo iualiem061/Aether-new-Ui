@@ -1,0 +1,266 @@
+package com.aethergui.app.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.aethergui.app.core.Method
+import com.aethergui.app.core.SpeedSample
+import com.aethergui.app.ui.theme.AetherTextStyles
+
+/** Mono eyebrow above sections and groups, per the kit's content voice. */
+@Composable
+fun SectionEyebrow(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = AetherTextStyles.eyebrow,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(bottom = 8.dp),
+    )
+}
+
+/**
+ * Settings groups per screen pattern 7: rows stacked 2dp apart with big outer
+ * and small inner corners, titled in primary.
+ */
+@Composable
+fun GroupedSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        SectionEyebrow(title)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            content()
+        }
+    }
+}
+
+/** A single grouped row; [position] controls which corners stay round. */
+@Composable
+fun GroupedRow(
+    modifier: Modifier = Modifier,
+    position: RowPosition = RowPosition.MIDDLE,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val radius = when (position) {
+        RowPosition.TOP -> 28.dp
+        RowPosition.MIDDLE -> 12.dp
+        RowPosition.BOTTOM -> 28.dp
+        RowPosition.SOLO -> 28.dp
+    }
+    val shape = when (position) {
+        RowPosition.TOP -> androidx.compose.foundation.shape.RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = 12.dp, bottomEnd = 12.dp)
+        RowPosition.BOTTOM -> androidx.compose.foundation.shape.RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = radius, bottomEnd = radius)
+        RowPosition.MIDDLE -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+        RowPosition.SOLO -> androidx.compose.foundation.shape.RoundedCornerShape(radius)
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth().let { m ->
+            if (onClick != null) m.clickable(onClick = onClick) else m
+        },
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
+    }
+}
+
+enum class RowPosition { TOP, MIDDLE, BOTTOM, SOLO }
+
+/** One number plus a label, screen pattern "stats": 2-4 tiles, one strong tone max. */
+@Composable
+fun StatTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = value,
+                style = if (emphasized) AetherTextStyles.numeralMedium else AetherTextStyles.numeralSmall,
+                color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Start,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Empty state per the "States" rules: a library shape in a tonal container, a
+ * sentence that says what goes here, and the main action as a filled button.
+ */
+@Composable
+fun EmptyState(
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    shapeSeat: androidx.compose.ui.graphics.Shape = MaterialShapes.SoftBurst.toShape(),
+    action: (@Composable () -> Unit)? = null,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier.size(96.dp).clip(shapeSeat).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {}
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 20.dp),
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        action?.let {
+            Box(Modifier.padding(top = 20.dp)) { it() }
+        }
+    }
+}
+
+/** Mono status pill with a dot, per "Badges and value pills". */
+@Composable
+fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = color.copy(alpha = 0.14f),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+            Text(text, style = AetherTextStyles.dataSmall, color = color)
+        }
+    }
+}
+
+/** Library shape seat per method; each kind of thing keeps its own shape. */
+fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
+    Method.MASQUE -> MaterialShapes.Pill.toShape()
+    Method.WG -> MaterialShapes.Arrow.toShape()
+    Method.GOOL -> MaterialShapes.Cookie9Sided.toShape()
+    Method.GOOL_CLASSIC -> MaterialShapes.Clover8Leaf.toShape()
+    Method.MIM -> MaterialShapes.SoftBurst.toShape()
+    Method.TOR -> MaterialShapes.Puffy.toShape()
+}
+
+@Composable
+fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(method.shapeFor())
+            .background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = method.methodLabel.take(2),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+}
+
+/**
+ * Dual-series throughput chart drawn with plain Canvas: download in primary,
+ * upload in tertiary, a soft gradient under the download series. The summary
+ * is exposed to screen readers separately by the caller.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SpeedChart(
+    samples: List<SpeedSample>,
+    modifier: Modifier = Modifier,
+    lineColor: Color = MaterialTheme.colorScheme.primary,
+    secondColor: Color = MaterialTheme.colorScheme.tertiary,
+    gridColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    description: String = "",
+) {
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .semantics { this.contentDescription = description },
+    ) {
+        if (samples.size < 2) return@Canvas
+        val maxVal = (samples.maxOf { maxOf(it.rxPerSec, it.txPerSec) }).coerceAtLeast(1024.0)
+        fun yOf(v: Double) = size.height - (v / maxVal * size.height * 0.9f).toFloat() - size.height * 0.05f
+        fun xOf(i: Int) = size.width * i.toFloat() / (samples.size - 1).toFloat()
+
+        // Quiet horizontal guides at quarters.
+        for (q in 1..3) {
+            val y = size.height * q / 4f
+            drawLine(gridColor.copy(alpha = 0.4f), Offset(0f, y), Offset(size.width, y), 1f)
+        }
+
+        fun pathOf(pick: (SpeedSample) -> Double): Path {
+            val path = Path()
+            samples.forEachIndexed { i, s ->
+                val p = Offset(xOf(i), yOf(pick(s)))
+                if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+            }
+            return path
+        }
+
+        val rxPath = pathOf { it.rxPerSec }
+        val fill = Path().apply {
+            addPath(rxPath)
+            lineTo(xOf(samples.size - 1), size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(fill, lineColor.copy(alpha = 0.14f))
+        drawPath(rxPath, lineColor, style = Stroke(width = 3f))
+        drawPath(pathOf { it.txPerSec }, secondColor, style = Stroke(width = 2.5f))
+    }
+}

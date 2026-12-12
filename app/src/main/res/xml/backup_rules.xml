@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Profiles and settings are small JSON/preferences; identities contain
+         private keys and follow the same backup policy. -->
+    <include domain="file" path="." />
+    <include domain="sharedpref" path="." />
+    <exclude domain="file" path="cache" />
+</full-backup-content>

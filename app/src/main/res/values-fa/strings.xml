@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aether</string>
+
+    <!-- Tabs -->
+    <string name="tab_home">خانه</string>
+    <string name="tab_profiles">کانفیگ‌ها</string>
+    <string name="tab_stats">آمار</string>
+    <string name="tab_logs">گزارش‌ها</string>
+    <string name="tab_settings">تنظیمات</string>
+
+    <!-- Connection states -->
+    <string name="status_disconnected">قطع است</string>
+    <string name="status_connecting">در حال اتصال</string>
+    <string name="status_connected">محافظت می‌شود</string>
+    <string name="status_disconnecting">در حال قطع</string>
+    <string name="status_error">اتصال ناموفق بود</string>
+    <string name="action_connect">اتصال</string>
+    <string name="action_disconnect">قطع اتصال</string>
+    <string name="session_time">مدت اتصال</string>
+    <string name="down_speed">دریافت</string>
+    <string name="up_speed">ارسال</string>
+
+    <!-- Modes and methods -->
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_socks">SOCKS</string>
+    <string name="mode_hint_vpn">تمام ترافیک دستگاه از تونل رد می‌شود</string>
+    <string name="mode_hint_socks">اپ‌ها باید به 127.0.0.1:%1$d وصل شوند</string>
+    <string name="method_masque">MASQUE</string>
+    <string name="method_wg">WireGuard</string>
+    <string name="method_gool">gool</string>
+    <string name="method_gool_classic">WiW</string>
+    <string name="method_mim">MiM</string>
+    <string name="method_tor">Tor</string>
+    <string name="tor_second_proxy">پروکسی خروج تور: 127.0.0.1:%1$d</string>
+
+    <!-- Connection progress -->
+    <string name="phase_starting">راه‌اندازی هسته</string>
+    <string name="phase_scanning">پیدا کردن endpoint</string>
+    <string name="phase_registering">ثبت دستگاه</string>
+    <string name="phase_handshake">برقراری تونل</string>
+    <string name="phase_ready">تونل برقرار شد</string>
+
+    <!-- IP check -->
+    <string name="ip_check_running">بررسی آدرس خروج</string>
+    <string name="ip_country">کشور خروج</string>
+    <string name="ip_address">آی‌پی خروج</string>
+    <string name="warp_status_on">WARP فعال</string>
+    <string name="warp_status_off">WARP غیرفعال</string>
+    <string name="ip_check_failed">خواندن اطلاعات خروج ممکن نشد</string>
+
+    <!-- Profiles -->
+    <string name="profiles_title">کانفیگ‌ها</string>
+    <string name="add_profile">کانفیگ جدید</string>
+    <string name="edit_profile">ویرایش کانفیگ</string>
+    <string name="profile_name">نام</string>
+    <string name="profile_method">روش</string>
+    <string name="profile_peer">Endpoint (ip:port)</string>
+    <string name="profile_peer_hint">خالی بگذارید تا اسکن پیدا کند</string>
+    <string name="profile_sni">SNI</string>
+    <string name="profile_sni_hint">چند نام با ویرگول مجاز است</string>
+    <string name="profile_scan_mode">حالت اسکن</string>
+    <string name="scan_turbo">توربو</string>
+    <string name="scan_balanced">متعادل</string>
+    <string name="scan_thorough">کامل</string>
+    <string name="scan_stealth">پنهان‌کاری</string>
+    <string name="scan_ironclad">فولادی</string>
+    <string name="profile_nat64">کشور NAT64 برای gool (NL، GB، FI، US، off)</string>
+    <string name="profile_exit_loc">کد کشور خروج</string>
+    <string name="profile_noize">الگوی نویز</string>
+    <string name="noize_off">خاموش</string>
+    <string name="noize_normal">معمولی</string>
+    <string name="noize_aggressive">تهاجمی</string>
+    <string name="noize_firewall">دیوار آتش</string>
+    <string name="profile_h2">اجبار حامل HTTP/2</string>
+    <string name="profile_fragment">قطعه‌قطعه کردن ClientHello</string>
+    <string name="profile_extra_args">آرگومان‌های اضافه خط فرمان</string>
+    <string name="profile_extra_args_hint">فلاگ‌های خام به انتهای دستور اجرا اضافه می‌شوند</string>
+    <string name="profile_favorite">علاقه‌مندی</string>
+    <string name="active_badge">فعال</string>
+    <string name="favorites_header">علاقه‌مندی‌ها</string>
+    <string name="empty_profiles_title">هنوز کانفیگی نیست</string>
+    <string name="empty_profiles_body">اولین کانفیگ مشخص می‌کند از چه روشی استفاده شود و endpoint چطور پیدا شود.</string>
+    <string name="profiles_invalid_peer">Endpoint باید به شکل ip:port باشد</string>
+    <string name="profiles_missing_name">برای کانفیگ یک نام بگذارید</string>
+    <string name="qr_import">اسکن QR</string>
+    <string name="qr_export">نمایش QR</string>
+    <string name="qr_title">کد QR کانفیگ</string>
+    <string name="qr_scan_title">اسکن کد QR کانفیگ</string>
+    <string name="qr_scan_hint">دوربین را روی کد QR بگیرید</string>
+    <string name="qr_invalid">این کد QR یک کانفیگ معتبر نیست</string>
+    <string name="clipboard_import">چسباندن از کلیپ‌بورد</string>
+    <string name="clipboard_import_done">کانفیگ از کلیپ‌بورد وارد شد</string>
+    <string name="file_import">ورود از فایل</string>
+    <string name="file_export">خروجی فایل</string>
+    <string name="delete_profile">حذف کانفیگ</string>
+    <string name="delete_confirm">%1$s حذف شود؟</string>
+    <string name="import_done">کانفیگ اضافه شد</string>
+
+    <!-- Stats -->
+    <string name="stats_title">ترافیک</string>
+    <string name="speed_down_value">%1$s/s</string>
+    <string name="total_down">دانلود شده</string>
+    <string name="total_up">آپلود شده</string>
+    <string name="stats_live">زنده</string>
+    <string name="stats_today">امروز</string>
+    <string name="stats_week">۷ روز</string>
+    <string name="no_stats">برای شروع ثبت ترافیک وصل شوید.</string>
+    <string name="reset_stats">بازنشانی تاریخچه</string>
+    <string name="per_app_title">ترافیک هر اپ</string>
+    <string name="per_app_hint">در حین فعال بودن اینترفیس VPN اندازه‌گیری می‌شود</string>
+    <string name="per_app_none">هنوز آمار اپی ثبت نشده است</string>
+    <string name="stats_session">این جلسه</string>
+
+    <!-- Logs -->
+    <string name="logs_title">گزارش‌ها</string>
+    <string name="autoscroll">دنبال کردن خطوط جدید</string>
+    <string name="copy_logs">کپی</string>
+    <string name="share_logs">اشتراک‌گذاری</string>
+    <string name="clear_logs">پاک کردن</string>
+    <string name="empty_logs">هنوز چیزی ثبت نشده. برای دیدن خروجی هسته، اتصال را شروع کنید.</string>
+    <string name="logs_copied">گزارش‌ها کپی شد</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="group_appearance">ظاهر</string>
+    <string name="theme">تم</string>
+    <string name="theme_system">سیستم</string>
+    <string name="theme_light">روشن</string>
+    <string name="theme_dark">تیره</string>
+    <string name="amoled">تم تیره سیاه مطلق</string>
+    <string name="amoled_hint">روی نمایشگرهای OLED مصرف را کم می‌کند</string>
+    <string name="dynamic_color">پیروی از رنگ کاغذدیواری</string>
+    <string name="dynamic_color_hint">Material You در اندروید ۱۲ به بعد</string>
+    <string name="accent">رنگ اکسنت</string>
+    <string name="accent_aether">آسمانی</string>
+    <string name="accent_ocean">اقیانوس</string>
+    <string name="accent_forest">جنگل</string>
+    <string name="accent_sunset">غروب</string>
+    <string name="accent_rose">رز</string>
+    <string name="language">زبان</string>
+    <string name="language_system">سیستم</string>
+    <string name="language_fa">فارسی</string>
+    <string name="language_en">English</string>
+    <string name="language_ar">العربية</string>
+
+    <string name="group_connection">اتصال</string>
+    <string name="default_mode">حالت پیش‌فرض</string>
+    <string name="socks_port">پورت SOCKS5</string>
+    <string name="socks_bind_all">سرو دادن SOCKS5 روی شبکه</string>
+    <string name="socks_bind_all_hint">کلاینت‌های هات‌اسپات به پروکسی دسترسی پیدا می‌کنند (بدون احراز هویت)</string>
+    <string name="split_tunneling">تونل‌زنی تفکیکی</string>
+    <string name="split_tunneling_hint">انتخاب اپ‌هایی که از تونل VPN استفاده می‌کنند</string>
+    <string name="dns_servers">سرورهای DNS VPN</string>
+    <string name="dns_servers_hint">با ویرگول جدا کنید؛ از داخل تونل می‌رود</string>
+    <string name="auto_reconnect">اتصال مجدد خودکار</string>
+    <string name="auto_reconnect_hint">اگر تونل افتاد، هسته دوباره اجرا می‌شود</string>
+    <string name="auto_connect_boot">اتصال هنگام روشن شدن گوشی</string>
+    <string name="auto_connect_boot_hint">یک بار باید مجوز VPN داده شده باشد</string>
+
+    <string name="group_hotspot">اشتراک‌گذاری هات‌اسپات</string>
+    <string name="hotspot_title">اشتراک با دستگاه‌های دیگر</string>
+    <string name="hotspot_hint">گوشی و لپ‌تاپ‌های دیگر روی هات‌اسپات می‌توانند از این پروکسی استفاده کنند</string>
+    <string name="hotspot_ip">آدرس پروکسی شما</string>
+    <string name="hotspot_port">پورت</string>
+    <string name="hotspot_copy">کپی آدرس</string>
+    <string name="hotspot_qr">نمایش QR</string>
+    <string name="hotspot_instructions_android">اندروید: تنظیمات Wi-Fi، ویرایش شبکه، پروکسی: دستی، میزبان: این آدرس، پورت: %1$d</string>
+    <string name="hotspot_instructions_ios">آیفون/آیپد: جزئیات شبکه Wi-Fi، تنظیم پروکسی: دستی</string>
+    <string name="hotspot_instructions_pc">ویندوز/مک: در تنظیمات شبکه یک پروکسی SOCKS5 روی این آدرس بگذارید</string>
+    <string name="hotspot_warning">پروکسی SOCKS5 رمز ندارد. هر کسی روی هات‌اسپات می‌تواند از آن استفاده کند. بعد از کار، اشتراک را خاموش کنید.</string>
+    <string name="hotspot_need_bind">اول «سرو دادن SOCKS5 روی شبکه» را روشن کنید</string>
+    <string name="hotspot_no_address">هنوز آدرس محلی پیدا نشد</string>
+
+    <string name="group_core">هسته</string>
+    <string name="args_editor">ویرایشگر آرگومان‌ها</string>
+    <string name="args_editor_hint">فلاگ‌های اضافه به هر اجرای هسته اضافه می‌شوند</string>
+    <string name="core_version">نسخه هسته باندل‌شده</string>
+    <string name="check_updates">بررسی به‌روزرسانی هسته</string>
+    <string name="core_up_to_date">هسته باندل‌شده آخرین ریلیز است</string>
+    <string name="new_core_available">ریلیز جدید هسته موجود است: %1$s</string>
+    <string name="open_release_page">باز کردن صفحه ریلیزها</string>
+    <string name="update_check_failed">دسترسی به ریلیزهای گیت‌هاب ممکن نشد</string>
+    <string name="reset_identity">بازنشانی ثبت‌نام</string>
+    <string name="reset_identity_confirm">هویت‌های ذخیره‌شده WARP حذف و دستگاه دوباره ثبت شود؟</string>
+
+    <string name="group_misc">متفرقه</string>
+    <string name="battery_optim">نادیده گرفتن بهینه‌سازی باتری</string>
+    <string name="battery_optim_hint">تونل را در حالت صرفه‌جویی شدید باتری زنده نگه می‌دارد</string>
+    <string name="floating_stats">حباب شناور سرعت</string>
+    <string name="floating_stats_hint">سرعت دانلود و آپلود را روی اپ‌های دیگر نشان می‌دهد</string>
+    <string name="app_lock">قفل اپ</string>
+    <string name="app_lock_hint">هنگام باز شدن، اثر انگشت یا قفل صفحه بخواهد</string>
+    <string name="tasker_title">اتوماسیون</string>
+    <string name="tasker_hint">برودکست بفرستید: com.aethergui.app.action.CONNECT، DISCONNECT یا TOGGLE</string>
+    <string name="backup_export">خروجی گرفتن از همه</string>
+    <string name="backup_import">بازیابی از فایل</string>
+    <string name="backup_done">بکاپ ذخیره شد</string>
+    <string name="backup_import_done">%1$d کانفیگ بازیابی شد</string>
+    <string name="about">درباره</string>
+    <string name="about_body">رابط گرافیکی برای هسته aether، کلاینت متن‌باز دور زن سانسور از CluvexStudio. این اپ هسته را باندل می‌کند و یک رابط Material 3 Expressive به آن می‌دهد.</string>
+    <string name="open_source">مخزن پروژه</string>
+    <string name="licenses_title">مجوزهای متن‌باز</string>
+
+    <!-- Split tunneling -->
+    <string name="split_title">تونل‌زنی تفکیکی</string>
+    <string name="split_mode_blacklist">همه به‌جز انتخاب‌شده‌ها</string>
+    <string name="split_mode_whitelist">فقط انتخاب‌شده‌ها</string>
+    <string name="split_search">جستجوی اپ‌های نصب‌شده</string>
+    <string name="split_selected">%1$d انتخاب شد</string>
+    <string name="split_empty">اپی با این جستجو پیدا نشد</string>
+    <string name="split_vpn_only">تونل‌زنی تفکیکی فقط در حالت VPN اعمال می‌شود</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_vpn">وضعیت اتصال</string>
+    <string name="notif_channel_vpn_desc">نشان می‌دهد تونل برقرار است یا نه</string>
+    <string name="notif_connected">Aether ترافیک شما را محافظت می‌کند</string>
+    <string name="notif_connecting">در حال اتصال به گیت‌وی</string>
+    <string name="notif_disconnected">Aether قطع است</string>
+    <string name="notif_action_disconnect">قطع اتصال</string>
+    <string name="notif_action_connect">اتصال</string>
+
+    <!-- Common -->
+    <string name="ok">باشه</string>
+    <string name="cancel">انصراف</string>
+    <string name="save">ذخیره</string>
+    <string name="delete">حذف</string>
+    <string name="close">بستن</string>
+    <string name="retry">تلاش دوباره</string>
+    <string name="copy">کپی</string>
+    <string name="copied">کپی شد</string>
+    <string name="share">اشتراک‌گذاری</string>
+    <string name="on">روشن</string>
+    <string name="off">خاموش</string>
+    <string name="apply">اعمال</string>
+    <string name="add">افزودن</string>
+    <string name="loading">در حال بارگذاری</string>
+    <string name="error_generic">مشکلی پیش آمد</string>
+    <string name="permission_needed">مجوز لازم است</string>
+    <string name="open_settings">باز کردن تنظیمات</string>
+    <string name="grant">اجازه دادن</string>
+    <string name="error_no_profile">اول یک کانفیگ بسازید</string>
+    <string name="error_vpn_permission">برای شروع تونل یک بار مجوز VPN لازم است</string>
+    <string name="error_process_start">هسته aether اجرا نشد</string>
+    <string name="error_file_read">خواندن آن فایل ممکن نشد</string>
+    <string name="camera_permission">برای اسکن کد QR دوربین لازم است</string>
+    <string name="lock_title">Aether قفل است</string>
+    <string name="lock_unlock">باز کردن قفل</string>
+    <string name="quick_settings_hint">اتصال و قطع از کاشی تنظیمات سریع</string>
+</resources>
