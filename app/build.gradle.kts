@@ -1,3 +1,6 @@
+import java.util.Base64
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -40,7 +43,7 @@ android {
                 val ksDir = File(rootProject.layout.buildDirectory.get().asFile, "ci-signing")
                 ksDir.mkdirs()
                 val ksFile = File(ksDir, "release.keystore")
-                ksFile.writeBytes(java.util.Base64.getDecoder().decode(ciKeystoreB64))
+                ksFile.writeBytes(Base64.getDecoder().decode(ciKeystoreB64))
                 storeFile = ksFile
                 storeType = "PKCS12"
                 storePassword = ciStorePass
@@ -77,10 +80,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     // The aether core and tun2socks engine are shipped as native libraries.
     packaging {
         jniLibs {
@@ -91,6 +90,14 @@ android {
     sourceSets {
         // Compose resources (fonts) live in the standard location.
         getByName("main").assets.srcDirs("src/main/assets")
+    }
+}
+
+// Kotlin 2.5 removed the old kotlinOptions { jvmTarget } DSL; the compilerOptions
+// extension replaces it for Android modules too.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
