@@ -27,8 +27,8 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
@@ -81,9 +81,13 @@ android {
     }
 
     // The aether core and tun2socks engine are shipped as native libraries.
+    // useLegacyPackaging = true is REQUIRED: the core is exec'd via
+    // ProcessBuilder, so libaether.so must be extracted to nativeLibraryDir
+    // (the only exec-allowed location on API 29+). With false the .so stays
+    // inside the APK and the core can never start on any device.
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
         }
     }
 

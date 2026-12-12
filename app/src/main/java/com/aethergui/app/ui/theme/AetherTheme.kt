@@ -57,6 +57,51 @@ fun vazirmatn(weight: Int): FontFamily = weightCache.getOrPut(weight) {
     )
 }
 
+/**
+ * Latin display face for hero numerals (Space Grotesk, wght 300-700). Persian
+ * digits and words fall through to Vazirmatn, which Compose resolves glyph by
+ * glyph — the family list behaves like a CSS font stack.
+ */
+private val groteskCache = HashMap<Int, FontFamily>()
+
+fun spaceGrotesk(weight: Int): FontFamily = groteskCache.getOrPut(weight) {
+    val w = weight.coerceIn(300, 700)
+    FontFamily(
+        Font(
+            resId = R.font.space_grotesk,
+            weight = FontWeight(w),
+            variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+        ),
+        Font(
+            resId = R.font.vazirmatn,
+            weight = FontWeight(w),
+            variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+        ),
+    )
+}
+
+/**
+ * Data face: tabular mono for Latin output (JetBrains Mono, wght 100-800)
+ * with Vazirmatn for Persian words inside mixed log lines.
+ */
+private val monoCache = HashMap<Int, FontFamily>()
+
+fun jetbrainsMono(weight: Int): FontFamily = monoCache.getOrPut(weight) {
+    val w = weight.coerceIn(100, 800)
+    FontFamily(
+        Font(
+            resId = R.font.jetbrains_mono,
+            weight = FontWeight(w),
+            variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+        ),
+        Font(
+            resId = R.font.vazirmatn,
+            weight = FontWeight(w),
+            variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+        ),
+    )
+}
+
 private fun expressiveTypography(): Typography {
     fun sans(size: Float): FontFamily = vazirmatn(weightFor(size))
     return Typography(
@@ -101,12 +146,12 @@ private fun weightFor(size: Float): Int = when {
 
 /** Styles beyond the Material scale: hero numerals and mono data labels. */
 object AetherTextStyles {
-    val numeralLarge = TextStyle(fontFamily = vazirmatn(700), fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight(700), letterSpacing = (-1.5).sp)
-    val numeralMedium = TextStyle(fontFamily = vazirmatn(700), fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight(700), letterSpacing = (-1).sp)
-    val numeralSmall = TextStyle(fontFamily = vazirmatn(700), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight(700), letterSpacing = (-0.5).sp)
-    val eyebrow = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight(500), letterSpacing = 1.2.sp)
-    val dataMedium = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp)
-    val dataSmall = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight(500), letterSpacing = 0.3.sp)
+    val numeralLarge = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight(700), letterSpacing = (-1.5).sp)
+    val numeralMedium = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight(700), letterSpacing = (-1).sp)
+    val numeralSmall = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight(700), letterSpacing = (-0.5).sp)
+    val eyebrow = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight(500), letterSpacing = 1.2.sp)
+    val dataMedium = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp)
+    val dataSmall = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight(500), letterSpacing = 0.3.sp)
 }
 
 /** Roles Material 3 has no slot for: the loud highlight fill and success colours. */
@@ -177,7 +222,7 @@ private fun schemes(accent: Accent): Pair<ColorScheme, ColorScheme> = when (acce
 fun AetherTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     accent: Accent = Accent.AETHER,
-    dynamicColor: Boolean = false,
+    dynamicColor: Boolean = true,
     amoledBlack: Boolean = false,
     motionScheme: MotionScheme = MotionScheme.expressive(),
     content: @Composable () -> Unit,
