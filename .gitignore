@@ -1,0 +1,17 @@
+# AetherGUI build output
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.externalNativeBuild/
+.cxx/
+
+# Signing material must never be committed.
+*.jks
+*.keystore
+*.p12
+*.pem
+.ci-signing/

@@ -1,0 +1,291 @@
+package com.aethergui.app.core
+
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import androidx.core.content.ContextCompat
+import com.aethergui.app.service.AetherSocksService
+import com.aethergui.app.service.AetherVpnService
+import com.aethergui.app.service.FloatingStatsService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Central orchestrator shared by the UI, the tile, boot receiver and Tasker.
+ * The VPN service drives the tunnel; the SOCKS service drives the plain proxy.
+ * Both report back here, and a watchdog restarts the core when it dies while
+ * auto reconnect is enabled.
+ */
+object ConnectionManager {
+
+    lateinit var settings: SettingsStore
+        private set
+    lateinit var profiles: ProfileStore
+        private set
+    lateinit var stats: StatsCollector
+        private set
+
+    private lateinit var scope: CoroutineScope
+    private lateinit var appContext: Context
+
+    private val _state = MutableStateFlow(ConnectionState.DISCONNECTED)
+    val state: StateFlow<ConnectionState> = _state.asStateFlow()
+
+    private val _ip = MutableStateFlow<IpInfo?>(null)
+    val ipInfo: StateFlow<IpInfo?> = _ip.asStateFlow()
+
+    /** True when the tunneled exit differs from the direct (real) address.
+     * False = leak detected. Null = not verified yet. */
+    private val _ipProtected = MutableStateFlow<Boolean?>(null)
+    val ipProtected: StateFlow<Boolean?> = _ipProtected.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _error.asStateFlow()
+
+    @Volatile
+    var activeMode: TrafficMode? = null
+        private set
+
+    private var watchdog: Job? = null
+    private var reconnectAttempts = 0
+    private var lastLaunchArgs: Pair<TrafficMode, Profile>? = null
+
+    fun init(context: Context, applicationScope: CoroutineScope) {
+        if (this::appContext.isInitialized) return
+        appContext = context.applicationContext
+        scope = applicationScope
+        settings = SettingsStore(appContext)
+        profiles = ProfileStore(appContext)
+        stats = StatsCollector(appContext)
+    }
+
+    fun activeProfile(): Profile? =
+        profiles.byId(settings.settings.value.activeProfileId)
+
+    fun setActiveProfile(id: String?) {
+        settings.setActiveProfile(id)
+    }
+
+    /** True when VpnService consent has already been granted. */
+    fun vpnPrepared(context: Context): Boolean = VpnService.prepare(context) == null
+
+    /**
+     * Entry point. In VPN mode the request goes to [AetherVpnService]; if the
+     * one-time consent dialog is still missing, the caller should show it and
+     * call again once [vpnPrepared] turns true.
+     */
+    fun connect(context: Context, mode: TrafficMode? = null): Boolean {
+        val profile = activeProfile()
+            ?: profiles.profiles.value.firstOrNull()
+            ?: profiles.add(Profile(id = "default", name = "MASQUE"))
+        val effectiveMode = mode ?: settings.settings.value.defaultMode
+        _error.value = null
+        setActiveProfile(profile.id)
+        return when (effectiveMode) {
+            TrafficMode.VPN -> {
+                val intent = Intent(context, AetherVpnService::class.java)
+                    .setAction(AetherVpnService.ACTION_CONNECT)
+                ContextCompat.startForegroundService(context, intent)
+                _state.value = ConnectionState.CONNECTING
+                true
+            }
+            TrafficMode.SOCKS -> {
+                val intent = Intent(context, AetherSocksService::class.java)
+                    .setAction(AetherSocksService.ACTION_CONNECT)
+                ContextCompat.startForegroundService(context, intent)
+                _state.value = ConnectionState.CONNECTING
+                true
+            }
+        }
+    }
+
+    fun disconnect(context: Context) {
+        _state.value = ConnectionState.DISCONNECTING
+        watchdog?.cancel()
+        stopServiceSafe(context, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+        stopServiceSafe(context, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
+        // Belt-and-braces: if a service never reports back (process death on a
+        // vendor ROM, a wedged native stop), settle the UI instead of spinning
+        // in "Disconnecting" forever. Traffic is already cut by then because
+        // the services close their interface the moment they receive the stop.
+        scope.launch {
+            delay(6_000)
+            if (_state.value == ConnectionState.DISCONNECTING) {
+                AetherProcess.stop()
+                activeMode = null
+                _state.value = ConnectionState.DISCONNECTED
+            }
+        }
+    }
+
+    /**
+     * The stop intent is delivered with startForegroundService() while the app
+     * is visible, but the very same call can arrive from the quick-settings
+     * tile or automation while the app is in the background - there Android
+     * throws ForegroundServiceStartNotAllowedException, which used to kill the
+     * whole process. Fall back to plain startService() in that case; if even
+     * that is refused the service stops itself on destroy.
+     */
+    private fun stopServiceSafe(context: Context, cls: Class<*>, action: String) {
+        val intent = Intent(context, cls).setAction(action)
+        try {
+            ContextCompat.startForegroundService(context, intent)
+        } catch (t: Throwable) {
+            try {
+                context.startService(intent)
+            } catch (_: Throwable) {
+                // Process is gone; nothing more we can do.
+            }
+        }
+    }
+
+    fun toggle(context: Context) = when (_state.value) {
+        ConnectionState.CONNECTED, ConnectionState.CONNECTING,
+        ConnectionState.DISCONNECTING,
+        -> disconnect(context)
+        else -> connect(context)
+    }
+
+    // Called by services --------------------------------------------------------------
+
+    /** Starts the core for the active profile. Returns false when spawn fails. */
+    fun launchCore(context: Context, mode: TrafficMode): Boolean {
+        val profile = activeProfile() ?: return false
+        val s = settings.settings.value
+        val args = AetherArgs.build(profile, s, context.filesDir)
+        lastLaunchArgs = mode to profile
+        val started = AetherProcess.start(context, args)
+        if (!started) {
+            _error.value = appContext.getString(com.aethergui.app.R.string.error_process_start)
+            _state.value = ConnectionState.ERROR
+            return false
+        }
+        activeMode = mode
+        _state.value = ConnectionState.CONNECTING
+        reconnectAttempts = 0
+        if (s.floatingStats) FloatingStatsService.start(appContext)
+        startWatchdog()
+        return true
+    }
+
+    /** The tunnel (or the plain listener) started serving traffic. */
+    fun markConnected(port: Int) {
+        if (_state.value == ConnectionState.CONNECTED) return
+        _state.value = ConnectionState.CONNECTED
+        val mode = activeMode ?: settings.settings.value.defaultMode
+        stats.start(scope, vpnActive = mode == TrafficMode.VPN, statsPort = port)
+        scope.launch {
+            delay(1200)
+            val tunneled = IpInfoFetcher.fetchWithRetry(appContext, port)
+            _ip.value = tunneled ?: IpInfo()
+            // The leak badge only means something in VPN mode: with plain
+            // SOCKS the device traffic is not tunneled at all, and showing
+            // "protected" there would be wrong.
+            if (mode != TrafficMode.VPN) {
+                _ipProtected.value = null
+                return@launch
+            }
+            if (tunneled != null && tunneled.ip.isNotBlank()) {
+                // Leak check: compare the tunneled exit against the real
+                // address. The app itself is excluded from the VPN (the core
+                // needs to reach the network), so a direct probe from here
+                // reports the REAL ip; if both match the tunnel is not
+                // carrying our traffic. One retry absorbs a flaky network.
+                val direct = IpInfoFetcher.fetchDirect() ?: IpInfoFetcher.fetchDirect()
+                _ipProtected.value = when {
+                    direct == null || direct.ip.isBlank() -> null
+                    else -> tunneled.ip != direct.ip
+                }
+            } else {
+                _ipProtected.value = null
+            }
+        }
+    }
+
+    fun markError(message: String?) {
+        _error.value = message
+        if (_state.value != ConnectionState.DISCONNECTING) {
+            _state.value = ConnectionState.ERROR
+        }
+    }
+
+    /**
+     * Bookkeeping when a service finished its stop. Runs on the main thread
+     * and must be fast: the heavy parts (core kill) live in
+     * [afterEngineTeardown]. An earlier ERROR stays visible so the user can
+     * read what went wrong; every other state settles to DISCONNECTED.
+     */
+    fun onServiceStopped(mode: TrafficMode) {
+        StatsBridge.tunnelStats = null
+        runCatching { stats.stop() }
+        watchdog?.cancel()
+        activeMode = null
+        _ip.value = null
+        _ipProtected.value = null
+        if (_state.value != ConnectionState.ERROR) {
+            _state.value = ConnectionState.DISCONNECTED
+        }
+        if (settings.settings.value.floatingStats) {
+            // startService() is refused while the app is backgrounded (quick
+            // tile / automation disconnect); never let that throw here.
+            runCatching { FloatingStatsService.stop(appContext) }
+        }
+    }
+
+    /**
+     * The slow tail of a teardown, run after the native engine is freed (or
+     * its watchdog fired): kill the core process off-main so its 3s wait can
+     * never freeze the UI.
+     */
+    fun afterEngineTeardown() {
+        scope.launch(Dispatchers.IO) {
+            AetherProcess.stop()
+        }
+    }
+
+    // Watchdog ------------------------------------------------------------------------
+
+    private fun startWatchdog() {
+        watchdog?.cancel()
+        watchdog = scope.launch {
+            val s = settings.settings.value
+            while (isActive) {
+                delay(2000)
+                val current = _state.value
+                if (current != ConnectionState.CONNECTING && current != ConnectionState.CONNECTED) continue
+                val running = AetherProcess.isRunning
+                if (!running) {
+                    if (!s.autoReconnect || lastLaunchArgs == null) {
+                        markError(appContext.getString(com.aethergui.app.R.string.error_generic))
+                        return@launch
+                    }
+                    reconnectAttempts++
+                    val backoff = (1000L shl (reconnectAttempts - 1).coerceAtMost(6)).coerceAtMost(60_000L)
+                    delay(backoff)
+                    val (mode, profile) = lastLaunchArgs ?: continue
+                    val args = AetherArgs.build(profile, settings.settings.value, appContext.filesDir)
+                    if (AetherProcess.start(appContext, args)) {
+                        _state.value = ConnectionState.CONNECTING
+                        appendReconnectLog()
+                    }
+                } else if (reconnectAttempts > 0) {
+                    // Give a stable run a clean slate again.
+                    if (AetherProcess.phase.value == CorePhase.READY) reconnectAttempts = 0
+                }
+            }
+        }
+    }
+
+    private fun appendReconnectLog() {
+        // The log buffer lives in AetherProcess; a marker helps the user see retries.
+        AetherProcess.clearLog()
+    }
+}

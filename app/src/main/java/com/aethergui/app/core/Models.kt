@@ -1,0 +1,147 @@
+package com.aethergui.app.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
+
+/** Tunnel method offered by the aether core. */
+enum class Method {
+    @SerialName("masque") MASQUE,
+    @SerialName("wg") WG,
+    @SerialName("gool") GOOL,
+    @SerialName("gool_classic") GOOL_CLASSIC,
+    @SerialName("mim") MIM,
+    @SerialName("tor") TOR,
+}
+
+/** Endpoint scan strategies supported by --scan. */
+enum class ScanMode {
+    TURBO, BALANCED, THOROUGH, VERIFIED, IRONCLAD,
+
+    /** Legacy v1.0.0–v1.0.2 value: the core never accepted "stealth". Kept only
+     *  so old profile JSON keeps decoding; mapped to VERIFIED when building args. */
+    @Deprecated("Use VERIFIED") STEALTH,
+}
+
+/** ClientHello noise profiles supported by --noize. */
+enum class Noize {
+    OFF, LIGHT, BALANCED, FIREWALL, GFW, AGGRESSIVE,
+
+    /** Legacy v1.0.0–v1.0.2 value: the core never accepted "normal". Kept only
+     *  so old profile JSON keeps decoding; mapped to LIGHT when building args. */
+    @Deprecated("Use LIGHT") NORMAL,
+}
+
+/** How device traffic reaches the tunnel. */
+enum class TrafficMode { VPN, SOCKS }
+
+/** Encrypted Client Hello: hides the server name from the DPI. */
+enum class Ech { OFF, AUTO }
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
+enum class LanguageMode { SYSTEM, FA, EN, AR }
+enum class SplitMode { BLACKLIST, WHITELIST }
+
+/** Lifecycle of the whole app connection, not just the core process. */
+enum class ConnectionState { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING, ERROR }
+
+/** Fine-grained phase reported while the core warms up, parsed from its output. */
+enum class CorePhase { STARTING, SCANNING, REGISTERING, HANDSHAKE, READY }
+
+@Serializable
+data class Profile(
+    val id: String,
+    val name: String,
+    val method: Method = Method.MASQUE,
+    /** ip:port handed to --peer; empty lets the scan find an endpoint. */
+    val peer: String = "",
+    /** --masque-sni value; comma separated; empty uses the Chrome default. */
+    val sni: String = "",
+    val scanMode: ScanMode = ScanMode.BALANCED,
+    /** gool only: NL, GB, FI, US or off. */
+    val nat64: String = "",
+    /** --exit-loc value. */
+    val exitLoc: String = "",
+    val noize: Noize = Noize.OFF,
+    val h2: Boolean = false,
+    val fragment: Boolean = false,
+    /** --fragment-size; 0 keeps the core default. */
+    val fragmentSize: Int = 0,
+    /** --fragment-delay in milliseconds; 0 keeps the core default. */
+    val fragmentDelay: Int = 0,
+    /** --ech auto hides the SNI inside an encrypted ClientHello. */
+    val ech: Ech = Ech.OFF,
+    val extraArgs: String = "",
+    val favorite: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+) {
+    /** Short label used on the home screen method chip; delegates to [methodLabel]. */
+    val methodLabel: String
+        get() = method.methodLabel
+}
+
+/** Method short label, usable on raw [Method] values (editor chips, avatars). */
+val Method.methodLabel: String
+    get() = when (this) {
+        Method.MASQUE -> "MASQUE"
+        Method.WG -> "WireGuard"
+        Method.GOOL -> "gool"
+        Method.GOOL_CLASSIC -> "WiW"
+        Method.MIM -> "MiM"
+        Method.TOR -> "Tor"
+    }
+
+@Serializable
+data class IpInfo(
+    val ip: String = "",
+    val loc: String = "",
+    val warp: String = "",
+) {
+    val warpOn: Boolean get() = warp == "on"
+}
+
+@Serializable
+data class BackupFile(
+    val version: Int = 1,
+    val activeProfileId: String? = null,
+    val profiles: List<Profile> = emptyList(),
+)
+
+/** One day of accumulated traffic, persisted as JSON. */
+@Serializable
+data class DayUsage(
+    val day: String,
+    val rx: Long = 0,
+    val tx: Long = 0,
+)
+
+/** Per-uptime totals for the current connection. */
+data class SessionUsage(
+    val rx: Long = 0,
+    val tx: Long = 0,
+    val startedAt: Long = 0,
+    /** Highest one-second download/upload seen this session, bytes. */
+    val peakRx: Double = 0.0,
+    val peakTx: Double = 0.0,
+)
+
+/** A live sample of the tunnel throughput. */
+data class SpeedSample(
+    val rxPerSec: Double,
+    val txPerSec: Double,
+)
+
+/** An app row in the split tunneling picker. */
+data class AppEntry(
+    val packageName: String,
+    val label: String,
+    val uid: Int,
+)
+
+/** An app row in the per-app traffic list. */
+data class AppUsage(
+    val packageName: String,
+    val label: String,
+    val rx: Long,
+    val tx: Long,
+)

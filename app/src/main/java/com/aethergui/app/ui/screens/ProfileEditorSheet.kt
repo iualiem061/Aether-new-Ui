@@ -1,0 +1,891 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
+
+package com.aethergui.app.ui.screens
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aethergui.app.R
+import com.aethergui.app.core.Countries
+import com.aethergui.app.core.Ech
+import com.aethergui.app.core.IpScanner
+import com.aethergui.app.core.Method
+import com.aethergui.app.core.Noize
+import com.aethergui.app.core.Profile
+import com.aethergui.app.core.ScanMode
+import com.aethergui.app.core.SniPresets
+import com.aethergui.app.ui.components.DropdownGroupHeader
+import com.aethergui.app.ui.components.DropdownOption
+import com.aethergui.app.ui.components.Flag
+import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.components.SelectionField
+import com.aethergui.app.ui.components.SelectedCheck
+import com.aethergui.app.ui.theme.AetherTextStyles
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import java.util.Locale
+import java.util.UUID
+
+/** Which pane of the profile editor sheet is showing. */
+private enum class EditorPane { FORM, COUNTRY, SCANNER, SNI }
+
+/**
+ * Bottom-sheet capture pattern, rebuilt around dropdowns: every multi-choice
+ * option is a single tidy field, options are grouped into titled sections and
+ * the exit-country picker / endpoint scanner swap in as second panes.
+ */
+@Composable
+fun ProfileEditorSheet(
+    initial: Profile?,
+    onDismiss: () -> Unit,
+    onSave: (Profile) -> Unit,
+) {
+    var pane by remember { mutableStateOf(EditorPane.FORM) }
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var method by remember { mutableStateOf(initial?.method ?: Method.MASQUE) }
+    var peer by remember { mutableStateOf(initial?.peer ?: "") }
+    var sni by remember { mutableStateOf(initial?.sni ?: "") }
+    var scanMode by remember { mutableStateOf(initial?.scanMode ?: ScanMode.BALANCED) }
+    var nat64 by remember { mutableStateOf(initial?.nat64 ?: "") }
+    var exitLoc by remember { mutableStateOf(initial?.exitLoc ?: "") }
+    var noize by remember { mutableStateOf(initial?.noize ?: Noize.OFF) }
+    var h2 by remember { mutableStateOf(initial?.h2 ?: false) }
+    var fragment by remember { mutableStateOf(initial?.fragment ?: false) }
+    var fragmentSize by remember { mutableStateOf((initial?.fragmentSize ?: 0).toString()) }
+    var fragmentDelay by remember { mutableStateOf((initial?.fragmentDelay ?: 0).toString()) }
+    var ech by remember { mutableStateOf(initial?.ech ?: Ech.OFF) }
+    var extraArgs by remember { mutableStateOf(initial?.extraArgs ?: "") }
+
+    val nameError = name.isBlank()
+    val peerError = peer.isNotBlank() && !Regex("^\\S+:\\d+$").matches(peer.trim())
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        AnimatedContent(
+            targetState = pane,
+            transitionSpec = {
+                (fadeIn(androidx.compose.animation.core.spring()) + scaleIn(initialScale = 0.96f))
+                    .togetherWith(fadeOut() + scaleOut(targetScale = 0.96f))
+            },
+            label = "editor-pane",
+        ) { currentPane ->
+            when (currentPane) {
+                EditorPane.FORM -> Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        text = stringResource(if (initial == null) R.string.add_profile else R.string.edit_profile),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                    )
+
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.profile_name)) },
+                        singleLine = true,
+                        isError = nameError,
+                        supportingText = { if (nameError) Text(stringResource(R.string.profiles_missing_name)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // -- Connection ------------------------------------------------
+                    SectionEyebrow(stringResource(R.string.group_editor_connection))
+
+                    SelectionField(
+                        label = stringResource(R.string.profile_method),
+                        selectedKey = method.name,
+                        options = listOf(
+                            DropdownOption(
+                                Method.MASQUE.name,
+                                stringResource(R.string.method_masque),
+                                stringResource(R.string.method_masque_hint),
+                            ),
+                            DropdownOption(
+                                Method.WG.name,
+                                stringResource(R.string.method_wg),
+                                stringResource(R.string.method_wg_hint),
+                            ),
+                            DropdownOption(
+                                Method.GOOL.name,
+                                stringResource(R.string.method_gool),
+                                stringResource(R.string.method_gool_hint),
+                            ),
+                            DropdownOption(
+                                Method.GOOL_CLASSIC.name,
+                                stringResource(R.string.method_gool_classic),
+                                stringResource(R.string.method_gool_classic_hint),
+                            ),
+                            DropdownOption(
+                                Method.MIM.name,
+                                stringResource(R.string.method_mim),
+                                stringResource(R.string.method_mim_hint),
+                            ),
+                            DropdownOption(
+                                Method.TOR.name,
+                                stringResource(R.string.method_tor),
+                                stringResource(R.string.method_tor_hint),
+                            ),
+                        ),
+                        onSelect = { key -> method = Method.valueOf(key) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    OutlinedTextField(
+                        value = peer,
+                        onValueChange = { peer = it },
+                        label = { Text(stringResource(R.string.profile_peer)) },
+                        supportingText = { Text(stringResource(R.string.profile_peer_hint)) },
+                        singleLine = true,
+                        isError = peerError,
+                        trailingIcon = {
+                            IconButton(onClick = { pane = EditorPane.SCANNER }) {
+                                Icon(
+                                    Icons.Rounded.Radar,
+                                    contentDescription = stringResource(R.string.scanner_title),
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    SelectionField(
+                        label = stringResource(R.string.profile_scan_mode),
+                        selectedKey = scanMode.name,
+                        options = listOf(
+                            DropdownOption(
+                                ScanMode.TURBO.name,
+                                stringResource(R.string.scan_turbo),
+                                stringResource(R.string.scan_turbo_hint),
+                            ),
+                            DropdownOption(
+                                ScanMode.BALANCED.name,
+                                stringResource(R.string.scan_balanced),
+                                stringResource(R.string.scan_balanced_hint),
+                            ),
+                            DropdownOption(
+                                ScanMode.THOROUGH.name,
+                                stringResource(R.string.scan_thorough),
+                                stringResource(R.string.scan_thorough_hint),
+                            ),
+                            DropdownOption(
+                                ScanMode.VERIFIED.name,
+                                stringResource(R.string.scan_verified),
+                                stringResource(R.string.scan_verified_hint),
+                            ),
+                            DropdownOption(
+                                ScanMode.IRONCLAD.name,
+                                stringResource(R.string.scan_ironclad),
+                                stringResource(R.string.scan_ironclad_hint),
+                            ),
+                        ),
+                        onSelect = { key -> scanMode = ScanMode.valueOf(key) },
+                        supportingText = stringResource(R.string.profile_scan_mode_hint),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // -- Identity & SNI ---------------------------------------------
+                    if (method != Method.WG && method != Method.GOOL_CLASSIC) {
+                        SectionEyebrow(stringResource(R.string.group_editor_identity))
+                        // The tested-name picker opens as its own pane, not a popup:
+                        // the old popup menu is what crashed the app inside the
+                        // bottom sheet, and a pane also gives the grouped names
+                        // room for their notes.
+                        Box(Modifier.fillMaxWidth()) {
+                            val sniInteraction = remember { MutableInteractionSource() }
+                            OutlinedTextField(
+                                value = sni.ifBlank { stringResource(R.string.sni_auto) },
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.sni_suggestions)) },
+                                supportingText = { Text(stringResource(R.string.sni_suggestions_hint)) },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        interactionSource = sniInteraction,
+                                        indication = null,
+                                    ) { pane = EditorPane.SNI },
+                            )
+                        }
+                        OutlinedTextField(
+                            value = sni,
+                            onValueChange = { sni = it },
+                            label = { Text(stringResource(R.string.profile_sni)) },
+                            supportingText = { Text(stringResource(R.string.profile_sni_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    // -- Exit route ---------------------------------------------------
+                    SectionEyebrow(stringResource(R.string.group_editor_route))
+                    Box(Modifier.fillMaxWidth()) {
+                        val interaction = remember { MutableInteractionSource() }
+                        OutlinedTextField(
+                            value = if (exitLoc.isBlank()) stringResource(R.string.exit_loc_auto)
+                            else "${Countries.displayName(exitLoc)} · $exitLoc",
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            leadingIcon = { Flag(exitLoc, Modifier.size(26.dp, 18.dp)) },
+                            trailingIcon = { Icon(Icons.Rounded.Place, contentDescription = null) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .clickable(interactionSource = interaction, indication = null) {
+                                    pane = EditorPane.COUNTRY
+                                },
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.profile_exit_loc_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    if (method == Method.GOOL) {
+                        SelectionField(
+                            label = stringResource(R.string.profile_nat64),
+                            selectedKey = nat64,
+                            options = (listOf("") + Countries.NAT64_CHOICES).map { c ->
+                                DropdownOption(
+                                    c,
+                                    if (c.isEmpty()) stringResource(R.string.nat64_off) else c,
+                                )
+                            },
+                            onSelect = { nat64 = it },
+                            leadingIcon = if (nat64.isNotEmpty()) {
+                                { Flag(nat64, Modifier.size(22.dp, 16.dp)) }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    // -- Obfuscation --------------------------------------------------
+                    SectionEyebrow(stringResource(R.string.group_editor_obfuscation))
+                    SelectionField(
+                        label = stringResource(R.string.profile_noize),
+                        selectedKey = noize.name,
+                        options = listOf(
+                            Triple(Noize.OFF, R.string.noize_off, R.string.noize_off_hint),
+                            Triple(Noize.LIGHT, R.string.noize_light, R.string.noize_light_hint),
+                            Triple(Noize.BALANCED, R.string.noize_balanced, R.string.noize_balanced_hint),
+                            Triple(Noize.FIREWALL, R.string.noize_firewall, R.string.noize_firewall_hint),
+                            Triple(Noize.GFW, R.string.noize_gfw, R.string.noize_gfw_hint),
+                            Triple(Noize.AGGRESSIVE, R.string.noize_aggressive, R.string.noize_aggressive_hint),
+                        ).map { (n, label, hint) ->
+                            DropdownOption(n.name, stringResource(label), stringResource(hint))
+                        },
+                        onSelect = { key -> noize = Noize.valueOf(key) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    SwitchRow(stringResource(R.string.profile_h2), h2) { h2 = it }
+                    SwitchRow(stringResource(R.string.profile_fragment), fragment) { fragment = it }
+                    if (fragment) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = fragmentSize,
+                                onValueChange = { fragmentSize = it.filter(Char::isDigit).take(4) },
+                                label = { Text(stringResource(R.string.fragment_size)) },
+                                supportingText = { Text(stringResource(R.string.fragment_size_hint)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = fragmentDelay,
+                                onValueChange = { fragmentDelay = it.filter(Char::isDigit).take(4) },
+                                label = { Text(stringResource(R.string.fragment_delay)) },
+                                supportingText = { Text(stringResource(R.string.fragment_delay_hint)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    if (method != Method.WG && method != Method.GOOL_CLASSIC) {
+                        SelectionField(
+                            label = stringResource(R.string.profile_ech),
+                            selectedKey = ech.name,
+                            options = listOf(
+                                DropdownOption(Ech.OFF.name, stringResource(R.string.ech_off), stringResource(R.string.ech_off_hint)),
+                                DropdownOption(Ech.AUTO.name, stringResource(R.string.ech_auto), stringResource(R.string.ech_auto_hint)),
+                            ),
+                            onSelect = { key -> ech = Ech.valueOf(key) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    // -- Advanced -------------------------------------------------------
+                    SectionEyebrow(stringResource(R.string.group_editor_advanced))
+                    OutlinedTextField(
+                        value = extraArgs,
+                        onValueChange = { extraArgs = it },
+                        label = { Text(stringResource(R.string.profile_extra_args)) },
+                        supportingText = { Text(stringResource(R.string.profile_extra_args_hint)) },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 24.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = onDismiss) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                        Button(
+                            enabled = !nameError && !peerError,
+                            onClick = {
+                                onSave(
+                                    (initial ?: Profile(id = UUID.randomUUID().toString(), name = ""))
+                                        .copy(
+                                            name = name.trim(),
+                                            method = method,
+                                            peer = peer.trim(),
+                                            sni = sni.trim(),
+                                            scanMode = scanMode,
+                                            nat64 = nat64.trim(),
+                                            exitLoc = exitLoc.trim().uppercase(Locale.US),
+                                            noize = noize,
+                                            h2 = h2,
+                                            fragment = fragment,
+                                            fragmentSize = fragmentSize.toIntOrNull() ?: 0,
+                                            fragmentDelay = fragmentDelay.toIntOrNull() ?: 0,
+                                            ech = ech,
+                                            extraArgs = extraArgs.trim(),
+                                        ),
+                                )
+                            },
+                            modifier = Modifier.padding(start = 12.dp),
+                        ) {
+                            Text(stringResource(R.string.save))
+                        }
+                    }
+                }
+
+                EditorPane.COUNTRY -> CountryPane(
+                    current = exitLoc,
+                    onPick = { exitLoc = it },
+                    onBack = { pane = EditorPane.FORM },
+                )
+
+                EditorPane.SCANNER -> ScannerPane(
+                    currentPeer = peer,
+                    onPick = { ip, port -> peer = "$ip:$port" },
+                    onBack = { pane = EditorPane.FORM },
+                )
+
+                EditorPane.SNI -> SniPane(
+                    current = sni,
+                    onPick = { sni = it },
+                    onBack = { pane = EditorPane.FORM },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The SNI picker pane: search, an "automatic" row that clears the override,
+ * then the tested names grouped by category with their notes. A check mark
+ * marks the active name. Tap a row to pick it and return to the form.
+ */
+@Composable
+private fun SniPane(
+    current: String,
+    onPick: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val selectedDomain = SniPresets.DOMAINS.firstOrNull { it.domain.equals(current.trim(), ignoreCase = true) }?.domain
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+            Text(
+                text = stringResource(R.string.sni_suggestions),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.sni_pane_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+        )
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text(stringResource(R.string.sni_search)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 8.dp),
+        )
+        val q = query.trim().lowercase(Locale.US)
+        val visibleGroups = SniPresets.GROUP_ORDER.filter { group ->
+            SniPresets.DOMAINS.any { it.group == group && (q.isEmpty() || it.domain.lowercase(Locale.US).contains(q)) }
+        }
+        LazyColumn(
+            modifier = Modifier.heightIn(max = 440.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (q.isEmpty()) {
+                item(key = "__auto__") {
+                    SniRow(
+                        title = stringResource(R.string.sni_auto),
+                        subtitle = stringResource(R.string.sni_auto_hint),
+                        selected = current.isBlank(),
+                        onClick = { onPick("") },
+                    )
+                }
+            }
+            visibleGroups.forEach { group ->
+                item(key = "header_$group") {
+                    DropdownGroupHeader(
+                        when (group) {
+                            SniPresets.GROUP_CLOUDFLARE -> stringResource(R.string.sni_group_cloudflare)
+                            SniPresets.GROUP_POPULAR -> stringResource(R.string.sni_group_popular)
+                            else -> stringResource(R.string.sni_group_discord)
+                        },
+                    )
+                }
+                items(
+                    SniPresets.DOMAINS.filter {
+                        it.group == group && (q.isEmpty() || it.domain.lowercase(Locale.US).contains(q))
+                    },
+                    key = { it.domain },
+                ) { entry ->
+                    SniRow(
+                        title = entry.domain,
+                        subtitle = entry.note?.let { stringResource(it) },
+                        selected = entry.domain == selectedDomain,
+                        onClick = { onPick(entry.domain) },
+                    )
+                }
+            }
+        }
+        Spacer8()
+    }
+}
+
+/** One pickable row inside [SniPane]. */
+@Composable
+private fun SniRow(
+    title: String,
+    subtitle: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = AetherTextStyles.dataMedium)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (selected) SelectedCheck()
+        }
+    }
+}
+
+/**
+ * Full ISO country picker: system-localized names, bundled SVG flags, search
+ * by name or code, "automatic" first. The selected row carries a filled
+ * container plus a check mark so the choice is obvious at a glance.
+ */
+@Composable
+private fun CountryPane(
+    current: String,
+    onPick: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val locale = Locale.getDefault()
+    val list = remember(query) {
+        val q = query.trim().lowercase(locale)
+        if (q.isEmpty()) Countries.CODES
+        else Countries.CODES.filter { code ->
+            code.lowercase(locale).contains(q) || Countries.displayName(code, locale).lowercase(locale).contains(q)
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+            Text(
+                text = stringResource(R.string.exit_loc_title),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text(stringResource(R.string.country_search)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 8.dp),
+        )
+        LazyColumn(
+            modifier = Modifier.heightIn(max = 440.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item(key = "__auto__") {
+                CountryRow(
+                    code = "",
+                    title = stringResource(R.string.exit_loc_auto),
+                    selected = current.isBlank(),
+                    onClick = { onPick("") },
+                )
+            }
+            items(list, key = { it }) { code ->
+                CountryRow(
+                    code = code,
+                    title = Countries.displayName(code, locale),
+                    selected = current.equals(code, ignoreCase = true),
+                    onClick = { onPick(code) },
+                )
+            }
+        }
+        Spacer8()
+    }
+}
+
+@Composable
+private fun CountryRow(code: String, title: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Flag(code, Modifier.size(26.dp, 18.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (code.isNotBlank()) {
+                Text(
+                    text = code,
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (selected) {
+                SelectedCheck()
+            }
+        }
+    }
+}
+
+/**
+ * Endpoint scanner pane: preset Cloudflare ranges or a custom CIDR, live
+ * latency-sorted findings. The address already used as the peer is marked
+ * with a filled container and a check so the choice is visible.
+ */
+@Composable
+private fun ScannerPane(
+    currentPeer: String,
+    onPick: (String, Int) -> Unit,
+    onBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var rangeSpec by rememberSaveable { mutableStateOf(IpScanner.PRESETS.first().cidr) }
+    var presetCidr by rememberSaveable { mutableStateOf(IpScanner.PRESETS.first().cidr) }
+    var portText by rememberSaveable { mutableStateOf("443") }
+    var job by remember { mutableStateOf<Job?>(null) }
+
+    val results by IpScanner.results.collectAsStateWithLifecycle()
+    val progress by IpScanner.progress.collectAsStateWithLifecycle()
+    val port = portText.toIntOrNull() ?: 0
+    val running = job?.isActive == true
+    val currentIp = currentPeer.substringBefore(':')
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+            Text(
+                text = stringResource(R.string.scanner_title),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.scanner_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        IpScanner.PRESETS.forEach { preset ->
+            val selected = presetCidr == preset.cidr && rangeSpec == preset.cidr
+            Surface(
+                onClick = {
+                    presetCidr = preset.cidr
+                    rangeSpec = preset.cidr
+                },
+                shape = MaterialTheme.shapes.medium,
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = preset.label,
+                        style = AetherTextStyles.dataMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected) SelectedCheck()
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = rangeSpec,
+            onValueChange = {
+                rangeSpec = it
+                if (it != presetCidr) presetCidr = ""
+            },
+            label = { Text(stringResource(R.string.scanner_range)) },
+            supportingText = { Text(stringResource(R.string.scanner_range_hint)) },
+            singleLine = true,
+            isError = !running && IpScanner.parseRange(rangeSpec) == null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        OutlinedTextField(
+            value = portText,
+            onValueChange = { raw ->
+                portText = raw.filter(Char::isDigit).take(5)
+            },
+            label = { Text(stringResource(R.string.scanner_port)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (running) {
+            LinearWavyProgressIndicator(
+                progress = {
+                    if (progress.total > 0) progress.done.toFloat() / progress.total else 0f
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = stringResource(
+                    R.string.scanner_progress,
+                    progress.done,
+                    progress.total,
+                    results.size,
+                ),
+                style = AetherTextStyles.dataSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        job?.cancelAndJoin()
+                        job = null
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.scanner_stop))
+            }
+        } else {
+            Button(
+                enabled = IpScanner.parseRange(rangeSpec) != null && port in 1..65535,
+                onClick = {
+                    scope.launch {
+                        job?.cancelAndJoin()
+                        job = IpScanner.startScan(scope, rangeSpec, port)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.scanner_start))
+            }
+        }
+
+        if (!running && progress.total > 0 && !progress.running) {
+            Text(
+                text = stringResource(R.string.scanner_finished, results.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (results.isEmpty() && running) {
+            Text(
+                text = stringResource(R.string.scanner_waiting),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (results.isEmpty() && progress.total > 0 && !progress.running) {
+            Text(
+                text = stringResource(R.string.scanner_none),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(results, key = { it.ip }) { hit ->
+                    val picked = hit.ip == currentIp
+                    Surface(
+                        onClick = { onPick(hit.ip, port) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (picked) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = hit.ip,
+                                style = AetherTextStyles.dataMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = stringResource(R.string.scanner_latency, hit.latencyMs),
+                                style = AetherTextStyles.dataSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            if (picked) SelectedCheck()
+                        }
+                    }
+                }
+            }
+        }
+        Spacer8()
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Small bottom breathing room inside the sheet panes. */
+@Composable
+private fun Spacer8() {
+    androidx.compose.foundation.layout.Spacer(Modifier.size(24.dp))
+}

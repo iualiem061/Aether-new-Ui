@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aether</string>
+
+    <!-- Tabs (labels follow the reference design) -->
+    <string name="tab_home">Home</string>
+    <string name="tab_profiles">Locations</string>
+    <string name="tab_stats">Speed</string>
+    <string name="tab_logs">Engines</string>
+    <string name="tab_settings">Profile</string>
+
+    <!-- Drag-to-connect hero -->
+    <string name="connect_state_off">Off</string>
+    <string name="drag_hint_connect">Drag to connect</string>
+    <string name="drag_hint_disconnect">Drag back or tap to disconnect</string>
+
+    <!-- Connection states -->
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_connecting">Connecting</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_disconnecting">Disconnecting</string>
+    <string name="status_error">Connection failed</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="session_time">Session time</string>
+    <string name="down_speed">Down</string>
+    <string name="up_speed">Up</string>
+
+    <!-- Modes and methods -->
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_socks">SOCKS</string>
+    <string name="mode_hint_vpn">All device traffic goes through the tunnel</string>
+    <string name="mode_hint_socks">Apps must point at 127.0.0.1:%1$d</string>
+    <string name="method_masque">MASQUE</string>
+    <string name="method_masque_hint">HTTP/3 over QUIC — default</string>
+    <string name="method_wg">WireGuard</string>
+    <string name="method_wg_hint">WireGuard over WARP</string>
+    <string name="method_gool">gool</string>
+    <string name="method_gool_hint">WARP-in-WARP with NAT64</string>
+    <string name="method_gool_classic">WiW</string>
+    <string name="method_gool_classic_hint">The older gool</string>
+    <string name="method_mim">MiM</string>
+    <string name="method_mim_hint">MASQUE inside MASQUE</string>
+    <string name="method_tor">Tor</string>
+    <string name="method_tor_hint">Tor inside the tunnel + proxy 1820</string>
+    <string name="tor_second_proxy">Tor exit proxy: 127.0.0.1:%1$d</string>
+
+    <!-- Connection progress -->
+    <string name="phase_starting">Starting core</string>
+    <string name="phase_scanning">Finding an endpoint</string>
+    <string name="phase_registering">Registering device</string>
+    <string name="phase_handshake">Establishing tunnel</string>
+    <string name="phase_ready">Tunnel is up</string>
+
+    <!-- IP check -->
+    <string name="ip_check_running">Checking exit address</string>
+    <string name="ip_country">Exit country</string>
+    <string name="ip_address">Exit IP</string>
+    <string name="warp_status_on">WARP on</string>
+    <string name="warp_status_off">WARP off</string>
+    <string name="ip_check_failed">Could not read exit info</string>
+
+    <!-- Profiles -->
+    <string name="profiles_title">Locations</string>
+    <string name="add_profile">New profile</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_method">Method</string>
+    <string name="profile_peer">Endpoint (ip:port)</string>
+    <string name="profile_peer_hint">Leave empty to let the scan find one</string>
+    <string name="profile_sni">SNI</string>
+    <string name="profile_sni_hint">Comma separated names allowed</string>
+    <string name="profile_scan_mode">Scan mode</string>
+    <string name="profile_scan_mode_hint">Used only while the endpoint field is empty</string>
+    <string name="scan_turbo">Turbo</string>
+    <string name="scan_turbo_hint">First endpoint that answers</string>
+    <string name="scan_balanced">Balanced</string>
+    <string name="scan_balanced_hint">Collect a few, keep the fastest</string>
+    <string name="scan_thorough">Thorough</string>
+    <string name="scan_thorough_hint">Sweep whole ranges</string>
+    <string name="scan_verified">Verified</string>
+    <string name="scan_verified_hint">Dial only edges measured to answer</string>
+    <string name="scan_ironclad">Ironclad</string>
+    <string name="scan_ironclad_hint">Every candidate carries real traffic first</string>
+    <string name="profile_nat64">gool NAT64 country</string>
+    <string name="nat64_off">Off (dial directly)</string>
+    <string name="profile_exit_loc">Exit location</string>
+    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not the chosen country; leave empty to let it decide</string>
+    <string name="profile_noize">ClientHello noise profile</string>
+    <string name="noize_off">Off</string>
+    <string name="noize_off_hint">No added noise</string>
+    <string name="noize_light">Light</string>
+    <string name="noize_light_hint">Lightest noise</string>
+    <string name="noize_balanced">Balanced</string>
+    <string name="noize_balanced_hint">Default for WireGuard and gool</string>
+    <string name="noize_firewall">Firewall</string>
+    <string name="noize_firewall_hint">Default for MASQUE</string>
+    <string name="noize_gfw">GFW</string>
+    <string name="noize_gfw_hint">When the defaults do not get through</string>
+    <string name="noize_aggressive">Aggressive</string>
+    <string name="noize_aggressive_hint">Heaviest noise</string>
+    <string name="profile_h2">Force HTTP/2 carrier</string>
+    <string name="profile_fragment">Fragment ClientHello</string>
+    <string name="profile_ech">Encrypted ClientHello (ECH)</string>
+    <string name="ech_off">Off</string>
+    <string name="ech_off_hint">SNI stays visible to the DPI</string>
+    <string name="ech_auto">Auto (hide SNI)</string>
+    <string name="ech_auto_hint">Fetches an ECH config and encrypts the server name</string>
+    <string name="fragment_size">Fragment size</string>
+    <string name="fragment_size_hint">Bytes per piece; 0 = core default</string>
+    <string name="fragment_delay">Fragment delay</string>
+    <string name="fragment_delay_hint">Milliseconds between pieces; 0 = default</string>
+    <string name="profile_extra_args">Extra command-line arguments</string>
+    <string name="profile_extra_args_hint">Raw flags appended to the launch command</string>
+    <string name="profile_favorite">Favourite</string>
+    <string name="active_badge">Active</string>
+    <string name="favorites_header">Favourites</string>
+    <string name="empty_profiles_title">No profiles yet</string>
+    <string name="empty_profiles_body">A first profile picks the method and how the endpoint is found.</string>
+    <string name="profiles_invalid_peer">Endpoint must look like ip:port</string>
+    <string name="profiles_missing_name">Give the profile a name</string>
+    <string name="qr_import">Scan QR</string>
+    <string name="qr_export">Show QR</string>
+    <string name="qr_title">Profile QR code</string>
+    <string name="qr_scan_title">Scan profile QR</string>
+    <string name="qr_scan_hint">Point the camera at the QR code</string>
+    <string name="qr_invalid">That QR code is not an Aether profile</string>
+    <string name="clipboard_import">Paste from clipboard</string>
+    <string name="clipboard_import_done">Profile imported from clipboard</string>
+    <string name="file_import">Import file</string>
+    <string name="file_export">Export file</string>
+    <string name="delete_profile">Delete profile</string>
+    <string name="delete_confirm">Delete %1$s?</string>
+    <string name="import_done">Profile added</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Speed</string>
+    <string name="speed_down_value">%1$s/s</string>
+    <string name="total_down">Downloaded</string>
+    <string name="total_up">Uploaded</string>
+    <string name="stats_live">Live</string>
+    <string name="stats_today">Today</string>
+    <string name="stats_week">7 days</string>
+    <string name="no_stats">Connect to start collecting traffic numbers.</string>
+    <string name="reset_stats">Reset history</string>
+    <string name="per_app_title">Traffic by app</string>
+    <string name="per_app_hint">Measured while the VPN interface is active</string>
+    <string name="per_app_none">No per-app numbers collected yet</string>
+    <string name="stats_session">This session</string>
+    <string name="peak_down">Peak down</string>
+    <string name="avg_down">Average down</string>
+    <string name="leak_protected">IP protected</string>
+    <string name="leak_detected">IP is leaking — traffic is NOT going through the tunnel</string>
+
+    <!-- Logs -->
+    <string name="logs_title">Engines</string>
+    <string name="autoscroll">Follow new lines</string>
+    <string name="copy_logs">Copy</string>
+    <string name="share_logs">Share</string>
+    <string name="clear_logs">Clear</string>
+    <string name="empty_logs">Nothing logged yet. Start a connection to see core output.</string>
+    <string name="logs_copied">Logs copied</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Profile</string>
+    <string name="group_appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="amoled">True black dark theme</string>
+    <string name="amoled_hint">Saves power on OLED screens</string>
+    <string name="dynamic_color">Follow wallpaper colours</string>
+    <string name="dynamic_color_hint">Material You on Android 12 and newer</string>
+    <string name="accent">Accent colour</string>
+    <string name="accent_aether">Aether</string>
+    <string name="accent_ocean">Ocean</string>
+    <string name="accent_forest">Forest</string>
+    <string name="accent_sunset">Sunset</string>
+    <string name="accent_rose">Rose</string>
+    <string name="language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_fa">فارسی</string>
+    <string name="language_en">English</string>
+    <string name="language_ar">العربية</string>
+
+    <string name="group_connection">Connection</string>
+    <string name="default_mode">Default mode</string>
+    <string name="socks_port">SOCKS5 port</string>
+    <string name="socks_bind_all">Serve SOCKS5 on the network</string>
+    <string name="socks_bind_all_hint">Lets hotspot clients reach the proxy (no authentication)</string>
+    <string name="split_tunneling">Split tunneling</string>
+    <string name="split_tunneling_hint">Choose which apps use the VPN tunnel</string>
+    <string name="dns_servers">VPN DNS servers</string>
+    <string name="dns_servers_hint">Comma separated, routed through the tunnel</string>
+    <string name="auto_reconnect">Reconnect automatically</string>
+    <string name="auto_reconnect_hint">Restarts the core when the tunnel drops</string>
+    <string name="auto_connect_boot">Connect on device start</string>
+    <string name="auto_connect_boot_hint">Needs one granted VPN permission first</string>
+
+    <string name="group_hotspot">Hotspot sharing</string>
+    <string name="hotspot_title">Share to other devices</string>
+    <string name="hotspot_hint">Other phones and laptops on your hotspot can use this proxy</string>
+    <string name="hotspot_ip">Your proxy address</string>
+    <string name="hotspot_port">Port</string>
+    <string name="hotspot_copy">Copy address</string>
+    <string name="hotspot_qr">Show QR</string>
+    <string name="hotspot_instructions_android">Android: Wi-Fi settings, modify the network, proxy: Manual, host: this address, port: %1$d</string>
+    <string name="hotspot_instructions_ios">iPhone/iPad: Wi-Fi network details, Configure Proxy: Manual</string>
+    <string name="hotspot_instructions_pc">Windows/macOS: set a SOCKS5 proxy at this address in network settings</string>
+    <string name="hotspot_warning">The SOCKS5 proxy has no password. Anyone on the hotspot can use it. Turn sharing off when finished.</string>
+    <string name="hotspot_need_bind">Turn on &quot;Serve SOCKS5 on the network&quot; first</string>
+    <string name="hotspot_no_address">No local address found yet</string>
+
+    <string name="group_core">Core</string>
+    <string name="args_editor">Argument editor</string>
+    <string name="args_editor_hint">Extra flags appended to every launch of the core</string>
+    <string name="core_version">Bundled core version</string>
+    <string name="check_updates">Check for core updates</string>
+    <string name="core_up_to_date">The bundled core is the latest release</string>
+    <string name="new_core_available">New core release available: %1$s</string>
+    <string name="open_release_page">Open releases page</string>
+    <string name="update_check_failed">Could not reach GitHub releases</string>
+    <string name="reset_identity">Reset registration</string>
+    <string name="reset_identity_confirm">Delete the saved WARP identities and re-register the device?</string>
+
+    <string name="battery_optim">Ignore battery optimizations</string>
+    <string name="battery_optim_hint">Keeps the tunnel alive under heavy power saving</string>
+    <string name="floating_stats">Floating speed bubble</string>
+    <string name="floating_stats_hint">Shows download and upload speed over other apps</string>
+    <string name="app_lock">Lock the app</string>
+    <string name="app_lock_hint">Ask for fingerprint or screen lock on open</string>
+    <string name="tasker_title">Automation</string>
+    <string name="tasker_hint">Send broadcasts: com.aethergui.app.action.CONNECT, DISCONNECT or TOGGLE</string>
+    <string name="backup_export">Export everything</string>
+    <string name="backup_import">Restore from file</string>
+    <string name="backup_done">Backup saved</string>
+    <string name="backup_import_done">Restored %1$d profiles</string>
+    <string name="about">About</string>
+    <string name="about_body">A GUI for the aether core, an open-source censorship circumvention client by CluvexStudio. This app bundles the core binary and adds a Material 3 Expressive interface.</string>
+    <string name="open_source">Project repository</string>
+    <string name="licenses_title">Open source licences</string>
+
+    <!-- Split tunneling -->
+    <string name="split_title">Split tunneling</string>
+    <string name="split_mode_blacklist">All except chosen</string>
+    <string name="split_mode_whitelist">Only chosen</string>
+    <string name="split_search">Search installed apps</string>
+    <string name="split_selected">%1$d selected</string>
+    <string name="split_empty">No apps match the search</string>
+    <string name="split_vpn_only">Split tunneling applies in VPN mode</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_vpn">Connection status</string>
+    <string name="notif_channel_vpn_desc">Shows whether the tunnel is up</string>
+    <string name="notif_connected">Aether is protecting your traffic</string>
+    <string name="notif_connecting">Connecting to a gateway</string>
+    <string name="notif_disconnected">Aether is disconnected</string>
+    <string name="notif_action_disconnect">Disconnect</string>
+    <string name="notif_action_connect">Connect</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="retry">Retry</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="share">Share</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="apply">Apply</string>
+    <string name="add">Add</string>
+    <string name="loading">Loading</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="permission_needed">Permission needed</string>
+    <string name="open_settings">Open settings</string>
+    <string name="grant">Grant</string>
+    <string name="error_no_profile">Create a profile first</string>
+    <string name="error_vpn_permission">VPN permission is needed once to start the tunnel</string>
+    <string name="error_process_start">The aether core could not start</string>
+    <string name="error_tunnel_start">The tun2socks engine could not start</string>
+    <string name="error_endpoint_dead">The tunnel never came up with these settings. Check the endpoint and SNI, or clear the endpoint to let the scan find a working one.</string>
+    <string name="error_startup_timeout">The tunnel could not start in time on this network. Try another endpoint, a lower security mode, or clear the endpoint to let the scan choose.</string>
+    <string name="error_no_gateway">No usable gateway was found with these settings. Pick another endpoint from the scanner or clear it to use scanning.</string>
+    <string name="error_connect_timeout">Connection timed out. The network may be blocking this endpoint; try another one or enable scanning.</string>
+    <string name="core_version_fmt">Core %1$s · App v%2$s</string>
+    <string name="sni_pane_hint">Pick a verified server name, or Automatic to let the core choose the best one.</string>
+    <string name="sni_search">Search a name</string>
+    <string name="sni_auto_hint">The core picks the best name for each handshake</string>
+    <string name="error_file_read">Could not read that file</string>
+    <string name="camera_permission">The camera is needed to scan QR codes</string>
+    <string name="lock_title">Aether is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="quick_settings_hint">Connect and disconnect from the quick settings tile</string>
+    <!-- Country picker and endpoint scanner -->
+    <string name="back">Back</string>
+    <string name="sni_suggestions">SNI picker</string>
+    <string name="sni_suggestions_hint">Every name here is tested and verified on the Cloudflare edge</string>
+    <string name="sni_auto">Automatic (recommended)</string>
+    <string name="sni_group_cloudflare">Cloudflare names</string>
+    <string name="sni_group_popular">Popular sites</string>
+    <string name="sni_group_discord">Discord (filtered on some networks)</string>
+    <string name="sni_note_default">The core\'s own default</string>
+    <string name="sni_note_filtered">Filtered on some networks</string>
+    <string name="scanner_selected">Selected</string>
+    <string name="exit_loc_auto">Automatic</string>
+    <string name="exit_loc_title">Exit location</string>
+    <string name="country_search">Search country or code</string>
+    <string name="scanner_title">Find an endpoint</string>
+    <string name="scanner_hint">Measures the TCP handshake time of every address; the fastest ones usually give the tunnel the best route too.</string>
+    <string name="scanner_range">Range or CIDR</string>
+    <string name="scanner_range_hint">104.16.0.0/16 or 104.16.0.1-104.16.0.255</string>
+    <string name="scanner_port">Port</string>
+    <string name="scanner_start">Scan</string>
+    <string name="scanner_stop">Stop</string>
+    <string name="scanner_progress">Probed %1$d of %2$d · %3$d found</string>
+    <string name="scanner_finished">Scan finished · %1$d usable addresses</string>
+    <string name="scanner_waiting">Probing addresses…</string>
+    <string name="scanner_none">No reachable address in this range. Try a wider range or another port.</string>
+    <string name="scanner_latency">%1$d ms</string>
+
+    <string name="group_privacy">Privacy &amp; security</string>
+    <string name="group_reliability">Keep alive</string>
+    <string name="group_overlay">Overlay</string>
+    <string name="group_automation">Automation</string>
+
+    <!-- Editor groups -->
+    <string name="group_editor_connection">Connection</string>
+    <string name="group_editor_identity">Identity &amp; SNI</string>
+    <string name="group_editor_route">Exit route</string>
+    <string name="group_editor_obfuscation">Obfuscation</string>
+    <string name="group_editor_advanced">Advanced</string>
+</resources>

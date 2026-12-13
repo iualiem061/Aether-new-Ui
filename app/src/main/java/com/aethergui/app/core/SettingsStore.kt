@@ -1,0 +1,103 @@
+package com.aethergui.app.core
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Immutable snapshot of every user preference. */
+data class Settings(
+    val defaultMode: TrafficMode = TrafficMode.VPN,
+    val socksPort: Int = 1819,
+    val socksBindAll: Boolean = false,
+    val dnsServers: String = "1.1.1.1,8.8.8.8",
+    val autoReconnect: Boolean = true,
+    val autoConnectBoot: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val amoled: Boolean = false,
+    val dynamicColor: Boolean = true,
+    val accent: Accent = Accent.AETHER,
+    val language: LanguageMode = LanguageMode.SYSTEM,
+    val splitMode: SplitMode = SplitMode.BLACKLIST,
+    val splitPackages: Set<String> = emptySet(),
+    val argsExtra: String = "",
+    val floatingStats: Boolean = false,
+    val appLock: Boolean = false,
+    val activeProfileId: String? = null,
+)
+
+/**
+ * All user preferences backed by SharedPreferences and mirrored into a
+ * [StateFlow] so Compose can observe them.
+ */
+class SettingsStore(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    // v1.0.1: Material You dynamic colour became the default. Clear the one
+    // stored flag a single time so existing installs pick the new default
+    // too (unless the user chooses otherwise afterwards).
+    private val settingsVersion: Int = prefs.getInt("settings_version", 1)
+
+    init {
+        if (settingsVersion < 2) {
+            prefs.edit().remove("dynamic_color").putInt("settings_version", 2).apply()
+        }
+    }
+
+    private val _settings = MutableStateFlow(read())
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    private fun read(): Settings = Settings(
+        defaultMode = enumOr("default_mode", TrafficMode.VPN),
+        socksPort = prefs.getInt("socks_port", 1819),
+        socksBindAll = prefs.getBoolean("socks_bind_all", false),
+        dnsServers = prefs.getString("dns_servers", "1.1.1.1,8.8.8.8") ?: "1.1.1.1,8.8.8.8",
+        autoReconnect = prefs.getBoolean("auto_reconnect", true),
+        autoConnectBoot = prefs.getBoolean("auto_connect_boot", false),
+        themeMode = enumOr("theme_mode", ThemeMode.SYSTEM),
+        amoled = prefs.getBoolean("amoled", false),
+        dynamicColor = prefs.getBoolean("dynamic_color", true),
+        accent = enumOr("accent", Accent.AETHER),
+        language = enumOr("language", LanguageMode.SYSTEM),
+        splitMode = enumOr("split_mode", SplitMode.BLACKLIST),
+        splitPackages = prefs.getStringSet("split_packages", emptySet())?.toSet() ?: emptySet(),
+        argsExtra = prefs.getString("args_extra", "") ?: "",
+        floatingStats = prefs.getBoolean("floating_stats", false),
+        appLock = prefs.getBoolean("app_lock", false),
+        activeProfileId = prefs.getString("active_profile_id", null),
+    )
+
+    private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
+        runCatching { enumValueOf<T>(prefs.getString(key, null) ?: "") }.getOrDefault(fallback)
+
+    fun update(transform: (Settings) -> Settings) {
+        val next = transform(_settings.value)
+        prefs.edit().apply {
+            putString("default_mode", next.defaultMode.name)
+            putInt("socks_port", next.socksPort)
+            putBoolean("socks_bind_all", next.socksBindAll)
+            putString("dns_servers", next.dnsServers)
+            putBoolean("auto_reconnect", next.autoReconnect)
+            putBoolean("auto_connect_boot", next.autoConnectBoot)
+            putString("theme_mode", next.themeMode.name)
+            putBoolean("amoled", next.amoled)
+            putBoolean("dynamic_color", next.dynamicColor)
+            putString("accent", next.accent.name)
+            putString("language", next.language.name)
+            putString("split_mode", next.splitMode.name)
+            putStringSet("split_packages", next.splitPackages)
+            putString("args_extra", next.argsExtra)
+            putBoolean("floating_stats", next.floatingStats)
+            putBoolean("app_lock", next.appLock)
+            putString("active_profile_id", next.activeProfileId)
+            apply()
+        }
+        _settings.update { next }
+    }
+
+    fun setActiveProfile(id: String?) = update { it.copy(activeProfileId = id) }
+}
