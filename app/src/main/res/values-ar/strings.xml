@@ -2,17 +2,22 @@
 <resources>
     <string name="app_name">Aether</string>
 
-    <!-- Tabs -->
+    <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">الرئيسية</string>
-    <string name="tab_profiles">التهيئات</string>
-    <string name="tab_stats">الإحصاءات</string>
-    <string name="tab_logs">السجلات</string>
-    <string name="tab_settings">الإعدادات</string>
+    <string name="tab_profiles">المواقع</string>
+    <string name="tab_stats">السرعة</string>
+    <string name="tab_logs">المحركات</string>
+    <string name="tab_settings">الملف الشخصي</string>
+
+    <!-- Drag-to-connect hero -->
+    <string name="connect_state_off">مغلق</string>
+    <string name="drag_hint_connect">اسحب للاتصال</string>
+    <string name="drag_hint_disconnect">اسحب للخلف أو انقر لقطع الاتصال</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">غير متصل</string>
     <string name="status_connecting">جارٍ الاتصال</string>
-    <string name="status_connected">أنت محمي</string>
+    <string name="status_connected">متصل</string>
     <string name="status_disconnecting">جارٍ قطع الاتصال</string>
     <string name="status_error">فشل الاتصال</string>
     <string name="action_connect">اتصال</string>
@@ -27,11 +32,17 @@
     <string name="mode_hint_vpn">يمر كل حركة بيانات الجهاز عبر النفق</string>
     <string name="mode_hint_socks">يجب أن تتصل التطبيقات بـ 127.0.0.1:%1$d</string>
     <string name="method_masque">MASQUE</string>
+    <string name="method_masque_hint">HTTP/3 عبر QUIC — الافتراضي</string>
     <string name="method_wg">WireGuard</string>
+    <string name="method_wg_hint">WireGuard فوق WARP</string>
     <string name="method_gool">gool</string>
+    <string name="method_gool_hint">WARP داخل WARP مع NAT64</string>
     <string name="method_gool_classic">WiW</string>
+    <string name="method_gool_classic_hint">gool الكلاسيكي</string>
     <string name="method_mim">MiM</string>
+    <string name="method_mim_hint">MASQUE داخل MASQUE</string>
     <string name="method_tor">Tor</string>
+    <string name="method_tor_hint">Tor داخل النفق + بروكسي 1820</string>
     <string name="tor_second_proxy">بروكسي خروج Tor: 127.0.0.1:%1$d</string>
 
     <!-- Connection progress -->
@@ -50,7 +61,7 @@
     <string name="ip_check_failed">تعذّرت قراءة معلومات الخروج</string>
 
     <!-- Profiles -->
-    <string name="profiles_title">التهيئات</string>
+    <string name="profiles_title">المواقع</string>
     <string name="add_profile">تهيئة جديدة</string>
     <string name="edit_profile">تعديل التهيئة</string>
     <string name="profile_name">الاسم</string>
@@ -60,18 +71,34 @@
     <string name="profile_sni">SNI</string>
     <string name="profile_sni_hint">يمكن إدخال أسماء متعددة مفصولة بفواصل</string>
     <string name="profile_scan_mode">وضع الفحص</string>
+    <string name="profile_scan_mode_hint">يُستخدم فقط عندما يكون حقل نقطة النهاية فارغًا</string>
     <string name="scan_turbo">سريع</string>
+    <string name="scan_turbo_hint">أول نقطة تُجيب</string>
     <string name="scan_balanced">متوازن</string>
+    <string name="scan_balanced_hint">يفحص البعض ويختار الأسرع</string>
     <string name="scan_thorough">شامل</string>
-    <string name="scan_stealth">تخفٍّ</string>
+    <string name="scan_thorough_hint">مسح كامل النطاقات</string>
+    <string name="scan_verified">موثّق</string>
+    <string name="scan_verified_hint">فقط الحواف المؤكدة الاستجابة</string>
     <string name="scan_ironclad">مدرّع</string>
+    <string name="scan_ironclad_hint">كل مرشّح يُختبر بحركة حقيقية</string>
     <string name="profile_nat64">بلد NAT64 لـ gool</string>
+    <string name="nat64_off">إيقاف (اتصال مباشر)</string>
     <string name="profile_exit_loc">موقع الخروج</string>
-    <string name="profile_noize">نمط التشويش</string>
+    <string name="profile_exit_loc_hint">ترفض النواة الأنفاق التي لا يطابق خروجها البلد المختار؛ اتركه فارغًا لتقر النواة</string>
+    <string name="profile_noize">نمط تشويش ClientHello</string>
     <string name="noize_off">إيقاف</string>
-    <string name="noize_normal">عادي</string>
-    <string name="noize_aggressive">عدواني</string>
+    <string name="noize_off_hint">بدون تشويش إضافي</string>
+    <string name="noize_light">خفيف</string>
+    <string name="noize_light_hint">أخف تشويش</string>
+    <string name="noize_balanced">متوازن</string>
+    <string name="noize_balanced_hint">افتراضي لـ WireGuard و gool</string>
     <string name="noize_firewall">جدار ناري</string>
+    <string name="noize_firewall_hint">افتراضي لـ MASQUE</string>
+    <string name="noize_gfw">GFW</string>
+    <string name="noize_gfw_hint">عندما لا تنجح الافتراضيات</string>
+    <string name="noize_aggressive">عدواني</string>
+    <string name="noize_aggressive_hint">أقصى تشويش</string>
     <string name="profile_h2">فرض ناقل HTTP/2</string>
     <string name="profile_fragment">تقطيع ClientHello</string>
     <string name="profile_extra_args">وسائط إضافية لسطر الأوامر</string>
@@ -98,7 +125,7 @@
     <string name="import_done">تمت إضافة التهيئة</string>
 
     <!-- Stats -->
-    <string name="stats_title">البيانات</string>
+    <string name="stats_title">السرعة</string>
     <string name="speed_down_value">%1$s/ث</string>
     <string name="total_down">المُنزَّل</string>
     <string name="total_up">المُرفَع</string>
@@ -113,7 +140,7 @@
     <string name="stats_session">هذه الجلسة</string>
 
     <!-- Logs -->
-    <string name="logs_title">السجلات</string>
+    <string name="logs_title">المحركات</string>
     <string name="autoscroll">متابعة الأسطر الجديدة</string>
     <string name="copy_logs">نسخ</string>
     <string name="share_logs">مشاركة</string>
@@ -122,7 +149,7 @@
     <string name="logs_copied">تم نسخ السجلات</string>
 
     <!-- Settings -->
-    <string name="settings_title">الإعدادات</string>
+    <string name="settings_title">الملف الشخصي</string>
     <string name="group_appearance">المظهر</string>
     <string name="theme">السمة</string>
     <string name="theme_system">النظام</string>
@@ -248,8 +275,15 @@
     <string name="quick_settings_hint">اتصل واقطع الاتصال من بلاطة الإعدادات السريعة</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">رجوع</string>
-    <string name="sni_suggestions">اقتراحات SNI</string>
-    <string name="sni_suggestions_hint">أسماء تُخدَم على حافة Cloudflare — المس للإضافة و المس مجددًا للإزالة</string>
+    <string name="sni_suggestions">اختيار SNI</string>
+    <string name="sni_suggestions_hint">كل الأسماء هنا مُختبَرة ومُوثّقة على حافة Cloudflare</string>
+    <string name="sni_auto">تلقائي (موصى به)</string>
+    <string name="sni_group_cloudflare">أسماء Cloudflare</string>
+    <string name="sni_group_popular">مواقع شائعة</string>
+    <string name="sni_group_discord">Discord (مفلتر في بعض الشبكات)</string>
+    <string name="sni_note_default">الافتراضي للنواة نفسها</string>
+    <string name="sni_note_filtered">مفلتر في بعض الشبكات</string>
+    <string name="scanner_selected">محدد</string>
     <string name="exit_loc_auto">تلقائي</string>
     <string name="exit_loc_title">موقع الخروج</string>
     <string name="country_search">ابحث عن دولة أو رمز</string>
@@ -270,4 +304,11 @@
     <string name="group_reliability">استمرارية الاتصال</string>
     <string name="group_overlay">العرض فوق التطبيقات</string>
     <string name="group_automation">الأتمتة</string>
+
+    <!-- Editor groups -->
+    <string name="group_editor_connection">الاتصال</string>
+    <string name="group_editor_identity">الهوية و SNI</string>
+    <string name="group_editor_route">مسار الخروج</string>
+    <string name="group_editor_obfuscation">التشويش</string>
+    <string name="group_editor_advanced">متقدم</string>
 </resources>

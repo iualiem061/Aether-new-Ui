@@ -104,14 +104,29 @@ object ConnectionManager {
     fun disconnect(context: Context) {
         _state.value = ConnectionState.DISCONNECTING
         watchdog?.cancel()
-        ContextCompat.startForegroundService(
-            context,
-            Intent(context, AetherVpnService::class.java).setAction(AetherVpnService.ACTION_STOP),
-        )
-        ContextCompat.startForegroundService(
-            context,
-            Intent(context, AetherSocksService::class.java).setAction(AetherSocksService.ACTION_STOP),
-        )
+        stopServiceSafe(context, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+        stopServiceSafe(context, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
+    }
+
+    /**
+     * The stop intent is delivered with startForegroundService() while the app
+     * is visible, but the very same call can arrive from the quick-settings
+     * tile or automation while the app is in the background - there Android
+     * throws ForegroundServiceStartNotAllowedException, which used to kill the
+     * whole process. Fall back to plain startService() in that case; if even
+     * that is refused the service stops itself on destroy.
+     */
+    private fun stopServiceSafe(context: Context, cls: Class<*>, action: String) {
+        val intent = Intent(context, cls).setAction(action)
+        try {
+            ContextCompat.startForegroundService(context, intent)
+        } catch (t: Throwable) {
+            try {
+                context.startService(intent)
+            } catch (_: Throwable) {
+                // Process is gone; nothing more we can do.
+            }
+        }
     }
 
     fun toggle(context: Context) = when (_state.value) {
@@ -163,10 +178,15 @@ object ConnectionManager {
     /** Full teardown performed by a service when it is destroyed or told to stop. */
     fun onServiceStopped(mode: TrafficMode, intent: Intent) {
         val stopping = intent.action?.endsWith("STOP") == true
-        AetherProcess.stop()
-        StatsBridge.tunnelStats = null
-        watchdog?.cancel()
+        // 1. Stop the stats sampler BEFORE anything native goes away: the
+        //    one-second poller used to call TProxyGetStats() while
+        //    TProxyStopService() was tearing the tunnel engine down, and that
+        //    native race killed the whole app exactly on disconnect.
         stats.stop()
+        StatsBridge.tunnelStats = null
+        // 2. Only then stop the core and the rest of the bookkeeping.
+        AetherProcess.stop()
+        watchdog?.cancel()
         activeMode = null
         _ip.value = null
         if (stopping && _state.value != ConnectionState.ERROR) {

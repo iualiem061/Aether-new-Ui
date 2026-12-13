@@ -58,9 +58,11 @@ import com.aethergui.app.core.CoreUpdater
 import com.aethergui.app.core.LanguageMode
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.components.DropdownOption
 import com.aethergui.app.ui.components.GroupedRow
 import com.aethergui.app.ui.components.GroupedSection
 import com.aethergui.app.ui.components.RowPosition
+import com.aethergui.app.ui.components.SelectionField
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.util.Format
@@ -103,29 +105,20 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // Appearance --------------------------------------------------------
                 GroupedSection(stringResource(R.string.group_appearance)) {
                     GroupedRow(position = RowPosition.TOP) {
-                        Column {
-                            Text(stringResource(R.string.theme), style = MaterialTheme.typography.bodyLarge)
-                            SingleChoiceSegmentedButtonRow(
-                                Modifier.fillMaxWidth().padding(top = 8.dp),
-                            ) {
-                                val options = listOf(
-                                    ThemeMode.SYSTEM to R.string.theme_system,
-                                    ThemeMode.LIGHT to R.string.theme_light,
-                                    ThemeMode.DARK to R.string.theme_dark,
-                                )
-                                options.forEachIndexed { i, (mode, label) ->
-                                    SegmentedButton(
-                                        selected = settings.themeMode == mode,
-                                        onClick = {
-                                            haptic(ExpressiveHaptic.Tap)
-                                            ConnectionManager.settings.update { it.copy(themeMode = mode) }
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                                        label = { Text(stringResource(label)) },
-                                    )
-                                }
-                            }
-                        }
+                        SelectionField(
+                            label = stringResource(R.string.theme),
+                            selectedKey = settings.themeMode.name,
+                            options = listOf(
+                                DropdownOption(ThemeMode.SYSTEM.name, stringResource(R.string.theme_system)),
+                                DropdownOption(ThemeMode.LIGHT.name, stringResource(R.string.theme_light)),
+                                DropdownOption(ThemeMode.DARK.name, stringResource(R.string.theme_dark)),
+                            ),
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { it.copy(themeMode = ThemeMode.valueOf(key)) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
@@ -180,30 +173,22 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                         }
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {
-                        Column {
-                            Text(stringResource(R.string.language), style = MaterialTheme.typography.bodyLarge)
-                            SingleChoiceSegmentedButtonRow(
-                                Modifier.fillMaxWidth().padding(top = 8.dp),
-                            ) {
-                                val options = listOf(
-                                    LanguageMode.SYSTEM to R.string.language_system,
-                                    LanguageMode.FA to R.string.language_fa,
-                                    LanguageMode.EN to R.string.language_en,
-                                    LanguageMode.AR to R.string.language_ar,
-                                )
-                                options.forEachIndexed { i, (mode, label) ->
-                                    SegmentedButton(
-                                        selected = settings.language == mode,
-                                        onClick = {
-                                            ConnectionManager.settings.update { it.copy(language = mode) }
-                                            applyLanguage(mode)
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                                        label = { Text(stringResource(label)) },
-                                    )
-                                }
-                            }
-                        }
+                        SelectionField(
+                            label = stringResource(R.string.language),
+                            selectedKey = settings.language.name,
+                            options = listOf(
+                                DropdownOption(LanguageMode.SYSTEM.name, stringResource(R.string.language_system)),
+                                DropdownOption(LanguageMode.FA.name, stringResource(R.string.language_fa)),
+                                DropdownOption(LanguageMode.EN.name, stringResource(R.string.language_en)),
+                                DropdownOption(LanguageMode.AR.name, stringResource(R.string.language_ar)),
+                            ),
+                            onSelect = { key ->
+                                val mode = LanguageMode.valueOf(key)
+                                ConnectionManager.settings.update { it.copy(language = mode) }
+                                applyLanguage(mode)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
 

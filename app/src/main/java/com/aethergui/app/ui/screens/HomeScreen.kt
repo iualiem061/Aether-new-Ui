@@ -37,6 +37,7 @@ import com.aethergui.app.core.Method
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.components.ConnectControl
 import com.aethergui.app.ui.components.MethodAvatar
+import com.aethergui.app.ui.components.SelectedCheck
 import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.ExpressiveHaptic
@@ -75,8 +76,11 @@ fun HomeScreen(
             ConnectionState.CONNECTING -> R.string.status_connecting
             ConnectionState.DISCONNECTING -> R.string.status_disconnecting
             ConnectionState.ERROR -> R.string.status_error
-            else -> R.string.status_disconnected
+            else -> R.string.connect_state_off
         },
+    )
+    val dragHint = stringResource(
+        if (state == ConnectionState.CONNECTED) R.string.drag_hint_disconnect else R.string.drag_hint_connect,
     )
 
     Column(
@@ -88,21 +92,6 @@ fun HomeScreen(
     ) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             SectionEyebrow(stringResource(R.string.app_name).uppercase() + " · " + BuildConfig.AETHER_CORE_VERSION)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stateLabel,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                )
-                StatusBadge(
-                    text = stateLabel,
-                    color = when (state) {
-                        ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primary
-                        ConnectionState.CONNECTING -> MaterialTheme.colorScheme.secondary
-                        ConnectionState.ERROR -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.outline
-                    },
-                )
-            }
         }
 
         error?.let { message ->
@@ -128,11 +117,10 @@ fun HomeScreen(
                         if (settings.defaultMode == TrafficMode.SOCKS) stringResource(R.string.mode_hint_socks, settings.socksPort) else hint
                     }
                 ConnectionState.ERROR -> error ?: stringResource(R.string.ip_check_failed)
-                else -> stringResource(R.string.status_disconnected)
+                else -> ""
             },
-            connectedLabel = stringResource(R.string.action_disconnect),
-            connectingLabel = stringResource(R.string.status_connecting),
-            disconnectedLabel = stringResource(R.string.action_connect),
+            stateLabel = stateLabel,
+            hintLabel = dragHint,
             onToggle = {
                 when (state) {
                     ConnectionState.CONNECTED, ConnectionState.CONNECTING ->
@@ -299,16 +287,12 @@ fun HomeScreen(
                         Text(profile.name, style = MaterialTheme.typography.titleMediumEmphasized)
                         Text(
                             text = profile.methodLabel + " · " +
-                                profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + profile.scanMode.name.lowercase() },
+                                profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + AetherArgs.scanArg(profile.scanMode) },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text(
-                        text = stringResource(R.string.profiles_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    SelectedCheck()
                 }
             }
         }

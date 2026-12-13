@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Settings
 import com.aethergui.app.core.SplitMode
@@ -100,12 +101,13 @@ class AetherVpnService : VpnService() {
             // 3. Wait for the core to report a working listener.
             val deadline = System.currentTimeMillis() + 300_000L
             while (isActive && System.currentTimeMillis() < deadline) {
+                if (stopping || !started) break
                 if (!AetherProcess.isRunning) {
                     // Watchdog in ConnectionManager restarts the core; tunnel stays up.
                     delay(2000)
                     continue
                 }
-                if (ConnectionManager.state.value.name == "ERROR") break
+                if (ConnectionManager.state.value == ConnectionState.ERROR) break
                 if (proxyOpen(socksPort) && AetherProcess.phase.value == CorePhase.READY) {
                     ConnectionManager.markConnected(socksPort)
                     break
@@ -194,10 +196,17 @@ class AetherVpnService : VpnService() {
         if (stopping) return
         stopping = true
         started = false
-        runCatching { TProxyService.TProxyStopService() }
+        // 1. Detach the stats bridge and stop the sampler FIRST. The one-second
+        //    poller used to keep calling TProxyGetStats() while
+        //    TProxyStopService() was tearing the engine down; that native race
+        //    took the whole app process down exactly on disconnect.
         StatsBridge.tunnelStats = null
+        runCatching { ConnectionManager.stats.stop() }
+        // 2. Stop the packet engine, then close the descriptor it reads.
+        runCatching { TProxyService.TProxyStopService() }
         tun?.let { fd -> runCatching { fd.close() } }
         tun = null
+        // 3. Stop the core and notify the manager.
         ConnectionManager.onServiceStopped(TrafficMode.VPN, Intent(ACTION_STOP))
         stopForegroundCompat()
         stopSelf()

@@ -2,17 +2,22 @@
 <resources>
     <string name="app_name">Aether</string>
 
-    <!-- Tabs -->
+    <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">Home</string>
-    <string name="tab_profiles">Profiles</string>
-    <string name="tab_stats">Stats</string>
-    <string name="tab_logs">Logs</string>
-    <string name="tab_settings">Settings</string>
+    <string name="tab_profiles">Locations</string>
+    <string name="tab_stats">Speed</string>
+    <string name="tab_logs">Engines</string>
+    <string name="tab_settings">Profile</string>
+
+    <!-- Drag-to-connect hero -->
+    <string name="connect_state_off">Off</string>
+    <string name="drag_hint_connect">Drag to connect</string>
+    <string name="drag_hint_disconnect">Drag back or tap to disconnect</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">Disconnected</string>
     <string name="status_connecting">Connecting</string>
-    <string name="status_connected">Protected</string>
+    <string name="status_connected">Connected</string>
     <string name="status_disconnecting">Disconnecting</string>
     <string name="status_error">Connection failed</string>
     <string name="action_connect">Connect</string>
@@ -27,11 +32,17 @@
     <string name="mode_hint_vpn">All device traffic goes through the tunnel</string>
     <string name="mode_hint_socks">Apps must point at 127.0.0.1:%1$d</string>
     <string name="method_masque">MASQUE</string>
+    <string name="method_masque_hint">HTTP/3 over QUIC — default</string>
     <string name="method_wg">WireGuard</string>
+    <string name="method_wg_hint">WireGuard over WARP</string>
     <string name="method_gool">gool</string>
+    <string name="method_gool_hint">WARP-in-WARP with NAT64</string>
     <string name="method_gool_classic">WiW</string>
+    <string name="method_gool_classic_hint">The older gool</string>
     <string name="method_mim">MiM</string>
+    <string name="method_mim_hint">MASQUE inside MASQUE</string>
     <string name="method_tor">Tor</string>
+    <string name="method_tor_hint">Tor inside the tunnel + proxy 1820</string>
     <string name="tor_second_proxy">Tor exit proxy: 127.0.0.1:%1$d</string>
 
     <!-- Connection progress -->
@@ -50,7 +61,7 @@
     <string name="ip_check_failed">Could not read exit info</string>
 
     <!-- Profiles -->
-    <string name="profiles_title">Profiles</string>
+    <string name="profiles_title">Locations</string>
     <string name="add_profile">New profile</string>
     <string name="edit_profile">Edit profile</string>
     <string name="profile_name">Name</string>
@@ -60,18 +71,34 @@
     <string name="profile_sni">SNI</string>
     <string name="profile_sni_hint">Comma separated names allowed</string>
     <string name="profile_scan_mode">Scan mode</string>
+    <string name="profile_scan_mode_hint">Used only while the endpoint field is empty</string>
     <string name="scan_turbo">Turbo</string>
+    <string name="scan_turbo_hint">First endpoint that answers</string>
     <string name="scan_balanced">Balanced</string>
+    <string name="scan_balanced_hint">Collect a few, keep the fastest</string>
     <string name="scan_thorough">Thorough</string>
-    <string name="scan_stealth">Stealth</string>
+    <string name="scan_thorough_hint">Sweep whole ranges</string>
+    <string name="scan_verified">Verified</string>
+    <string name="scan_verified_hint">Dial only edges measured to answer</string>
     <string name="scan_ironclad">Ironclad</string>
+    <string name="scan_ironclad_hint">Every candidate carries real traffic first</string>
     <string name="profile_nat64">gool NAT64 country</string>
+    <string name="nat64_off">Off (dial directly)</string>
     <string name="profile_exit_loc">Exit location</string>
-    <string name="profile_noize">Noise pattern</string>
+    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not the chosen country; leave empty to let it decide</string>
+    <string name="profile_noize">ClientHello noise profile</string>
     <string name="noize_off">Off</string>
-    <string name="noize_normal">Normal</string>
-    <string name="noize_aggressive">Aggressive</string>
+    <string name="noize_off_hint">No added noise</string>
+    <string name="noize_light">Light</string>
+    <string name="noize_light_hint">Lightest noise</string>
+    <string name="noize_balanced">Balanced</string>
+    <string name="noize_balanced_hint">Default for WireGuard and gool</string>
     <string name="noize_firewall">Firewall</string>
+    <string name="noize_firewall_hint">Default for MASQUE</string>
+    <string name="noize_gfw">GFW</string>
+    <string name="noize_gfw_hint">When the defaults do not get through</string>
+    <string name="noize_aggressive">Aggressive</string>
+    <string name="noize_aggressive_hint">Heaviest noise</string>
     <string name="profile_h2">Force HTTP/2 carrier</string>
     <string name="profile_fragment">Fragment ClientHello</string>
     <string name="profile_extra_args">Extra command-line arguments</string>
@@ -98,7 +125,7 @@
     <string name="import_done">Profile added</string>
 
     <!-- Stats -->
-    <string name="stats_title">Traffic</string>
+    <string name="stats_title">Speed</string>
     <string name="speed_down_value">%1$s/s</string>
     <string name="total_down">Downloaded</string>
     <string name="total_up">Uploaded</string>
@@ -113,7 +140,7 @@
     <string name="stats_session">This session</string>
 
     <!-- Logs -->
-    <string name="logs_title">Logs</string>
+    <string name="logs_title">Engines</string>
     <string name="autoscroll">Follow new lines</string>
     <string name="copy_logs">Copy</string>
     <string name="share_logs">Share</string>
@@ -122,7 +149,7 @@
     <string name="logs_copied">Logs copied</string>
 
     <!-- Settings -->
-    <string name="settings_title">Settings</string>
+    <string name="settings_title">Profile</string>
     <string name="group_appearance">Appearance</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
@@ -248,8 +275,15 @@
     <string name="quick_settings_hint">Connect and disconnect from the quick settings tile</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">Back</string>
-    <string name="sni_suggestions">Suggested SNIs</string>
-    <string name="sni_suggestions_hint">Names served on the Cloudflare edge — tap to add, tap again to remove</string>
+    <string name="sni_suggestions">SNI picker</string>
+    <string name="sni_suggestions_hint">Every name here is tested and verified on the Cloudflare edge</string>
+    <string name="sni_auto">Automatic (recommended)</string>
+    <string name="sni_group_cloudflare">Cloudflare names</string>
+    <string name="sni_group_popular">Popular sites</string>
+    <string name="sni_group_discord">Discord (filtered on some networks)</string>
+    <string name="sni_note_default">The core\'s own default</string>
+    <string name="sni_note_filtered">Filtered on some networks</string>
+    <string name="scanner_selected">Selected</string>
     <string name="exit_loc_auto">Automatic</string>
     <string name="exit_loc_title">Exit location</string>
     <string name="country_search">Search country or code</string>
@@ -270,4 +304,11 @@
     <string name="group_reliability">Keep alive</string>
     <string name="group_overlay">Overlay</string>
     <string name="group_automation">Automation</string>
+
+    <!-- Editor groups -->
+    <string name="group_editor_connection">Connection</string>
+    <string name="group_editor_identity">Identity &amp; SNI</string>
+    <string name="group_editor_route">Exit route</string>
+    <string name="group_editor_obfuscation">Obfuscation</string>
+    <string name="group_editor_advanced">Advanced</string>
 </resources>

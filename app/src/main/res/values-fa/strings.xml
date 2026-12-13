@@ -2,17 +2,22 @@
 <resources>
     <string name="app_name">Aether</string>
 
-    <!-- Tabs -->
+    <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">خانه</string>
-    <string name="tab_profiles">کانفیگ‌ها</string>
-    <string name="tab_stats">آمار</string>
-    <string name="tab_logs">گزارش‌ها</string>
-    <string name="tab_settings">تنظیمات</string>
+    <string name="tab_profiles">مکان‌ها</string>
+    <string name="tab_stats">سرعت</string>
+    <string name="tab_logs">موتورها</string>
+    <string name="tab_settings">پروفایل</string>
+
+    <!-- Drag-to-connect hero -->
+    <string name="connect_state_off">خاموش</string>
+    <string name="drag_hint_connect">برای اتصال بکشید</string>
+    <string name="drag_hint_disconnect">برای قطع، دکمه را بکشید یا لمس کنید</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">قطع است</string>
     <string name="status_connecting">در حال اتصال</string>
-    <string name="status_connected">محافظت می‌شود</string>
+    <string name="status_connected">متصل است</string>
     <string name="status_disconnecting">در حال قطع</string>
     <string name="status_error">اتصال ناموفق بود</string>
     <string name="action_connect">اتصال</string>
@@ -27,11 +32,17 @@
     <string name="mode_hint_vpn">تمام ترافیک دستگاه از تونل رد می‌شود</string>
     <string name="mode_hint_socks">اپ‌ها باید به 127.0.0.1:%1$d وصل شوند</string>
     <string name="method_masque">MASQUE</string>
+    <string name="method_masque_hint">HTTP/3 روی QUIC — پیش‌فرض</string>
     <string name="method_wg">WireGuard</string>
+    <string name="method_wg_hint">وایرگارد روی WARP</string>
     <string name="method_gool">gool</string>
+    <string name="method_gool_hint">WARP درون WARP با NAT64</string>
     <string name="method_gool_classic">WiW</string>
+    <string name="method_gool_classic_hint">gool کلاسیک</string>
     <string name="method_mim">MiM</string>
+    <string name="method_mim_hint">MASQUE درون MASQUE</string>
     <string name="method_tor">Tor</string>
+    <string name="method_tor_hint">تور داخل تونل + پروکسی ۱۸۲۰</string>
     <string name="tor_second_proxy">پروکسی خروج تور: 127.0.0.1:%1$d</string>
 
     <!-- Connection progress -->
@@ -50,7 +61,7 @@
     <string name="ip_check_failed">خواندن اطلاعات خروج ممکن نشد</string>
 
     <!-- Profiles -->
-    <string name="profiles_title">کانفیگ‌ها</string>
+    <string name="profiles_title">مکان‌ها</string>
     <string name="add_profile">کانفیگ جدید</string>
     <string name="edit_profile">ویرایش کانفیگ</string>
     <string name="profile_name">نام</string>
@@ -60,18 +71,34 @@
     <string name="profile_sni">SNI</string>
     <string name="profile_sni_hint">چند نام با ویرگول مجاز است</string>
     <string name="profile_scan_mode">حالت اسکن</string>
+    <string name="profile_scan_mode_hint">فقط وقتی endpoint خالی باشد استفاده می‌شود</string>
     <string name="scan_turbo">توربو</string>
+    <string name="scan_turbo_hint">اولین endpoint پاسخ‌دهنده</string>
     <string name="scan_balanced">متعادل</string>
+    <string name="scan_balanced_hint">چند گزینه بررسی و سریع‌ترین انتخاب می‌شود</string>
     <string name="scan_thorough">کامل</string>
-    <string name="scan_stealth">پنهان‌کاری</string>
+    <string name="scan_thorough_hint">کل رنج‌ها جارو می‌شود</string>
+    <string name="scan_verified">تأییدشده</string>
+    <string name="scan_verified_hint">فقط لبه‌های واقعاً پاسخ‌دهنده</string>
     <string name="scan_ironclad">فولادی</string>
+    <string name="scan_ironclad_hint">هر گزینه با ترافیک واقعی آزمایش می‌شود</string>
     <string name="profile_nat64">کشور NAT64 برای gool</string>
+    <string name="nat64_off">خاموش (اتصال مستقیم)</string>
     <string name="profile_exit_loc">موقعیت خروج</string>
-    <string name="profile_noize">الگوی نویز</string>
+    <string name="profile_exit_loc_hint">هسته تونل‌هایی را که خروجشان کشور انتخابی نباشد نمی‌پذیرد؛ خالی بگذارید تا خودش انتخاب کند</string>
+    <string name="profile_noize">الگوی نویز ClientHello</string>
     <string name="noize_off">خاموش</string>
-    <string name="noize_normal">معمولی</string>
-    <string name="noize_aggressive">تهاجمی</string>
+    <string name="noize_off_hint">بدون نویز اضافه</string>
+    <string name="noize_light">سبک</string>
+    <string name="noize_light_hint">کمترین نویز</string>
+    <string name="noize_balanced">متعادل</string>
+    <string name="noize_balanced_hint">پیش‌فرض WireGuard و gool</string>
     <string name="noize_firewall">دیوار آتش</string>
+    <string name="noize_firewall_hint">پیش‌فرض MASQUE</string>
+    <string name="noize_gfw">GFW</string>
+    <string name="noize_gfw_hint">وقتی بقیه الگوها رد نشوند</string>
+    <string name="noize_aggressive">تهاجمی</string>
+    <string name="noize_aggressive_hint">بیشترین نویز</string>
     <string name="profile_h2">اجبار حامل HTTP/2</string>
     <string name="profile_fragment">قطعه‌قطعه کردن ClientHello</string>
     <string name="profile_extra_args">آرگومان‌های اضافه خط فرمان</string>
@@ -98,7 +125,7 @@
     <string name="import_done">کانفیگ اضافه شد</string>
 
     <!-- Stats -->
-    <string name="stats_title">ترافیک</string>
+    <string name="stats_title">سرعت</string>
     <string name="speed_down_value">%1$s/s</string>
     <string name="total_down">دانلود شده</string>
     <string name="total_up">آپلود شده</string>
@@ -113,7 +140,7 @@
     <string name="stats_session">این جلسه</string>
 
     <!-- Logs -->
-    <string name="logs_title">گزارش‌ها</string>
+    <string name="logs_title">موتورها</string>
     <string name="autoscroll">دنبال کردن خطوط جدید</string>
     <string name="copy_logs">کپی</string>
     <string name="share_logs">اشتراک‌گذاری</string>
@@ -122,7 +149,7 @@
     <string name="logs_copied">گزارش‌ها کپی شد</string>
 
     <!-- Settings -->
-    <string name="settings_title">تنظیمات</string>
+    <string name="settings_title">پروفایل</string>
     <string name="group_appearance">ظاهر</string>
     <string name="theme">تم</string>
     <string name="theme_system">سیستم</string>
@@ -248,8 +275,15 @@
     <string name="quick_settings_hint">اتصال و قطع از کاشی تنظیمات سریع</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">بازگشت</string>
-    <string name="sni_suggestions">پیشنهادهای SNI</string>
-    <string name="sni_suggestions_hint">نام‌هایی که روی لبه‌ی Cloudflare سرو می‌شوند — با لمس اضافه و با لمسِ دوباره حذف می‌شوند</string>
+    <string name="sni_suggestions">انتخاب SNI</string>
+    <string name="sni_suggestions_hint">همه‌ی این نام‌ها روی لبه‌ی Cloudflare تست و تأیید شده‌اند</string>
+    <string name="sni_auto">خودکار (پیشنهادی)</string>
+    <string name="sni_group_cloudflare">دامنه‌های Cloudflare</string>
+    <string name="sni_group_popular">سایت‌های پرطرفدار</string>
+    <string name="sni_group_discord">Discord (در بعضی شبکه‌ها فیلتر)</string>
+    <string name="sni_note_default">پیش‌فرض خود هسته</string>
+    <string name="sni_note_filtered">در بعضی شبکه‌ها فیلتر است</string>
+    <string name="scanner_selected">انتخاب‌شده</string>
     <string name="exit_loc_auto">خودکار</string>
     <string name="exit_loc_title">موقعیت خروج</string>
     <string name="country_search">جست‌وجوی کشور یا کد</string>
@@ -270,4 +304,11 @@
     <string name="group_reliability">پایداری اتصال</string>
     <string name="group_overlay">نمایش روی برنامه‌ها</string>
     <string name="group_automation">اتوماسیون</string>
+
+    <!-- Editor groups -->
+    <string name="group_editor_connection">اتصال</string>
+    <string name="group_editor_identity">هویت و SNI</string>
+    <string name="group_editor_route">مسیر خروج</string>
+    <string name="group_editor_obfuscation">پوشش و نویز</string>
+    <string name="group_editor_advanced">پیشرفته</string>
 </resources>

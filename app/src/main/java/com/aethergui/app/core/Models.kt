@@ -14,10 +14,22 @@ enum class Method {
 }
 
 /** Endpoint scan strategies supported by --scan. */
-enum class ScanMode { TURBO, BALANCED, THOROUGH, STEALTH, IRONCLAD }
+enum class ScanMode {
+    TURBO, BALANCED, THOROUGH, VERIFIED, IRONCLAD,
 
-/** ClientHello noise patterns supported by --noize. */
-enum class Noize { OFF, NORMAL, AGGRESSIVE, FIREWALL }
+    /** Legacy v1.0.0–v1.0.2 value: the core never accepted "stealth". Kept only
+     *  so old profile JSON keeps decoding; mapped to VERIFIED when building args. */
+    @Deprecated("Use VERIFIED") STEALTH,
+}
+
+/** ClientHello noise profiles supported by --noize. */
+enum class Noize {
+    OFF, LIGHT, BALANCED, FIREWALL, GFW, AGGRESSIVE,
+
+    /** Legacy v1.0.0–v1.0.2 value: the core never accepted "normal". Kept only
+     *  so old profile JSON keeps decoding; mapped to LIGHT when building args. */
+    @Deprecated("Use LIGHT") NORMAL,
+}
 
 /** How device traffic reaches the tunnel. */
 enum class TrafficMode { VPN, SOCKS }

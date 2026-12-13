@@ -42,16 +42,16 @@ object AetherArgs {
         if (profile.peer.isNotBlank()) {
             args += listOf("--peer", profile.peer)
         } else {
-            args += listOf("--scan", profile.scanMode.name.lowercase())
+            // Core accepts: turbo | balanced | thorough | verified | ironclad.
+            args += listOf("--scan", scanArg(profile.scanMode))
         }
         if (profile.sni.isNotBlank() && profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC) {
-            args += listOf("--masque-sni", profile.sni)
+            // Comma list without spaces: the core picks one name per handshake.
+            args += listOf("--masque-sni", profile.sni.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(","))
         }
-        when (profile.noize) {
-            Noize.OFF -> {}
-            Noize.NORMAL -> args += listOf("--noize", "normal")
-            Noize.AGGRESSIVE -> args += listOf("--noize", "aggressive")
-            Noize.FIREWALL -> args += listOf("--noize", "firewall")
+        when (noizeArg(profile.noize)) {
+            "off" -> {}
+            else -> args += listOf("--noize", noizeArg(profile.noize))
         }
         if (profile.h2) args += "--h2"
         if (profile.fragment) args += "--fragment"
@@ -67,6 +67,30 @@ object AetherArgs {
     }
 
     /** Splits a flag string on whitespace, honouring double quotes. */
+
+    /** Core spellings for --scan; legacy GUI values are folded onto real ones. */
+    fun scanArg(mode: ScanMode): String = when (mode) {
+        ScanMode.TURBO -> "turbo"
+        ScanMode.BALANCED -> "balanced"
+        ScanMode.THOROUGH -> "thorough"
+        ScanMode.VERIFIED -> "verified"
+        ScanMode.IRONCLAD -> "ironclad"
+        @Suppress("DEPRECATION")
+        ScanMode.STEALTH -> "verified"
+    }
+
+    /** Core spellings for --noize: off | light | firewall | balanced | gfw | aggressive. */
+    fun noizeArg(profile: Noize): String = when (profile) {
+        Noize.OFF -> "off"
+        Noize.LIGHT -> "light"
+        Noize.BALANCED -> "balanced"
+        Noize.FIREWALL -> "firewall"
+        Noize.GFW -> "gfw"
+        Noize.AGGRESSIVE -> "aggressive"
+        @Suppress("DEPRECATION")
+        Noize.NORMAL -> "light"
+    }
+
     fun splitQuoted(line: String): List<String> {
         val out = mutableListOf<String>()
         val current = StringBuilder()
