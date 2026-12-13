@@ -520,9 +520,13 @@ private fun SniPane(
                 item(key = "header_$group") {
                     DropdownGroupHeader(
                         when (group) {
+                            SniPresets.GROUP_AI -> stringResource(R.string.sni_group_ai)
                             SniPresets.GROUP_CLOUDFLARE -> stringResource(R.string.sni_group_cloudflare)
                             SniPresets.GROUP_POPULAR -> stringResource(R.string.sni_group_popular)
-                            else -> stringResource(R.string.sni_group_discord)
+                            SniPresets.GROUP_STUDY -> stringResource(R.string.sni_group_study)
+                            SniPresets.GROUP_IRAN -> stringResource(R.string.sni_group_iran)
+                            SniPresets.GROUP_DISCORD -> stringResource(R.string.sni_group_discord)
+                            else -> stringResource(R.string.sni_group_other)
                         },
                     )
                 }

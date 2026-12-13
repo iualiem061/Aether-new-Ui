@@ -6,6 +6,7 @@ import androidx.core.os.LocaleListCompat
 import coil.ImageLoader
 import coil.decode.SvgDecoder
 import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.CrashGuard
 import com.aethergui.app.core.LanguageMode
 import com.aethergui.app.service.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +20,9 @@ class App : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // First: capture any unhandled exception so a force-close on the
+        // phone leaves a readable stack trace in the Logs tab.
+        runCatching { CrashGuard.install(this) }
         ConnectionManager.init(this, appScope)
         NotificationHelper.ensureChannels(this)
         // Restore the saved language before any activity renders.

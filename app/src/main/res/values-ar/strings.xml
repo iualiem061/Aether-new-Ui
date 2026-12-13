@@ -298,13 +298,24 @@
     <!-- Country picker and endpoint scanner -->
     <string name="back">رجوع</string>
     <string name="sni_suggestions">اختيار SNI</string>
-    <string name="sni_suggestions_hint">كل الأسماء هنا مُختبَرة ومُوثّقة على حافة Cloudflare</string>
+    <string name="sni_suggestions_hint">أسماء مُختبَرة، أفضل المجموعات أولًا؛ المجموعة الأخيرة خارج حافة Cloudflare</string>
     <string name="sni_auto">تلقائي (موصى به)</string>
+    <string name="sni_group_ai">ChatGPT والذكاء الاصطناعي</string>
     <string name="sni_group_cloudflare">أسماء Cloudflare</string>
     <string name="sni_group_popular">مواقع شائعة</string>
+    <string name="sni_group_study">دراسية وبحثية</string>
+    <string name="sni_group_iran">مواقع إيرانية</string>
     <string name="sni_group_discord">Discord (مفلتر في بعض الشبكات)</string>
+    <string name="sni_group_other">خارج حافة Cloudflare (محفوف بالمخاطر)</string>
     <string name="sni_note_default">الافتراضي للنواة نفسها</string>
     <string name="sni_note_filtered">مفلتر في بعض الشبكات</string>
+    <string name="sni_note_not_cf">ليس على حافة Cloudflare؛ قد يفشل مصافحة MASQUE مع هذا الاسم</string>
+
+    <!-- تقرير الانهيار (تبب التقارير) -->
+    <string name="crash_report_title">آخر تقرير انهيار</string>
+    <string name="crash_report_hint">إذا أُغلِق التطبيق بشكل غير متوقع، فالسبب هنا. انسخه عند الإبلاغ عن خطأ.</string>
+    <string name="crash_copy">نسخ تقرير الانهيار</string>
+    <string name="crash_clear">مسح تقرير الانهيار</string>
     <string name="scanner_selected">محدد</string>
     <string name="exit_loc_auto">تلقائي</string>
     <string name="exit_loc_title">موقع الخروج</string>

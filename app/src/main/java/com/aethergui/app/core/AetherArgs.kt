@@ -52,12 +52,17 @@ object AetherArgs {
             // Comma list without spaces: the core picks one name per handshake.
             args += listOf("--masque-sni", profile.sni.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(","))
         }
-        when (noizeArg(profile.noize)) {
-            "off" -> {}
-            else -> args += listOf("--noize", noizeArg(profile.noize))
-        }
+        // Core v2.5.0 defaults to "firewall" noise on MASQUE and "balanced" on
+        // WireGuard/gool, so OFF must be passed explicitly: leaving the flag
+        // out silently turned the user's "off" back into the core default.
+        args += listOf("--noize", noizeArg(profile.noize))
         if (profile.h2) args += "--h2"
         if (profile.fragment) {
+            // Core v2.5.0: "--fragment ... the TLS ClientHello on the HTTP/2
+            // transport AND on the calls to the WARP API, whatever the
+            // transport". So it does NOT require --h2 (that is the 2.5.1
+            // semantic); it already helps on HTTP/3 by splitting the WARP
+            // API calls, which is what Iranian networks reset on.
             args += "--fragment"
             if (profile.fragmentSize > 0) args += listOf("--fragment-size", profile.fragmentSize.toString())
             if (profile.fragmentDelay > 0) args += listOf("--fragment-delay", profile.fragmentDelay.toString())
@@ -84,6 +89,13 @@ object AetherArgs {
         // timer per gateway. Give it real room; the GUI keeps its own, longer
         // deadline and reports errors on its own.
         args += listOf("--startup-secs", STARTUP_SECS.toString())
+
+        // Reuse the last endpoint that carried traffic (the -lastconn cache
+        // beside the identities) - the session default of aether 2.5.x.
+        // Only for scan-driven profiles: with an explicit --peer the user's
+        // choice must always win, and "auto-accept the last known working
+        // gateway" must never quietly override it.
+        if (profile.peer.isBlank()) args += "--quick-reconnect"
 
         args += splitQuoted(settings.argsExtra)
         args += splitQuoted(profile.extraArgs)

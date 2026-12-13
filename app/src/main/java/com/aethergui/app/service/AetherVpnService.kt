@@ -64,7 +64,17 @@ class AetherVpnService : VpnService() {
                 return START_NOT_STICKY
             }
             ACTION_CONNECT, null -> {
-                if (!started) startTunnel()
+                // Any surprise inside the connect path used to kill the whole
+                // app ("pressed connect and it threw me out"). Now it lands in
+                // the error banner + the Logs crash report instead.
+                if (!started) {
+                    runCatching { startTunnel() }.getOrElse { t ->
+                        runCatching {
+                            ConnectionManager.markError(t.message ?: t.javaClass.simpleName)
+                        }
+                        stopEverything()
+                    }
+                }
                 return START_STICKY
             }
         }
@@ -199,12 +209,21 @@ class AetherVpnService : VpnService() {
                 // No DNS at all would leave in-tunnel resolution dead.
                 runCatching { builder.addDnsServer("1.1.1.1") }
             }
-            // Exclude this app so the core's own sockets bypass the tunnel.
-            builder.addDisallowedApplication(packageName)
+            // Leak protection: the tun already routes ALL of v4 and v6, and
+            // the platform's allow-bypass default is "off" (setAllowBypass is
+            // a hidden API; its default is exactly the kill-switch we want),
+            // so no app can bind its sockets around this VPN.
             when (settings.splitMode) {
-                SplitMode.BLACKLIST ->
+                SplitMode.BLACKLIST -> {
+                    // Exclude this app so the core's own sockets bypass the tunnel.
+                    builder.addDisallowedApplication(packageName)
                     settings.splitPackages.forEach { runCatching { builder.addDisallowedApplication(it) } }
+                }
                 SplitMode.WHITELIST -> {
+                    // Whitelist and disallowed may never be mixed: Builder()
+                    // rejects the mix and establish() fails for every profile.
+                    // The own package simply stays OUT of the allowed list, so
+                    // the core keeps its direct sockets without the conflict.
                     settings.splitPackages.forEach { runCatching { builder.addAllowedApplication(it) } }
                 }
             }

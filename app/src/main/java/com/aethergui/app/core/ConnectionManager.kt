@@ -80,31 +80,39 @@ object ConnectionManager {
     /**
      * Entry point. In VPN mode the request goes to [AetherVpnService]; if the
      * one-time consent dialog is still missing, the caller should show it and
-     * call again once [vpnPrepared] turns true.
+     * call again once [vpnPrepared] turns true. Every failure mode is turned
+     * into a user-facing error: nothing here may throw, because a throw from
+     * a Compose click handler takes the whole app down ("the app threw me
+     * out on connect").
      */
     fun connect(context: Context, mode: TrafficMode? = null): Boolean {
-        val profile = activeProfile()
-            ?: profiles.profiles.value.firstOrNull()
-            ?: profiles.add(Profile(id = "default", name = "MASQUE"))
-        val effectiveMode = mode ?: settings.settings.value.defaultMode
-        _error.value = null
-        setActiveProfile(profile.id)
-        return when (effectiveMode) {
-            TrafficMode.VPN -> {
-                val intent = Intent(context, AetherVpnService::class.java)
-                    .setAction(AetherVpnService.ACTION_CONNECT)
-                ContextCompat.startForegroundService(context, intent)
-                _state.value = ConnectionState.CONNECTING
-                true
+        return runCatching {
+            val profile = activeProfile()
+                ?: profiles.profiles.value.firstOrNull()
+                ?: profiles.add(Profile(id = "default", name = "MASQUE"))
+            val effectiveMode = mode ?: settings.settings.value.defaultMode
+            _error.value = null
+            setActiveProfile(profile.id)
+            val intent = when (effectiveMode) {
+                TrafficMode.VPN ->
+                    Intent(context, AetherVpnService::class.java)
+                        .setAction(AetherVpnService.ACTION_CONNECT)
+                TrafficMode.SOCKS ->
+                    Intent(context, AetherSocksService::class.java)
+                        .setAction(AetherSocksService.ACTION_CONNECT)
             }
-            TrafficMode.SOCKS -> {
-                val intent = Intent(context, AetherSocksService::class.java)
-                    .setAction(AetherSocksService.ACTION_CONNECT)
+            // startForegroundService throws on some OEM ROMs when the app was
+            // just backgrounded (floating bubble, tile). A plain startService
+            // still reaches a service that is already alive, which is exactly
+            // the "connect while a previous session is winding down" case.
+            try {
                 ContextCompat.startForegroundService(context, intent)
-                _state.value = ConnectionState.CONNECTING
-                true
+            } catch (t: Throwable) {
+                context.startService(intent)
             }
-        }
+            _state.value = ConnectionState.CONNECTING
+            true
+        }.getOrDefault(false)
     }
 
     fun disconnect(context: Context) {
@@ -119,7 +127,12 @@ object ConnectionManager {
         scope.launch {
             delay(6_000)
             if (_state.value == ConnectionState.DISCONNECTING) {
+                // Escalate: kill the core, then try to rip the services down
+                // too - a stop intent that never got delivered would otherwise
+                // leave a live VPN interface routing into a dead tunnel.
                 AetherProcess.stop()
+                runCatching { context.stopService(Intent(context, AetherVpnService::class.java)) }
+                runCatching { context.stopService(Intent(context, AetherSocksService::class.java)) }
                 activeMode = null
                 _state.value = ConnectionState.DISCONNECTED
             }
@@ -157,7 +170,7 @@ object ConnectionManager {
     // Called by services --------------------------------------------------------------
 
     /** Starts the core for the active profile. Returns false when spawn fails. */
-    fun launchCore(context: Context, mode: TrafficMode): Boolean {
+    fun launchCore(context: Context, mode: TrafficMode): Boolean = runCatching {
         val profile = activeProfile() ?: return false
         val s = settings.settings.value
         val args = AetherArgs.build(profile, s, context.filesDir)
@@ -171,10 +184,10 @@ object ConnectionManager {
         activeMode = mode
         _state.value = ConnectionState.CONNECTING
         reconnectAttempts = 0
-        if (s.floatingStats) FloatingStatsService.start(appContext)
+        if (s.floatingStats) runCatching { FloatingStatsService.start(appContext) }
         startWatchdog()
-        return true
-    }
+        true
+    }.getOrDefault(false)
 
     /** The tunnel (or the plain listener) started serving traffic. */
     fun markConnected(port: Int) {

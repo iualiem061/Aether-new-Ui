@@ -1,6 +1,7 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
+import com.aethergui.app.core.CrashGuard
 import com.aethergui.app.ui.components.EmptyState
+import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.theme.AetherTextStyles
 
 enum class LogFilter { ALL, ISSUES }
@@ -62,6 +66,8 @@ fun LogsScreen() {
     var filter by remember { mutableStateOf(LogFilter.ALL) }
     var follow by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
+    var crashReport by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { crashReport = runCatching { CrashGuard.lastReport(context) }.getOrNull() }
 
     val visible = when (filter) {
         LogFilter.ALL -> lines
@@ -99,6 +105,43 @@ fun LogsScreen() {
                 }
             },
         )
+
+        // Crash banner: the newest force-close reason, always on top so a
+        // "the app threw me out" report can be read straight off the phone.
+        crashReport?.let { report ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(14.dp),
+            ) {
+                SectionEyebrow(stringResource(R.string.crash_report_title))
+                Text(
+                    text = stringResource(R.string.crash_report_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    text = report.lineSequence().take(26).joinToString("\n"),
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    maxLines = 12,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(report))
+                    }) { Text(stringResource(R.string.crash_copy)) }
+                    TextButton(onClick = {
+                        runCatching { CrashGuard.clear(context) }
+                        crashReport = null
+                    }) { Text(stringResource(R.string.crash_clear)) }
+                }
+            }
+        }
 
         // Filter chips scroll sideways (M3 pattern) so they never push the
         // follow toggle off-screen on narrow devices; the toggle row keeps the

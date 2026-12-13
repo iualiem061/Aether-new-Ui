@@ -298,13 +298,24 @@
     <!-- Country picker and endpoint scanner -->
     <string name="back">Back</string>
     <string name="sni_suggestions">SNI picker</string>
-    <string name="sni_suggestions_hint">Every name here is tested and verified on the Cloudflare edge</string>
+    <string name="sni_suggestions_hint">Tested names, best groups first; the last group sits outside the Cloudflare edge</string>
     <string name="sni_auto">Automatic (recommended)</string>
+    <string name="sni_group_ai">ChatGPT &amp; AI</string>
     <string name="sni_group_cloudflare">Cloudflare names</string>
     <string name="sni_group_popular">Popular sites</string>
+    <string name="sni_group_study">Study &amp; research</string>
+    <string name="sni_group_iran">Iranian sites</string>
     <string name="sni_group_discord">Discord (filtered on some networks)</string>
+    <string name="sni_group_other">Outside the Cloudflare edge (risky)</string>
     <string name="sni_note_default">The core\'s own default</string>
     <string name="sni_note_filtered">Filtered on some networks</string>
+    <string name="sni_note_not_cf">Not on the Cloudflare edge; the MASQUE handshake can fail with this name</string>
+
+    <!-- Crash report (Logs tab) -->
+    <string name="crash_report_title">Last crash report</string>
+    <string name="crash_report_hint">If the app closed unexpectedly, the reason is here. Copy it when reporting a bug.</string>
+    <string name="crash_copy">Copy crash report</string>
+    <string name="crash_clear">Clear crash report</string>
     <string name="scanner_selected">Selected</string>
     <string name="exit_loc_auto">Automatic</string>
     <string name="exit_loc_title">Exit location</string>

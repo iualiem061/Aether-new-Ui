@@ -298,13 +298,24 @@
     <!-- Country picker and endpoint scanner -->
     <string name="back">بازگشت</string>
     <string name="sni_suggestions">انتخاب SNI</string>
-    <string name="sni_suggestions_hint">همه‌ی این نام‌ها روی لبه‌ی Cloudflare تست و تأیید شده‌اند</string>
+    <string name="sni_suggestions_hint">اسم‌های تست‌شده، بهترین گروه‌ها اول؛ گروه آخر خارج از لبه Cloudflare است</string>
     <string name="sni_auto">خودکار (پیشنهادی)</string>
+    <string name="sni_group_ai">ChatGPT و هوش مصنوعی</string>
     <string name="sni_group_cloudflare">دامنه‌های Cloudflare</string>
     <string name="sni_group_popular">سایت‌های پرطرفدار</string>
+    <string name="sni_group_study">درسی و پژوهشی</string>
+    <string name="sni_group_iran">سایت‌های ایرانی</string>
     <string name="sni_group_discord">Discord (در بعضی شبکه‌ها فیلتر)</string>
+    <string name="sni_group_other">خارج از لبه Cloudflare (پرخطر)</string>
     <string name="sni_note_default">پیش‌فرض خود هسته</string>
     <string name="sni_note_filtered">در بعضی شبکه‌ها فیلتر است</string>
+    <string name="sni_note_not_cf">روی لبه Cloudflare نیست؛ ممکن است دست‌دادن MASQUE با این نام شکست بخورد</string>
+
+    <!-- گزارش کرش (تب گزارش‌ها) -->
+    <string name="crash_report_title">آخرین گزارش کرش</string>
+    <string name="crash_report_hint">اگر برنامه به‌طرز غیرمنتظره‌ای بسته شد، دلیلش همین‌جاست. موقع گزارش باگ، آن را کپی کنید.</string>
+    <string name="crash_copy">کپی گزارش کرش</string>
+    <string name="crash_clear">پاک‌کردن گزارش کرش</string>
     <string name="scanner_selected">انتخاب‌شده</string>
     <string name="exit_loc_auto">خودکار</string>
     <string name="exit_loc_title">موقعیت خروج</string>

@@ -87,18 +87,13 @@ class StatsCollector(private val context: Context) {
     fun stop() {
         val j = job
         job = null
-        if (j != null) {
-            j.cancel()
-            // Wait for a possibly in-flight sample before native teardown:
-            // cancel alone does not interrupt a call already inside
-            // TProxyGetStats. Bounded so a stuck sampler can never wedge the
-            // disconnect path; TunnelEngine still serializes the native side.
-            runCatching {
-                kotlinx.coroutines.runBlocking {
-                    kotlinx.coroutines.withTimeoutOrNull(1200) { j.join() }
-                }
-            }
-        }
+        // Cancel only - never join here: stop() runs on the MAIN thread during
+        // a disconnect, and runBlocking there froze the UI (the "disconnect
+        // feels stuck" report). Safety comes from TunnelEngine instead: it
+        // flips its own running flag before freeing the native context, so a
+        // sampler already inside TProxyGetStats finishes harmlessly and later
+        // reads return null on their own.
+        j?.cancel()
         saveDays()
         history.update { emptyList() }
         _apps.update { emptyList() }

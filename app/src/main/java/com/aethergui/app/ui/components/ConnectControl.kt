@@ -185,6 +185,10 @@ fun ConnectControl(
                 // Wave track + draggable power handle. TAPPING anywhere on
                 // the track toggles too - the old handle-only tap target was
                 // only 62dp wide, which read as "pressing it does nothing".
+                // While CONNECTING the tap CANCELS the handshake instead of
+                // doing nothing: a start can take minutes on a strict
+                // network, and a handle that ignores the user during it was
+                // the "it never disconnects" report.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -194,13 +198,10 @@ fun ConnectControl(
                         .pointerInput(state) {
                             detectTapGestures(
                                 onTap = {
-                                    if (!busy) {
-                                        haptic(
-                                            if (connected) ExpressiveHaptic.Stop
-                                            else ExpressiveHaptic.Start,
-                                        )
-                                        latestToggle()
-                                    }
+                                    haptic(
+                                        if (connected) ExpressiveHaptic.Stop else ExpressiveHaptic.Start,
+                                    )
+                                    latestToggle()
                                 },
                             )
                         },
@@ -295,7 +296,10 @@ fun ConnectControl(
                         }
                     }
 
-                    // Power handle.
+                    // Power handle. Always tappable so a stuck CONNECTING
+                    // can be cancelled; only the DRAG is gated on !busy so a
+                    // negotiating wave can't be dragged out from under the
+                    // animation.
                     val handleSize = 62.dp
                     val handlePx = with(LocalDensity.current) { handleSize.toPx() }
                     val travel = (trackWidthPx - handlePx).coerceAtLeast(0f)
@@ -306,7 +310,6 @@ fun ConnectControl(
                     // rests on the right edge and must travel left, so the
                     // raw formula below is direction-correct.
                     val handleX = if (rtl) -travel * progress else travel * progress
-                    val enabled = !busy
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
@@ -317,10 +320,12 @@ fun ConnectControl(
                             .clickable(
                                 interactionSource = interaction,
                                 indication = ripple(),
-                                enabled = enabled,
                                 role = Role.Switch,
                             ) {
-                                haptic(if (connected) ExpressiveHaptic.Stop else ExpressiveHaptic.Start)
+                                haptic(
+                                    if (connected || busy) ExpressiveHaptic.Stop
+                                    else ExpressiveHaptic.Start,
+                                )
                                 latestToggle()
                             },
                         contentAlignment = Alignment.Center,
