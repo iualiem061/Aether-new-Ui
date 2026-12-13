@@ -65,8 +65,8 @@
     <string name="scan_thorough">Thorough</string>
     <string name="scan_stealth">Stealth</string>
     <string name="scan_ironclad">Ironclad</string>
-    <string name="profile_nat64">gool NAT64 country (NL, GB, FI, US, off)</string>
-    <string name="profile_exit_loc">Exit location code</string>
+    <string name="profile_nat64">gool NAT64 country</string>
+    <string name="profile_exit_loc">Exit location</string>
     <string name="profile_noize">Noise pattern</string>
     <string name="noize_off">Off</string>
     <string name="noize_normal">Normal</string>
@@ -184,7 +184,6 @@
     <string name="reset_identity">Reset registration</string>
     <string name="reset_identity_confirm">Delete the saved WARP identities and re-register the device?</string>
 
-    <string name="group_misc">Miscellaneous</string>
     <string name="battery_optim">Ignore battery optimizations</string>
     <string name="battery_optim_hint">Keeps the tunnel alive under heavy power saving</string>
     <string name="floating_stats">Floating speed bubble</string>
@@ -247,4 +246,28 @@
     <string name="lock_title">Aether is locked</string>
     <string name="lock_unlock">Unlock</string>
     <string name="quick_settings_hint">Connect and disconnect from the quick settings tile</string>
+    <!-- Country picker and endpoint scanner -->
+    <string name="back">Back</string>
+    <string name="sni_suggestions">Suggested SNIs</string>
+    <string name="sni_suggestions_hint">Names served on the Cloudflare edge — tap to add, tap again to remove</string>
+    <string name="exit_loc_auto">Automatic</string>
+    <string name="exit_loc_title">Exit location</string>
+    <string name="country_search">Search country or code</string>
+    <string name="scanner_title">Find an endpoint</string>
+    <string name="scanner_hint">Measures the TCP handshake time of every address; the fastest ones usually give the tunnel the best route too.</string>
+    <string name="scanner_range">Range or CIDR</string>
+    <string name="scanner_range_hint">104.16.0.0/16 or 104.16.0.1-104.16.0.255</string>
+    <string name="scanner_port">Port</string>
+    <string name="scanner_start">Scan</string>
+    <string name="scanner_stop">Stop</string>
+    <string name="scanner_progress">Probed %1$d of %2$d · %3$d found</string>
+    <string name="scanner_finished">Scan finished · %1$d usable addresses</string>
+    <string name="scanner_waiting">Probing addresses…</string>
+    <string name="scanner_none">No reachable address in this range. Try a wider range or another port.</string>
+    <string name="scanner_latency">%1$d ms</string>
+
+    <string name="group_privacy">Privacy &amp; security</string>
+    <string name="group_reliability">Keep alive</string>
+    <string name="group_overlay">Overlay</string>
+    <string name="group_automation">Automation</string>
 </resources>

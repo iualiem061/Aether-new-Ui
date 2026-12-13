@@ -65,8 +65,8 @@
     <string name="scan_thorough">کامل</string>
     <string name="scan_stealth">پنهان‌کاری</string>
     <string name="scan_ironclad">فولادی</string>
-    <string name="profile_nat64">کشور NAT64 برای gool (NL، GB، FI، US، off)</string>
-    <string name="profile_exit_loc">کد کشور خروج</string>
+    <string name="profile_nat64">کشور NAT64 برای gool</string>
+    <string name="profile_exit_loc">موقعیت خروج</string>
     <string name="profile_noize">الگوی نویز</string>
     <string name="noize_off">خاموش</string>
     <string name="noize_normal">معمولی</string>
@@ -184,7 +184,6 @@
     <string name="reset_identity">بازنشانی ثبت‌نام</string>
     <string name="reset_identity_confirm">هویت‌های ذخیره‌شده WARP حذف و دستگاه دوباره ثبت شود؟</string>
 
-    <string name="group_misc">متفرقه</string>
     <string name="battery_optim">نادیده گرفتن بهینه‌سازی باتری</string>
     <string name="battery_optim_hint">تونل را در حالت صرفه‌جویی شدید باتری زنده نگه می‌دارد</string>
     <string name="floating_stats">حباب شناور سرعت</string>
@@ -247,4 +246,28 @@
     <string name="lock_title">Aether قفل است</string>
     <string name="lock_unlock">باز کردن قفل</string>
     <string name="quick_settings_hint">اتصال و قطع از کاشی تنظیمات سریع</string>
+    <!-- Country picker and endpoint scanner -->
+    <string name="back">بازگشت</string>
+    <string name="sni_suggestions">پیشنهادهای SNI</string>
+    <string name="sni_suggestions_hint">نام‌هایی که روی لبه‌ی Cloudflare سرو می‌شوند — با لمس اضافه و با لمسِ دوباره حذف می‌شوند</string>
+    <string name="exit_loc_auto">خودکار</string>
+    <string name="exit_loc_title">موقعیت خروج</string>
+    <string name="country_search">جست‌وجوی کشور یا کد</string>
+    <string name="scanner_title">یافتن نقطه‌ی اتصال</string>
+    <string name="scanner_hint">زمان دست‌دادن TCP هر نشانی را می‌سنجد؛ سریع‌ترین‌ها معمولاً بهترین مسیر تونل را هم می‌دهند.</string>
+    <string name="scanner_range">بازه یا CIDR</string>
+    <string name="scanner_range_hint">‏104.16.0.0/16 یا 104.16.0.1-104.16.0.255</string>
+    <string name="scanner_port">پورت</string>
+    <string name="scanner_start">اسکن</string>
+    <string name="scanner_stop">توقف</string>
+    <string name="scanner_progress">بررسی‌شده %1$d از %2$d · %3$d یافت شد</string>
+    <string name="scanner_finished">اسکن تمام شد · %1$d نشانی قابل استفاده</string>
+    <string name="scanner_waiting">در حال کاوش نشانی‌ها…</string>
+    <string name="scanner_none">هیچ نشانی در این بازه در دسترس نیست. بازه‌ی بزرگ‌تر یا پورت دیگری را امتحان کن.</string>
+    <string name="scanner_latency">%1$d میلی‌ثانیه</string>
+
+    <string name="group_privacy">حریم خصوصی و امنیت</string>
+    <string name="group_reliability">پایداری اتصال</string>
+    <string name="group_overlay">نمایش روی برنامه‌ها</string>
+    <string name="group_automation">اتوماسیون</string>
 </resources>

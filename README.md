@@ -8,6 +8,8 @@ A native Android app (Kotlin + Compose, Material 3 Expressive) for the **[aether
 - **All six core transport methods:** MASQUE, WireGuard, gool, gool-classic (WiW), MiM and Tor
 - **Profile management:** multiple configs with favorites, QR codes (generate + camera scan), clipboard and file import/export
 - **Endpoint scanner:** scan modes (turbo/balanced/thorough/stealth/ironclad) with live phase progress
+- **Endpoint picker:** in-profile IP/CIDR latency scanner (256 parallel TCP probes, live progress) plus 16 curated SNI suggestions that stay on the Cloudflare edge
+- **Exit location:** searchable country picker with real SVG flag artwork (no emoji flags) and a gool NAT64 country option
 - **Statistics:** live speed chart, session volume, daily history and per-app traffic breakdown
 - **Split tunneling:** blacklist / whitelist over installed apps
 - **Phone-to-phone hotspot sharing:** serve SOCKS5 on the local network with address display, QR and connection guides for Android/iOS/desktop

@@ -148,7 +148,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { it.copy(dynamicColor = checked) }
                         }
                     }
-                    GroupedRow(position = RowPosition.BOTTOM) {
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
                             Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
                             Row(
@@ -175,6 +175,32 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                             null
                                         },
                                     ) {}
+                                }
+                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        Column {
+                            Text(stringResource(R.string.language), style = MaterialTheme.typography.bodyLarge)
+                            SingleChoiceSegmentedButtonRow(
+                                Modifier.fillMaxWidth().padding(top = 8.dp),
+                            ) {
+                                val options = listOf(
+                                    LanguageMode.SYSTEM to R.string.language_system,
+                                    LanguageMode.FA to R.string.language_fa,
+                                    LanguageMode.EN to R.string.language_en,
+                                    LanguageMode.AR to R.string.language_ar,
+                                )
+                                options.forEachIndexed { i, (mode, label) ->
+                                    SegmentedButton(
+                                        selected = settings.language == mode,
+                                        onClick = {
+                                            ConnectionManager.settings.update { it.copy(language = mode) }
+                                            applyLanguage(mode)
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                                        label = { Text(stringResource(label)) },
+                                    )
                                 }
                             }
                         }
@@ -241,24 +267,6 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             )
                         }
                     }
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SettingSwitch(
-                            label = stringResource(R.string.auto_reconnect),
-                            hint = stringResource(R.string.auto_reconnect_hint),
-                            checked = settings.autoReconnect,
-                        ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(autoReconnect = checked) }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SettingSwitch(
-                            label = stringResource(R.string.auto_connect_boot),
-                            hint = stringResource(R.string.auto_connect_boot_hint),
-                            checked = settings.autoConnectBoot,
-                        ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(autoConnectBoot = checked) }
-                        }
-                    }
                     GroupedRow(
                         position = RowPosition.MIDDLE,
                         onClick = { sub = SubScreen.SPLIT },
@@ -278,6 +286,88 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             hint = stringResource(R.string.hotspot_hint),
                             value = if (settings.socksBindAll) stringResource(R.string.on) else stringResource(R.string.off),
                         )
+                    }
+                }
+
+                // Privacy & security -------------------------------------------------
+                GroupedSection(stringResource(R.string.group_privacy), Modifier.padding(top = 24.dp)) {
+                    GroupedRow(position = RowPosition.TOP) {
+                        SettingSwitch(
+                            label = stringResource(R.string.app_lock),
+                            hint = stringResource(R.string.app_lock_hint),
+                            checked = settings.appLock,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(appLock = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        TextButton(onClick = { confirmResetIdentities = true }) {
+                            Text(stringResource(R.string.reset_identity), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+
+                // Keep alive ----------------------------------------------------------
+                GroupedSection(stringResource(R.string.group_reliability), Modifier.padding(top = 24.dp)) {
+                    GroupedRow(position = RowPosition.TOP) {
+                        SettingSwitch(
+                            label = stringResource(R.string.auto_reconnect),
+                            hint = stringResource(R.string.auto_reconnect_hint),
+                            checked = settings.autoReconnect,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(autoReconnect = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.auto_connect_boot),
+                            hint = stringResource(R.string.auto_connect_boot_hint),
+                            checked = settings.autoConnectBoot,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(autoConnectBoot = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        SettingSwitch(
+                            label = stringResource(R.string.battery_optim),
+                            hint = stringResource(R.string.battery_optim_hint),
+                            checked = batteryIgnored(context),
+                        ) { _ ->
+                            runCatching {
+                                context.startActivity(
+                                    Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                        .setData(Uri.parse("package:" + context.packageName)),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Overlay -------------------------------------------------------------
+                GroupedSection(stringResource(R.string.group_overlay), Modifier.padding(top = 24.dp)) {
+                    GroupedRow(position = RowPosition.SOLO) {
+                        SettingSwitch(
+                            label = stringResource(R.string.floating_stats),
+                            hint = stringResource(R.string.floating_stats_hint),
+                            checked = settings.floatingStats,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(floatingStats = checked) }
+                        }
+                    }
+                }
+
+                // Automation -----------------------------------------------------------
+                GroupedSection(stringResource(R.string.group_automation), Modifier.padding(top = 24.dp)) {
+                    GroupedRow(position = RowPosition.SOLO) {
+                        Column {
+                            Text(stringResource(R.string.tasker_title), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = stringResource(R.string.tasker_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                 }
 
@@ -301,7 +391,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                         )
                     }
                     GroupedRow(
-                        position = RowPosition.MIDDLE,
+                        position = RowPosition.BOTTOM,
                         onClick = {
                             showUpdateDialog = true
                             updateResult = null
@@ -312,84 +402,6 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             hint = null,
                             value = "",
                         )
-                    }
-                    GroupedRow(position = RowPosition.BOTTOM) {
-                        TextButton(onClick = { confirmResetIdentities = true }) {
-                            Text(stringResource(R.string.reset_identity), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-
-                // Miscellaneous -----------------------------------------------------
-                GroupedSection(stringResource(R.string.group_misc), Modifier.padding(top = 24.dp)) {
-                    GroupedRow(position = RowPosition.TOP) {
-                        SettingSwitch(
-                            label = stringResource(R.string.battery_optim),
-                            hint = stringResource(R.string.battery_optim_hint),
-                            checked = batteryIgnored(context),
-                        ) { _ ->
-                            runCatching {
-                                context.startActivity(
-                                    Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                                        .setData(Uri.parse("package:" + context.packageName)),
-                                )
-                            }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SettingSwitch(
-                            label = stringResource(R.string.floating_stats),
-                            hint = stringResource(R.string.floating_stats_hint),
-                            checked = settings.floatingStats,
-                        ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(floatingStats = checked) }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SettingSwitch(
-                            label = stringResource(R.string.app_lock),
-                            hint = stringResource(R.string.app_lock_hint),
-                            checked = settings.appLock,
-                        ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(appLock = checked) }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        Column {
-                            Text(stringResource(R.string.language), style = MaterialTheme.typography.bodyLarge)
-                            SingleChoiceSegmentedButtonRow(
-                                Modifier.fillMaxWidth().padding(top = 8.dp),
-                            ) {
-                                val options = listOf(
-                                    LanguageMode.SYSTEM to R.string.language_system,
-                                    LanguageMode.FA to R.string.language_fa,
-                                    LanguageMode.EN to R.string.language_en,
-                                    LanguageMode.AR to R.string.language_ar,
-                                )
-                                options.forEachIndexed { i, (mode, label) ->
-                                    SegmentedButton(
-                                        selected = settings.language == mode,
-                                        onClick = {
-                                            ConnectionManager.settings.update { it.copy(language = mode) }
-                                            applyLanguage(mode)
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                                        label = { Text(stringResource(label)) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.BOTTOM) {
-                        Column {
-                            Text(stringResource(R.string.tasker_title), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                text = stringResource(R.string.tasker_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
                     }
                 }
 
