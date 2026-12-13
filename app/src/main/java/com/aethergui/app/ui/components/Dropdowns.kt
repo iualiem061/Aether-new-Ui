@@ -15,6 +15,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,35 +96,43 @@ fun SelectionField(
     )
 
     Column(modifier) {
-        OutlinedTextField(
-            value = selected?.title ?: "",
-            onValueChange = {},
-            readOnly = true,
-            enabled = true,
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            supportingText = if (supportingText != null) {
-                { Text(supportingText) }
-            } else {
-                null
-            },
-            leadingIcon = leadingIcon,
-            trailingIcon = {
-                Icon(
-                    Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.graphicsLayer { rotationZ = chevron },
-                )
-            },
-            shape = MaterialTheme.shapes.extraLarge,
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                // Plain tap handling; no menuAnchor / popup involved.
-                .clickable(
-                    interactionSource = fieldInteraction,
-                    indication = ripple(),
-                ) { expanded = !expanded },
-        )
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = selected?.title ?: "",
+                onValueChange = {},
+                readOnly = true,
+                enabled = true,
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingText = if (supportingText != null) {
+                    { Text(supportingText) }
+                } else {
+                    null
+                },
+                leadingIcon = leadingIcon,
+                trailingIcon = {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        modifier = Modifier.graphicsLayer { rotationZ = chevron },
+                    )
+                },
+                shape = MaterialTheme.shapes.extraLarge,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // A read-only text field still swallows taps for cursor placing,
+            // so the tap target is a transparent sibling ON TOP of the field -
+            // the same pattern the exit-country picker uses. This keeps every
+            // tap opening the list instead of nothing happening.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = fieldInteraction,
+                        indication = ripple(),
+                    ) { expanded = !expanded },
+            )
+        }
 
         AnimatedVisibility(
             visible = expanded,

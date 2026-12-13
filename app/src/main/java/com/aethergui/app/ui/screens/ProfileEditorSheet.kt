@@ -257,8 +257,14 @@ fun ProfileEditorSheet(
                                 label = { Text(stringResource(R.string.sni_suggestions)) },
                                 supportingText = { Text(stringResource(R.string.sni_suggestions_hint)) },
                                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            // Transparent tap layer on top: a read-only field
+                            // swallows taps itself, so a plain clickable on its
+                            // modifier would never fire.
+                            Box(
+                                Modifier
+                                    .matchParentSize()
                                     .clickable(
                                         interactionSource = sniInteraction,
                                         indication = null,
