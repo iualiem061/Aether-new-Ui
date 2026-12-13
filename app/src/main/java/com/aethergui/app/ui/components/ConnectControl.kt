@@ -265,8 +265,16 @@ fun ConnectControl(
                             }
                             drawPath(lit, fillColor, style = Stroke(width = 5f))
                         } else if (progress > 0.001f) {
-                            clipRect(right = width * progress) {
-                                drawPath(base, fillColor, style = Stroke(width = 5f))
+                            // In RTL the handle rests on the right and travels
+                            // left, so the fill grows from the right edge.
+                            if (rtl) {
+                                clipRect(left = width * (1f - progress)) {
+                                    drawPath(base, fillColor, style = Stroke(width = 5f))
+                                }
+                            } else {
+                                clipRect(right = width * progress) {
+                                    drawPath(base, fillColor, style = Stroke(width = 5f))
+                                }
                             }
                         }
                     }
@@ -275,7 +283,9 @@ fun ConnectControl(
                     val handleSize = 62.dp
                     val handlePx = with(LocalDensity.current) { handleSize.toPx() }
                     val travel = (trackWidthPx - handlePx).coerceAtLeast(0f)
-                    val handleX = if (rtl) travel * (1f - progress) else travel * progress
+                    // offset x is raw pixels: negative moves left. In RTL the
+                    // handle starts at the right edge and travels leftward.
+                    val handleX = if (rtl) -travel * progress else travel * progress
                     val enabled = !busy
                     Box(
                         modifier = Modifier
