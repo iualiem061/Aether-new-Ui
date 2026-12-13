@@ -184,7 +184,6 @@
     <string name="reset_identity">Reset registration</string>
     <string name="reset_identity_confirm">Delete the saved WARP identities and re-register the device?</string>
 
-    <string name="group_misc">Miscellaneous</string>
     <string name="battery_optim">Ignore battery optimizations</string>
     <string name="battery_optim_hint">Keeps the tunnel alive under heavy power saving</string>
     <string name="floating_stats">Floating speed bubble</string>

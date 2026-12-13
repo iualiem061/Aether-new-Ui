@@ -184,7 +184,6 @@
     <string name="reset_identity">بازنشانی ثبت‌نام</string>
     <string name="reset_identity_confirm">هویت‌های ذخیره‌شده WARP حذف و دستگاه دوباره ثبت شود؟</string>
 
-    <string name="group_misc">متفرقه</string>
     <string name="battery_optim">نادیده گرفتن بهینه‌سازی باتری</string>
     <string name="battery_optim_hint">تونل را در حالت صرفه‌جویی شدید باتری زنده نگه می‌دارد</string>
     <string name="floating_stats">حباب شناور سرعت</string>

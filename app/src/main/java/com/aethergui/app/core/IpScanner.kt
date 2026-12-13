@@ -79,7 +79,7 @@ object IpScanner {
         for (p in parts) {
             val n = p.toIntOrNull() ?: return null
             if (n !in 0..255) return null
-            value = (value shl 8) or n
+            value = (value shl 8) or n.toLong()
         }
         return value
     }

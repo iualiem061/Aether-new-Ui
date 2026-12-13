@@ -184,7 +184,6 @@
     <string name="reset_identity">إعادة تعيين التسجيل</string>
     <string name="reset_identity_confirm">حذف هويات WARP المحفوظة وإعادة تسجيل الجهاز؟</string>
 
-    <string name="group_misc">متفرقات</string>
     <string name="battery_optim">تجاهل تحسينات البطارية</string>
     <string name="battery_optim_hint">يُبقي النفق حيًّا في وضع توفير الطاقة الشديد</string>
     <string name="floating_stats">فقاعة السرعة العائمة</string>
