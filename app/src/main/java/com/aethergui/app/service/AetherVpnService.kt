@@ -37,6 +37,7 @@ class AetherVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var started = false
+    @Volatile private var stopping = false
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +47,11 @@ class AetherVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                // The stop intent is delivered with startForegroundService(), so
+                // the system expects startForeground() to run on this start
+                // BEFORE the service stops. Skipping it made Android kill the
+                // whole app about five seconds after a disconnect.
+                runCatching { startForegroundCompat() }
                 stopEverything()
                 return START_NOT_STICKY
             }
@@ -59,6 +65,7 @@ class AetherVpnService : VpnService() {
 
     private fun startTunnel() {
         started = true
+        stopping = false
         val profile = ConnectionManager.activeProfile()
         if (profile == null) {
             ConnectionManager.markError(getString(R.string.error_no_profile))
@@ -182,7 +189,10 @@ class AetherVpnService : VpnService() {
         }
     }
 
+    /** Idempotent: the stop path can be entered twice (stop intent + onRevoke). */
     private fun stopEverything() {
+        if (stopping) return
+        stopping = true
         started = false
         runCatching { TProxyService.TProxyStopService() }
         StatsBridge.tunnelStats = null

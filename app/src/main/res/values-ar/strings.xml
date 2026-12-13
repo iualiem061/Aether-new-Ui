@@ -65,8 +65,8 @@
     <string name="scan_thorough">شامل</string>
     <string name="scan_stealth">تخفٍّ</string>
     <string name="scan_ironclad">مدرّع</string>
-    <string name="profile_nat64">بلد NAT64 لـ gool (NL، GB، FI، US، off)</string>
-    <string name="profile_exit_loc">رمز بلد الخروج</string>
+    <string name="profile_nat64">بلد NAT64 لـ gool</string>
+    <string name="profile_exit_loc">موقع الخروج</string>
     <string name="profile_noize">نمط التشويش</string>
     <string name="noize_off">إيقاف</string>
     <string name="noize_normal">عادي</string>
@@ -247,4 +247,28 @@
     <string name="lock_title">Aether مقفل</string>
     <string name="lock_unlock">إلغاء القفل</string>
     <string name="quick_settings_hint">اتصل واقطع الاتصال من بلاطة الإعدادات السريعة</string>
+    <!-- Country picker and endpoint scanner -->
+    <string name="back">رجوع</string>
+    <string name="sni_suggestions">اقتراحات SNI</string>
+    <string name="sni_suggestions_hint">أسماء تُخدَم على حافة Cloudflare — المس للإضافة و المس مجددًا للإزالة</string>
+    <string name="exit_loc_auto">تلقائي</string>
+    <string name="exit_loc_title">موقع الخروج</string>
+    <string name="country_search">ابحث عن دولة أو رمز</string>
+    <string name="scanner_title">إيجاد نقطة اتصال</string>
+    <string name="scanner_hint">يقيس زمن مصافحة TCP لكل عنوان؛ الأسرع عادةً يمنح النفق أفضل مسار أيضًا.</string>
+    <string name="scanner_range">نطاق أو CIDR</string>
+    <string name="scanner_range_hint">‏104.16.0.0/16 أو 104.16.0.1-104.16.0.255</string>
+    <string name="scanner_port">المنفذ</string>
+    <string name="scanner_start">فحص</string>
+    <string name="scanner_stop">إيقاف</string>
+    <string name="scanner_progress">تم فحص %1$d من %2$d · عُثر على %3$d</string>
+    <string name="scanner_finished">انتهى الفحص · %1$d عنوانًا صالحًا</string>
+    <string name="scanner_waiting">يجري فحص العناوين…</string>
+    <string name="scanner_none">لا يوجد عنوان متاح في هذا النطاق. جرّب نطاقًا أوسع أو منفذًا آخر.</string>
+    <string name="scanner_latency">%1$d ms</string>
+
+    <string name="group_privacy">الخصوصية والأمان</string>
+    <string name="group_reliability">استمرارية الاتصال</string>
+    <string name="group_overlay">العرض فوق التطبيقات</string>
+    <string name="group_automation">الأتمتة</string>
 </resources>

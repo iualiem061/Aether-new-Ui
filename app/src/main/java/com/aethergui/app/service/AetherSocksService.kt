@@ -1,6 +1,7 @@
 package com.aethergui.app.service
 
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -23,6 +24,7 @@ import java.net.Socket
 class AetherSocksService : LifecycleService() {
 
     @Volatile private var started = false
+    @Volatile private var stopping = false
 
     override fun onCreate() {
         super.onCreate()
@@ -33,6 +35,10 @@ class AetherSocksService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_STOP -> {
+                // The stop intent arrives via startForegroundService(), so the
+                // service must call startForeground() once on this start before
+                // stopping, or the system kills the app five seconds later.
+                runCatching { startForegroundCompat() }
                 stopEverything()
                 return START_NOT_STICKY
             }
@@ -46,21 +52,14 @@ class AetherSocksService : LifecycleService() {
 
     private fun startProxy() {
         started = true
+        stopping = false
         val profile = ConnectionManager.activeProfile()
         if (profile == null) {
             ConnectionManager.markError(getString(R.string.error_no_profile))
             stopEverything()
             return
         }
-        val notification = NotificationHelper.build(
-            this, NotificationHelper.STATE_CONNECTING,
-            getString(R.string.notif_connecting), AetherSocksService::class.java,
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NotificationHelper.NOTIF_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NotificationHelper.NOTIF_ID, notification)
-        }
+        startForegroundCompat()
 
         val socksPort = ConnectionManager.settings.settings.value.socksPort
         if (!ConnectionManager.launchCore(this, TrafficMode.SOCKS)) {
@@ -100,7 +99,22 @@ class AetherSocksService : LifecycleService() {
         }
     }.getOrDefault(false)
 
+    private fun startForegroundCompat() {
+        val notification = NotificationHelper.build(
+            this, NotificationHelper.STATE_CONNECTING,
+            getString(R.string.notif_connecting), AetherSocksService::class.java,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NotificationHelper.NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NotificationHelper.NOTIF_ID, notification)
+        }
+    }
+
+    /** Idempotent: stop can be requested by intent and by destroy. */
     private fun stopEverything() {
+        if (stopping) return
+        stopping = true
         started = false
         ConnectionManager.onServiceStopped(TrafficMode.SOCKS, Intent(ACTION_STOP))
         stopForegroundCompat()

@@ -137,6 +137,11 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.zxing:core:3.5.3")
 
+    // Country flags: SVG assets in assets/flags rendered through Coil + its
+    // SVG decoder. No emoji flags, per the design rule.
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-svg:2.7.0")
+
     // tun2socks engine (hev-socks5-tunnel JNI wrapper) for full-device VPN mode
     implementation("com.zaneschepke:hevtunnel:1.0.1")
 
