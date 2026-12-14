@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -65,14 +63,13 @@ import com.aethergui.app.util.Format
 
 /**
  * Home tab, built on the Hub pattern: greeting eyebrow, the hero connect
- * control, mode switch, quick tools, live readouts and the exit-info card.
+ * control, mode switch, live readouts and the exit-info card. Detection and
+ * the core log are top-level tabs now, so the home stays clean.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     onOpenProfiles: () -> Unit,
-    onOpenAdvisor: () -> Unit,
-    onOpenLogs: () -> Unit,
     snackbar: SnackbarHostState,
 ) {
     val context = LocalContext.current
@@ -217,81 +214,6 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
-        }
-
-        // Quick tools: the Smart Advisor (deep network analysis with real
-        // tunnel tests) and the core log. These replaced the old top-level
-        // "engines" and "speed" tabs nobody recognized.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                onClick = onOpenAdvisor,
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.weight(1f),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.Troubleshoot,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Column {
-                        Text(
-                            text = stringResource(R.string.advisor_title),
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = stringResource(R.string.advisor_short),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-            Surface(
-                onClick = onOpenLogs,
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.weight(1f),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.Article,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Column {
-                        Text(
-                            text = stringResource(R.string.tool_logs),
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = stringResource(R.string.tool_logs_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
         }
 
         // Live readouts: session clock and throughput. On narrow phones the

@@ -8,6 +8,7 @@
     <string name="tab_stats">سرعت</string>
     <string name="tab_logs">لاگ‌ها</string>
     <string name="tab_settings">تنظیمات</string>
+    <string name="tab_advisor">تشخیص</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">خاموش</string>
@@ -244,6 +245,12 @@
     <string name="backup_done">بکاپ ذخیره شد</string>
     <string name="backup_import_done">%1$d کانفیگ بازیابی شد</string>
     <string name="about">درباره</string>
+    <string name="about_core_name">هسته aether %1$s</string>
+    <string name="about_core_by">موتور تونل، از CluvexStudio</string>
+    <string name="about_core_repo">مخزن اصلی هسته</string>
+    <string name="about_creator">سازنده نسخه گرافیکی</string>
+    <string name="about_telegram">تلگرام</string>
+    <string name="about_instagram">اینستاگرام</string>
     <string name="about_body">رابط گرافیکی برای هسته aether، کلاینت متن‌باز دور زن سانسور از CluvexStudio. این اپ هسته را باندل می‌کند و یک رابط Material 3 Expressive به آن می‌دهد.</string>
     <string name="open_source">مخزن پروژه</string>
     <string name="licenses_title">مجوزهای متن‌باز</string>
@@ -291,7 +298,7 @@
     <string name="error_tunnel_start">موتور tun2socks راه‌اندازی نشد</string>
     <string name="error_endpoint_dead">تونل با این تنظیمات بالا نیامد. آدرس و SNI را بررسی کنید یا فیلد آدرس را خالی بگذارید تا اسکن یک آدرس سالم پیدا کند.</string>
     <string name="error_startup_timeout">تونل در این شبکه در زمان مقرر بالا نیامد. آدرس دیگری را امتحان کنید، حالت امنیتی را سبک‌تر کنید یا فیلد آدرس را خالی بگذارید تا اسکن انتخاب کند.</string>
-    <string name="error_no_gateway">با این تنظیمات هیچ گیت‌وِی سالمی پیدا نشد. از اسکنر آدرس دیگری انتخاب کنید یا آن را خالی بگذارید تا اسکن انجام شود.</string>
+    <string name="error_no_gateway">حتی با HTTP/2 (TCP) هم هیچ گیت‌وی سالمی پیدا نشد. از تب «تشخیص» بهترین ترکیبِ کارِآمد این شبکه را پیدا کنید یا آدرس/SNI را عوض کنید.</string>
     <string name="error_connect_timeout">زمان اتصال تمام شد. ممکن است شبکه این آدرس را بسته باشد؛ آدرس دیگری را امتحان کنید یا اسکن را روشن کنید.</string>
     <string name="error_port_busy">پورت SOCKS هنوز دست یک هسته قدیمی است. پاک شد؛ دوباره وصل شوید.</string>
     <string name="error_network_switch">شبکه عوض شد و تونل جواب نمی‌دهد. برای ادامه دوباره وصل شوید.</string>
@@ -355,7 +362,7 @@
     <string name="group_editor_advanced">پیشرفته</string>
 
     <!-- مشاور هوشمند -->
-    <string name="advisor_title">مشاور هوشمند</string>
+    <string name="advisor_title">تشخیص اتصال بهتر</string>
     <string name="advisor_subtitle">تمام ترکیب‌های پروتکل را با تونل واقعی روی همین شبکه تست می‌کند و بهترین تنظیم را پیشنهاد می‌دهد</string>
     <string name="advisor_short">پیشنهاد بهترین تنظیم</string>
     <string name="advisor_start">شروع تحلیل</string>
@@ -379,12 +386,13 @@
     <string name="advisor_ipv6_off">IPv6 مسدود است</string>
     <string name="advisor_udp_on">UDP کار می‌کند</string>
     <string name="advisor_udp_off">UDP مسدود است</string>
-    <string name="advisor_dpi_on">فیلتر DPI</string>
-    <string name="advisor_dpi_off">بدون فیلتر DPI</string>
+    <string name="advisor_dpi_on">فیلترینگ DPI شناسایی شد</string>
+    <string name="advisor_dpi_off">بدون فیلترینگ DPI</string>
     <string name="advisor_mtu_optimal">MTU بهینه: %1$d بایت</string>
     <string name="advisor_mtu_path">MTU مسیر: %1$d بایت</string>
     <string name="advisor_combo_masque_stun">MASQUE (H3) · آغازگر STUN</string>
     <string name="advisor_combo_masque_quicv2">MASQUE (H3) · آغازگر QUIC-v2</string>
+    <string name="advisor_combo_masque_h2">MASQUE (H2) · TCP</string>
     <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تکه‌تکه‌سازی</string>
     <string name="advisor_combo_wg">WireGuard (WARP)</string>
     <string name="advisor_combo_gool">gool (WARP در WARP)</string>
@@ -402,6 +410,22 @@
     <string name="advisor_none_worked">هیچ ترکیبی از این شبکه به اینترنت نرسید. SNI دیگری یا IP دستی از اسکنر را امتحان کنید.</string>
 
     <!-- ویرایشگر: نسخه IP / آغازگر / DNS تونل -->
+    <string name="editor_adv_core">گزینه‌های پیشرفته هسته</string>
+    <string name="editor_handshake_via">هندشیک از کشور دیگر</string>
+    <string name="editor_handshake_via_hint">کد کشوری مثل DE که هلپر psiphon هسته را در آن کشور بالا می‌آورد یا آدرس socks5/http؛ خروجی همان کشور می‌ماند با سرعت کامل. فقط HTTP/3.</string>
+    <string name="editor_upstream">پروکسی بالادستی</string>
+    <string name="editor_upstream_hint">تمام اتصال‌های هسته از این پروکسی عبور می‌کنند (socks5:// یا http://).</string>
+    <string name="editor_keepalive">کیپ‌آلیو (ثانیه)</string>
+    <string name="editor_validate_secs">اعتبارسنجی (ثانیه)</string>
+    <string name="editor_reconnect_secs">اتصال مجدد (ثانیه)</string>
+    <string name="editor_tls_groups">گروه‌های TLS</string>
+    <string name="editor_tls_groups_hint">ترتیب گروه‌های رمزنگاری مثل X25519MLKEM768:X25519:P-256:P-384:P-521</string>
+    <string name="editor_ech_dns">حل‌کننده ECH</string>
+    <string name="editor_zero_default">۰ = پیش‌فرض هسته</string>
+    <string name="editor_wiw_outer">هاپ بیرونی (ip:port)</string>
+    <string name="editor_wiw_inner">هاپ داخلی (ip:port)</string>
+    <string name="editor_mim_outer">بیرونی MiM (ip:port)</string>
+    <string name="editor_mim_inner">داخلی MiM (ip:port)</string>
     <string name="editor_ip_version">نسخه IP</string>
     <string name="ip_v4">فقط IPv4</string>
     <string name="ip_v4_hint">اسکن و اتصال روی IPv4 (پیش‌فرض)</string>

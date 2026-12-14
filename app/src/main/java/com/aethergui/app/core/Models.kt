@@ -88,6 +88,29 @@ data class Profile(
     val fragmentDelay: Int = 0,
     /** --ech auto hides the SNI inside an encrypted ClientHello. */
     val ech: Ech = Ech.OFF,
+    /** --handshake-via: two-letter region (psiphon helper) or a socks5:// URL;
+     *  the HTTP/3 handshake goes abroad so the exit stays in that country. */
+    val handshakeVia: String = "",
+    /** --upstream: every dial the core makes goes through this proxy (socks5:// or http://). */
+    val upstreamProxy: String = "",
+    /** --keepalive seconds for the WireGuard-family tunnels; 0 keeps the core default. */
+    val keepaliveSecs: Int = 0,
+    /** --validate-secs: MASQUE data-plane probe deadline; 0 keeps the core default. */
+    val validateSecs: Int = 0,
+    /** --reconnect-secs: delay before auto-reconnecting a dropped MASQUE tunnel; 0 = core default. */
+    val reconnectSecs: Int = 0,
+    /** --tls-groups ordered list, e.g. X25519MLKEM768:X25519:P-256:P-384:P-521. */
+    val tlsGroups: String = "",
+    /** --ech-dns: resolver that discovers the ECH config; empty keeps the core default. */
+    val echDns: String = "",
+    /** gool-classic only: --wiw-outer hop the local network sees. */
+    val wiwOuter: String = "",
+    /** gool-classic only: --wiw-inner hop. */
+    val wiwInner: String = "",
+    /** MiM only: --mim-outer hop. */
+    val mimOuter: String = "",
+    /** MiM only: --mim-inner hop. */
+    val mimInner: String = "",
     val extraArgs: String = "",
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),

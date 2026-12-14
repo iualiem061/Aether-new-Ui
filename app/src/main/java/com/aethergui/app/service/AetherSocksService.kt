@@ -6,8 +6,10 @@ import android.os.Build
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.aethergui.app.R
+import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.Method
 import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.TrafficMode
 import kotlinx.coroutines.Dispatchers
@@ -68,11 +70,52 @@ class AetherSocksService : LifecycleService() {
         lifecycleScope.launch(Dispatchers.IO) {
             val deadline = System.currentTimeMillis() + 300_000L
             while (isActive && System.currentTimeMillis() < deadline) {
-                if (!com.aethergui.app.core.AetherProcess.isRunning) {
+                // Same honest retry as the VPN path: a UDP-blocked line kills
+                // every HTTP/3 candidate, so fall back to the TCP transport
+                // once before surfacing the core's reason.
+                when (AetherProcess.fatal.value) {
+                    AetherProcess.CoreFatal.STARTUP_TIMEOUT,
+                    AetherProcess.CoreFatal.NO_GATEWAY -> {
+                        val current = ConnectionManager.activeProfile()
+                        if (!AetherProcess.h2FallbackTried &&
+                            current != null && current.method == Method.MASQUE && !current.h2
+                        ) {
+                            AetherProcess.h2FallbackTried = true
+                            AetherProcess.append(
+                                "[-] no HTTP/3 gateway on this line; retrying with HTTP/2 (TCP)"
+                            )
+                            if (!ConnectionManager.launchCore(
+                                    this@AetherSocksService,
+                                    TrafficMode.SOCKS,
+                                    current.copy(h2 = true),
+                                )
+                            ) {
+                                ConnectionManager.markError(getString(R.string.error_no_gateway))
+                                stopEverything()
+                                return@launch
+                            }
+                        } else {
+                            val msgRes = if (AetherProcess.fatal.value == AetherProcess.CoreFatal.STARTUP_TIMEOUT) {
+                                R.string.error_startup_timeout
+                            } else {
+                                R.string.error_no_gateway
+                            }
+                            ConnectionManager.markError(getString(msgRes))
+                            stopEverything()
+                            return@launch
+                        }
+                    }
+                    AetherProcess.CoreFatal.NONE -> {}
+                }
+                if (ConnectionManager.state.value == com.aethergui.app.core.ConnectionState.ERROR) {
+                    stopEverything()
+                    return@launch
+                }
+                if (!AetherProcess.isRunning) {
                     delay(2000)
                     continue
                 }
-                if (proxyOpen(socksPort) && com.aethergui.app.core.AetherProcess.phase.value == CorePhase.READY) {
+                if (proxyOpen(socksPort) && AetherProcess.phase.value == CorePhase.READY) {
                     ConnectionManager.markConnected(socksPort)
                     updateNotification(
                         getString(R.string.notif_connected),

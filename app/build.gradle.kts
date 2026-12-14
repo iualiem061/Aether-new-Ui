@@ -27,13 +27,14 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.0.8"
+        versionCode = 10
+        versionName = "1.0.9"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
         buildConfigField("String", "AETHER_CORE_VERSION", "\"v2.5.0\"")
         buildConfigField("String", "AETHER_RELEASES_URL", "\"https://github.com/CluvexStudio/Aether/releases\"")
+        buildConfigField("String", "AETHER_REPO_URL", "\"https://github.com/CluvexStudio/Aether\"")
     }
 
     // Signed release builds when keystore secrets are present in the environment.

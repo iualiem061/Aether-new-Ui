@@ -64,6 +64,9 @@ object ConnectionManager {
     private var reconnectAttempts = 0
     private var lastLaunchArgs: Pair<TrafficMode, Profile>? = null
 
+    /** Foreign-exit guard attempts this session (AetherST's MIM guard). */
+    private var foreignGuardAttempts = 0
+
     /** Guards the network-switch core restart (AetherST's debounce). */
     private val lastNetRestart = AtomicLong(0)
     private var netMonitorInstalled = false
@@ -107,6 +110,8 @@ object ConnectionManager {
                 ?: profiles.add(Profile(id = "default", name = "MASQUE"))
             val effectiveMode = mode ?: settings.settings.value.defaultMode
             _error.value = null
+            foreignGuardAttempts = 0
+            AetherProcess.h2FallbackTried = false
             setActiveProfile(profile.id)
             val intent = when (effectiveMode) {
                 TrafficMode.VPN ->
@@ -184,9 +189,11 @@ object ConnectionManager {
 
     // Called by services --------------------------------------------------------------
 
-    /** Starts the core for the active profile. Returns false when spawn fails. */
-    fun launchCore(context: Context, mode: TrafficMode): Boolean = runCatching {
-        val profile = activeProfile() ?: return false
+    /** Starts the core for the active profile. Returns false when spawn fails.
+     *  [override] relaunches with a modified profile (the H2 fallback) without
+     *  touching the stored one; the watchdog then keeps retrying that variant. */
+    fun launchCore(context: Context, mode: TrafficMode, override: Profile? = null): Boolean = runCatching {
+        val profile = override ?: activeProfile() ?: return false
         val s = settings.settings.value
         // Pre-flight, PattNG's checkSessionPorts + reapStale: a port held by
         // an ORPHANED core was just cleared by the reaper. A still-live holder
@@ -233,6 +240,30 @@ object ConnectionManager {
                 return@launch
             }
             if (tunneled != null && tunneled.ip.isNotBlank()) {
+                // Foreign-exit guard (AetherST's MIM guard): the user asked for a
+                // non-Iran exit but Cloudflare landed the session on an Iranian
+                // datacenter. Drop the cached gateway and rescan fresh, bounded
+                // to two rounds so a foreign-exit-only network cannot loop.
+                val wantForeign = activeProfile()?.exitLoc?.trim()
+                    ?.let { it.isNotBlank() && !it.equals("IR", ignoreCase = true) } == true
+                if (wantForeign && tunneled.loc == "IR" && foreignGuardAttempts < 2) {
+                    foreignGuardAttempts++
+                    AetherProcess.append("[-] exit landed in IR; rescanning for a foreign gateway")
+                    _ip.value = null
+                    _ipProtected.value = null
+                    _state.value = ConnectionState.CONNECTING
+                    val relaunch = lastLaunchArgs
+                    scope.launch(Dispatchers.IO) {
+                        AetherProcess.stop()
+                        AetherArgs.clearLastConn(appContext.filesDir)
+                        val (mode2, profile2) = relaunch ?: return@launch
+                        val args = AetherArgs.build(profile2, settings.settings.value, appContext.filesDir)
+                        if (AetherProcess.start(appContext, args)) {
+                            ConnectionManager.appendReconnectLog()
+                        }
+                    }
+                    return@launch
+                }
                 // Leak check: compare the tunneled exit against the real
                 // address. The app itself is excluded from the VPN (the core
                 // needs to reach the network), so a direct probe from here
@@ -269,6 +300,7 @@ object ConnectionManager {
         activeMode = null
         _ip.value = null
         _ipProtected.value = null
+        foreignGuardAttempts = 0
         if (_state.value != ConnectionState.ERROR) {
             _state.value = ConnectionState.DISCONNECTED
         }

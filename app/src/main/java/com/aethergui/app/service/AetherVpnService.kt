@@ -10,6 +10,7 @@ import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.Method
 import com.aethergui.app.core.Settings
 import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.SplitMode
@@ -152,15 +153,39 @@ class AetherVpnService : VpnService() {
                 lastTick = now
                 // The core told us exactly why it cannot come up (startup
                 // timeout, no usable gateway): show that instead of guessing.
+                // One honest retry first: on a UDP-blocked line the HTTP/3 scan
+                // finds no gateway at all, while the same tunnel over HTTP/2
+                // (TCP) still connects - so retry once with h2 before failing.
                 when (AetherProcess.fatal.value) {
-                    AetherProcess.CoreFatal.STARTUP_TIMEOUT -> {
-                        ConnectionManager.markError(getString(R.string.error_startup_timeout))
-                        stopEverything()
-                        return@launch
-                    }
+                    AetherProcess.CoreFatal.STARTUP_TIMEOUT,
                     AetherProcess.CoreFatal.NO_GATEWAY -> {
-                        ConnectionManager.markError(getString(R.string.error_no_gateway))
-                        stopEverything()
+                        val current = ConnectionManager.activeProfile()
+                        if (!AetherProcess.h2FallbackTried &&
+                            current != null && current.method == Method.MASQUE && !current.h2
+                        ) {
+                            AetherProcess.h2FallbackTried = true
+                            AetherProcess.append(
+                                "[-] no HTTP/3 gateway on this line; retrying with HTTP/2 (TCP)"
+                            )
+                            if (!ConnectionManager.launchCore(
+                                    this@AetherVpnService,
+                                    TrafficMode.VPN,
+                                    current.copy(h2 = true),
+                                )
+                            ) {
+                                ConnectionManager.markError(getString(R.string.error_no_gateway))
+                                stopEverything()
+                            }
+                            // fatal resets on start(); the loop keeps watching.
+                        } else {
+                            val msgRes = if (AetherProcess.fatal.value == AetherProcess.CoreFatal.STARTUP_TIMEOUT) {
+                                R.string.error_startup_timeout
+                            } else {
+                                R.string.error_no_gateway
+                            }
+                            ConnectionManager.markError(getString(msgRes))
+                            stopEverything()
+                        }
                         return@launch
                     }
                     AetherProcess.CoreFatal.NONE -> {}

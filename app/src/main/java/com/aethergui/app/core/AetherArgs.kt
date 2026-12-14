@@ -50,6 +50,18 @@ object AetherArgs {
         if (profile.exitLoc.isNotBlank()) {
             args += listOf("--exit-loc", profile.exitLoc)
         }
+        // Foreign exit at full speed: the HTTP/3 handshake goes abroad via a
+        // helper (psiphon in a named region, or the given proxy) and the QUIC
+        // connection then moves to this line, keeping the helper's country tag.
+        // TCP (h2) cannot move addresses, so the flag is HTTP/3-only.
+        if (profile.handshakeVia.isNotBlank() && !profile.h2) {
+            args += listOf("--handshake-via", profile.handshakeVia.trim())
+        }
+        // Every dial the core makes (registration, handshake, data) goes
+        // through this upstream proxy - chaining aether behind another proxy.
+        if (profile.upstreamProxy.isNotBlank()) {
+            args += listOf("--upstream", profile.upstreamProxy.trim())
+        }
         if (profile.peer.isNotBlank()) {
             args += listOf("--peer", profile.peer)
         } else {
@@ -104,6 +116,39 @@ object AetherArgs {
             // off
         } else {
             args += listOf("--ech", "auto")
+        }
+        // Custom resolver for the ECH config lookup (cloudflare-ech.com by
+        // default); only meaningful when ECH is on.
+        if (profile.echDns.isNotBlank() && profile.ech == Ech.AUTO &&
+            profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC
+        ) {
+            args += listOf("--ech-dns", profile.echDns.trim())
+        }
+        // Ordered TLS key-share groups, Firefox-style; the post-quantum
+        // X25519MLKEM768 first is the strongest fingerprint on censored lines.
+        if (profile.tlsGroups.isNotBlank()) {
+            args += listOf("--tls-groups", profile.tlsGroups.trim())
+        }
+
+        // WireGuard-family keepalive: holds the NAT mapping open.
+        if (profile.keepaliveSecs > 0 &&
+            (profile.method == Method.WG || profile.method == Method.GOOL || profile.method == Method.GOOL_CLASSIC)
+        ) {
+            args += listOf("--keepalive", profile.keepaliveSecs.toString())
+        }
+        // MASQUE data-plane validation window and auto-reconnect delay.
+        if (profile.method == Method.MASQUE) {
+            if (profile.validateSecs > 0) args += listOf("--validate-secs", profile.validateSecs.toString())
+            if (profile.reconnectSecs > 0) args += listOf("--reconnect-secs", profile.reconnectSecs.toString())
+        }
+        // Pre-pinned hops: hand the scanner answers somebody already found.
+        if (profile.method == Method.GOOL_CLASSIC) {
+            if (profile.wiwOuter.isNotBlank()) args += listOf("--wiw-outer", profile.wiwOuter.trim())
+            if (profile.wiwInner.isNotBlank()) args += listOf("--wiw-inner", profile.wiwInner.trim())
+        }
+        if (profile.method == Method.MIM) {
+            if (profile.mimOuter.isNotBlank()) args += listOf("--mim-outer", profile.mimOuter.trim())
+            if (profile.mimInner.isNotBlank()) args += listOf("--mim-inner", profile.mimInner.trim())
         }
 
         args += listOf("--bind", "$bindAddr:${settings.socksPort}")
@@ -180,6 +225,14 @@ object AetherArgs {
             "aether.toml", "aether-masque.toml", "aether-wg.toml",
         )
         names.forEach { File(filesDir, it).delete() }
+        clearLastConn(filesDir)
+    }
+
+    /**
+     * Drops the cached last-known-good gateway files so the next start scans
+     * fresh instead of reusing the endpoint that landed on the wrong exit.
+     */
+    fun clearLastConn(filesDir: File) {
         filesDir.listFiles { f -> f.name.endsWith("-lastconn.toml") }?.forEach { it.delete() }
     }
 }

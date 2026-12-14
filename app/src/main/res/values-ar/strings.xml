@@ -8,6 +8,7 @@
     <string name="tab_stats">السرعة</string>
     <string name="tab_logs">السجلات</string>
     <string name="tab_settings">الإعدادات</string>
+    <string name="tab_advisor">تشخيص</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">مغلق</string>
@@ -244,6 +245,12 @@
     <string name="backup_done">تم حفظ النسخة الاحتياطية</string>
     <string name="backup_import_done">تمت استعادة %1$d تهيئة</string>
     <string name="about">حول</string>
+    <string name="about_core_name">نواة aether %1$s</string>
+    <string name="about_core_by">محرك النفق، من CluvexStudio</string>
+    <string name="about_core_repo">مستودع النواة الرئيسي</string>
+    <string name="about_creator">صانع النسخة الرسومية</string>
+    <string name="about_telegram">تيليجرام</string>
+    <string name="about_instagram">إنستجرام</string>
     <string name="about_body">واجهة رسومية لنواة aether، عميل مفتوح المصدر لتجاوز الرقابة من CluvexStudio. يضم هذا التطبيق النواة ويضيف واجهة Material 3 Expressive.</string>
     <string name="open_source">مستودع المشروع</string>
     <string name="licenses_title">تراخيص مفتوحة المصدر</string>
@@ -291,7 +298,7 @@
     <string name="error_tunnel_start">تعذّر تشغيل محرك tun2socks</string>
     <string name="error_endpoint_dead">لم يقم النفق بهذه الإعدادات. تحقق من العنوان وSNI أو اترك حقل العنوان فارغًا ليجد الفحص عنوانًا يعمل.</string>
     <string name="error_startup_timeout">لم يبدأ النفق في الوقت المحدد على هذه الشبكة. جرّب عنوانًا آخر أو خفّض مستوى الحماية أو اترك حقل العنوان فارغًا ليختار الفحص.</string>
-    <string name="error_no_gateway">لم يُعثر على بوابة صالحة بهذه الإعدادات. اختر عنوانًا آخر من الفاحص أو اتركه فارغًا لاستخدام الفحص.</string>
+    <string name="error_no_gateway">لم يُعثر على بوابة صالحة حتى مع HTTP/2 (TCP). افتح تبويب «تشخيص» للعثور على أفضل تركيبة تعمل على هذه الشبكة أو غيّر العنوان/SNI.</string>
     <string name="error_connect_timeout">انتهت مهلة الاتصال. قد تكون الشبكة تحجب هذا العنوان؛ جرّب غيره أو شغّل الفحص.</string>
     <string name="error_port_busy">لا يزال منفذ SOCKS بيد نواة قديمة. تم تنظيفه؛ أعد الاتصال.</string>
     <string name="error_network_switch">تغيّرت الشبكة وتوقف النفق عن الإجابة. أعد الاتصال للمتابعة.</string>
@@ -355,7 +362,7 @@
     <string name="group_editor_advanced">متقدم</string>
 
     <!-- المستشار الذكي -->
-    <string name="advisor_title">المستشار الذكي</string>
+    <string name="advisor_title">تشخيص الاتصال الأفضل</string>
     <string name="advisor_subtitle">يختبر كل تركيبات البروتوكول بأنفاق حقيقية على هذه الشبكة ويقترح أفضل إعداد</string>
     <string name="advisor_short">اقتراح أفضل إعداد</string>
     <string name="advisor_start">ابدأ التحليل</string>
@@ -379,12 +386,13 @@
     <string name="advisor_ipv6_off">IPv6 محجوب</string>
     <string name="advisor_udp_on">UDP يعمل</string>
     <string name="advisor_udp_off">UDP محجوب</string>
-    <string name="advisor_dpi_on">فلتر DPI</string>
-    <string name="advisor_dpi_off">بدون فلتر DPI</string>
+    <string name="advisor_dpi_on">تم اكتشاف ترشيح DPI</string>
+    <string name="advisor_dpi_off">بدون ترشيح DPI</string>
     <string name="advisor_mtu_optimal">MTU الأمثل: %1$d بايت</string>
     <string name="advisor_mtu_path">MTU المسار: %1$d بايت</string>
     <string name="advisor_combo_masque_stun">MASQUE (H3) · بادئ STUN</string>
     <string name="advisor_combo_masque_quicv2">MASQUE (H3) · بادئ QUIC-v2</string>
+    <string name="advisor_combo_masque_h2">MASQUE (H2) · TCP</string>
     <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تقسيم الحزم</string>
     <string name="advisor_combo_wg">WireGuard (WARP)</string>
     <string name="advisor_combo_gool">gool (WARP داخل WARP)</string>
@@ -402,6 +410,22 @@
     <string name="advisor_none_worked">لم يصل أي تركيب إلى الإنترنت من هذه الشبكة. جرّب SNI آخر أو IP يدويًا من الماسح.</string>
 
     <!-- المحرر: إصدار IP / البادئ / DNS النفق -->
+    <string name="editor_adv_core">خيارات النواة المتقدمة</string>
+    <string name="editor_handshake_via">المصافحة عبر بلد آخر</string>
+    <string name="editor_handshake_via_hint">رمز بلد مثل DE يُطلق مساعد psiphon في النواة هناك، أو عنوان socks5/http؛ يبقى الخروج في ذلك البلد بالسرعة الكاملة. لـ HTTP/3 فقط.</string>
+    <string name="editor_upstream">وكيل المنبع</string>
+    <string name="editor_upstream_hint">تمرّ كل اتصالات النواة عبر هذا الوكيل (socks5:// أو http://).</string>
+    <string name="editor_keepalive">Keepalive (ث)</string>
+    <string name="editor_validate_secs">التحقق (ث)</string>
+    <string name="editor_reconnect_secs">إعادة الاتصال (ث)</string>
+    <string name="editor_tls_groups">مجموعات TLS</string>
+    <string name="editor_tls_groups_hint">ترتيب المجموعات مثل X25519MLKEM768:X25519:P-256:P-384:P-521</string>
+    <string name="editor_ech_dns">مُحلِّل ECH</string>
+    <string name="editor_zero_default">0 = افتراضي النواة</string>
+    <string name="editor_wiw_outer">القفزة الخارجية (ip:port)</string>
+    <string name="editor_wiw_inner">القفزة الداخلية (ip:port)</string>
+    <string name="editor_mim_outer">خارجي MiM (ip:port)</string>
+    <string name="editor_mim_inner">داخلي MiM (ip:port)</string>
     <string name="editor_ip_version">إصدار IP</string>
     <string name="ip_v4">IPv4 فقط</string>
     <string name="ip_v4_hint">المسح والاتصال عبر IPv4 (افتراضي)</string>

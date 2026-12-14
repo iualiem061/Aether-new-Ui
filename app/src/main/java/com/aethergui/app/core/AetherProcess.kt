@@ -41,6 +41,15 @@ object AetherProcess {
     @Volatile
     private var process: Process? = null
 
+    /**
+     * One-shot per session: set when the connect path already retried the
+     * HTTP/3 failure with the TCP (h2) transport. Reset by a fresh
+     * [ConnectionManager.connect]; the watchdog keeps retrying the variant it
+     * finds running, so the flag never blocks watchdog relaunches.
+     */
+    @Volatile
+    var h2FallbackTried: Boolean = false
+
     @Volatile
     var lastExitCode: Int = Int.MIN_VALUE
         private set

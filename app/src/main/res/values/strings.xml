@@ -8,6 +8,7 @@
     <string name="tab_stats">Speed</string>
     <string name="tab_logs">Logs</string>
     <string name="tab_settings">Settings</string>
+    <string name="tab_advisor">Detect</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">Off</string>
@@ -244,6 +245,12 @@
     <string name="backup_done">Backup saved</string>
     <string name="backup_import_done">Restored %1$d profiles</string>
     <string name="about">About</string>
+    <string name="about_core_name">aether core %1$s</string>
+    <string name="about_core_by">The tunnel engine, by CluvexStudio</string>
+    <string name="about_core_repo">Core repository</string>
+    <string name="about_creator">Creator of the GUI version</string>
+    <string name="about_telegram">Telegram</string>
+    <string name="about_instagram">Instagram</string>
     <string name="about_body">A GUI for the aether core, an open-source censorship circumvention client by CluvexStudio. This app bundles the core binary and adds a Material 3 Expressive interface.</string>
     <string name="open_source">Project repository</string>
     <string name="licenses_title">Open source licences</string>
@@ -291,7 +298,7 @@
     <string name="error_tunnel_start">The tun2socks engine could not start</string>
     <string name="error_endpoint_dead">The tunnel never came up with these settings. Check the endpoint and SNI, or clear the endpoint to let the scan find a working one.</string>
     <string name="error_startup_timeout">The tunnel could not start in time on this network. Try another endpoint, a lower security mode, or clear the endpoint to let the scan choose.</string>
-    <string name="error_no_gateway">No usable gateway was found with these settings. Pick another endpoint from the scanner or clear it to use scanning.</string>
+    <string name="error_no_gateway">No usable gateway with these settings, even over HTTP/2 (TCP). Open the Detect tab to find the combination that works on this network, or change the endpoint / SNI.</string>
     <string name="error_connect_timeout">Connection timed out. The network may be blocking this endpoint; try another one or enable scanning.</string>
     <string name="error_port_busy">The SOCKS port is still held by a leftover core. It was cleaned up - try connecting again.</string>
     <string name="error_network_switch">The network changed and the tunnel stopped answering. Reconnect to continue.</string>
@@ -355,7 +362,7 @@
     <string name="group_editor_advanced">Advanced</string>
 
     <!-- Smart Advisor -->
-    <string name="advisor_title">Smart Advisor</string>
+    <string name="advisor_title">Better Connection Check</string>
     <string name="advisor_subtitle">Tests every protocol combination with real tunnels on the live network and suggests the best configuration</string>
     <string name="advisor_short">Suggest the best configuration</string>
     <string name="advisor_start">Start analysis</string>
@@ -379,12 +386,13 @@
     <string name="advisor_ipv6_off">IPv6 blocked</string>
     <string name="advisor_udp_on">UDP works</string>
     <string name="advisor_udp_off">UDP blocked</string>
-    <string name="advisor_dpi_on">DPI filter</string>
-    <string name="advisor_dpi_off">No DPI filter</string>
+    <string name="advisor_dpi_on">DPI filtering detected</string>
+    <string name="advisor_dpi_off">No DPI filtering</string>
     <string name="advisor_mtu_optimal">Optimal MTU: %1$d bytes</string>
     <string name="advisor_mtu_path">Path MTU: %1$d bytes</string>
     <string name="advisor_combo_masque_stun">MASQUE (H3) · STUN opener</string>
     <string name="advisor_combo_masque_quicv2">MASQUE (H3) · QUIC-v2 opener</string>
+    <string name="advisor_combo_masque_h2">MASQUE (H2) · TCP</string>
     <string name="advisor_combo_masque_h2frag">MASQUE (H2) · Fragmentation</string>
     <string name="advisor_combo_wg">WireGuard (WARP)</string>
     <string name="advisor_combo_gool">gool (WARP-in-WARP)</string>
@@ -402,6 +410,22 @@
     <string name="advisor_none_worked">No combination reached the internet from this network. Try another SNI or a manual endpoint from the scanner.</string>
 
     <!-- Editor: IP version / opener / tunnel DNS -->
+    <string name="editor_adv_core">Advanced core options</string>
+    <string name="editor_handshake_via">Handshake via (foreign exit)</string>
+    <string name="editor_handshake_via_hint">A two-letter region (e.g. DE) starts the core\'s psiphon helper there, or a socks5:// URL; the exit stays in that country at full speed. HTTP/3 only.</string>
+    <string name="editor_upstream">Upstream proxy</string>
+    <string name="editor_upstream_hint">Every dial the core makes goes through this proxy (socks5:// or http://).</string>
+    <string name="editor_keepalive">Keepalive (s)</string>
+    <string name="editor_validate_secs">Validate (s)</string>
+    <string name="editor_reconnect_secs">Reconnect (s)</string>
+    <string name="editor_tls_groups">TLS groups</string>
+    <string name="editor_tls_groups_hint">Ordered key-share groups, e.g. X25519MLKEM768:X25519:P-256:P-384:P-521</string>
+    <string name="editor_ech_dns">ECH resolver</string>
+    <string name="editor_zero_default">0 = core default</string>
+    <string name="editor_wiw_outer">Outer hop (ip:port)</string>
+    <string name="editor_wiw_inner">Inner hop (ip:port)</string>
+    <string name="editor_mim_outer">MiM outer (ip:port)</string>
+    <string name="editor_mim_inner">MiM inner (ip:port)</string>
     <string name="editor_ip_version">IP version</string>
     <string name="ip_v4">IPv4 only</string>
     <string name="ip_v4_hint">Scans and connects over IPv4 (default)</string>

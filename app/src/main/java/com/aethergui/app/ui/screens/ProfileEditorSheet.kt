@@ -115,6 +115,17 @@ fun ProfileEditorSheet(
     var ipVersion by remember { mutableStateOf(initial?.ipVersion ?: IpVersion.V4) }
     var opener by remember { mutableStateOf(initial?.opener ?: Opener.AUTO) }
     var tunnelDns by remember { mutableStateOf(initial?.tunnelDns ?: "") }
+    var handshakeVia by remember { mutableStateOf(initial?.handshakeVia ?: "") }
+    var upstreamProxy by remember { mutableStateOf(initial?.upstreamProxy ?: "") }
+    var keepaliveSecs by remember { mutableStateOf((initial?.keepaliveSecs ?: 0).toString()) }
+    var validateSecs by remember { mutableStateOf((initial?.validateSecs ?: 0).toString()) }
+    var reconnectSecs by remember { mutableStateOf((initial?.reconnectSecs ?: 0).toString()) }
+    var tlsGroups by remember { mutableStateOf(initial?.tlsGroups ?: "") }
+    var echDns by remember { mutableStateOf(initial?.echDns ?: "") }
+    var wiwOuter by remember { mutableStateOf(initial?.wiwOuter ?: "") }
+    var wiwInner by remember { mutableStateOf(initial?.wiwInner ?: "") }
+    var mimOuter by remember { mutableStateOf(initial?.mimOuter ?: "") }
+    var mimInner by remember { mutableStateOf(initial?.mimInner ?: "") }
 
     val nameError = name.isBlank()
     val peerError = peer.isNotBlank() && !Regex("^\\S+:\\d+$").matches(peer.trim())
@@ -445,6 +456,110 @@ fun ProfileEditorSheet(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+
+                    // Core options the aether manual exposes but the old GUI
+                    // never surfaced (the v1.0.9 audit): foreign-exit handshake,
+                    // upstream chaining, WireGuard keepalive, MASQUE validation
+                    // windows, TLS-group order, ECH resolver, pinned hops.
+                    SectionEyebrow(stringResource(R.string.editor_adv_core))
+                    if (method != Method.WG && method != Method.GOOL_CLASSIC && !h2) {
+                        OutlinedTextField(
+                            value = handshakeVia,
+                            onValueChange = { handshakeVia = it },
+                            label = { Text(stringResource(R.string.editor_handshake_via)) },
+                            supportingText = { Text(stringResource(R.string.editor_handshake_via_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = upstreamProxy,
+                        onValueChange = { upstreamProxy = it },
+                        label = { Text(stringResource(R.string.editor_upstream)) },
+                        supportingText = { Text(stringResource(R.string.editor_upstream_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = keepaliveSecs,
+                            onValueChange = { keepaliveSecs = it.filter(Char::isDigit).take(4) },
+                            label = { Text(stringResource(R.string.editor_keepalive)) },
+                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = validateSecs,
+                            onValueChange = { validateSecs = it.filter(Char::isDigit).take(3) },
+                            label = { Text(stringResource(R.string.editor_validate_secs)) },
+                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = reconnectSecs,
+                            onValueChange = { reconnectSecs = it.filter(Char::isDigit).take(3) },
+                            label = { Text(stringResource(R.string.editor_reconnect_secs)) },
+                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = echDns,
+                            onValueChange = { echDns = it },
+                            label = { Text(stringResource(R.string.editor_ech_dns)) },
+                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = tlsGroups,
+                        onValueChange = { tlsGroups = it },
+                        label = { Text(stringResource(R.string.editor_tls_groups)) },
+                        supportingText = { Text(stringResource(R.string.editor_tls_groups_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (method == Method.GOOL_CLASSIC) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = wiwOuter,
+                                onValueChange = { wiwOuter = it },
+                                label = { Text(stringResource(R.string.editor_wiw_outer)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = wiwInner,
+                                onValueChange = { wiwInner = it },
+                                label = { Text(stringResource(R.string.editor_wiw_inner)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    if (method == Method.MIM) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = mimOuter,
+                                onValueChange = { mimOuter = it },
+                                label = { Text(stringResource(R.string.editor_mim_outer)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = mimInner,
+                                onValueChange = { mimInner = it },
+                                label = { Text(stringResource(R.string.editor_mim_inner)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = extraArgs,
                         onValueChange = { extraArgs = it },
@@ -485,6 +600,17 @@ fun ProfileEditorSheet(
                                             fragmentSize = fragmentSize.toIntOrNull() ?: 0,
                                             fragmentDelay = fragmentDelay.toIntOrNull() ?: 0,
                                             ech = ech,
+                                            handshakeVia = handshakeVia.trim(),
+                                            upstreamProxy = upstreamProxy.trim(),
+                                            keepaliveSecs = keepaliveSecs.toIntOrNull() ?: 0,
+                                            validateSecs = validateSecs.toIntOrNull() ?: 0,
+                                            reconnectSecs = reconnectSecs.toIntOrNull() ?: 0,
+                                            tlsGroups = tlsGroups.trim(),
+                                            echDns = echDns.trim(),
+                                            wiwOuter = wiwOuter.trim(),
+                                            wiwInner = wiwInner.trim(),
+                                            mimOuter = mimOuter.trim(),
+                                            mimInner = mimInner.trim(),
                                             extraArgs = extraArgs.trim(),
                                         ),
                                 )

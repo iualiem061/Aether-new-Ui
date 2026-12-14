@@ -245,25 +245,24 @@ object NetworkAdvisor {
 
     // ------------------------------------------------------------- combos --
 
-    /** Builds the candidate list, skipping UDP-dependent tunnels when UDP is dead. */
+    /**
+     * Builds the candidate list for THIS network: UDP-dependent tunnels are
+     * skipped when UDP is dead (a UDP-less line cannot carry QUIC at all, so
+     * testing them only burns two minutes), and the TCP (h2) candidates are
+     * always included - on a filtered line they are usually the only ones.
+     */
     private fun buildCombos(profile: Profile, fp: Fingerprint): List<Combo> {
         val snis = profile.sni.ifBlank { "chatgpt.com,www.cloudflare.com,chess.com" }
-        val list = mutableListOf(
-            Combo(
+        val list = mutableListOf<Combo>()
+        if (fp.udp) {
+            list += Combo(
                 id = "masque_stun", labelRes = R.string.advisor_combo_masque_stun,
                 method = Method.MASQUE, opener = Opener.STUN, snis = snis,
-            ),
-            Combo(
+            )
+            list += Combo(
                 id = "masque_quicv2", labelRes = R.string.advisor_combo_masque_quicv2,
                 method = Method.MASQUE, opener = Opener.QUIC_V2, snis = snis,
-            ),
-            Combo(
-                id = "masque_h2frag", labelRes = R.string.advisor_combo_masque_h2frag,
-                method = Method.MASQUE, h2 = true, fragment = true,
-                fragmentSize = 16, fragmentDelay = 2, snis = snis,
-            ),
-        )
-        if (fp.udp) {
+            )
             list += Combo(
                 id = "wg", labelRes = R.string.advisor_combo_wg,
                 method = Method.WG,
@@ -273,6 +272,16 @@ object NetworkAdvisor {
                 method = Method.GOOL,
             )
         }
+        // TCP candidates: MASQUE over HTTP/2 works where every UDP flow dies.
+        list += Combo(
+            id = "masque_h2", labelRes = R.string.advisor_combo_masque_h2,
+            method = Method.MASQUE, h2 = true, snis = snis,
+        )
+        list += Combo(
+            id = "masque_h2frag", labelRes = R.string.advisor_combo_masque_h2frag,
+            method = Method.MASQUE, h2 = true, fragment = true,
+            fragmentSize = 16, fragmentDelay = 2, snis = snis,
+        )
         return list
     }
 
@@ -640,7 +649,9 @@ object NetworkAdvisor {
             opener = combo.opener,
             sni = combo.snis,
             peer = "", // the scan found the gateway during the test - let it scan again
-            ipVersion = if (ipv6Available && profile.ipVersion == IpVersion.V4) IpVersion.V4 else profile.ipVersion,
+            // IPv6 only helps when the line actually carries it; otherwise the
+            // v6 attempt just delays the scan (the core falls back anyway).
+            ipVersion = if (ipv6Available) profile.ipVersion else IpVersion.V4,
             exitLoc = if (enforceForeign) "!IR" else profile.exitLoc,
         )
 

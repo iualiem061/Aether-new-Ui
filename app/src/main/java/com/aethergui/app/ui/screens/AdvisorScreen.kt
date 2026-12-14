@@ -39,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -76,15 +77,17 @@ import com.aethergui.app.util.Format
 import kotlinx.coroutines.launch
 
 /**
- * Smart Advisor screen: the network-driven configuration recommender.
- * Fingerprint of the live network, real protocol-combination tests (each one
- * actually starts the core and pushes a request through it), MTU discovery,
- * DNS benchmark, then a ranked table and a one-tap apply onto the profile.
+ * Connection-diagnosis screen (formerly Smart Advisor): the network-driven
+ * configuration recommender. Fingerprint of the live network, real
+ * protocol-combination tests (each one actually starts the core and pushes a
+ * request through it), MTU discovery, DNS benchmark, then a ranked table and a
+ * one-tap apply onto the profile. Lives in the navigation bar; the optional
+ * [onBack] only exists for deep links.
  */
 @Composable
 fun AdvisorScreen(
-    onBack: () -> Unit,
     snackbar: SnackbarHostState,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val state by NetworkAdvisor.state.collectAsStateWithLifecycle()
@@ -113,8 +116,10 @@ fun AdvisorScreen(
         TopAppBar(
             title = { Text(stringResource(R.string.advisor_title), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
                 }
             },
         )
@@ -215,30 +220,47 @@ fun AdvisorScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        InfoRow(stringResource(R.string.advisor_net_type), fp.networkType.ifBlank { "-" })
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Line 1: the two headline facts as quiet chips.
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FpChip(
+                                text = fp.networkType.ifBlank { "-" },
+                                modifier = Modifier.weight(1f),
+                            )
+                            FpChip(
+                                text = if (fp.tcpMs > 0) stringResource(R.string.advisor_ms_fmt, fp.tcpMs) else "-",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        // Line 2: who and from where.
                         if (fp.realIp.isNotBlank()) {
                             InfoRow(stringResource(R.string.advisor_real_ip), fp.realIp)
                             if (fp.isp.isNotBlank()) InfoRow("ISP", fp.isp)
                         }
-                        InfoRow(
-                            stringResource(R.string.advisor_tcp_latency),
-                            if (fp.tcpMs > 0) stringResource(R.string.advisor_ms_fmt, fp.tcpMs) else "-",
+                        // Line 3: the three verdicts, one tidy row each - no
+                        // cramped pill soup, no mystery values.
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        FpStatusRow(
+                            label = "IPv6",
+                            value = stringResource(
+                                if (fp.ipv6) R.string.advisor_ipv6_on else R.string.advisor_ipv6_off,
+                            ),
+                            good = fp.ipv6,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Pill(
-                                stringResource(if (fp.ipv6) R.string.advisor_ipv6_on else R.string.advisor_ipv6_off),
-                                good = fp.ipv6,
-                            )
-                            Pill(
-                                stringResource(if (fp.udp) R.string.advisor_udp_on else R.string.advisor_udp_off),
-                                good = fp.udp,
-                            )
-                            Pill(
-                                stringResource(if (fp.dpi) R.string.advisor_dpi_on else R.string.advisor_dpi_off),
-                                good = !fp.dpi,
-                            )
-                        }
+                        FpStatusRow(
+                            label = "UDP",
+                            value = stringResource(
+                                if (fp.udp) R.string.advisor_udp_on else R.string.advisor_udp_off,
+                            ),
+                            good = fp.udp,
+                        )
+                        FpStatusRow(
+                            label = "DPI",
+                            value = stringResource(
+                                if (fp.dpi) R.string.advisor_dpi_on else R.string.advisor_dpi_off,
+                            ),
+                            good = !fp.dpi,
+                        )
                     }
                 }
             }
@@ -460,10 +482,53 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
+/** One verdict row: a colored check/cross, the fact name, its value. */
 @Composable
-private fun Pill(text: String, good: Boolean) {
-    val color = if (good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    StatusBadge(text = text, color = color)
+private fun FpStatusRow(label: String, value: String, good: Boolean) {
+    val tint = if (good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = if (good) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = AetherTextStyles.dataSmall,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Quiet rounded chip used for the headline facts (network type, latency). */
+@Composable
+private fun FpChip(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = AetherTextStyles.dataSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** One measured protocol combination: rank, label, status, latency, exit. */

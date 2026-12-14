@@ -19,6 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -417,22 +420,68 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
 
                 // About -------------------------------------------------------------
                 GroupedSection(stringResource(R.string.about), Modifier.padding(top = 24.dp)) {
-                    GroupedRow(position = RowPosition.SOLO) {
+                    GroupedRow(position = RowPosition.TOP) {
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Memory,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.about_core_name, BuildConfig.AETHER_CORE_VERSION),
+                                        style = MaterialTheme.typography.titleSmallEmphasized,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.about_core_by),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            TextButton(onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_REPO_URL)),
+                                    )
+                                }
+                            }) {
+                                Text(stringResource(R.string.about_core_repo))
+                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
                             Text(
                                 text = stringResource(R.string.about_body),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            TextButton(onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_RELEASES_URL)),
-                                    )
-                                }
-                            }) {
-                                Text(stringResource(R.string.open_source))
-                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.about_creator),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                            )
+                            ContactRow(
+                                icon = Icons.AutoMirrored.Rounded.Send,
+                                label = stringResource(R.string.about_telegram),
+                                handle = "Aliem_061",
+                                url = "https://t.me/Aliem_061",
+                            )
+                            ContactRow(
+                                icon = Icons.Rounded.AlternateEmail,
+                                label = stringResource(R.string.about_instagram),
+                                handle = "Aliem061",
+                                url = "https://instagram.com/Aliem061",
+                            )
                         }
                     }
                 }
@@ -492,6 +541,48 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
 }
 
 // Helpers -------------------------------------------------------------------------
+
+/** One creator-contact row: icon, service label, handle; opens the profile. */
+@Composable
+private fun ContactRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    handle: String,
+    url: String,
+) {
+    val context = LocalContext.current
+    Surface(
+        onClick = {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        },
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "@$handle",
+                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun SettingSwitch(
