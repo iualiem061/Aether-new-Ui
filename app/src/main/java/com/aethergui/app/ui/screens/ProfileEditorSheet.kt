@@ -72,6 +72,7 @@ import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.SniPresets
 import com.aethergui.app.core.masqueCarrier
+import com.aethergui.app.core.masqueFamily
 import com.aethergui.app.core.routeFamily
 import com.aethergui.app.core.wgFamily
 import com.aethergui.app.ui.components.DropdownGroupHeader
