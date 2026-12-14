@@ -12,7 +12,7 @@
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">مغلق</string>
-    <string name="drag_hint_connect">اسحب للاتصال</string>
+    <string name="drag_hint_connect">اسحب أو المس للاتصال</string>
     <string name="drag_hint_disconnect">اسحب أو المس للقطع</string>
 
     <!-- Connection states -->
@@ -462,4 +462,51 @@
     <!-- أدوات الشاشة الرئيسية -->
     <string name="tool_logs">سجل النواة</string>
     <string name="tool_logs_hint">مخرجات محرك النفق الحية</string>
+
+    <!-- v1.0.11 -->
+    <string name="tunnel_latency">زمن النفق</string>
+    <string name="stats_totals_fmt">الجلسة · %1$s تنزيل · %2$s رفع</string>
+    <string name="leak_label">فحص التسريب</string>
+    <string name="leak_protected_short">محمي</string>
+    <string name="leak_detected_short">تسريب!</string>
+    <string name="error_tunnel_dead">توقف النفق عن نقل البيانات؛ أعيد تشغيل النواة</string>
+    <string name="group_advanced">إعدادات متقدمة</string>
+    <string name="adv_quick_reconnect">استخدام آخر بوابة عاملة</string>
+    <string name="adv_quick_reconnect_hint">بدل الفحص من جديد، يُعاد التحقق من آخر نقطة نهاية أجابت فعلاً (--quick-reconnect)</string>
+    <string name="adv_data_check">فحص صارم لمرور البيانات</string>
+    <string name="adv_data_check_hint">لا تُقبل البوابة إلا بعد أن يمر طلب حقيقي عبرها. إيقافه أسرع لكن قد تُقبل بوابة تُسقط البيانات.</string>
+    <string name="adv_h2_fallback">التحويل التلقائي إلى HTTP/2</string>
+    <string name="adv_h2_fallback_hint">عندما يُحجب UDP ويفشل MASQUE، تُجرَّب محاولة واحدة عبر HTTP/2 (TCP) قبل الفشل</string>
+    <string name="adv_health">فحص صحة النفق</string>
+    <string name="adv_health_hint">أثناء الاتصال، يُدفع طلب حقيقي عبر النفق بهذه الفواصل؛ زمن الذهاب والعودة يظهر كزمن الاستجابة، وفشلان متتاليان يعيدان تشغيل النواة</string>
+    <string name="adv_health_off">إيقاف</string>
+    <string name="adv_health_secs">%1$d ثانية</string>
+    <string name="adv_startup">المهلة القصوى لرفع النفق</string>
+    <string name="adv_startup_hint">كم من الوقت تملكه النواة لرفع النفق قبل التخلي عن المحاولة (--startup-secs)</string>
+    <string name="adv_startup_core">الافتراضي</string>
+    <string name="adv_cooldown">تهدئة نقطة النهاية المعطوبة</string>
+    <string name="adv_cooldown_hint">نقطة النهاية التي ماتت مرتين في خمس دقائق تُستبعد من الفحوص بهذا المقدار (عائلة WireGuard)</string>
+    <string name="adv_cooldown_core">الافتراضي</string>
+    <string name="adv_cooldown_secs">%1$d دقيقة</string>
+    <string name="adv_tls_fp">بصمة TLS</string>
+    <string name="adv_tls_fp_hint">مجموعات المفاتيح المعلنة في المصافحة؛ المزيج ما بعد الكمي هو الأقوى على الخطوط الخاضعة للرقابة</string>
+    <string name="adv_tls_default">الافتراضي</string>
+    <string name="adv_tls_chrome">كروم</string>
+    <string name="adv_tls_pq">ما بعد الكم</string>
+    <string name="advisor_loc_section">أفضل موقع خروج</string>
+    <string name="advisor_loc_intro">يُرفع كل مسار فعلاً ويُقاس على هذه الشبكة: مساعد المصافحة في ألمانيا، وgool عبر NAT64 هولندا وبريطانيا وفنلندا وأمريكا. أسرع إجابة تخرج فعلاً للخارج هي الفائزة.</string>
+    <string name="advisor_loc_start">اختبار مواقع الخروج</string>
+    <string name="advisor_loc_stop">إيقاف اختبار المواقع</string>
+    <string name="advisor_loc_pending">في الانتظار…</string>
+    <string name="advisor_loc_running">يجري التفاوض على نفق حقيقي…</string>
+    <string name="advisor_loc_exit_fmt">خروج %2$s في %1$s</string>
+    <string name="advisor_loc_time_fmt">%1$s ثانية</string>
+    <string name="advisor_loc_best">أفضل موقع خروج</string>
+    <string name="advisor_loc_apply">تطبيق</string>
+    <string name="advisor_loc_applied">تم تطبيق الموقع على الإعداد النشط</string>
+    <string name="advisor_loc_none">لم يصل أي مسار إلى خروج خارجي على هذه الشبكة.</string>
+    <string name="advisor_loc_hv">MASQUE + مساعد %1$s</string>
+    <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
+    <string name="editor_handshake_h2">المساعد الخارجي يعمل على HTTP/3 فقط — أطفئ H2 لاستخدامه.</string>
+    <string name="editor_handshake_v6">المساعد الخارجي يحتاج بوابة IPv4 — غيّر نسخة IP.</string>
 </resources>

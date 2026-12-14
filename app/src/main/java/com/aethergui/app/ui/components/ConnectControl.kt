@@ -5,10 +5,12 @@
 package com.aethergui.app.ui.components
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.absoluteOffset
@@ -62,20 +70,27 @@ import androidx.compose.ui.unit.dp
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.rememberBreathing
+import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.statePulse
-import com.aethergui.app.ui.theme.LocalGlassTones
-import com.aethergui.app.ui.theme.glassHighlight
-import com.aethergui.app.ui.theme.glassRimBrush
+import com.aethergui.app.ui.theme.auroraCard
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The home hero, modelled on the reference design: a wide rounded card that
- * carries a sine-wave track and a round power handle. Drag the handle across
- * the wave to connect, drag it back (or tap it) to disconnect. The wave fills
- * with the accent colour as the handle moves, and shows a travelling
- * highlight while the tunnel is being negotiated.
+ * The home hero, v1.0.11 "Aurora Slider": a solid, quiet card carrying a
+ * rolling sine track and a glowing power knob. Drag the knob across the wave
+ * to connect, drag it back (or tap anywhere on the track) to disconnect.
+ *
+ * Details that make it feel alive without ever shouting:
+ *  - the wave keeps rolling slowly even while idle (its phase drifts, 9s a
+ *    lap) so the control never looks frozen;
+ *  - while the tunnel is negotiated a comet highlight travels the wave;
+ *  - once connected the wave fills with an accent gradient that follows the
+ *    knob, and a soft light band sweeps across the card every few seconds;
+ *  - the knob carries a breathing accent ring while connected and a press
+ *    scale while dragged.
  */
 @Composable
 fun ConnectControl(
@@ -88,6 +103,7 @@ fun ConnectControl(
 ) {
     val haptic = rememberHaptics()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val reduced = rememberReducedMotion()
     val latestToggle by rememberUpdatedState(onToggle)
 
     val busy = state == ConnectionState.CONNECTING || state == ConnectionState.DISCONNECTING
@@ -99,11 +115,14 @@ fun ConnectControl(
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
     val interaction = remember { MutableInteractionSource() }
 
-    // The handle follows the target with a short tween, which also springs it
+    // The handle follows the target with a short spring, which also parks it
     // home when a drag is released without crossing the threshold.
     val progress by animateFloatAsState(
         targetValue = target,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
         label = "connectDrag",
     )
 
@@ -112,55 +131,72 @@ fun ConnectControl(
         if (!busy) target = if (connected) 1f else 0f
     }
 
+    val accent = MaterialTheme.colorScheme.primary
+    val accentSecond = MaterialTheme.colorScheme.tertiary
+    val errorColor = MaterialTheme.colorScheme.error
     val statusDot = when (state) {
-        ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primary
-        ConnectionState.ERROR -> MaterialTheme.colorScheme.error
+        ConnectionState.CONNECTED -> accent
+        ConnectionState.ERROR -> errorColor
         else -> MaterialTheme.colorScheme.outline
     }
-    // Liquid Glass hero: a frosted module in the normal states, a solid
-    // error slab when something went wrong (legibility first).
-    val glassTones = LocalGlassTones.current
-    val heroShape = RoundedCornerShape(32.dp)
-    val cardColor = when (state) {
-        ConnectionState.ERROR -> MaterialTheme.colorScheme.errorContainer
-        else -> glassTones.fill
-    }
-    val onCard = if (state == ConnectionState.ERROR) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val trackColor = MaterialTheme.colorScheme.outlineVariant
-    val fillColor = if (state == ConnectionState.ERROR) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
 
-    // Travelling highlight while the tunnel is negotiated.
-    val shimmy = rememberInfiniteTransition(label = "connect-wave")
-    val indeterminateX by shimmy.animateFloat(
+    val heroShape = RoundedCornerShape(36.dp)
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    val fillColor = if (state == ConnectionState.ERROR) errorColor else accent
+
+    // Ambient motion: the wave rolls on its own clock; the breathing ring
+    // around the knob; the connected shimmer band. All collapse to still
+    // when the person has animations off.
+    val ambient = rememberInfiniteTransition(label = "connect-ambient")
+    val wavePhase by ambient.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 9_000, easing = LinearEasing)),
+        label = "connect-wave-phase",
+    )
+    val shimmerX by ambient.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 4_200, easing = LinearEasing)),
+        label = "connect-shimmer",
+    )
+    val indeterminateX by ambient.animateFloat(
         initialValue = -0.3f,
         targetValue = 1.3f,
         animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
         label = "connect-wave-x",
     )
+    val breathe = rememberBreathing(2600)
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .height(168.dp)
-                .clip(heroShape)
-                .background(cardColor)
-                .glassHighlight(heroShape, glassTones.highlight)
-                .border(1.dp, glassRimBrush(glassTones), heroShape)
+                .height(172.dp)
+                .then(
+                    if (state == ConnectionState.ERROR) {
+                        // A solid error slab keeps the failure legible; the
+                        // quiet card would soften exactly the tone a failure
+                        // needs. Legibility first.
+                        Modifier
+                            .clip(heroShape)
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                    } else {
+                        // The solid Aether card with the accent sheen.
+                        Modifier.auroraCard(36)
+                    },
+                )
                 .statePulse(key = state)
                 .semantics { stateDescription = stateLabel },
         ) {
             Column(Modifier.fillMaxSize()) {
                 // Header: status on the leading side, hint on the trailing side.
+                val onCard = if (state == ConnectionState.ERROR) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -192,13 +228,11 @@ fun ConnectControl(
                     )
                 }
 
-                // Wave track + draggable power handle. TAPPING anywhere on
-                // the track toggles too - the old handle-only tap target was
-                // only 62dp wide, which read as "pressing it does nothing".
-                // While CONNECTING the tap CANCELS the handshake instead of
-                // doing nothing: a start can take minutes on a strict
-                // network, and a handle that ignores the user during it was
-                // the "it never disconnects" report.
+                // Wave track + draggable power knob. TAPPING anywhere on
+                // the track toggles too. While CONNECTING the tap CANCELS
+                // the handshake instead of doing nothing: a start can take
+                // minutes on a strict network, and a handle that ignores
+                // the user during it was the "it never disconnects" report.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -265,8 +299,11 @@ fun ConnectControl(
                         val cycles = (width / 46.dp.toPx()).coerceAtLeast(3f)
                         val midY = height / 2f
 
+                        // The wave rolls: the idle phase drifts a full cycle
+                        // every nine seconds so the resting track is never
+                        // a frozen line.
                         fun waveY(x: Float): Float =
-                            midY + amplitude * sin(2f * PI.toFloat() * cycles * x / width)
+                            midY + amplitude * sin(2f * PI.toFloat() * cycles * x / width + wavePhase)
 
                         val base = Path().apply {
                             moveTo(0f, waveY(0f))
@@ -279,7 +316,8 @@ fun ConnectControl(
                         drawPath(base, trackColor, style = Stroke(width = 5f))
 
                         if (busy) {
-                            // Travelling highlight segment.
+                            // The comet: a lit segment with a bright head,
+                            // riding the wave while the tunnel is negotiated.
                             val segStart = (indeterminateX * width).coerceIn(-width * 0.3f, width)
                             val seg = width * 0.22f
                             val lit = Path().apply {
@@ -291,42 +329,88 @@ fun ConnectControl(
                                 }
                             }
                             drawPath(lit, fillColor, style = Stroke(width = 5f))
+                            // Comet head: a small bright bead at the front.
+                            drawCircle(fillColor, radius = 5f, center = Offset(segStart + seg, waveY(segStart + seg)))
                         } else if (progress > 0.001f) {
+                            // The fill follows the knob in an accent gradient
+                            // (primary into tertiary), so a connected wave
+                            // reads as something carrying traffic.
+                            val fillBrush = Brush.horizontalGradient(
+                                colors = listOf(fillColor, accentSecond),
+                            )
                             // In RTL the handle rests on the right and travels
                             // left, so the fill grows from the right edge.
                             if (rtl) {
                                 clipRect(left = width * (1f - progress)) {
-                                    drawPath(base, fillColor, style = Stroke(width = 5f))
+                                    drawPath(base, fillBrush, style = Stroke(width = 5f))
                                 }
                             } else {
                                 clipRect(right = width * progress) {
-                                    drawPath(base, fillColor, style = Stroke(width = 5f))
+                                    drawPath(base, fillBrush, style = Stroke(width = 5f))
                                 }
+                            }
+                        }
+
+                        // The connected shimmer: one soft light band drifting
+                        // across the track, saying "data is moving".
+                        if (connected && !reduced) {
+                            val bandCenter = shimmerX * width
+                            val bandW = width * 0.16f
+                            clipRect(0f, 0f, width, height) {
+                                drawRoundRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            androidx.compose.ui.graphics.lerp(
+                                                fillColor, Color.White, 0.35f,
+                                            ).copy(alpha = 0.10f),
+                                            Color.Transparent,
+                                        ),
+                                        startX = bandCenter - bandW,
+                                        endX = bandCenter + bandW,
+                                    ),
+                                    topLeft = Offset(bandCenter - bandW, 0f),
+                                    size = androidx.compose.ui.geometry.Size(bandW * 2f, height),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f),
+                                )
                             }
                         }
                     }
 
-                    // Power handle. Always tappable so a stuck CONNECTING
-                    // can be cancelled; only the DRAG is gated on !busy so a
-                    // negotiating wave can't be dragged out from under the
-                    // animation.
-                    val handleSize = 62.dp
-                    val handlePx = with(LocalDensity.current) { handleSize.toPx() }
-                    val travel = (trackWidthPx - handlePx).coerceAtLeast(0f)
+                    // The power knob: a solid disc in the on-surface tone
+                    // with a breathing accent ring while connected, and a
+                    // press scale while dragged. Always tappable so a stuck
+                    // CONNECTING can be cancelled; only the DRAG is gated on
+                    // !busy so a negotiating wave can't be dragged out from
+                    // under the animation.
+                    val pressed = interaction.collectIsPressedAsState().value
+                    val knobScale by animateFloatAsState(
+                        targetValue = if (pressed) 1.10f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "knobScale",
+                    )
+                    val knobSize = 62.dp
+                    val knobPx = with(LocalDensity.current) { knobSize.toPx() }
+                    val travel = (trackWidthPx - knobPx).coerceAtLeast(0f)
                     // absoluteOffset works in raw screen pixels: negative is
                     // always visually LEFT. Modifier.offset() mirrors its x in
                     // RTL, which used to send the handle flying off the right
                     // edge of the card in Persian/Arabic. In RTL the handle
                     // rests on the right edge and must travel left, so the
                     // raw formula below is direction-correct.
-                    val handleX = if (rtl) -travel * progress else travel * progress
+                    val knobX = if (rtl) -travel * progress else travel * progress
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .absoluteOffset { IntOffset(handleX.roundToInt(), 0) }
-                            .size(handleSize)
-                            .clip(CircleShape)
-                            .background(onCard)
+                            .absoluteOffset { IntOffset(knobX.roundToInt(), 0) }
+                            .size(knobSize + 14.dp)
+                            .graphicsLayer {
+                                scaleX = knobScale
+                                scaleY = knobScale
+                            }
                             .clickable(
                                 interactionSource = interaction,
                                 indication = ripple(),
@@ -340,12 +424,31 @@ fun ConnectControl(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.PowerSettingsNew,
-                            contentDescription = null,
-                            tint = cardColor,
-                            modifier = Modifier.size(28.dp),
-                        )
+                        // Breathing halo: a soft accent ring that swells and
+                        // fades while the tunnel is up.
+                        if (connected) {
+                            Box(
+                                Modifier
+                                    .size(knobSize + (10 * breathe).dp)
+                                    .clip(CircleShape)
+                                    .background(accent.copy(alpha = 0.16f + 0.10f * breathe)),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(knobSize)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface)
+                                .border(2.dp, accent.copy(alpha = if (connected) 0.55f else 0.25f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PowerSettingsNew,
+                                contentDescription = null,
+                                tint = if (connected) accent else MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -364,3 +467,4 @@ fun ConnectControl(
         }
     }
 }
+

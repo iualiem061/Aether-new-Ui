@@ -456,7 +456,181 @@ fun AdvisorScreen(
             }
         }
 
+        // ---------------------------------------------- exit-location ladder (v1.0.11)
+        LocationLadderSection(
+            state = state,
+            busy = busy,
+            onStart = { NetworkAdvisor.startLocationTest(context) },
+            onStop = { NetworkAdvisor.stop() },
+            onApply = { result ->
+                val active = ConnectionManager.activeProfile()
+                if (active != null) {
+                    val updated = NetworkAdvisor.applyLocation(active, result)
+                    ConnectionManager.profiles.replace(updated)
+                    ConnectionManager.setActiveProfile(updated.id)
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.advisor_loc_applied)) }
+                }
+            },
+        )
+
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * "Which exit location connects best?" - answered by actually starting
+ * each route (a handshake helper in Germany, gool through each public NAT64
+ * country) and pushing a real request through it. Only routes whose exit
+ * really landed abroad are ranked; the fastest wins and applies in one tap.
+ */
+@Composable
+private fun LocationLadderSection(
+    state: NetworkAdvisor.AdvisorState,
+    busy: Boolean,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onApply: (NetworkAdvisor.LocationResult) -> Unit,
+) {
+    AdvisorSection(stringResource(R.string.advisor_loc_section)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.advisor_loc_intro),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            val running = state.locationRunning
+            when {
+                running -> OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.advisor_loc_stop))
+                }
+                busy -> Text(
+                    text = stringResource(R.string.advisor_need_disconnect),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.advisor_loc_start))
+                }
+            }
+
+            state.locationResults.forEach { result ->
+                LocationProbeRow(result)
+            }
+
+            state.locationBest?.let { best ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Flag(best.exitCountry, Modifier.size(30.dp, 20.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.advisor_loc_best),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(
+                                text = locationRouteLabel(best.probe) + " · " +
+                                    stringResource(
+                                        R.string.advisor_loc_time_fmt,
+                                        java.lang.String.format(java.util.Locale.US, "%.1f", best.connectMs / 1000.0),
+                                    ),
+                                style = AetherTextStyles.dataSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                        TextButton(onClick = { onApply(best) }) {
+                            Text(stringResource(R.string.advisor_loc_apply))
+                        }
+                    }
+                }
+            }
+
+            if (!running && state.locationResults.isNotEmpty() && state.locationBest == null) {
+                Text(
+                    text = stringResource(R.string.advisor_loc_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun locationRouteLabel(probe: NetworkAdvisor.LocationProbe): String =
+    if (probe.method == com.aethergui.app.core.Method.MASQUE) {
+        stringResource(R.string.advisor_loc_hv, probe.handshakeVia)
+    } else {
+        stringResource(R.string.advisor_loc_nat64, probe.nat64)
+    }
+
+/** One ladder row: route, live status, and the exit it really reached. */
+@Composable
+private fun LocationProbeRow(result: NetworkAdvisor.LocationResult) {
+    val statusColor = when (result.status) {
+        NetworkAdvisor.ProbeStatus.OK -> MaterialTheme.colorScheme.primary
+        NetworkAdvisor.ProbeStatus.RUNNING -> MaterialTheme.colorScheme.tertiary
+        NetworkAdvisor.ProbeStatus.FAIL -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = locationRouteLabel(result.probe),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                Text(
+                    text = when (result.status) {
+                        NetworkAdvisor.ProbeStatus.PENDING -> stringResource(R.string.advisor_loc_pending)
+                        NetworkAdvisor.ProbeStatus.RUNNING -> stringResource(R.string.advisor_loc_running)
+                        NetworkAdvisor.ProbeStatus.OK -> stringResource(
+                            R.string.advisor_loc_exit_fmt,
+                            java.lang.String.format(java.util.Locale.US, "%.1f", result.connectMs / 1000.0),
+                            result.exitCountry,
+                        )
+                        NetworkAdvisor.ProbeStatus.SKIPPED -> stringResource(R.string.advisor_loc_pending)
+                        NetworkAdvisor.ProbeStatus.FAIL -> result.failReason?.take(48)
+                            ?: stringResource(R.string.advisor_combo_fail)
+                    },
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (result.status == NetworkAdvisor.ProbeStatus.OK) {
+                Flag(result.exitCountry, Modifier.size(26.dp, 18.dp))
+            } else if (result.status == NetworkAdvisor.ProbeStatus.RUNNING) {
+                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            }
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(statusColor),
+            )
+        }
     }
 }
 

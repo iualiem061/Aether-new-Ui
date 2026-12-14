@@ -30,6 +30,24 @@ data class Settings(
     val floatingStats: Boolean = false,
     val appLock: Boolean = false,
     val activeProfileId: String? = null,
+    // -- v1.0.11 advanced settings ------------------------------------------
+    /** Tunnel startup deadline handed to --startup-secs; 0 = the core's own 30s. */
+    val startupSecs: Int = 120,
+    /** AETHER_WG_ENDPOINT_COOLDOWN_SECS: how long a twice-failed endpoint is
+     *  benched; 0 = the core's default (300s). */
+    val endpointCooldownSecs: Int = 0,
+    /** Reuse the last known-good gateway instead of scanning fresh. */
+    val quickReconnect: Boolean = true,
+    /** Global --tls-groups preset when the profile carries none of its own. */
+    val tlsFingerprint: TlsFingerprint = TlsFingerprint.DEFAULT,
+    /** Keep the end-to-end data-plane probe (recommended). Off passes
+     *  --no-data-check: faster connects, but a gateway may be accepted that
+     *  answers the handshake and then silently drops data. */
+    val strictDataCheck: Boolean = true,
+    /** Seconds between live tunnel health polls while connected; 0 = off. */
+    val healthCheckSecs: Int = 30,
+    /** On a UDP-blocked line, retry MASQUE once over HTTP/2 before failing. */
+    val autoH2Fallback: Boolean = true,
 )
 
 /**
@@ -74,6 +92,13 @@ class SettingsStore(context: Context) {
         floatingStats = prefs.getBoolean("floating_stats", false),
         appLock = prefs.getBoolean("app_lock", false),
         activeProfileId = prefs.getString("active_profile_id", null),
+        startupSecs = prefs.getInt("startup_secs", 120),
+        endpointCooldownSecs = prefs.getInt("endpoint_cooldown_secs", 0),
+        quickReconnect = prefs.getBoolean("quick_reconnect", true),
+        tlsFingerprint = enumOr("tls_fingerprint", TlsFingerprint.DEFAULT),
+        strictDataCheck = prefs.getBoolean("strict_data_check", true),
+        healthCheckSecs = prefs.getInt("health_check_secs", 30),
+        autoH2Fallback = prefs.getBoolean("auto_h2_fallback", true),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -100,6 +125,13 @@ class SettingsStore(context: Context) {
             putBoolean("floating_stats", next.floatingStats)
             putBoolean("app_lock", next.appLock)
             putString("active_profile_id", next.activeProfileId)
+            putInt("startup_secs", next.startupSecs)
+            putInt("endpoint_cooldown_secs", next.endpointCooldownSecs)
+            putBoolean("quick_reconnect", next.quickReconnect)
+            putString("tls_fingerprint", next.tlsFingerprint.name)
+            putBoolean("strict_data_check", next.strictDataCheck)
+            putInt("health_check_secs", next.healthCheckSecs)
+            putBoolean("auto_h2_fallback", next.autoH2Fallback)
             apply()
         }
         _settings.update { next }

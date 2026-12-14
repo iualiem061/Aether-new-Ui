@@ -55,6 +55,28 @@ enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
 enum class LanguageMode { SYSTEM, FA, EN, AR }
 enum class SplitMode { BLACKLIST, WHITELIST }
 
+/**
+ * Global TLS fingerprint preset (v1.0.11): what key-share groups the
+ * handshakes advertise. The core's own default mimics Chrome; PQ puts the
+ * post-quantum X25519MLKEM768 first, the strongest blend on censored lines.
+ */
+enum class TlsFingerprint { DEFAULT, CHROME, PQ }
+
+/** Which exit-route options a method can carry, per the core docs (v2.5.0). */
+val Method.routeFamily: Boolean
+    get() = this == Method.MASQUE || this == Method.GOOL || this == Method.MIM
+
+/** True when the method carries a TLS-based MASQUE hop the SNI/opener/ECH
+ *  flags apply to (everything in [masqueFamily] except psiphon-only, whose
+ *  SOCKS port is psiphon itself and carries no WARP handshake). */
+val Method.masqueCarrier: Boolean
+    get() = masqueFamily && this != Method.PSIPHON_ONLY
+
+/** True when the method owns a WireGuard keepalive (WG and the classic gool,
+ *  plus gool's inner WG hop). */
+val Method.wgFamily: Boolean
+    get() = this == Method.WG || this == Method.GOOL || this == Method.GOOL_CLASSIC
+
 /** Lifecycle of the whole app connection, not just the core process. */
 enum class ConnectionState { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING, ERROR }
 

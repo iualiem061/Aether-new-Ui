@@ -12,8 +12,8 @@
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">خاموش</string>
-    <string name="drag_hint_connect">برای اتصال بکشید</string>
-    <string name="drag_hint_disconnect">برای قطع بکش یا لمس کن</string>
+    <string name="drag_hint_connect">بکش یا لمس کن تا وصل شه</string>
+    <string name="drag_hint_disconnect">بکش یا لمس کن تا قطع شه</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">قطع است</string>
@@ -462,4 +462,51 @@
     <!-- ابزارهای صفحه خانه -->
     <string name="tool_logs">لاگ هسته</string>
     <string name="tool_logs_hint">خروجی زنده موتور تونل</string>
+
+    <!-- v1.0.11: متن‌های خودمانی، تأخیر زنده، تنظیمات پیشرفته، آزمون لوکیشن -->
+    <string name="tunnel_latency">تأخیر تونل</string>
+    <string name="stats_totals_fmt">نشست · %1$s دریافت · %2$s ارسال</string>
+    <string name="leak_label">بررسی نشتی</string>
+    <string name="leak_protected_short">محافظت‌شده</string>
+    <string name="leak_detected_short">نشتی!</string>
+    <string name="error_tunnel_dead">تونل دیگر داده پاس نمی‌داد؛ هسته دوباره راه افتاد</string>
+    <string name="group_advanced">تنظیمات پیشرفته</string>
+    <string name="adv_quick_reconnect">استفاده از آخرین درگاه سالم</string>
+    <string name="adv_quick_reconnect_hint">به‌جای اسکن تازه، آخرین درگاهی که واقعاً جواب داد دوباره بررسی می‌شود (--quick-reconnect)</string>
+    <string name="adv_data_check">بررسی سخت‌گیرانه عبور داده</string>
+    <string name="adv_data_check_hint">درگاه فقط وقتی پذیرفته می‌شود که یک درخواست واقعی از داخلش رد شده باشد. خاموش کردنش سریع‌تر است ولی ممکنه درگاهی که داده را می‌بلعد رد بشه.</string>
+    <string name="adv_h2_fallback">جایگزینی خودکار HTTP/2</string>
+    <string name="adv_h2_fallback_hint">وقتی UDP بسته است و MASQUE وصل نمی‌شود، قبل از شکست یک‌بار روی HTTP/2 (TCP) امتحان می‌شود</string>
+    <string name="adv_health">سلامت‌سنجی تونل</string>
+    <string name="adv_health_hint">تا وقتی وصل است، با این فاصله یک درخواست واقعی از تونل رد می‌شود؛ زمان رفت‌وبرگشتش به‌عنوان تأخیر نشان داده می‌شود و دو خط پشت‌سرهم یعنی ری‌استارت هسته</string>
+    <string name="adv_health_off">خاموش</string>
+    <string name="adv_health_secs">%1$d ثانیه</string>
+    <string name="adv_startup">مهلت برقراری تونل</string>
+    <string name="adv_startup_hint">هسته حداکثر چقدر وقت دارد تونل را بالا بیاورد تا تلاش رها شود (--startup-secs)</string>
+    <string name="adv_startup_core">پیش‌فرض</string>
+    <string name="adv_cooldown">استراحت درگاه خراب</string>
+    <string name="adv_cooldown_hint">درگاهی که دو بار در پنج دقیقه مرده باشد، تا این زمان از اسکن‌های بعدی کنار گذاشته می‌شود (خانواده WireGuard)</string>
+    <string name="adv_cooldown_core">پیش‌فرض</string>
+    <string name="adv_cooldown_secs">%1$d دقیقه</string>
+    <string name="adv_tls_fp">اثر انگشت TLS</string>
+    <string name="adv_tls_fp_hint">گروه‌های کلیدی که در هندشیک اعلام می‌شوند؛ ترکیب پساکوانتومی روی خطوط سانسوری قوی‌ترین است</string>
+    <string name="adv_tls_default">پیش‌فرض</string>
+    <string name="adv_tls_chrome">کروم</string>
+    <string name="adv_tls_pq">پساکوانتومی</string>
+    <string name="advisor_loc_section">بهترین لوکیشن خروج</string>
+    <string name="advisor_loc_intro">هر مسیر واقعاً روی همین شبکه بالا می‌آید و اندازه می‌شود: هلپرِ دست‌دادن در آلمان، و gool از NAT64 هلند، انگلیس، فنلاند و آمریکا. سریع‌ترین جوابی که واقعاً خارج از کشور درآمد برنده است.</string>
+    <string name="advisor_loc_start">آزمون لوکیشن‌های خروج</string>
+    <string name="advisor_loc_stop">توقف آزمون لوکیشن</string>
+    <string name="advisor_loc_pending">در نوبت…</string>
+    <string name="advisor_loc_running">در حال برقراری تونل واقعی…</string>
+    <string name="advisor_loc_exit_fmt">خروج %2$s در %1$s</string>
+    <string name="advisor_loc_time_fmt">%1$s ثانیه</string>
+    <string name="advisor_loc_best">بهترین لوکیشن خروج</string>
+    <string name="advisor_loc_apply">اعمال</string>
+    <string name="advisor_loc_applied">لوکیشن روی کانفیگ فعال اعمال شد</string>
+    <string name="advisor_loc_none">هیچ مسیری روی این شبکه به خروج خارجی نرسید.</string>
+    <string name="advisor_loc_hv">MASQUE + هلپر %1$s</string>
+    <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
+    <string name="editor_handshake_h2">هلپر خارجی فقط روی HTTP/3 کار می‌کند — برای استفاده، H2 را خاموش کن.</string>
+    <string name="editor_handshake_v6">هلپر خارجی درگاه IPv4 می‌خواهد — نسخه IP را عوض کن.</string>
 </resources>

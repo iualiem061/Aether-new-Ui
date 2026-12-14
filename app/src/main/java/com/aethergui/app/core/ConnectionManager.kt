@@ -53,6 +53,15 @@ object ConnectionManager {
     private val _ipProtected = MutableStateFlow<Boolean?>(null)
     val ipProtected: StateFlow<Boolean?> = _ipProtected.asStateFlow()
 
+    /** Round-trip of the last real request pushed through the tunnel, ms.
+     * Measured by the health monitor while CONNECTED; null = not measured. */
+    private val _latency = MutableStateFlow<Long?>(null)
+    val latencyMs: StateFlow<Long?> = _latency.asStateFlow()
+
+    /** True while the health monitor has seen the tunnel answer recently. */
+    private val _tunnelAlive = MutableStateFlow(false)
+    val tunnelAlive: StateFlow<Boolean> = _tunnelAlive.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _error.asStateFlow()
 
@@ -61,6 +70,7 @@ object ConnectionManager {
         private set
 
     private var watchdog: Job? = null
+    private var healthJob: Job? = null
     private var reconnectAttempts = 0
     private var lastLaunchArgs: Pair<TrafficMode, Profile>? = null
 
@@ -208,7 +218,7 @@ object ConnectionManager {
         }
         val args = AetherArgs.build(profile, s, context.filesDir)
         lastLaunchArgs = mode to profile
-        val started = AetherProcess.start(context, args)
+        val started = AetherProcess.start(context, args, AetherArgs.envFor(s))
         if (!started) {
             _error.value = appContext.getString(com.aethergui.app.R.string.error_process_start)
             _state.value = ConnectionState.ERROR
@@ -226,8 +236,10 @@ object ConnectionManager {
     fun markConnected(port: Int) {
         if (_state.value == ConnectionState.CONNECTED) return
         _state.value = ConnectionState.CONNECTED
+        _tunnelAlive.value = true
         val mode = activeMode ?: settings.settings.value.defaultMode
         stats.start(scope, vpnActive = mode == TrafficMode.VPN, statsPort = port)
+        startHealthMonitor(port)
         scope.launch {
             delay(1200)
             val tunneled = IpInfoFetcher.fetchWithRetry(appContext, port)
@@ -244,11 +256,13 @@ object ConnectionManager {
                 // non-Iran exit but Cloudflare landed the session on an Iranian
                 // datacenter. Drop the cached gateway and rescan fresh, bounded
                 // to two rounds so a foreign-exit-only network cannot loop.
+                // Only the route family (masque/gool/mim) carries an exit
+                // policy; tor and psiphon pick their own exit and a rescan
+                // could never move it.
                 val wantForeign = activeProfile()?.exitLoc?.trim()
-                    ?.let { it.isNotBlank() && !it.equals("IR", ignoreCase = true) } == true
-                if (wantForeign && tunneled.loc == "IR" && foreignGuardAttempts < 2 &&
-                    activeProfile()?.method != Method.PSIPHON_ONLY
-                ) {
+                    ?.let { it.isNotBlank() && !it.equals("IR", ignoreCase = true) } == true &&
+                    activeProfile()?.method?.routeFamily == true
+                if (wantForeign && tunneled.loc == "IR" && foreignGuardAttempts < 2) {
                     foreignGuardAttempts++
                     AetherProcess.append(
                         "[-] exit landed in IR; Cloudflare anchors a WARP egress to the client's " +
@@ -264,7 +278,7 @@ object ConnectionManager {
                         AetherArgs.clearLastConn(appContext.filesDir)
                         val (mode2, profile2) = relaunch ?: return@launch
                         val args = AetherArgs.build(profile2, settings.settings.value, appContext.filesDir)
-                        if (AetherProcess.start(appContext, args)) {
+                        if (AetherProcess.start(appContext, args, AetherArgs.envFor(settings.settings.value))) {
                             ConnectionManager.appendReconnectLog()
                         }
                     }
@@ -296,8 +310,59 @@ object ConnectionManager {
         }
     }
 
+    // Live health monitor (v1.0.11) ------------------------------------------
+
+    /**
+     * "Connected" now means the tunnel answered a REAL request recently:
+     * every [Settings.healthCheckSecs] a Cloudflare trace is pushed through
+     * the SOCKS port and its round trip becomes the latency readout on the
+     * home screen. Two misses in a row mean the tunnel died while the process
+     * lived (the black-hole case): the core is restarted through the
+     * watchdog when auto-reconnect is on, or the failure is surfaced when not.
+     */
+    private fun startHealthMonitor(port: Int) {
+        healthJob?.cancel()
+        _latency.value = null
+        val interval = settings.settings.value.healthCheckSecs
+        if (interval <= 0) return
+        healthJob = scope.launch(Dispatchers.IO) {
+            var misses = 0
+            while (isActive && _state.value == ConnectionState.CONNECTED) {
+                delay(interval * 1000L)
+                if (_state.value != ConnectionState.CONNECTED) break
+                val t0 = SystemClock.elapsedRealtime()
+                val info = runCatching { IpInfoFetcher.fetch(port, timeoutMs = 8_000) }.getOrNull()
+                if (info != null && info.ip.isNotBlank()) {
+                    misses = 0
+                    _tunnelAlive.value = true
+                    _latency.value = SystemClock.elapsedRealtime() - t0
+                    // Keep the exit card honest: handshake-via can move the
+                    // exit mid-session and the trace tells where we ride now.
+                    if (info.loc.isNotBlank()) _ip.value = info
+                } else {
+                    misses++
+                    _tunnelAlive.value = false
+                    AetherProcess.append("[-] health check missed ($misses/2): no answer through the tunnel")
+                    if (misses >= 2) {
+                        if (settings.settings.value.autoReconnect && lastLaunchArgs != null) {
+                            AetherProcess.append("[-] tunnel stopped carrying traffic; restarting the core")
+                            AetherProcess.stop()
+                            _state.value = ConnectionState.CONNECTING
+                        } else {
+                            markError(appContext.getString(com.aethergui.app.R.string.error_tunnel_dead))
+                        }
+                        return@launch
+                    }
+                }
+            }
+        }
+    }
+
     fun markError(message: String?) {
         _error.value = message
+        healthJob?.cancel()
+        healthJob = null
+        _tunnelAlive.value = false
         if (_state.value != ConnectionState.DISCONNECTING) {
             _state.value = ConnectionState.ERROR
         }
@@ -313,9 +378,13 @@ object ConnectionManager {
         StatsBridge.tunnelStats = null
         runCatching { stats.stop() }
         watchdog?.cancel()
+        healthJob?.cancel()
+        healthJob = null
         activeMode = null
         _ip.value = null
         _ipProtected.value = null
+        _latency.value = null
+        _tunnelAlive.value = false
         foreignGuardAttempts = 0
         if (_state.value != ConnectionState.ERROR) {
             _state.value = ConnectionState.DISCONNECTED
@@ -359,7 +428,7 @@ object ConnectionManager {
                     delay(backoff)
                     val (mode, profile) = lastLaunchArgs ?: continue
                     val args = AetherArgs.build(profile, settings.settings.value, appContext.filesDir)
-                    if (AetherProcess.start(appContext, args)) {
+                    if (AetherProcess.start(appContext, args, AetherArgs.envFor(settings.settings.value))) {
                         _state.value = ConnectionState.CONNECTING
                         appendReconnectLog()
                     }

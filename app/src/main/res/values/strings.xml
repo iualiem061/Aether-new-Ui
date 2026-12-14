@@ -12,7 +12,7 @@
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">Off</string>
-    <string name="drag_hint_connect">Drag to connect</string>
+    <string name="drag_hint_connect">Drag or tap to connect</string>
     <string name="drag_hint_disconnect">Drag or tap to disconnect</string>
 
     <!-- Connection states -->
@@ -462,4 +462,51 @@
     <!-- Home quick tools -->
     <string name="tool_logs">Core log</string>
     <string name="tool_logs_hint">Live output of the tunnel engine</string>
+
+    <!-- v1.0.11: casual connect hints, live latency, advanced settings, location ladder -->
+    <string name="tunnel_latency">Tunnel latency</string>
+    <string name="stats_totals_fmt">Session · %1$s down · %2$s up</string>
+    <string name="leak_label">Leak check</string>
+    <string name="leak_protected_short">Protected</string>
+    <string name="leak_detected_short">Leaking</string>
+    <string name="error_tunnel_dead">The tunnel stopped carrying traffic and was restarted</string>
+    <string name="group_advanced">Advanced settings</string>
+    <string name="adv_quick_reconnect">Reuse the last working gateway</string>
+    <string name="adv_quick_reconnect_hint">Skip the fresh scan and re-verify the last endpoint that carried traffic (--quick-reconnect)</string>
+    <string name="adv_data_check">Strict data-plane check</string>
+    <string name="adv_data_check_hint">Only accept a gateway after a real request passed through it. Off is faster, but a gateway that drops data can slip through.</string>
+    <string name="adv_h2_fallback">Automatic HTTP/2 fallback</string>
+    <string name="adv_h2_fallback_hint">When UDP is blocked and MASQUE cannot connect, retry once over HTTP/2 (TCP) before failing</string>
+    <string name="adv_health">Tunnel health check</string>
+    <string name="adv_health_hint">While connected, a real request is pushed through the tunnel on this schedule; its round trip shows as the latency, and two misses restart the core</string>
+    <string name="adv_health_off">Off</string>
+    <string name="adv_health_secs">%1$d s</string>
+    <string name="adv_startup">Tunnel startup deadline</string>
+    <string name="adv_startup_hint">How long the core may take to bring the tunnel up before the attempt is abandoned (--startup-secs)</string>
+    <string name="adv_startup_core">Core</string>
+    <string name="adv_cooldown">Broken-endpoint cooldown</string>
+    <string name="adv_cooldown_hint">How long an endpoint that died twice in five minutes stays benched from rescans (WG family)</string>
+    <string name="adv_cooldown_core">Core</string>
+    <string name="adv_cooldown_secs">%1$d min</string>
+    <string name="adv_tls_fp">TLS fingerprint</string>
+    <string name="adv_tls_fp_hint">The key-share groups advertised in the handshake; the post-quantum blend is the strongest on censored lines</string>
+    <string name="adv_tls_default">Default</string>
+    <string name="adv_tls_chrome">Chrome</string>
+    <string name="adv_tls_pq">Post-quantum</string>
+    <string name="advisor_loc_section">Best exit location</string>
+    <string name="advisor_loc_intro">Each route is really started and measured on this network: a handshake helper in Germany, and gool through the Dutch, British, Finnish and American NAT64s. The fastest answer that really exits abroad wins.</string>
+    <string name="advisor_loc_start">Test exit locations</string>
+    <string name="advisor_loc_stop">Stop the location test</string>
+    <string name="advisor_loc_pending">Waiting…</string>
+    <string name="advisor_loc_running">Negotiating a real tunnel…</string>
+    <string name="advisor_loc_exit_fmt">Exit %2$s in %1$s</string>
+    <string name="advisor_loc_time_fmt">%1$s s</string>
+    <string name="advisor_loc_best">Best exit location</string>
+    <string name="advisor_loc_apply">Apply</string>
+    <string name="advisor_loc_applied">The location was applied to the active config</string>
+    <string name="advisor_loc_none">No route reached a foreign exit on this network.</string>
+    <string name="advisor_loc_hv">MASQUE + helper %1$s</string>
+    <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
+    <string name="editor_handshake_h2">The foreign helper works on HTTP/3 only — turn H2 off to use it.</string>
+    <string name="editor_handshake_v6">The foreign helper needs an IPv4 gateway — switch the IP version to use it.</string>
 </resources>

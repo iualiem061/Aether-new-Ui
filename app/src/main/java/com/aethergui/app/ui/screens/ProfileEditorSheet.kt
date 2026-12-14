@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,9 @@ import com.aethergui.app.core.Opener
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.SniPresets
+import com.aethergui.app.core.masqueCarrier
+import com.aethergui.app.core.routeFamily
+import com.aethergui.app.core.wgFamily
 import com.aethergui.app.ui.components.DropdownGroupHeader
 import com.aethergui.app.ui.components.DropdownOption
 import com.aethergui.app.ui.components.Flag
@@ -126,6 +130,58 @@ fun ProfileEditorSheet(
     var wiwInner by remember { mutableStateOf(initial?.wiwInner ?: "") }
     var mimOuter by remember { mutableStateOf(initial?.mimOuter ?: "") }
     var mimInner by remember { mutableStateOf(initial?.mimInner ?: "") }
+
+    // ---------------------------------------------------------- compatibility --
+    // v1.0.11: the editor never shows a flag the chosen method cannot carry.
+    // The core docs are explicit about which options belong to which family,
+    // so the UI reflects exactly that matrix - a config built here is a
+    // compatible config by construction.
+    val carrier = method.masqueCarrier
+    val wgFamily = method.wgFamily
+    val routeFamily = method.routeFamily
+    val h2Allowed = carrier
+    val handshakeAllowed = routeFamily && !h2 && ipVersion != IpVersion.V6
+
+    // Switching methods resets whatever the old method was carrying that the
+    // new one cannot (or folds it onto its recommended default), so a stale
+    // value can never silently ride along in the saved profile.
+    LaunchedEffect(method) {
+        if (!method.masqueCarrier) {
+            if (h2) h2 = false
+            if (fragment) fragment = false
+            if (ech != Ech.OFF) ech = Ech.OFF
+            if (sni.isNotBlank()) sni = ""
+            if (opener != Opener.AUTO) opener = Opener.AUTO
+        }
+        if (!method.routeFamily) {
+            if (exitLoc.isNotBlank()) exitLoc = ""
+            if (handshakeVia.isNotBlank()) handshakeVia = ""
+        }
+        if (method != Method.GOOL && nat64.isNotBlank()) nat64 = ""
+        if (!wgFamily && keepaliveSecs != "0") keepaliveSecs = "0"
+        if (method != Method.MASQUE) {
+            if (validateSecs != "0") validateSecs = "0"
+            if (reconnectSecs != "0") reconnectSecs = "0"
+        }
+        if (method != Method.GOOL_CLASSIC) {
+            if (wiwOuter.isNotBlank()) wiwOuter = ""
+            if (wiwInner.isNotBlank()) wiwInner = ""
+        }
+        if (method != Method.MIM) {
+            if (mimOuter.isNotBlank()) mimOuter = ""
+            if (mimInner.isNotBlank()) mimInner = ""
+        }
+        // Noise profiles are family-bound (core guide): firewall/gfw/off for
+        // the MASQUE family, balanced/aggressive/light/off for WireGuard's.
+        val allowedNoize = if (method.masqueFamily) {
+            setOf(Noize.OFF, Noize.FIREWALL, Noize.GFW)
+        } else {
+            setOf(Noize.OFF, Noize.LIGHT, Noize.BALANCED, Noize.AGGRESSIVE)
+        }
+        if (noize !in allowedNoize) {
+            noize = if (method.masqueFamily) Noize.FIREWALL else Noize.BALANCED
+        }
+    }
 
     val nameError = name.isBlank()
     val peerError = peer.isNotBlank() && !Regex("^\\S+:\\d+$").matches(peer.trim())
@@ -232,40 +288,44 @@ fun ProfileEditorSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    SelectionField(
-                        label = stringResource(R.string.profile_scan_mode),
-                        selectedKey = scanMode.name,
-                        options = listOf(
-                            DropdownOption(
-                                ScanMode.TURBO.name,
-                                stringResource(R.string.scan_turbo),
-                                stringResource(R.string.scan_turbo_hint),
+                    // Psiphon-only picks its own endpoint; a peer and a scan
+                    // mode have nothing to say to it.
+                    if (method != Method.PSIPHON_ONLY) {
+                        SelectionField(
+                            label = stringResource(R.string.profile_scan_mode),
+                            selectedKey = scanMode.name,
+                            options = listOf(
+                                DropdownOption(
+                                    ScanMode.TURBO.name,
+                                    stringResource(R.string.scan_turbo),
+                                    stringResource(R.string.scan_turbo_hint),
+                                ),
+                                DropdownOption(
+                                    ScanMode.BALANCED.name,
+                                    stringResource(R.string.scan_balanced),
+                                    stringResource(R.string.scan_balanced_hint),
+                                ),
+                                DropdownOption(
+                                    ScanMode.THOROUGH.name,
+                                    stringResource(R.string.scan_thorough),
+                                    stringResource(R.string.scan_thorough_hint),
+                                ),
+                                DropdownOption(
+                                    ScanMode.VERIFIED.name,
+                                    stringResource(R.string.scan_verified),
+                                    stringResource(R.string.scan_verified_hint),
+                                ),
+                                DropdownOption(
+                                    ScanMode.IRONCLAD.name,
+                                    stringResource(R.string.scan_ironclad),
+                                    stringResource(R.string.scan_ironclad_hint),
+                                ),
                             ),
-                            DropdownOption(
-                                ScanMode.BALANCED.name,
-                                stringResource(R.string.scan_balanced),
-                                stringResource(R.string.scan_balanced_hint),
-                            ),
-                            DropdownOption(
-                                ScanMode.THOROUGH.name,
-                                stringResource(R.string.scan_thorough),
-                                stringResource(R.string.scan_thorough_hint),
-                            ),
-                            DropdownOption(
-                                ScanMode.VERIFIED.name,
-                                stringResource(R.string.scan_verified),
-                                stringResource(R.string.scan_verified_hint),
-                            ),
-                            DropdownOption(
-                                ScanMode.IRONCLAD.name,
-                                stringResource(R.string.scan_ironclad),
-                                stringResource(R.string.scan_ironclad_hint),
-                            ),
-                        ),
-                        onSelect = { key -> scanMode = ScanMode.valueOf(key) },
-                        supportingText = stringResource(R.string.profile_scan_mode_hint),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                            onSelect = { key -> scanMode = ScanMode.valueOf(key) },
+                            supportingText = stringResource(R.string.profile_scan_mode_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
                     SelectionField(
                         label = stringResource(R.string.editor_ip_version),
@@ -280,7 +340,7 @@ fun ProfileEditorSheet(
                     )
 
                     // -- Identity & SNI ---------------------------------------------
-                    if (method != Method.WG && method != Method.GOOL_CLASSIC) {
+                    if (carrier) {
                         SectionEyebrow(stringResource(R.string.group_editor_identity))
                         // The tested-name picker opens as its own pane, not a popup:
                         // the old popup menu is what crashed the app inside the
@@ -337,8 +397,11 @@ fun ProfileEditorSheet(
                     }
 
                     // -- Exit route ---------------------------------------------------
-                    SectionEyebrow(stringResource(R.string.group_editor_route))
-                    Box(Modifier.fillMaxWidth()) {
+                    // Only the route family (MASQUE/gool/mim) negotiates its
+                    // exit country; tor and psiphon pick their own.
+                    if (routeFamily) {
+                        SectionEyebrow(stringResource(R.string.group_editor_route))
+                        Box(Modifier.fillMaxWidth()) {
                         val interaction = remember { MutableInteractionSource() }
                         val exitLabel = when {
                             exitLoc.isBlank() -> stringResource(R.string.exit_loc_auto)
@@ -399,28 +462,45 @@ fun ProfileEditorSheet(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    } // route family
 
                     // -- Obfuscation --------------------------------------------------
                     SectionEyebrow(stringResource(R.string.group_editor_obfuscation))
+                    // The core guide binds noise profiles to a family:
+                    // firewall/gfw/off for MASQUE-style hops, and
+                    // balanced/aggressive/light/off for WireGuard ones. Only
+                    // the ones the chosen method actually accepts are offered,
+                    // with the family's recommended default first.
+                    val noizeOptions = if (method.masqueFamily) {
+                        listOf(
+                            Triple(Noize.FIREWALL, R.string.noize_firewall, R.string.noize_firewall_hint),
+                            Triple(Noize.GFW, R.string.noize_gfw, R.string.noize_gfw_hint),
+                            Triple(Noize.OFF, R.string.noize_off, R.string.noize_off_hint),
+                        )
+                    } else {
+                        listOf(
+                            Triple(Noize.BALANCED, R.string.noize_balanced, R.string.noize_balanced_hint),
+                            Triple(Noize.AGGRESSIVE, R.string.noize_aggressive, R.string.noize_aggressive_hint),
+                            Triple(Noize.LIGHT, R.string.noize_light, R.string.noize_light_hint),
+                            Triple(Noize.OFF, R.string.noize_off, R.string.noize_off_hint),
+                        )
+                    }
                     SelectionField(
                         label = stringResource(R.string.profile_noize),
                         selectedKey = noize.name,
-                        options = listOf(
-                            Triple(Noize.OFF, R.string.noize_off, R.string.noize_off_hint),
-                            Triple(Noize.LIGHT, R.string.noize_light, R.string.noize_light_hint),
-                            Triple(Noize.BALANCED, R.string.noize_balanced, R.string.noize_balanced_hint),
-                            Triple(Noize.FIREWALL, R.string.noize_firewall, R.string.noize_firewall_hint),
-                            Triple(Noize.GFW, R.string.noize_gfw, R.string.noize_gfw_hint),
-                            Triple(Noize.AGGRESSIVE, R.string.noize_aggressive, R.string.noize_aggressive_hint),
-                        ).map { (n, label, hint) ->
+                        options = noizeOptions.map { (n, label, hint) ->
                             DropdownOption(n.name, stringResource(label), stringResource(hint))
                         },
                         onSelect = { key -> noize = Noize.valueOf(key) },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    SwitchRow(stringResource(R.string.profile_h2), h2) { h2 = it }
-                    SwitchRow(stringResource(R.string.profile_fragment), fragment) { fragment = it }
+                    if (h2Allowed) {
+                        SwitchRow(stringResource(R.string.profile_h2), h2) { h2 = it }
+                    }
+                    if (carrier) {
+                        SwitchRow(stringResource(R.string.profile_fragment), fragment) { fragment = it }
+                    }
                     if (fragment) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(
@@ -472,7 +552,22 @@ fun ProfileEditorSheet(
                     // upstream chaining, WireGuard keepalive, MASQUE validation
                     // windows, TLS-group order, ECH resolver, pinned hops.
                     SectionEyebrow(stringResource(R.string.editor_adv_core))
-                    if (method != Method.WG && method != Method.GOOL_CLASSIC && !h2) {
+                    // The foreign-exit helper: route family only, HTTP/3 only,
+                    // IPv4 only - exactly the core's constraints. When the
+                    // current combination cannot carry it (h2 on, or IPv6),
+                    // the field explains why it is hidden instead of
+                    // silently disappearing.
+                    if (!handshakeAllowed) {
+                        if (routeFamily) {
+                            Text(
+                                text = stringResource(
+                                    if (h2) R.string.editor_handshake_h2 else R.string.editor_handshake_v6,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
                         OutlinedTextField(
                             value = handshakeVia,
                             onValueChange = { handshakeVia = it },
@@ -491,40 +586,50 @@ fun ProfileEditorSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = keepaliveSecs,
-                            onValueChange = { keepaliveSecs = it.filter(Char::isDigit).take(4) },
-                            label = { Text(stringResource(R.string.editor_keepalive)) },
-                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = validateSecs,
-                            onValueChange = { validateSecs = it.filter(Char::isDigit).take(3) },
-                            label = { Text(stringResource(R.string.editor_validate_secs)) },
-                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
+                        // Keepalive belongs to the WireGuard family only.
+                        if (wgFamily) {
+                            OutlinedTextField(
+                                value = keepaliveSecs,
+                                onValueChange = { keepaliveSecs = it.filter(Char::isDigit).take(4) },
+                                label = { Text(stringResource(R.string.editor_keepalive)) },
+                                supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        // The validation and reconnect windows are MASQUE's.
+                        if (method == Method.MASQUE) {
+                            OutlinedTextField(
+                                value = validateSecs,
+                                onValueChange = { validateSecs = it.filter(Char::isDigit).take(3) },
+                                label = { Text(stringResource(R.string.editor_validate_secs)) },
+                                supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = reconnectSecs,
-                            onValueChange = { reconnectSecs = it.filter(Char::isDigit).take(3) },
-                            label = { Text(stringResource(R.string.editor_reconnect_secs)) },
-                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = echDns,
-                            onValueChange = { echDns = it },
-                            label = { Text(stringResource(R.string.editor_ech_dns)) },
-                            supportingText = { Text(stringResource(R.string.editor_zero_default)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
+                        if (method == Method.MASQUE) {
+                            OutlinedTextField(
+                                value = reconnectSecs,
+                                onValueChange = { reconnectSecs = it.filter(Char::isDigit).take(3) },
+                                label = { Text(stringResource(R.string.editor_reconnect_secs)) },
+                                supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (carrier && ech == Ech.AUTO) {
+                            OutlinedTextField(
+                                value = echDns,
+                                onValueChange = { echDns = it },
+                                label = { Text(stringResource(R.string.editor_ech_dns)) },
+                                supportingText = { Text(stringResource(R.string.editor_zero_default)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                     OutlinedTextField(
                         value = tlsGroups,

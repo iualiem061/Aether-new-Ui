@@ -2,6 +2,9 @@ package com.aethergui.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
@@ -46,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -60,14 +66,12 @@ import com.aethergui.app.ui.screens.HomeScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
-import com.aethergui.app.ui.theme.GlassWallpaper
-import com.aethergui.app.ui.theme.glassChrome
+import com.aethergui.app.ui.theme.auroraBackdrop
 
 /**
  * The five top-level destinations: home, the connection diagnosis, configs,
- * the core log and settings. The old "engines" and "speed" tabs are gone on
- * request; detection and logs live in the bar itself now, one tap from
- * anywhere in the app.
+ * the core log and settings. Detection and logs live in the bar itself now,
+ * one tap from anywhere in the app.
  */
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, Icons.Filled.Home),
@@ -126,15 +130,12 @@ fun AppRoot() {
 
     if (compact) {
         Box(Modifier.fillMaxSize()) {
-            // Liquid Glass: the accent-tinted glow wallpaper sits behind
-            // everything; the translucent surfaces above show it through.
-            GlassWallpaper(Modifier.fillMaxSize())
-            // Content starts clear of the status bar (the old layout let the
-            // header texts collide with the system clock) and clear of the
-            // floating bar at the bottom.
+            // The Aurora glow: two breathing accent discs drifting behind the
+            // layout, over a plain theme surface. Cards above stay opaque.
             content(
                 Modifier
                     .fillMaxSize()
+                    .auroraBackdrop()
                     .statusBarsPadding()
                     .padding(bottom = NAV_BAR_HEIGHT + NAV_BAR_MARGIN * 2 + 8.dp),
             )
@@ -158,45 +159,46 @@ fun AppRoot() {
             )
         }
     } else {
-        Box(Modifier.fillMaxSize()) {
-            GlassWallpaper(Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().auroraBackdrop()) {
             Row(Modifier.fillMaxSize().statusBarsPadding()) {
-            Column(
-                Modifier
-                    .width(96.dp)
-                    .padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-            ) {
-                Tab.entries.forEach { t ->
-                    RailButton(
-                        selected = tab == t,
-                        icon = t.icon,
-                        label = stringResource(t.labelRes),
-                        onClick = {
-                            haptic(ExpressiveHaptic.Tap)
-                            tab = t
-                        },
-                    )
-                }
-            }
-            Box(Modifier.weight(1f)) {
-                content(Modifier)
-                Box(
-                    Modifier.matchParentSize(),
-                    contentAlignment = Alignment.BottomCenter,
+                Column(
+                    Modifier
+                        .width(96.dp)
+                        .padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
-                    SnackbarHost(snackbar, Modifier.padding(16.dp))
+                    Tab.entries.forEach { t ->
+                        RailButton(
+                            selected = tab == t,
+                            icon = t.icon,
+                            label = stringResource(t.labelRes),
+                            onClick = {
+                                haptic(ExpressiveHaptic.Tap)
+                                tab = t
+                            },
+                        )
+                    }
                 }
-            }
+                Box(Modifier.weight(1f)) {
+                    content(Modifier)
+                    Box(
+                        Modifier.matchParentSize(),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        SnackbarHost(snackbar, Modifier.padding(16.dp))
+                    }
+                }
             }
         }
     }
 }
 
 /**
- * The pill-shaped floating bar from the reference design: dark capsule with
- * evenly spaced destinations; the selected one sits inside a softer capsule
- * highlight with a filled icon and bold label.
+ * The original floating capsule, v1.0.11 edition: a solid
+ * surfaceContainerHighest pill (no glass), evenly spaced destinations. The
+ * selected one sits inside an accent-tinted squircle that springs in with a
+ * soft bounce, its icon pops with a tiny scale hop, and a small dot under
+ * the label rides between destinations.
  */
 @Composable
 private fun FloatingNav(
@@ -209,7 +211,8 @@ private fun FloatingNav(
         modifier = modifier
             .fillMaxWidth()
             .height(NAV_BAR_HEIGHT)
-            .glassChrome(RoundedCornerShape(38.dp), elevated = true)
+            .clip(RoundedCornerShape(38.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -237,21 +240,45 @@ private fun NavItem(
     interactionSource: MutableInteractionSource?,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (selected) {
-        // Glass pill: the accent glows through the frosted bar.
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-    } else {
-        androidx.compose.ui.graphics.Color.Transparent
-    }
+    // The accent squircle breathes in with a spring; the icon does a small
+    // scale hop the moment its tab becomes active.
+    val pillScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.94f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "navPillScale",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "navIconScale",
+    )
     val fg by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "navFg",
     )
     Column(
         modifier = modifier
             .height(64.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(bg)
+            .graphicsLayer {
+                scaleX = pillScale
+                scaleY = pillScale
+                transformOrigin = TransformOrigin(0.5f, 0.5f)
+            }
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    androidx.compose.ui.graphics.Color.Transparent
+                },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -265,7 +292,12 @@ private fun NavItem(
             imageVector = icon,
             contentDescription = null,
             tint = fg,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
         )
         Spacer(Modifier.height(3.dp))
         Text(
@@ -274,6 +306,18 @@ private fun NavItem(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             color = fg,
             maxLines = 1,
+        )
+        // The rider dot: a 4dp accent bead that appears only under the
+        // active destination, giving the bar its own quiet pulse.
+        Box(
+            Modifier
+                .padding(top = 2.dp)
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary
+                    else androidx.compose.ui.graphics.Color.Transparent,
+                ),
         )
     }
 }
@@ -290,10 +334,16 @@ private fun RailButton(
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "railFg",
     )
+    val bg by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.surfaceContainerHigh
+        else androidx.compose.ui.graphics.Color.Transparent,
+        label = "railBg",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
+            .background(bg)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

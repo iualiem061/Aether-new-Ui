@@ -140,6 +140,10 @@ object NetworkAdvisor {
         val dnsResults: List<DnsEntry> = emptyList(),
         val recommendation: Recommendation? = null,
         val aborted: Boolean = false,
+        // v1.0.11: the exit-location ladder.
+        val locationResults: List<LocationResult> = emptyList(),
+        val locationBest: LocationResult? = null,
+        val locationRunning: Boolean = false,
     )
 
     private val _state = MutableStateFlow(AdvisorState())
@@ -662,4 +666,217 @@ object NetworkAdvisor {
     /** The top three working resolvers as a comma list for the VPN DNS setting. */
     fun bestDns(results: List<DnsEntry>): String =
         results.filter { it.ok }.sortedBy { it.medianMs }.take(3).joinToString(",") { it.ip }
+
+    // ------------------------------------------- exit-location ladder (v1.0.11) --
+
+    /** One candidate exit route the ladder really starts and measures. */
+    data class LocationProbe(
+        val id: String,
+        /** Two-letter region a handshake helper is started in ("" = none). */
+        val handshakeVia: String = "",
+        /** NAT64 country for the gool route ("" = none). */
+        val nat64: String = "",
+        val method: Method = Method.MASQUE,
+    )
+
+    data class LocationResult(
+        val probe: LocationProbe,
+        val status: ProbeStatus = ProbeStatus.PENDING,
+        /** Spawn -> first byte of a REAL request through the tunnel, ms. */
+        val connectMs: Long = -1,
+        val exitCountry: String = "",
+        val exitIp: String = "",
+        val warp: Boolean = false,
+        val failReason: String? = null,
+    )
+
+    /** Per-probe budget: a handshake helper (psiphon in a region) takes longer. */
+    private const val LOC_STARTUP_SECS = 80
+    private const val LOC_GRACE_MS = 15_000L
+
+    /**
+     * The "which exit location actually connects best" ladder - real
+     * measurements, not guesses. Each candidate is a probe core spawned with
+     * the route pinned (a handshake helper in DE, or gool through one NAT64
+     * country), pushed a real trace, and ranked by its answer: only routes
+     * whose exit really landed abroad count, then by time to first byte.
+     *
+     * The list mirrors what the core docs vouch for from Iranian lines:
+     * `--handshake-via DE` ("from Iran, which lands on FRA, DE does") and the
+     * four public NAT64 countries gool dials through (NL, GB, FI, US).
+     */
+    private val LOCATION_LADDER = listOf(
+        LocationProbe(id = "hv_de", method = Method.MASQUE, handshakeVia = "DE"),
+        LocationProbe(id = "nat64_nl", method = Method.GOOL, nat64 = "NL"),
+        LocationProbe(id = "nat64_gb", method = Method.GOOL, nat64 = "GB"),
+        LocationProbe(id = "nat64_fi", method = Method.GOOL, nat64 = "FI"),
+        LocationProbe(id = "nat64_us", method = Method.GOOL, nat64 = "US"),
+    )
+
+    /** Starts the exit-location ladder. Shares the single job slot with the
+     *  main analysis so the two can never overlap the scratch port. */
+    fun startLocationTest(context: Context): Job {
+        if (isRunning) return job!!
+        val appContext = context.applicationContext
+        job = scope.launch(Dispatchers.IO) {
+            _state.update { it.copy(locationRunning = true, locationResults = LOCATION_LADDER.map { LocationResult(it) }) }
+            try {
+                val results = mutableListOf<LocationResult>()
+                LOCATION_LADDER.forEachIndexed { i, probe ->
+                    ensureActive()
+                    _state.update { s ->
+                        s.copy(
+                            locationResults = results + LocationResult(probe, ProbeStatus.RUNNING) +
+                                LOCATION_LADDER.drop(results.size + 1).map { LocationResult(it) },
+                        )
+                    }
+                    val r = runLocationProbe(appContext, probe)
+                    results.add(r)
+                    _state.update { s ->
+                        s.copy(
+                            locationResults = results.toList() +
+                                LOCATION_LADDER.drop(results.size).map { LocationResult(it) },
+                        )
+                    }
+                }
+                // Rank: foreign exits only, fastest first.
+                val best = results
+                    .filter { it.status == ProbeStatus.OK && it.exitCountry.isNotBlank() && it.exitCountry != "IR" }
+                    .minByOrNull { it.connectMs }
+                _state.update { it.copy(locationBest = best, locationRunning = false) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _state.update { it.copy(locationRunning = false) }
+                throw e
+            } catch (t: Throwable) {
+                _state.update { it.copy(locationRunning = false) }
+            }
+        }
+        return job!!
+    }
+
+    /** The CLI for one location probe: the route is pinned, the port is the
+     *  shared scratch port, and the scan stays fresh per candidate. */
+    private fun locationArgs(probe: LocationProbe, filesDir: File): List<String> {
+        val args = mutableListOf<String>()
+        args += listOf("--config", File(filesDir, "aether.toml").absolutePath)
+        args += listOf("--ip", "v4")
+        when (probe.method) {
+            Method.MASQUE -> {
+                args += "--masque"
+                // handshake-via is HTTP/3-only and IPv4-only; the probe is both.
+                args += listOf("--handshake-via", probe.handshakeVia)
+            }
+            Method.GOOL -> {
+                args += "--gool"
+                // A named NAT64 is honoured exclusively: when its NAT64s do
+                // not answer the probe fails - which is exactly the signal.
+                args += listOf("--nat64", probe.nat64)
+            }
+            else -> {}
+        }
+        args += listOf("--bind", "127.0.0.1:$PROBE_PORT")
+        args += listOf("--scan", "balanced")
+        args += listOf("--no-quick-reconnect")
+        args += listOf("--noize", "off")
+        args += listOf("--startup-secs", LOC_STARTUP_SECS.toString())
+        return args
+    }
+
+    /** Spawns one pinned-route core and measures it with a real trace. */
+    private suspend fun runLocationProbe(context: Context, probe: LocationProbe): LocationResult =
+        withContext(Dispatchers.IO) {
+            val binary = File(context.applicationInfo.nativeLibraryDir, "libaether.so")
+            val logs = ArrayDeque<String>()
+            var proc: Process? = null
+            try {
+                val pb = ProcessBuilder(listOf(binary.absolutePath) + locationArgs(probe, context.filesDir))
+                    .redirectErrorStream(true)
+                pb.environment()["HOME"] = context.filesDir.absolutePath
+                pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
+                proc = pb.start()
+                val startedAt = System.currentTimeMillis()
+
+                val fatal = java.util.concurrent.atomic.AtomicReference<String?>(null)
+                val drain = Thread({
+                    try {
+                        proc!!.inputStream.bufferedReader(Charsets.UTF_8).forEachLine { line ->
+                            synchronized(logs) {
+                                if (logs.size >= 120) logs.removeFirst()
+                                logs.addLast(line)
+                            }
+                            val l = line.lowercase()
+                            if (l.contains("no usable masque gateway") ||
+                                l.contains("no usable warp endpoint") ||
+                                l.contains("tunnel startup timed out") ||
+                                l.contains("fatal") || l.contains("panic")
+                            ) {
+                                fatal.compareAndSet(null, line)
+                            }
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }, "advisor-loc-${probe.id}")
+                drain.isDaemon = true
+                drain.start()
+
+                val deadline = startedAt + LOC_STARTUP_SECS * 1000L + LOC_GRACE_MS
+                var info: IpInfo? = null
+                while (isActive && System.currentTimeMillis() < deadline) {
+                    if (fatal.get() != null) break
+                    delay(TRACE_POLL_MS)
+                    info = IpInfoFetcher.fetch(PROBE_PORT, timeoutMs = 8_000)
+                    if (info != null && info.ip.isNotBlank()) break
+                }
+
+                if (info != null && info.ip.isNotBlank()) {
+                    LocationResult(
+                        probe = probe,
+                        status = ProbeStatus.OK,
+                        connectMs = System.currentTimeMillis() - startedAt,
+                        exitCountry = info.loc,
+                        exitIp = info.ip,
+                        warp = info.warpOn,
+                    )
+                } else {
+                    LocationResult(
+                        probe = probe,
+                        status = ProbeStatus.FAIL,
+                        failReason = fatal.get() ?: synchronized(logs) { logs.lastOrNull() } ?: "timeout",
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                LocationResult(probe = probe, status = ProbeStatus.FAIL, failReason = t.message ?: t.javaClass.simpleName)
+            } finally {
+                try {
+                    proc?.destroy()
+                    if (proc != null && !proc.waitFor(2, TimeUnit.SECONDS)) proc.destroyForcibly()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+    /** Maps a winning location onto the profile: the route that measured
+     *  best becomes the configuration, with the exit rule it proved. */
+    fun applyLocation(profile: Profile, result: LocationResult): Profile {
+        val p = result.probe
+        return when (p.method) {
+            Method.MASQUE -> profile.copy(
+                method = Method.MASQUE,
+                handshakeVia = p.handshakeVia,
+                nat64 = "",
+                // The helper's region is the exit policy by itself (the core
+                // sets --exit-loc to the region); do not stack a second rule.
+                exitLoc = "",
+            )
+            Method.GOOL -> profile.copy(
+                method = Method.GOOL,
+                nat64 = p.nat64,
+                handshakeVia = "",
+                exitLoc = "",
+            )
+            else -> profile
+        }
+    }
 }

@@ -60,12 +60,16 @@ import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CoreUpdater
 import com.aethergui.app.core.LanguageMode
 import com.aethergui.app.core.ThemeMode
+import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.components.DropdownOption
+import com.aethergui.app.ui.components.GithubIcon
 import com.aethergui.app.ui.components.GroupedRow
 import com.aethergui.app.ui.components.GroupedSection
+import com.aethergui.app.ui.components.InstagramIcon
 import com.aethergui.app.ui.components.RowPosition
 import com.aethergui.app.ui.components.SelectionField
+import com.aethergui.app.ui.components.TelegramIcon
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.util.Format
@@ -356,6 +360,171 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                     }
                 }
 
+                // Advanced (v1.0.11) -------------------------------------------------------
+                // Every option here maps onto a real core flag or environment
+                // variable from the v2.5.0 manual; nothing invented.
+                GroupedSection(stringResource(R.string.group_advanced), Modifier.padding(top = 24.dp)) {
+                    GroupedRow(position = RowPosition.TOP) {
+                        SettingSwitch(
+                            label = stringResource(R.string.adv_quick_reconnect),
+                            hint = stringResource(R.string.adv_quick_reconnect_hint),
+                            checked = settings.quickReconnect,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(quickReconnect = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.adv_data_check),
+                            hint = stringResource(R.string.adv_data_check_hint),
+                            checked = settings.strictDataCheck,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(strictDataCheck = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.adv_h2_fallback),
+                            hint = stringResource(R.string.adv_h2_fallback_hint),
+                            checked = settings.autoH2Fallback,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(autoH2Fallback = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(
+                                text = stringResource(R.string.adv_health),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.adv_health_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                listOf(0, 15, 30, 60).forEachIndexed { i, secs ->
+                                    SegmentedButton(
+                                        selected = settings.healthCheckSecs == secs,
+                                        onClick = {
+                                            haptic(ExpressiveHaptic.Tap)
+                                            ConnectionManager.settings.update { s -> s.copy(healthCheckSecs = secs) }
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 4),
+                                        label = {
+                                            Text(
+                                                if (secs == 0) stringResource(R.string.adv_health_off)
+                                                else stringResource(R.string.adv_health_secs, secs),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(
+                                text = stringResource(R.string.adv_startup),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.adv_startup_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                listOf(0, 60, 120, 180, 240).forEachIndexed { i, secs ->
+                                    SegmentedButton(
+                                        selected = settings.startupSecs == secs,
+                                        onClick = {
+                                            haptic(ExpressiveHaptic.Tap)
+                                            ConnectionManager.settings.update { s -> s.copy(startupSecs = secs) }
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 5),
+                                        label = {
+                                            Text(
+                                                if (secs == 0) stringResource(R.string.adv_startup_core)
+                                                else "${secs}s",
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(
+                                text = stringResource(R.string.adv_cooldown),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.adv_cooldown_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                listOf(0, 60, 300, 900).forEachIndexed { i, secs ->
+                                    SegmentedButton(
+                                        selected = settings.endpointCooldownSecs == secs,
+                                        onClick = {
+                                            haptic(ExpressiveHaptic.Tap)
+                                            ConnectionManager.settings.update { s -> s.copy(endpointCooldownSecs = secs) }
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 4),
+                                        label = {
+                                            Text(
+                                                if (secs == 0) stringResource(R.string.adv_cooldown_core)
+                                                else stringResource(R.string.adv_cooldown_secs, secs / 60),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(
+                                text = stringResource(R.string.adv_tls_fp),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.adv_tls_fp_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                TlsFingerprint.entries.forEachIndexed { i, fp ->
+                                    SegmentedButton(
+                                        selected = settings.tlsFingerprint == fp,
+                                        onClick = {
+                                            haptic(ExpressiveHaptic.Tap)
+                                            ConnectionManager.settings.update { s -> s.copy(tlsFingerprint = fp) }
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(i, TlsFingerprint.entries.size),
+                                        label = {
+                                            Text(
+                                                when (fp) {
+                                                    TlsFingerprint.DEFAULT -> stringResource(R.string.adv_tls_default)
+                                                    TlsFingerprint.CHROME -> stringResource(R.string.adv_tls_chrome)
+                                                    TlsFingerprint.PQ -> stringResource(R.string.adv_tls_pq)
+                                                },
+                                                maxLines = 1,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Overlay -------------------------------------------------------------
                 GroupedSection(stringResource(R.string.group_overlay), Modifier.padding(top = 24.dp)) {
                     GroupedRow(position = RowPosition.SOLO) {
@@ -426,12 +595,22 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Icon(
-                                    Icons.Rounded.Memory,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp),
-                                )
+                                // The core's own seat: the GitHub octocat in a
+                                // tonal square, the standard mark for the repo.
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(MaterialTheme.shapes.large)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = GithubIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
                                 Column {
                                     Text(
                                         text = stringResource(R.string.about_core_name, BuildConfig.AETHER_CORE_VERSION),
@@ -444,14 +623,39 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     )
                                 }
                             }
-                            TextButton(onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_REPO_URL)),
+                            // Repository chip: GitHub mark + the repo path in
+                            // mono, opening the core's repository.
+                            Surface(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_REPO_URL)),
+                                        )
+                                    }
+                                },
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp),
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = GithubIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = "CluvexStudio/Aether",
+                                        style = com.aethergui.app.ui.theme.AetherTextStyles.dataSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
-                            }) {
-                                Text(stringResource(R.string.about_core_repo))
                             }
                         }
                     }
@@ -471,13 +675,13 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                             )
                             ContactRow(
-                                icon = Icons.AutoMirrored.Rounded.Send,
+                                icon = TelegramIcon,
                                 label = stringResource(R.string.about_telegram),
                                 handle = "Aliem_061",
                                 url = "https://t.me/Aliem_061",
                             )
                             ContactRow(
-                                icon = Icons.Rounded.AlternateEmail,
+                                icon = InstagramIcon,
                                 label = stringResource(R.string.about_instagram),
                                 handle = "Aliem061",
                                 url = "https://instagram.com/Aliem061",

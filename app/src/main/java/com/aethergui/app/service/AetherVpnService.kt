@@ -168,6 +168,7 @@ class AetherVpnService : VpnService() {
                     AetherProcess.CoreFatal.NO_GATEWAY -> {
                         val current = ConnectionManager.activeProfile()
                         if (!AetherProcess.h2FallbackTried &&
+                            ConnectionManager.settings.settings.value.autoH2Fallback &&
                             current != null && current.method == Method.MASQUE && !current.h2
                         ) {
                             AetherProcess.h2FallbackTried = true

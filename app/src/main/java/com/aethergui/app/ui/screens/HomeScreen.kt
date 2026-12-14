@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -60,7 +63,7 @@ import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.AetherTextStyles
-import com.aethergui.app.ui.theme.glassModule
+import com.aethergui.app.ui.theme.auroraCard
 import com.aethergui.app.util.Format
 
 /**
@@ -87,6 +90,7 @@ fun HomeScreen(
 
     val activeProfile = ConnectionManager.activeProfile()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
+    val latency by ConnectionManager.latencyMs.collectAsStateWithLifecycle()
 
     val stateLabel = stringResource(
         when (state) {
@@ -218,13 +222,13 @@ fun HomeScreen(
             )
         }
 
-        // Live readouts: one glass module; every row is centred and airy -
-        // "clean rows, centred, creative".
+        // Live readouts: one aurora module; every row is centred and airy.
         StatsModule(
             state = state,
             startedAt = session.startedAt,
             last = speeds.lastOrNull(),
             session = session,
+            latencyMs = latency,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
@@ -313,8 +317,10 @@ private fun StatCell(
 }
 
 /**
- * The live-readout module: one glass card carrying a centred 2x2 grid -
- * session clock, download, upload and the session totals, one airy row each.
+ * The live-readout module: one aurora card carrying a centred 2x2 grid
+ * (session clock, tunnel latency, download, upload) plus one airy row of
+ * session totals. The latency is the round trip of a REAL request the health
+ * monitor pushed through the tunnel - not a ping, the honest number.
  */
 @Composable
 private fun StatsModule(
@@ -322,9 +328,10 @@ private fun StatsModule(
     startedAt: Long,
     last: com.aethergui.app.core.SpeedSample?,
     session: com.aethergui.app.core.SessionUsage,
+    latencyMs: Long?,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.glassModule()) {
+    Box(modifier.auroraCard()) {
         Column(Modifier.padding(vertical = 18.dp, horizontal = 12.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 val clock = if (state == ConnectionState.CONNECTED) elapsedFrom(startedAt) else 0L
@@ -336,9 +343,9 @@ private fun StatsModule(
                     modifier = Modifier.weight(1f),
                 )
                 StatCell(
-                    icon = Icons.Rounded.ArrowDownward,
-                    label = stringResource(R.string.down_speed),
-                    value = Format.speed(last?.rxPerSec ?: 0.0),
+                    icon = Icons.Rounded.Speed,
+                    label = stringResource(R.string.tunnel_latency),
+                    value = latencyMs?.let { "${it}ms" } ?: "-",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
@@ -349,18 +356,45 @@ private fun StatsModule(
             )
             Row(Modifier.fillMaxWidth()) {
                 StatCell(
+                    icon = Icons.Rounded.ArrowDownward,
+                    label = stringResource(R.string.down_speed),
+                    value = Format.speed(last?.rxPerSec ?: 0.0),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.weight(1f),
+                )
+                StatCell(
                     icon = Icons.Rounded.ArrowUpward,
                     label = stringResource(R.string.up_speed),
                     value = Format.speed(last?.txPerSec ?: 0.0),
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f),
                 )
-                StatCell(
-                    icon = Icons.Rounded.DataUsage,
-                    label = stringResource(R.string.stats_session),
-                    value = Format.bytes(session.rx) + " / " + Format.bytes(session.tx),
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.weight(1f),
+            }
+            androidx.compose.material3.HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp, horizontal = 18.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+            )
+            // Session totals: one centred, quiet row.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DataUsage,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(
+                        R.string.stats_totals_fmt,
+                        Format.bytes(session.rx),
+                        Format.bytes(session.tx),
+                    ),
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -386,9 +420,9 @@ private fun ExitCell(label: String, value: String, modifier: Modifier = Modifier
 }
 
 /**
- * Exit info card, glass edition: the exit address centred as the hero, the
- * country chip and warp state beside it, then a centred three-cell row with
- * country, Cloudflare PoP and the leak verdict.
+ * Exit info card: the exit address centred as the hero, the country chip and
+ * warp state beside it, then PoP and the leak verdict - each fact exactly
+ * once, on one tidy row.
  */
 @Composable
 private fun ExitCard(
@@ -398,7 +432,7 @@ private fun ExitCard(
     showPsiphonProxy: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth().glassModule()) {
+    Box(modifier.fillMaxWidth().auroraCard()) {
         Column(
             Modifier.padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -444,33 +478,21 @@ private fun ExitCard(
                             else MaterialTheme.colorScheme.error,
                         )
                     }
-                    // Three centred facts: country, PoP, protection.
+                    // The remaining facts, once each: PoP and the leak verdict.
                     Row(Modifier.fillMaxWidth()) {
-                        ExitCell(
-                            label = stringResource(R.string.ip_country),
-                            value = ip.loc.ifBlank { "-" },
-                            modifier = Modifier.weight(1f),
-                        )
                         ExitCell(
                             label = stringResource(R.string.exit_colo),
                             value = ip.colo.ifBlank { "-" },
                             modifier = Modifier.weight(1f),
                         )
                         ExitCell(
-                            label = stringResource(R.string.ip_address),
-                            value = ip.ip,
+                            label = stringResource(R.string.leak_label),
+                            value = when (ipProtected) {
+                                true -> stringResource(R.string.leak_protected_short)
+                                false -> stringResource(R.string.leak_detected_short)
+                                null -> "-"
+                            },
                             modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (ipProtected == true) {
-                        StatusBadge(
-                            text = stringResource(R.string.leak_protected),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else if (ipProtected == false) {
-                        StatusBadge(
-                            text = stringResource(R.string.leak_detected),
-                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }

@@ -12,12 +12,16 @@ A native Android app (Kotlin + Compose, Material 3 Expressive) for the **[aether
 - **Endpoint scanner:** scan modes (turbo/balanced/thorough/stealth/ironclad) with live phase progress
 - **Endpoint picker:** in-profile IP/CIDR latency scanner (256 parallel TCP probes, live progress) plus 47 live-verified SNI names in seven themed groups (AI, Cloudflare, popular, study, Iran, Discord, other)
 - **Network advisor:** analyzes the current network (carrier, DPI, IPv6/UDP support), probes protocol/IP/SNI/MTU/DNS combinations against it and recommends the best working profile with one tap
+- **Best exit location, measured:** the advisor's location ladder really starts each foreign-exit route (a handshake helper in DE, gool through the NL/GB/FI/US NAT64s), pushes a real request through it, and names the fastest route that actually exits abroad — applied to the config in one tap
+- **Real connection detection:** while connected, a live request is pushed through the tunnel on a schedule (15/30/60 s); its round trip is shown as tunnel latency, and two misses restart the core instead of sitting "Connected" on a dead tunnel
+- **Compatible configs only:** the profile editor shows exactly the options the chosen method can carry (per-method noise profiles, MASQUE-only validation windows, WG-only keepalive, route-family exit rules), and stale values are folded away when you switch methods
+- **Advanced settings:** tunnel startup deadline, broken-endpoint cooldown, last-gateway reuse, TLS fingerprint presets (Chrome / post-quantum X25519MLKEM768), strict data-plane check and auto HTTP/2 fallback — every one maps onto a real core flag or env var
 - **Exit location:** searchable country picker with real SVG flag artwork (no emoji flags) and a gool NAT64 country option
 - **Statistics:** live speed chart, session volume, daily history and per-app traffic breakdown
 - **Split tunneling:** blacklist / whitelist over installed apps
 - **Phone-to-phone hotspot sharing:** serve SOCKS5 on the local network with address display, QR and connection guides for Android/iOS/desktop
 - **Logs:** core log buffer with filtering, auto-follow, copy and share
-- **Look & feel:** Liquid Glass design (accent-tinted glow wallpaper, frosted translucent modules with rim highlights, glass navigation bar) on top of Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, five accent colors, Vazirmatn font
+- **Look & feel:** the Aurora design (v1.0.11): solid tonal cards over a slowly breathing accent-glow backdrop, a rolling sine-wave connect slider with a glowing power knob, spring-animated navigation — Liquid Glass is gone — on top of Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, five accent colors, Vazirmatn font
 - **Language:** Persian, Arabic, English and system-follow, with full RTL
 - **Automation:** Quick Settings tile, connect on boot, watchdog auto-reconnect with backoff, Tasker broadcasts
 - **More:** biometric app lock, floating speed bubble, full backup/restore, core update check, WARP registration reset

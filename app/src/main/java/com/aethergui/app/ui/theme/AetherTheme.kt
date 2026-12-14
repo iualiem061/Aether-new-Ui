@@ -218,42 +218,6 @@ private fun schemes(accent: Accent): Pair<ColorScheme, ColorScheme> = when (acce
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-/**
- * Liquid Glass pass over any scheme: the surface container steps keep their
- * hue but let the wallpaper through, so every card, sheet and list reads as
- * frosted glass over the glow wallpaper instead of a solid slab. The
- * background and surfaces stay opaque; only the CONTAINER tiers go glassy.
- */
-private fun ColorScheme.glassified(): ColorScheme = copy(
-    surfaceContainerLowest = surfaceContainerLowest.copy(alpha = 0.34f),
-    surfaceContainerLow = surfaceContainerLow.copy(alpha = 0.46f),
-    surfaceContainer = surfaceContainer.copy(alpha = 0.56f),
-    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = 0.66f),
-    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = 0.76f),
-)
-
-/** Glass chrome tones for the dark scheme. */
-private val DarkGlassTones = GlassTones(
-    fill = Color(0x661E2230),
-    chrome = Color(0x8C16181F),
-    rimHi = Color(0x80FFFFFF),
-    rimMid = Color(0x14FFFFFF),
-    rimLo = Color(0x38FFFFFF),
-    highlight = Color(0x2EFFFFFF),
-    shadow = Color(0x66000000),
-)
-
-/** Glass chrome tones for the light scheme: white glass on paper. */
-private val LightGlassTones = GlassTones(
-    fill = Color(0x5CFFFFFF),
-    chrome = Color(0x99FFFFFF),
-    rimHi = Color(0xFFFFFFFF),
-    rimMid = Color(0x66FFFFFF),
-    rimLo = Color(0xCCFFFFFF),
-    highlight = Color(0xE6FFFFFF),
-    shadow = Color(0x14000000),
-)
-
 @Composable
 fun AetherTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -275,16 +239,16 @@ fun AetherTheme(
         else -> if (darkTheme) schemes(accent).second else schemes(accent).first
     }
     val amoled = darkTheme && amoledBlack
-    // Liquid Glass: containers turn translucent so the wallpaper glows
-    // through them. AMOLED keeps fully opaque surfaces (battery, pure black).
+    // Solid surfaces: the original Aether language. The Aurora backdrop is a
+    // drawn glow BEHIND the layout, so containers stay opaque and legible.
+    // AMOLED keeps true-black surfaces (battery, pure black).
     val colorScheme = remember(base, amoled) {
-        if (amoled) base.toAmoledBlack() else base.glassified()
+        if (amoled) base.toAmoledBlack() else base
     }
     CompositionLocalProvider(
         LocalExtendedColors provides if (darkTheme) DarkExtended else LightExtended,
         // Tonal elevation would paint grey back over a true-black page.
         LocalTonalElevationEnabled provides !amoled,
-        LocalGlassTones provides if (darkTheme) DarkGlassTones else LightGlassTones,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

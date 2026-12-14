@@ -61,15 +61,21 @@ object AetherArgs {
         if (profile.method == Method.GOOL && profile.nat64.isNotBlank()) {
             args += listOf("--nat64", profile.nat64)
         }
-        if (profile.exitLoc.isNotBlank()) {
+        // --exit-loc only makes sense where the WARP egress country is
+        // negotiable: the masque family via a handshake helper, and gool via
+        // its NAT64 list. Tor, Psiphon, WireGuard and the classic gool pick
+        // their own exit and would either ignore or refuse the rule.
+        if (profile.exitLoc.isNotBlank() && profile.method.routeFamily) {
             args += listOf("--exit-loc", profile.exitLoc)
         }
         // Foreign exit at full speed: the HTTP/3 handshake goes abroad via a
         // helper (psiphon in a named region, or the given proxy) and the QUIC
         // connection then moves to this line, keeping the helper's country tag.
-        // TCP (h2) cannot move addresses, so the flag is HTTP/3-only.
+        // TCP (h2) cannot move addresses, so the flag is HTTP/3-only, and the
+        // core docs pin it to IPv4 gateways. Tor/Psiphon decide their own
+        // exit, so only the plain route family carries it.
         if (profile.handshakeVia.isNotBlank() && !profile.h2 &&
-            profile.method.masqueFamily && profile.ipVersion != IpVersion.V6
+            profile.method.routeFamily && profile.ipVersion != IpVersion.V6
         ) {
             args += listOf("--handshake-via", profile.handshakeVia.trim())
         } else if (
@@ -96,19 +102,14 @@ object AetherArgs {
             // Core accepts: turbo | balanced | thorough | verified | ironclad.
             args += listOf("--scan", scanArg(profile.scanMode))
         }
-        if (profile.sni.isNotBlank() && profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC &&
-            profile.method != Method.PSIPHON_ONLY
-        ) {
+        if (profile.sni.isNotBlank() && profile.method.masqueCarrier) {
             // Comma list without spaces: the core picks one name per handshake.
             args += listOf("--masque-sni", profile.sni.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(","))
         }
-        // Handshake opener, masque family on HTTP/3 only ("--opener takes
+        // Handshake opener, masque carriers on HTTP/3 only ("--opener takes
         // auto, stun, quic-v2 or off"). AUTO stays silent so the core probes
         // both on its own.
-        if (profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC && !profile.h2 &&
-            profile.method != Method.PSIPHON_ONLY &&
-            profile.opener != Opener.AUTO
-        ) {
+        if (profile.method.masqueCarrier && !profile.h2 && profile.opener != Opener.AUTO) {
             args += listOf(
                 "--opener", when (profile.opener) {
                     Opener.STUN -> "stun"
@@ -140,33 +141,27 @@ object AetherArgs {
             if (profile.fragmentDelay > 0) args += listOf("--fragment-delay", profile.fragmentDelay.toString())
         }
         // ECH hides the server name inside an encrypted ClientHello; only the
-        // MASQUE family carries it, and it needs the same methods as --masque-sni.
-        if (profile.ech == Ech.OFF ||
-            profile.method == Method.WG || profile.method == Method.GOOL_CLASSIC ||
-            profile.method == Method.PSIPHON_ONLY
-        ) {
+        // MASQUE carriers have it, and it needs the same methods as --masque-sni.
+        if (profile.ech == Ech.OFF || !profile.method.masqueCarrier) {
             // off
         } else {
             args += listOf("--ech", "auto")
         }
         // Custom resolver for the ECH config lookup (cloudflare-ech.com by
         // default); only meaningful when ECH is on.
-        if (profile.echDns.isNotBlank() && profile.ech == Ech.AUTO &&
-            profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC &&
-            profile.method != Method.PSIPHON_ONLY
-        ) {
+        if (profile.echDns.isNotBlank() && profile.ech == Ech.AUTO && profile.method.masqueCarrier) {
             args += listOf("--ech-dns", profile.echDns.trim())
         }
-        // Ordered TLS key-share groups, Firefox-style; the post-quantum
-        // X25519MLKEM768 first is the strongest fingerprint on censored lines.
+        // Ordered TLS key-share groups. The profile wins; otherwise the
+        // global fingerprint preset from Settings applies (v1.0.11).
         if (profile.tlsGroups.isNotBlank()) {
             args += listOf("--tls-groups", profile.tlsGroups.trim())
+        } else if (settings.tlsFingerprint != TlsFingerprint.DEFAULT) {
+            args += listOf("--tls-groups", tlsGroupsFor(settings.tlsFingerprint))
         }
 
         // WireGuard-family keepalive: holds the NAT mapping open.
-        if (profile.keepaliveSecs > 0 &&
-            (profile.method == Method.WG || profile.method == Method.GOOL || profile.method == Method.GOOL_CLASSIC)
-        ) {
+        if (profile.keepaliveSecs > 0 && profile.method.wgFamily) {
             args += listOf("--keepalive", profile.keepaliveSecs.toString())
         }
         // MASQUE data-plane validation window and auto-reconnect delay.
@@ -174,6 +169,11 @@ object AetherArgs {
             if (profile.validateSecs > 0) args += listOf("--validate-secs", profile.validateSecs.toString())
             if (profile.reconnectSecs > 0) args += listOf("--reconnect-secs", profile.reconnectSecs.toString())
         }
+        // v1.0.11: the strict end-to-end data-plane probe can be traded for
+        // speed by the user (--no-data-check); on by default because a
+        // gateway that answers the handshake and drops data is the classic
+        // "connected but nothing loads" trap.
+        if (!settings.strictDataCheck) args += "--no-data-check"
         // Pre-pinned hops: hand the scanner answers somebody already found.
         if (profile.method == Method.GOOL_CLASSIC) {
             if (profile.wiwOuter.isNotBlank()) args += listOf("--wiw-outer", profile.wiwOuter.trim())
@@ -193,28 +193,37 @@ object AetherArgs {
         }
 
         // The core gives a tunnel 30s by default ("--startup-secs", printed as
-        // "[!] tunnel startup timed out"). On throttled networks a fresh MASQUE
-        // registration regularly needs longer, which made hand-made profiles
-        // die inside the deadline while the built-in scan restarted its own
-        // timer per gateway. Give it real room; the GUI keeps its own, longer
-        // deadline and reports errors on its own. Psiphon can legitimately take
-        // minutes to come up on a hard line (the core itself waits 180s), so
-        // the Psiphon methods get a wider window.
-        args += listOf(
-            "--startup-secs",
+        // "[!] tunnel startup timed out"). The GUI hands it a wider window so
+        // fresh registrations on throttled networks survive; the advanced
+        // settings own the exact number now (v1.0.11). Psiphon can
+        // legitimately take minutes on a hard line (the core itself waits
+        // 180s), so the Psiphon methods keep a wider floor.
+        val startupSecs = if (settings.startupSecs > 0) {
+            settings.startupSecs.coerceAtLeast(
+                if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
+                    PSIPHON_STARTUP_SECS
+                } else {
+                    30
+                },
+            )
+        } else {
             if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
-                PSIPHON_STARTUP_SECS.toString()
+                PSIPHON_STARTUP_SECS
             } else {
-                STARTUP_SECS.toString()
-            },
-        )
+                STARTUP_SECS
+            }
+        }
+        args += listOf("--startup-secs", startupSecs.toString())
 
         // Reuse the last endpoint that carried traffic (the -lastconn cache
-        // beside the identities) - the session default of aether 2.5.x.
-        // Only for scan-driven profiles: with an explicit --peer the user's
-        // choice must always win, and "auto-accept the last known working
-        // gateway" must never quietly override it.
-        if (profile.peer.isBlank()) args += "--quick-reconnect"
+        // beside the identities), or always scan fresh when the user turned
+        // the cache off. Only for scan-driven profiles: with an explicit
+        // --peer the user's choice must always win. One of the two flags is
+        // ALWAYS passed now - unset, the core prompts on stdin and a
+        // GUI-spawned core would sit waiting on a console it does not have.
+        if (profile.peer.isBlank()) {
+            args += if (settings.quickReconnect) "--quick-reconnect" else "--no-quick-reconnect"
+        }
 
         args += splitQuoted(settings.argsExtra)
         args += splitQuoted(profile.extraArgs)
@@ -222,6 +231,23 @@ object AetherArgs {
     }
 
     /** Splits a flag string on whitespace, honouring double quotes. */
+
+    /** Key-share group orders for the TLS fingerprint preset (v1.0.11). The
+     *  core's own default mimics Chrome; PQ leads with the post-quantum
+     *  X25519MLKEM768, the blend censored lines currently struggle to flag. */
+    fun tlsGroupsFor(fp: TlsFingerprint): String = when (fp) {
+        TlsFingerprint.DEFAULT -> ""
+        TlsFingerprint.CHROME -> "P-256:X25519:P-384"
+        TlsFingerprint.PQ -> "X25519MLKEM768:X25519:P-256:P-384:P-521"
+    }
+
+    /** Environment variables the core reads per its docs (v2.5.0): the
+     *  WireGuard-family endpoint cooldown, benched after two quick deaths. */
+    fun envFor(settings: Settings): Map<String, String> = buildMap {
+        if (settings.endpointCooldownSecs > 0) {
+            put("AETHER_WG_ENDPOINT_COOLDOWN_SECS", settings.endpointCooldownSecs.toString())
+        }
+    }
 
     /** Core spellings for --scan; legacy GUI values are folded onto real ones. */
     fun scanArg(mode: ScanMode): String = when (mode) {
