@@ -37,6 +37,17 @@ enum class TrafficMode { VPN, SOCKS }
 /** Encrypted Client Hello: hides the server name from the DPI. */
 enum class Ech { OFF, AUTO }
 
+/** Which IP stack the core scans and connects over (--ip). */
+enum class IpVersion { V4, V6, BOTH }
+
+/**
+ * What goes ahead of every HTTP/3 handshake (--opener). Networks that
+ * throttle plain QUIC v1 often let a STUN request or a QUIC v2 packet
+ * through first; the core's auto already tries both, but a hint that a
+ * specific opener works (from the Smart Advisor) makes handshakes steadier.
+ */
+enum class Opener { AUTO, STUN, QUIC_V2, OFF }
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
 enum class LanguageMode { SYSTEM, FA, EN, AR }
@@ -60,8 +71,14 @@ data class Profile(
     val scanMode: ScanMode = ScanMode.BALANCED,
     /** gool only: NL, GB, FI, US or off. */
     val nat64: String = "",
-    /** --exit-loc value. */
+    /** --exit-loc value: "DE", "DE,NL", or "!IR" for any-except-Iran. */
     val exitLoc: String = "",
+    /** --ip v4|v6|both. */
+    val ipVersion: IpVersion = IpVersion.V4,
+    /** --opener for the masque family; AUTO adds no flag. */
+    val opener: Opener = Opener.AUTO,
+    /** --dns resolvers used inside the tunnel; empty keeps the core default. */
+    val tunnelDns: String = "",
     val noize: Noize = Noize.OFF,
     val h2: Boolean = false,
     val fragment: Boolean = false,

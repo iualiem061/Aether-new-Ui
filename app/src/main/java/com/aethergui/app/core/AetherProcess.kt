@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
+import java.net.InetSocketAddress
 
 /**
  * Runs the bundled aether binary as a child process and streams its output
@@ -15,6 +16,14 @@ import java.io.File
 object AetherProcess {
 
     private const val LOG_CAPACITY = 2000
+
+    /**
+     * Owner mark, PattNG's PATTNG_AETHER_OWNER pattern: the Rust core has no
+     * parent-death handling, so a core whose app process died keeps running
+     * until something else kills it. The mark lets the next app process find
+     * and reap exactly those orphans before they wedge the SOCKS port.
+     */
+    private const val OWNER_ENV = "AETHERGUI_OWNER"
     private val logLines = ArrayDeque<String>(LOG_CAPACITY)
 
     private val _phase = MutableStateFlow(CorePhase.STARTING)
@@ -45,6 +54,69 @@ object AetherProcess {
         return File(context.applicationInfo.nativeLibraryDir, "libaether.so").absolutePath
     }
 
+    /** Appends a line to the visible log buffer (used by ConnectionManager too). */
+    fun append(line: String) = appendLog(line)
+
+    /**
+     * Kills aether cores left behind by a dead app process - PattNG's
+     * reapStale. The core ignores SIGPIPE and has no parent-death handling,
+     * so after a sudden exit (crash, swipe-away, vendor low-memory kill) an
+     * orphaned core keeps holding the SOCKS port and the identity files, and
+     * the next connect wedges in "Connecting" forever. Every core carries our
+     * [OWNER_ENV] with the pid of the app process that spawned it; when that
+     * pid no longer exists the core is an orphan and is SIGKILLed here.
+     *
+     * Cores of THIS process are never touched: they belong to the running
+     * session (the pre-flight in [start] handles its own previous core).
+     * Runs bounded (a few dozen ms), swallows every failure - /proc access
+     * varies per vendor - and is safe to call from any lifecycle path.
+     */
+    fun reapStale(context: Context): Int {
+        val killed = runCatching {
+            val myBinary = corePath(context)
+            val myPid = android.os.Process.myPid()
+            val pids = mutableListOf<Int>()
+            File("/proc").listFiles { f -> f.name.toIntOrNull() != null }
+                ?.forEach { entry ->
+                    val pid = entry.name.toIntOrNull() ?: return@forEach
+                    if (pid <= 1) return@forEach
+                    // Cheap pre-filter by cmdline, then the owner decision.
+                    val cmdline = runCatching {
+                        File(entry, "cmdline").readBytes().toString(Charsets.ISO_8859_1)
+                    }.getOrNull() ?: return@forEach
+                    if (!cmdline.contains(myBinary)) return@forEach
+                    val owner = readOwnerPid(entry)
+                    // Unmarked or foreign-owner cores belong to older versions
+                    // or dead processes: orphan either way.
+                    if (owner != null && owner == myPid) return@forEach
+                    pids += pid
+                }
+            pids.forEach { pid ->
+                runCatching {
+                    appendLog("[-] reaping orphaned core pid $pid")
+                    android.os.Process.killProcess(pid)
+                }
+            }
+            // Bounded wait until the kills land; a held port would break the
+            // next start's bind (PattNG's awaitGone).
+            val deadline = System.currentTimeMillis() + 2_000
+            while (System.currentTimeMillis() < deadline &&
+                pids.any { File("/proc/$it").exists() }
+            ) {
+                Thread.sleep(50)
+            }
+            pids.size
+        }.getOrDefault(0)
+        return killed
+    }
+
+    /** Reads AETHERGUI_OWNER out of /proc/<pid>/environ; null when absent/unreadable. */
+    private fun readOwnerPid(entry: File): Int? = runCatching {
+        val environ = File(entry, "environ").readBytes().toString(Charsets.ISO_8859_1)
+        environ.split('\u0000').firstOrNull { it.startsWith("$OWNER_ENV=") }
+            ?.substringAfter('=')?.toIntOrNull()
+    }.getOrNull()
+
     /**
      * Starts the core. Returns false when the process could not be spawned,
      * and records the underlying reason in the log buffer so the Logs tab
@@ -56,10 +128,14 @@ object AetherProcess {
             // session. SIGKILL it right away - a new session never wants the
             // old one, and reporting "started" on a dying process left the UI
             // connecting to a socket that was about to vanish.
-            append("[-] previous core still alive; force-stopping it first")
+            appendLog("[-] previous core still alive; force-stopping it first")
             runCatching { process?.destroyForcibly() }
             process = null
         }
+        // Reap cores orphaned by an earlier, now-dead app process (crash,
+        // swipe-away, vendor kill): they hold the SOCKS port and identity
+        // files and make every later start wedge in "Connecting".
+        runCatching { reapStale(context) }
         _phase.value = CorePhase.STARTING
         _fatal.value = CoreFatal.NONE
         // The APK ships with extractNativeLibs so the installer unpacks the
@@ -80,6 +156,7 @@ object AetherProcess {
                 .redirectErrorStream(true)
             pb.environment()["HOME"] = context.filesDir.absolutePath
             pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
+            pb.environment()[OWNER_ENV] = android.os.Process.myPid().toString()
             env.forEach { (k, v) -> pb.environment()[k] = v }
             val p = pb.start()
             process = p
@@ -111,6 +188,19 @@ object AetherProcess {
         _phase.value = CorePhase.STARTING
     }
 
+    /**
+     * True when the SOCKS port can be bound right now - PattNG's
+     * checkSessionPorts. TIME_WAIT leftovers do not count (reuseAddress,
+     * exactly like the core's own listener); a live listener does.
+     */
+    fun portFree(port: Int): Boolean = runCatching {
+        java.net.ServerSocket().use { s ->
+            s.reuseAddress = true
+            s.bind(InetSocketAddress("127.0.0.1", port))
+            true
+        }
+    }.getOrDefault(false)
+
     fun clearLog() {
         synchronized(logLines) { logLines.clear() }
         _log.update { it + 1 }
@@ -121,15 +211,26 @@ object AetherProcess {
     private fun drain(p: Process) {
         try {
             p.inputStream.bufferedReader(Charsets.UTF_8).forEachLine { line ->
-                append(line)
+                appendLog(line)
                 detectPhase(line)
             }
         } catch (_: Throwable) {}
-        lastExitCode = p.exitValue()
-        append("[-] core exited with code $lastExitCode")
+        // The stream hits EOF (SIGTERM/SIGKILL closes the pipes) BEFORE the
+        // kernel reaps the child, so exitValue() here races and throws
+        // IllegalThreadStateException("process hasn't exited") - the uncaught
+        // "pressed connect and the app threw me out" crash. waitFor() first,
+        // and treat a still-hungry child as "no code" instead of dying.
+        val code = try {
+            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+            p.exitValue()
+        } catch (_: Throwable) {
+            Int.MIN_VALUE
+        }
+        lastExitCode = code
+        appendLog(if (code == Int.MIN_VALUE) "[-] core stopped" else "[-] core exited with code $code")
     }
 
-    private fun append(line: String) {
+    private fun appendLog(line: String) {
         synchronized(logLines) {
             if (logLines.size >= LOG_CAPACITY) logLines.removeFirst()
             logLines.addLast(line)

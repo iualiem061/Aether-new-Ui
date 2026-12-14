@@ -2,7 +2,12 @@ package com.aethergui.app.core
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.aethergui.app.service.AetherSocksService
 import com.aethergui.app.service.AetherVpnService
@@ -17,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Central orchestrator shared by the UI, the tile, boot receiver and Tasker.
@@ -58,6 +64,10 @@ object ConnectionManager {
     private var reconnectAttempts = 0
     private var lastLaunchArgs: Pair<TrafficMode, Profile>? = null
 
+    /** Guards the network-switch core restart (AetherST's debounce). */
+    private val lastNetRestart = AtomicLong(0)
+    private var netMonitorInstalled = false
+
     fun init(context: Context, applicationScope: CoroutineScope) {
         if (this::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -65,6 +75,11 @@ object ConnectionManager {
         settings = SettingsStore(appContext)
         profiles = ProfileStore(appContext)
         stats = StatsCollector(appContext)
+        // After a sudden exit (crash, swipe-away, vendor kill) an orphaned
+        // core may still hold the SOCKS port and the identity files; clear it
+        // before the first connect ever runs.
+        scope.launch(Dispatchers.IO) { runCatching { AetherProcess.reapStale(appContext) } }
+        installNetworkMonitor()
     }
 
     fun activeProfile(): Profile? =
@@ -124,7 +139,7 @@ object ConnectionManager {
         // vendor ROM, a wedged native stop), settle the UI instead of spinning
         // in "Disconnecting" forever. Traffic is already cut by then because
         // the services close their interface the moment they receive the stop.
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             delay(6_000)
             if (_state.value == ConnectionState.DISCONNECTING) {
                 // Escalate: kill the core, then try to rip the services down
@@ -173,6 +188,17 @@ object ConnectionManager {
     fun launchCore(context: Context, mode: TrafficMode): Boolean = runCatching {
         val profile = activeProfile() ?: return false
         val s = settings.settings.value
+        // Pre-flight, PattNG's checkSessionPorts + reapStale: a port held by
+        // an ORPHANED core was just cleared by the reaper. A still-live holder
+        // is usually OUR previous core winding down from a just-finished
+        // disconnect (its kill is async and takes up to ~3s), so busy is a
+        // logged hint, not a verdict: the core dies on bind, the watchdog
+        // relaunches it with backoff until the port frees, and the user never
+        // sees a false error from a fast off-then-on tap.
+        AetherProcess.reapStale(context)
+        if (!AetherProcess.portFree(s.socksPort)) {
+            AetherProcess.append("[-] SOCKS port ${s.socksPort} busy; previous core may still be closing")
+        }
         val args = AetherArgs.build(profile, s, context.filesDir)
         lastLaunchArgs = mode to profile
         val started = AetherProcess.start(context, args)
@@ -300,5 +326,59 @@ object ConnectionManager {
     private fun appendReconnectLog() {
         // The log buffer lives in AetherProcess; a marker helps the user see retries.
         AetherProcess.clearLog()
+    }
+
+    // Network switch recovery (AetherST's NetworkCallback pattern) ---------
+
+    /**
+     * The core often survives a wifi <-> cellular switch as a process while
+     * its tunnel is dead: the watchdog only restarts dead PROCESSES, so the
+     * app used to sit "Connected" on a black hole until the user noticed.
+     *
+     * On every network that gains INTERNET capability, when we are currently
+     * CONNECTED, push one real trace request through the tunnel; only when it
+     * fails is the core killed and the existing watchdog asked to relaunch it
+     * (auto-reconnect off = honest ERROR instead). Debounced so a flapping
+     * radio can never restart-loop the core.
+     */
+    private fun installNetworkMonitor() {
+        if (netMonitorInstalled) return
+        netMonitorInstalled = true
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    runCatching { maybeRecoverAfterNetworkSwitch() }
+                }
+            })
+        }
+    }
+
+    private fun maybeRecoverAfterNetworkSwitch() {
+        val now = SystemClock.elapsedRealtime()
+        // Flapping radios (metro wifi, elevator cellular) must not thrash
+        // the core: at most one recovery attempt per 15 s.
+        if (now - lastNetRestart.get() < 15_000L) return
+        lastNetRestart.set(now)
+        scope.launch(Dispatchers.IO) {
+            // Settle: the system needs a moment to validate the new network.
+            delay(2_500)
+            if (_state.value != ConnectionState.CONNECTED) return@launch
+            if (!AetherProcess.isRunning) return@launch // watchdog already owns it
+            val port = settings.settings.value.socksPort
+            val alive = runCatching { IpInfoFetcher.fetch(port, timeoutMs = 5_000) }.getOrNull()
+            if (alive != null && alive.ip.isNotBlank()) return@launch
+            if (!settings.settings.value.autoReconnect || lastLaunchArgs == null) {
+                markError(appContext.getString(com.aethergui.app.R.string.error_network_switch))
+                return@launch
+            }
+            AetherProcess.append("[-] network changed and the tunnel stopped answering; restarting the core")
+            AetherProcess.stop()
+            _state.value = ConnectionState.CONNECTING
+            // The watchdog sees isRunning == false and relaunches with backoff.
+        }
     }
 }

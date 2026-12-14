@@ -4,10 +4,10 @@
 
     <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">خانه</string>
-    <string name="tab_profiles">مکان‌ها</string>
+    <string name="tab_profiles">کانفیگ‌ها</string>
     <string name="tab_stats">سرعت</string>
-    <string name="tab_logs">موتورها</string>
-    <string name="tab_settings">پروفایل</string>
+    <string name="tab_logs">لاگ‌ها</string>
+    <string name="tab_settings">تنظیمات</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">خاموش</string>
@@ -85,7 +85,7 @@
     <string name="profile_nat64">کشور NAT64 برای gool</string>
     <string name="nat64_off">خاموش (اتصال مستقیم)</string>
     <string name="profile_exit_loc">موقعیت خروج</string>
-    <string name="profile_exit_loc_hint">هسته تونل‌هایی را که خروجشان کشور انتخابی نباشد نمی‌پذیرد؛ خالی بگذارید تا خودش انتخاب کند</string>
+    <string name="profile_exit_loc_hint">هسته فقط تونل‌هایی را می‌پذیرد که خروجشان در کشورهای انتخابی باشد؛ «خارجی» هر کشوری به‌جز ایران را قبول می‌کند؛ خالی یعنی بدون محدودیت</string>
     <string name="profile_noize">الگوی نویز ClientHello</string>
     <string name="noize_off">خاموش</string>
     <string name="noize_off_hint">بدون نویز اضافه</string>
@@ -153,11 +153,16 @@
     <string name="leak_detected">نشت IP! ترافیک از تونل عبور نمی‌کند</string>
 
     <!-- Logs -->
-    <string name="logs_title">موتورها</string>
+    <string name="logs_title">لاگ هسته</string>
     <string name="autoscroll">دنبال کردن خطوط جدید</string>
     <string name="copy_logs">کپی</string>
     <string name="share_logs">اشتراک‌گذاری</string>
     <string name="clear_logs">پاک کردن</string>
+    <string name="logs_search_hint">جست‌وجو در لاگ…</string>
+    <string name="logs_filter_all">همه</string>
+    <string name="logs_filter_warnings">هشدارها</string>
+    <string name="logs_filter_errors">خطاها</string>
+    <string name="logs_count_fmt">%1$d / %2$d</string>
     <string name="empty_logs">هنوز چیزی ثبت نشده. برای دیدن خروجی هسته، اتصال را شروع کنید.</string>
     <string name="logs_copied">گزارش‌ها کپی شد</string>
 
@@ -193,6 +198,8 @@
     <string name="split_tunneling_hint">انتخاب اپ‌هایی که از تونل VPN استفاده می‌کنند</string>
     <string name="dns_servers">سرورهای DNS VPN</string>
     <string name="dns_servers_hint">با ویرگول جدا کنید؛ از داخل تونل می‌رود</string>
+    <string name="tun_mtu">MTU تونل</string>
+    <string name="tun_mtu_hint">۸۵۰۰ برای سرعت؛ حدود ۱۴۰۰ وقتی خط بسته‌ها را می‌اندازد</string>
     <string name="auto_reconnect">اتصال مجدد خودکار</string>
     <string name="auto_reconnect_hint">اگر تونل افتاد، هسته دوباره اجرا می‌شود</string>
     <string name="auto_connect_boot">اتصال هنگام روشن شدن گوشی</string>
@@ -286,6 +293,8 @@
     <string name="error_startup_timeout">تونل در این شبکه در زمان مقرر بالا نیامد. آدرس دیگری را امتحان کنید، حالت امنیتی را سبک‌تر کنید یا فیلد آدرس را خالی بگذارید تا اسکن انتخاب کند.</string>
     <string name="error_no_gateway">با این تنظیمات هیچ گیت‌وِی سالمی پیدا نشد. از اسکنر آدرس دیگری انتخاب کنید یا آن را خالی بگذارید تا اسکن انجام شود.</string>
     <string name="error_connect_timeout">زمان اتصال تمام شد. ممکن است شبکه این آدرس را بسته باشد؛ آدرس دیگری را امتحان کنید یا اسکن را روشن کنید.</string>
+    <string name="error_port_busy">پورت SOCKS هنوز دست یک هسته قدیمی است. پاک شد؛ دوباره وصل شوید.</string>
+    <string name="error_network_switch">شبکه عوض شد و تونل جواب نمی‌دهد. برای ادامه دوباره وصل شوید.</string>
     <string name="core_version_fmt">هسته %1$s · نسخه v%2$s</string>
     <string name="sni_pane_hint">یک نام سرور تأییدشده انتخاب کنید یا «خودکار» را بگذارید تا هسته بهترین نام را بردارد.</string>
     <string name="sni_search">جست‌وجوی نام</string>
@@ -344,4 +353,81 @@
     <string name="group_editor_route">مسیر خروج</string>
     <string name="group_editor_obfuscation">پوشش و نویز</string>
     <string name="group_editor_advanced">پیشرفته</string>
+
+    <!-- مشاور هوشمند -->
+    <string name="advisor_title">مشاور هوشمند</string>
+    <string name="advisor_subtitle">تمام ترکیب‌های پروتکل را با تونل واقعی روی همین شبکه تست می‌کند و بهترین تنظیم را پیشنهاد می‌دهد</string>
+    <string name="advisor_short">پیشنهاد بهترین تنظیم</string>
+    <string name="advisor_start">شروع تحلیل</string>
+    <string name="advisor_stop">توقف تحلیل</string>
+    <string name="advisor_run_again">اجرای مجدد</string>
+    <string name="advisor_need_disconnect">اول قطع شوید، بعد مشاور را اجرا کنید</string>
+    <string name="advisor_aborted">تحلیل متوقف شد</string>
+    <string name="advisor_step_fingerprint">در حال بررسی شبکه…</string>
+    <string name="advisor_step_mtu">در حال کشف MTU مسیر…</string>
+    <string name="advisor_step_combo">در حال تست واقعی ترکیب‌ها…</string>
+    <string name="advisor_step_dns">در حال بنچمارک DNSها…</string>
+    <string name="advisor_phase_fingerprint">اثر انگشت شبکه</string>
+    <string name="advisor_phase_mtu">MTU مسیر</string>
+    <string name="advisor_phase_combos">تست واقعی تونل‌ها</string>
+    <string name="advisor_phase_dns">بنچمارک DNS</string>
+    <string name="advisor_net_type">اتصال</string>
+    <string name="advisor_real_ip">IP واقعی</string>
+    <string name="advisor_tcp_latency">تاخیر مستقیم</string>
+    <string name="advisor_ms_fmt">%1$d میلی‌ثانیه</string>
+    <string name="advisor_ipv6_on">IPv6 کار می‌کند</string>
+    <string name="advisor_ipv6_off">IPv6 مسدود است</string>
+    <string name="advisor_udp_on">UDP کار می‌کند</string>
+    <string name="advisor_udp_off">UDP مسدود است</string>
+    <string name="advisor_dpi_on">فیلتر DPI</string>
+    <string name="advisor_dpi_off">بدون فیلتر DPI</string>
+    <string name="advisor_mtu_optimal">MTU بهینه: %1$d بایت</string>
+    <string name="advisor_mtu_path">MTU مسیر: %1$d بایت</string>
+    <string name="advisor_combo_masque_stun">MASQUE (H3) · آغازگر STUN</string>
+    <string name="advisor_combo_masque_quicv2">MASQUE (H3) · آغازگر QUIC-v2</string>
+    <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تکه‌تکه‌سازی</string>
+    <string name="advisor_combo_wg">WireGuard (WARP)</string>
+    <string name="advisor_combo_gool">gool (WARP در WARP)</string>
+    <string name="advisor_combo_testing">در حال برقراری تونل واقعی…</string>
+    <string name="advisor_combo_fail">ناموفق</string>
+    <string name="advisor_ranked_hint">رتبه‌بندی بر اساس یک درخواست واقعی از داخل هر تونل</string>
+    <string name="advisor_exit_fmt">خروجی:</string>
+    <string name="advisor_recommended">ترکیب پیشنهادی</string>
+    <string name="advisor_enforce_foreign">خروجی خارجی الزامی</string>
+    <string name="advisor_enforce_foreign_hint">فقط تونل‌هایی پذیرفته می‌شوند که خارج از ایران خارج شوند (!IR)</string>
+    <string name="advisor_apply">اعمال روی کانفیگ فعال</string>
+    <string name="advisor_applied">اعمال شد. هر وقت خواستید وصل شوید.</string>
+    <string name="advisor_dns_apply">اعمال ۳ DNS سریع‌تر</string>
+    <string name="advisor_dns_applied">DNS تونل بروزرسانی شد: %1$s</string>
+    <string name="advisor_none_worked">هیچ ترکیبی از این شبکه به اینترنت نرسید. SNI دیگری یا IP دستی از اسکنر را امتحان کنید.</string>
+
+    <!-- ویرایشگر: نسخه IP / آغازگر / DNS تونل -->
+    <string name="editor_ip_version">نسخه IP</string>
+    <string name="ip_v4">فقط IPv4</string>
+    <string name="ip_v4_hint">اسکن و اتصال روی IPv4 (پیش‌فرض)</string>
+    <string name="ip_v6">فقط IPv6</string>
+    <string name="ip_v6_hint">برای اپراتورهای دارای IPv6 سالم</string>
+    <string name="ip_both">دوگانه (v4 + v6)</string>
+    <string name="ip_both_hint">هر دو استک را می‌اسکند و از هر کدام جواب داد وصل می‌شود</string>
+    <string name="editor_opener">آغازگر هندشیک</string>
+    <string name="opener_auto">خودکار</string>
+    <string name="opener_auto_hint">هسته خودش هر دو آغازگر را امتحان می‌کند</string>
+    <string name="opener_stun">درخواست STUN</string>
+    <string name="opener_stun_hint">یک بسته STUN قبل از هندشیک QUIC فرستاده می‌شود</string>
+    <string name="opener_quicv2">بسته QUIC v2</string>
+    <string name="opener_quicv2_hint">با بسته نسخه ۲ QUIC باز می‌کند</string>
+    <string name="opener_off">خاموش</string>
+    <string name="opener_off_hint">هیچ چیزی قبل از هندشیک نمی‌رود</string>
+    <string name="editor_tunnel_dns">DNS تونل</string>
+    <string name="editor_tunnel_dns_hint">Resolverهای داخل تونل مثل 1.1.1.1,8.8.8.8 — خالی یعنی پیش‌فرض هسته</string>
+
+    <!-- پنل کشور خروجی -->
+    <string name="exit_loc_foreign">خروجی خارجی</string>
+    <string name="exit_loc_foreign_hint">هر کشوری به‌جز ایران</string>
+    <string name="exit_loc_foreign_short">خارجی (!IR)</string>
+    <string name="exit_loc_multi_hint">یک یا چند کشور را انتخاب کنید — تونل از اولین کشور جواب‌دهنده استفاده می‌کند</string>
+
+    <!-- ابزارهای صفحه خانه -->
+    <string name="tool_logs">لاگ هسته</string>
+    <string name="tool_logs_hint">خروجی زنده موتور تونل</string>
 </resources>

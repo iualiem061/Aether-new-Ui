@@ -4,10 +4,10 @@
 
     <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">Home</string>
-    <string name="tab_profiles">Locations</string>
+    <string name="tab_profiles">Configs</string>
     <string name="tab_stats">Speed</string>
-    <string name="tab_logs">Engines</string>
-    <string name="tab_settings">Profile</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_settings">Settings</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">Off</string>
@@ -85,7 +85,7 @@
     <string name="profile_nat64">gool NAT64 country</string>
     <string name="nat64_off">Off (dial directly)</string>
     <string name="profile_exit_loc">Exit location</string>
-    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not the chosen country; leave empty to let it decide</string>
+    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not one of the chosen countries; Foreign accepts every country except Iran; empty means no rule</string>
     <string name="profile_noize">ClientHello noise profile</string>
     <string name="noize_off">Off</string>
     <string name="noize_off_hint">No added noise</string>
@@ -153,11 +153,16 @@
     <string name="leak_detected">IP is leaking — traffic is NOT going through the tunnel</string>
 
     <!-- Logs -->
-    <string name="logs_title">Engines</string>
+    <string name="logs_title">Core log</string>
     <string name="autoscroll">Follow new lines</string>
     <string name="copy_logs">Copy</string>
     <string name="share_logs">Share</string>
     <string name="clear_logs">Clear</string>
+    <string name="logs_search_hint">Search the log…</string>
+    <string name="logs_filter_all">All</string>
+    <string name="logs_filter_warnings">Warnings</string>
+    <string name="logs_filter_errors">Errors</string>
+    <string name="logs_count_fmt">%1$d / %2$d</string>
     <string name="empty_logs">Nothing logged yet. Start a connection to see core output.</string>
     <string name="logs_copied">Logs copied</string>
 
@@ -193,6 +198,8 @@
     <string name="split_tunneling_hint">Choose which apps use the VPN tunnel</string>
     <string name="dns_servers">VPN DNS servers</string>
     <string name="dns_servers_hint">Comma separated, routed through the tunnel</string>
+    <string name="tun_mtu">Tunnel MTU</string>
+    <string name="tun_mtu_hint">8500 for speed; ~1400 when the line drops packets</string>
     <string name="auto_reconnect">Reconnect automatically</string>
     <string name="auto_reconnect_hint">Restarts the core when the tunnel drops</string>
     <string name="auto_connect_boot">Connect on device start</string>
@@ -286,6 +293,8 @@
     <string name="error_startup_timeout">The tunnel could not start in time on this network. Try another endpoint, a lower security mode, or clear the endpoint to let the scan choose.</string>
     <string name="error_no_gateway">No usable gateway was found with these settings. Pick another endpoint from the scanner or clear it to use scanning.</string>
     <string name="error_connect_timeout">Connection timed out. The network may be blocking this endpoint; try another one or enable scanning.</string>
+    <string name="error_port_busy">The SOCKS port is still held by a leftover core. It was cleaned up - try connecting again.</string>
+    <string name="error_network_switch">The network changed and the tunnel stopped answering. Reconnect to continue.</string>
     <string name="core_version_fmt">Core %1$s · App v%2$s</string>
     <string name="sni_pane_hint">Pick a verified server name, or Automatic to let the core choose the best one.</string>
     <string name="sni_search">Search a name</string>
@@ -344,4 +353,81 @@
     <string name="group_editor_route">Exit route</string>
     <string name="group_editor_obfuscation">Obfuscation</string>
     <string name="group_editor_advanced">Advanced</string>
+
+    <!-- Smart Advisor -->
+    <string name="advisor_title">Smart Advisor</string>
+    <string name="advisor_subtitle">Tests every protocol combination with real tunnels on the live network and suggests the best configuration</string>
+    <string name="advisor_short">Suggest the best configuration</string>
+    <string name="advisor_start">Start analysis</string>
+    <string name="advisor_stop">Stop analysis</string>
+    <string name="advisor_run_again">Run again</string>
+    <string name="advisor_need_disconnect">Disconnect first, then run the advisor</string>
+    <string name="advisor_aborted">Analysis stopped</string>
+    <string name="advisor_step_fingerprint">Fingerprinting the network…</string>
+    <string name="advisor_step_mtu">Discovering the path MTU…</string>
+    <string name="advisor_step_combo">Testing real tunnel combinations…</string>
+    <string name="advisor_step_dns">Benchmarking DNS servers…</string>
+    <string name="advisor_phase_fingerprint">Network fingerprint</string>
+    <string name="advisor_phase_mtu">Path MTU</string>
+    <string name="advisor_phase_combos">Real tunnel tests</string>
+    <string name="advisor_phase_dns">DNS benchmark</string>
+    <string name="advisor_net_type">Connection</string>
+    <string name="advisor_real_ip">Real IP</string>
+    <string name="advisor_tcp_latency">Direct latency</string>
+    <string name="advisor_ms_fmt">%1$d ms</string>
+    <string name="advisor_ipv6_on">IPv6 works</string>
+    <string name="advisor_ipv6_off">IPv6 blocked</string>
+    <string name="advisor_udp_on">UDP works</string>
+    <string name="advisor_udp_off">UDP blocked</string>
+    <string name="advisor_dpi_on">DPI filter</string>
+    <string name="advisor_dpi_off">No DPI filter</string>
+    <string name="advisor_mtu_optimal">Optimal MTU: %1$d bytes</string>
+    <string name="advisor_mtu_path">Path MTU: %1$d bytes</string>
+    <string name="advisor_combo_masque_stun">MASQUE (H3) · STUN opener</string>
+    <string name="advisor_combo_masque_quicv2">MASQUE (H3) · QUIC-v2 opener</string>
+    <string name="advisor_combo_masque_h2frag">MASQUE (H2) · Fragmentation</string>
+    <string name="advisor_combo_wg">WireGuard (WARP)</string>
+    <string name="advisor_combo_gool">gool (WARP-in-WARP)</string>
+    <string name="advisor_combo_testing">Negotiating a real tunnel…</string>
+    <string name="advisor_combo_fail">Failed</string>
+    <string name="advisor_ranked_hint">Ranked by a real end-to-end request through each tunnel</string>
+    <string name="advisor_exit_fmt">Exit:</string>
+    <string name="advisor_recommended">Recommended combination</string>
+    <string name="advisor_enforce_foreign">Enforce foreign exit</string>
+    <string name="advisor_enforce_foreign_hint">Only accept tunnels exiting outside Iran (!IR)</string>
+    <string name="advisor_apply">Apply to active config</string>
+    <string name="advisor_applied">Applied. Connect whenever you are ready.</string>
+    <string name="advisor_dns_apply">Apply the 3 fastest resolvers</string>
+    <string name="advisor_dns_applied">Tunnel DNS updated: %1$s</string>
+    <string name="advisor_none_worked">No combination reached the internet from this network. Try another SNI or a manual endpoint from the scanner.</string>
+
+    <!-- Editor: IP version / opener / tunnel DNS -->
+    <string name="editor_ip_version">IP version</string>
+    <string name="ip_v4">IPv4 only</string>
+    <string name="ip_v4_hint">Scans and connects over IPv4 (default)</string>
+    <string name="ip_v6">IPv6 only</string>
+    <string name="ip_v6_hint">For carriers with working IPv6</string>
+    <string name="ip_both">Dual (v4 + v6)</string>
+    <string name="ip_both_hint">Scans both stacks and connects over whichever answers</string>
+    <string name="editor_opener">Handshake opener</string>
+    <string name="opener_auto">Auto</string>
+    <string name="opener_auto_hint">The core tries both openers itself</string>
+    <string name="opener_stun">STUN request</string>
+    <string name="opener_stun_hint">A STUN packet goes ahead of the QUIC handshake</string>
+    <string name="opener_quicv2">QUIC v2 packet</string>
+    <string name="opener_quicv2_hint">Opens with a QUIC v2 version packet</string>
+    <string name="opener_off">Off</string>
+    <string name="opener_off_hint">Nothing goes ahead of the handshake</string>
+    <string name="editor_tunnel_dns">Tunnel DNS</string>
+    <string name="editor_tunnel_dns_hint">Resolvers used inside the tunnel, e.g. 1.1.1.1,8.8.8.8 — empty uses the core default</string>
+
+    <!-- Exit country pane -->
+    <string name="exit_loc_foreign">Foreign exit</string>
+    <string name="exit_loc_foreign_hint">Any country except Iran</string>
+    <string name="exit_loc_foreign_short">Foreign (!IR)</string>
+    <string name="exit_loc_multi_hint">Pick one or more countries — the tunnel uses the first that answers</string>
+
+    <!-- Home quick tools -->
+    <string name="tool_logs">Core log</string>
+    <string name="tool_logs_hint">Live output of the tunnel engine</string>
 </resources>

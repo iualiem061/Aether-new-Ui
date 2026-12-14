@@ -4,10 +4,10 @@
 
     <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">الرئيسية</string>
-    <string name="tab_profiles">المواقع</string>
+    <string name="tab_profiles">التكوينات</string>
     <string name="tab_stats">السرعة</string>
-    <string name="tab_logs">المحركات</string>
-    <string name="tab_settings">الملف الشخصي</string>
+    <string name="tab_logs">السجلات</string>
+    <string name="tab_settings">الإعدادات</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">مغلق</string>
@@ -85,7 +85,7 @@
     <string name="profile_nat64">بلد NAT64 لـ gool</string>
     <string name="nat64_off">إيقاف (اتصال مباشر)</string>
     <string name="profile_exit_loc">موقع الخروج</string>
-    <string name="profile_exit_loc_hint">ترفض النواة الأنفاق التي لا يطابق خروجها البلد المختار؛ اتركه فارغًا لتقر النواة</string>
+    <string name="profile_exit_loc_hint">تقبل النواة فقط الأنفاق التي يطابق خروجها البلدان المختارة؛ «خارجي» يقبل أي بلد عدا إيران؛ الفارغ يعني بلا قيد</string>
     <string name="profile_noize">نمط تشويش ClientHello</string>
     <string name="noize_off">إيقاف</string>
     <string name="noize_off_hint">بدون تشويش إضافي</string>
@@ -153,11 +153,16 @@
     <string name="leak_detected">تسرب العنوان! المرور لا يمر عبر النفق</string>
 
     <!-- Logs -->
-    <string name="logs_title">المحركات</string>
+    <string name="logs_title">سجل النواة</string>
     <string name="autoscroll">متابعة الأسطر الجديدة</string>
     <string name="copy_logs">نسخ</string>
     <string name="share_logs">مشاركة</string>
     <string name="clear_logs">مسح</string>
+    <string name="logs_search_hint">ابحث في السجل…</string>
+    <string name="logs_filter_all">الكل</string>
+    <string name="logs_filter_warnings">تحذيرات</string>
+    <string name="logs_filter_errors">أخطاء</string>
+    <string name="logs_count_fmt">%1$d / %2$d</string>
     <string name="empty_logs">لا شيء مسجَّل بعد. ابدأ اتصالًا لرؤية مخرجات النواة.</string>
     <string name="logs_copied">تم نسخ السجلات</string>
 
@@ -193,6 +198,8 @@
     <string name="split_tunneling_hint">اختر التطبيقات التي تستخدم نفق VPN</string>
     <string name="dns_servers">خوادم DNS للـ VPN</string>
     <string name="dns_servers_hint">مفصولة بفواصل، وتمرّ عبر النفق</string>
+    <string name="tun_mtu">MTU النفق</string>
+    <string name="tun_mtu_hint">٨٥٠٠ للسرعة؛ حوالي ١٤٠٠ عندما يُسقط الخط الحزم</string>
     <string name="auto_reconnect">إعادة الاتصال تلقائيًا</string>
     <string name="auto_reconnect_hint">يعيد تشغيل النواة عند سقوط النفق</string>
     <string name="auto_connect_boot">الاتصال عند تشغيل الجهاز</string>
@@ -286,6 +293,8 @@
     <string name="error_startup_timeout">لم يبدأ النفق في الوقت المحدد على هذه الشبكة. جرّب عنوانًا آخر أو خفّض مستوى الحماية أو اترك حقل العنوان فارغًا ليختار الفحص.</string>
     <string name="error_no_gateway">لم يُعثر على بوابة صالحة بهذه الإعدادات. اختر عنوانًا آخر من الفاحص أو اتركه فارغًا لاستخدام الفحص.</string>
     <string name="error_connect_timeout">انتهت مهلة الاتصال. قد تكون الشبكة تحجب هذا العنوان؛ جرّب غيره أو شغّل الفحص.</string>
+    <string name="error_port_busy">لا يزال منفذ SOCKS بيد نواة قديمة. تم تنظيفه؛ أعد الاتصال.</string>
+    <string name="error_network_switch">تغيّرت الشبكة وتوقف النفق عن الإجابة. أعد الاتصال للمتابعة.</string>
     <string name="core_version_fmt">النواة %1$s · إصدار v%2$s</string>
     <string name="sni_pane_hint">اختر اسم خادم مُتحققًا منه، أو «تلقائي» ليختار النواة الأفضل.</string>
     <string name="sni_search">ابحث عن اسم</string>
@@ -344,4 +353,81 @@
     <string name="group_editor_route">مسار الخروج</string>
     <string name="group_editor_obfuscation">التشويش</string>
     <string name="group_editor_advanced">متقدم</string>
+
+    <!-- المستشار الذكي -->
+    <string name="advisor_title">المستشار الذكي</string>
+    <string name="advisor_subtitle">يختبر كل تركيبات البروتوكول بأنفاق حقيقية على هذه الشبكة ويقترح أفضل إعداد</string>
+    <string name="advisor_short">اقتراح أفضل إعداد</string>
+    <string name="advisor_start">ابدأ التحليل</string>
+    <string name="advisor_stop">إيقاف التحليل</string>
+    <string name="advisor_run_again">إعادة التشغيل</string>
+    <string name="advisor_need_disconnect">اقطع الاتصال أولاً ثم شغّل المستشار</string>
+    <string name="advisor_aborted">توقف التحليل</string>
+    <string name="advisor_step_fingerprint">جارٍ فحص الشبكة…</string>
+    <string name="advisor_step_mtu">جارٍ اكتشاف MTU المسار…</string>
+    <string name="advisor_step_combo">جارٍ اختبار التركيبات بأنفاق حقيقية…</string>
+    <string name="advisor_step_dns">جارٍ قياس خوادم DNS…</string>
+    <string name="advisor_phase_fingerprint">بصمة الشبكة</string>
+    <string name="advisor_phase_mtu">MTU المسار</string>
+    <string name="advisor_phase_combos">اختبارات النفق الحقيقية</string>
+    <string name="advisor_phase_dns">قياس DNS</string>
+    <string name="advisor_net_type">الاتصال</string>
+    <string name="advisor_real_ip">IP الحقيقي</string>
+    <string name="advisor_tcp_latency">زمن الاتصال المباشر</string>
+    <string name="advisor_ms_fmt">%1$d ms</string>
+    <string name="advisor_ipv6_on">IPv6 يعمل</string>
+    <string name="advisor_ipv6_off">IPv6 محجوب</string>
+    <string name="advisor_udp_on">UDP يعمل</string>
+    <string name="advisor_udp_off">UDP محجوب</string>
+    <string name="advisor_dpi_on">فلتر DPI</string>
+    <string name="advisor_dpi_off">بدون فلتر DPI</string>
+    <string name="advisor_mtu_optimal">MTU الأمثل: %1$d بايت</string>
+    <string name="advisor_mtu_path">MTU المسار: %1$d بايت</string>
+    <string name="advisor_combo_masque_stun">MASQUE (H3) · بادئ STUN</string>
+    <string name="advisor_combo_masque_quicv2">MASQUE (H3) · بادئ QUIC-v2</string>
+    <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تقسيم الحزم</string>
+    <string name="advisor_combo_wg">WireGuard (WARP)</string>
+    <string name="advisor_combo_gool">gool (WARP داخل WARP)</string>
+    <string name="advisor_combo_testing">جارٍ التفاوض على نفق حقيقي…</string>
+    <string name="advisor_combo_fail">فشل</string>
+    <string name="advisor_ranked_hint">الترتيب حسب طلب حقيقي عبر كل نفق</string>
+    <string name="advisor_exit_fmt">الخروج:</string>
+    <string name="advisor_recommended">التركيبة الموصى بها</string>
+    <string name="advisor_enforce_foreign">فرض مخرج خارجي</string>
+    <string name="advisor_enforce_foreign_hint">قبول الأنفاق التي تخرج خارج إيران فقط (!IR)</string>
+    <string name="advisor_apply">تطبيق على التكوين النشط</string>
+    <string name="advisor_applied">تم التطبيق. اتصل متى شئت.</string>
+    <string name="advisor_dns_apply">تطبيق أسرع ٣ خوادم DNS</string>
+    <string name="advisor_dns_applied">تم تحديث DNS النفق: %1$s</string>
+    <string name="advisor_none_worked">لم يصل أي تركيب إلى الإنترنت من هذه الشبكة. جرّب SNI آخر أو IP يدويًا من الماسح.</string>
+
+    <!-- المحرر: إصدار IP / البادئ / DNS النفق -->
+    <string name="editor_ip_version">إصدار IP</string>
+    <string name="ip_v4">IPv4 فقط</string>
+    <string name="ip_v4_hint">المسح والاتصال عبر IPv4 (افتراضي)</string>
+    <string name="ip_v6">IPv6 فقط</string>
+    <string name="ip_v6_hint">للمشغلين ذوي IPv6 السليم</string>
+    <string name="ip_both">مزدوج (v4 + v6)</string>
+    <string name="ip_both_hint">يمسح المكدّسين ويتصل بأيهما أجاب</string>
+    <string name="editor_opener">بادئ المصافحة</string>
+    <string name="opener_auto">تلقائي</string>
+    <string name="opener_auto_hint">تجرّب النواة كلي البادئين</string>
+    <string name="opener_stun">طلب STUN</string>
+    <string name="opener_stun_hint">حزمة STUN تسبق مصافحة QUIC</string>
+    <string name="opener_quicv2">حزمة QUIC v2</string>
+    <string name="opener_quicv2_hint">يفتح بحزمة إصدار QUIC v2</string>
+    <string name="opener_off">معطّل</string>
+    <string name="opener_off_hint">لا شيء يسبق المصافحة</string>
+    <string name="editor_tunnel_dns">DNS النفق</string>
+    <string name="editor_tunnel_dns_hint">محلّلات داخل النفق مثل 1.1.1.1,8.8.8.8 — الفارغ يعني افتراضي النواة</string>
+
+    <!-- لوحة بلد الخروج -->
+    <string name="exit_loc_foreign">مخرج خارجي</string>
+    <string name="exit_loc_foreign_hint">أي بلد عدا إيران</string>
+    <string name="exit_loc_foreign_short">خارجي (!IR)</string>
+    <string name="exit_loc_multi_hint">اختر بلدًا أو أكثر — يستخدم النفق أول بلد يجيب</string>
+
+    <!-- أدوات الشاشة الرئيسية -->
+    <string name="tool_logs">سجل النواة</string>
+    <string name="tool_logs_hint">مخرجات محرك النفق الحية</string>
 </resources>

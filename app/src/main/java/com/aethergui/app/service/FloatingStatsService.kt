@@ -153,9 +153,11 @@ class FloatingStatsService : android.app.Service() {
         }
 
         fun stop(context: Context) {
-            context.startService(
-                Intent(context, FloatingStatsService::class.java).setAction(ACTION_STOP),
-            )
+            // stopService() instead of a stop intent: a startService() call is
+            // refused (and throws on some ROMs) once the app is backgrounded -
+            // exactly when a quick-tile disconnect happens - while stopping a
+            // service never needs the background-start exception.
+            runCatching { context.stopService(Intent(context, FloatingStatsService::class.java)) }
         }
     }
 }

@@ -8,13 +8,12 @@ import androidx.lifecycle.lifecycleScope
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.TrafficMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.net.InetSocketAddress
-import java.net.Socket
 
 /**
  * Plain SOCKS5 mode: runs the core as a foreground service without a VPN
@@ -92,12 +91,8 @@ class AetherSocksService : LifecycleService() {
         runCatching { nm.notify(NotificationHelper.NOTIF_ID, notification) }
     }
 
-    private fun proxyOpen(port: Int): Boolean = runCatching {
-        Socket().use { s ->
-            s.connect(InetSocketAddress("127.0.0.1", port), 800)
-            true
-        }
-    }.getOrDefault(false)
+    /** Real SOCKS5 greeting probe - a bare connect also succeeds on self-connects. */
+    private fun proxyOpen(port: Int): Boolean = SocksProbe.answers(port)
 
     private fun startForegroundCompat() {
         val notification = NotificationHelper.build(

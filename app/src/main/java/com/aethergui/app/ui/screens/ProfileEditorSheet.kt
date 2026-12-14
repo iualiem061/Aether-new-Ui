@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -62,8 +63,10 @@ import com.aethergui.app.R
 import com.aethergui.app.core.Countries
 import com.aethergui.app.core.Ech
 import com.aethergui.app.core.IpScanner
+import com.aethergui.app.core.IpVersion
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Noize
+import com.aethergui.app.core.Opener
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.SniPresets
@@ -109,6 +112,9 @@ fun ProfileEditorSheet(
     var fragmentDelay by remember { mutableStateOf((initial?.fragmentDelay ?: 0).toString()) }
     var ech by remember { mutableStateOf(initial?.ech ?: Ech.OFF) }
     var extraArgs by remember { mutableStateOf(initial?.extraArgs ?: "") }
+    var ipVersion by remember { mutableStateOf(initial?.ipVersion ?: IpVersion.V4) }
+    var opener by remember { mutableStateOf(initial?.opener ?: Opener.AUTO) }
+    var tunnelDns by remember { mutableStateOf(initial?.tunnelDns ?: "") }
 
     val nameError = name.isBlank()
     val peerError = peer.isNotBlank() && !Regex("^\\S+:\\d+$").matches(peer.trim())
@@ -240,6 +246,18 @@ fun ProfileEditorSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
+                    SelectionField(
+                        label = stringResource(R.string.editor_ip_version),
+                        selectedKey = ipVersion.name,
+                        options = listOf(
+                            DropdownOption(IpVersion.V4.name, stringResource(R.string.ip_v4), stringResource(R.string.ip_v4_hint)),
+                            DropdownOption(IpVersion.V6.name, stringResource(R.string.ip_v6), stringResource(R.string.ip_v6_hint)),
+                            DropdownOption(IpVersion.BOTH.name, stringResource(R.string.ip_both), stringResource(R.string.ip_both_hint)),
+                        ),
+                        onSelect = { key -> ipVersion = IpVersion.valueOf(key) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
                     // -- Identity & SNI ---------------------------------------------
                     if (method != Method.WG && method != Method.GOOL_CLASSIC) {
                         SectionEyebrow(stringResource(R.string.group_editor_identity))
@@ -279,19 +297,51 @@ fun ProfileEditorSheet(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        // Handshake opener: only meaningful for the masque
+                        // family on HTTP/3, so it hides while --h2 is on.
+                        if (!h2) {
+                            SelectionField(
+                                label = stringResource(R.string.editor_opener),
+                                selectedKey = opener.name,
+                                options = listOf(
+                                    DropdownOption(Opener.AUTO.name, stringResource(R.string.opener_auto), stringResource(R.string.opener_auto_hint)),
+                                    DropdownOption(Opener.STUN.name, stringResource(R.string.opener_stun), stringResource(R.string.opener_stun_hint)),
+                                    DropdownOption(Opener.QUIC_V2.name, stringResource(R.string.opener_quicv2), stringResource(R.string.opener_quicv2_hint)),
+                                    DropdownOption(Opener.OFF.name, stringResource(R.string.opener_off), stringResource(R.string.opener_off_hint)),
+                                ),
+                                onSelect = { key -> opener = Opener.valueOf(key) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
                     // -- Exit route ---------------------------------------------------
                     SectionEyebrow(stringResource(R.string.group_editor_route))
                     Box(Modifier.fillMaxWidth()) {
                         val interaction = remember { MutableInteractionSource() }
+                        val exitLabel = when {
+                            exitLoc.isBlank() -> stringResource(R.string.exit_loc_auto)
+                            exitLoc.startsWith("!") -> stringResource(R.string.exit_loc_foreign_short)
+                            else -> {
+                                val codes = exitLoc.split(',').map { it.trim().uppercase(Locale.US) }.filter { it.isNotEmpty() }
+                                val first = Countries.displayName(codes.first())
+                                if (codes.size > 1) "$first (+${codes.size - 1})" else "$first · ${codes.first()}"
+                            }
+                        }
                         OutlinedTextField(
-                            value = if (exitLoc.isBlank()) stringResource(R.string.exit_loc_auto)
-                            else "${Countries.displayName(exitLoc)} · $exitLoc",
+                            value = exitLabel,
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
-                            leadingIcon = { Flag(exitLoc, Modifier.size(26.dp, 18.dp)) },
+                            leadingIcon = {
+                                // "!IR" is not Iran: draw the neutral seat instead of
+                                // the Iran flag for a not-Iran rule.
+                                Flag(
+                                    if (exitLoc.startsWith("!")) ""
+                                    else exitLoc.filter { c -> c.isLetter() }.take(2),
+                                    Modifier.size(26.dp, 18.dp),
+                                )
+                            },
                             trailingIcon = { Icon(Icons.Rounded.Place, contentDescription = null) },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -388,6 +438,14 @@ fun ProfileEditorSheet(
                     // -- Advanced -------------------------------------------------------
                     SectionEyebrow(stringResource(R.string.group_editor_advanced))
                     OutlinedTextField(
+                        value = tunnelDns,
+                        onValueChange = { tunnelDns = it },
+                        label = { Text(stringResource(R.string.editor_tunnel_dns)) },
+                        supportingText = { Text(stringResource(R.string.editor_tunnel_dns_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
                         value = extraArgs,
                         onValueChange = { extraArgs = it },
                         label = { Text(stringResource(R.string.profile_extra_args)) },
@@ -418,6 +476,9 @@ fun ProfileEditorSheet(
                                             scanMode = scanMode,
                                             nat64 = nat64.trim(),
                                             exitLoc = exitLoc.trim().uppercase(Locale.US),
+                                            ipVersion = ipVersion,
+                                            opener = opener,
+                                            tunnelDns = tunnelDns.trim(),
                                             noize = noize,
                                             h2 = h2,
                                             fragment = fragment,
@@ -584,9 +645,11 @@ private fun SniRow(
 }
 
 /**
- * Full ISO country picker: system-localized names, bundled SVG flags, search
- * by name or code, "automatic" first. The selected row carries a filled
- * container plus a check mark so the choice is obvious at a glance.
+ * Exit-country picker, multi-select. The core's --exit-loc spec has two
+ * shapes: "!IR" (block-list - accept any country except Iran, the
+ * "foreign IP" mode) or "DE,NL,..." (allow-list - try each until one
+ * answers). Tapping several countries builds the allow-list; "Foreign"
+ * is exclusive with it; "automatic" clears everything.
  */
 @Composable
 private fun CountryPane(
@@ -596,12 +659,29 @@ private fun CountryPane(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val locale = Locale.getDefault()
+    val foreign = current.startsWith("!")
+    // In foreign (block-list) mode NO country is selected - without this the
+    // "!IR" rule used to light the Iran row up as if it were picked.
+    val selected = remember(current) {
+        if (foreign) emptySet()
+        else current.split(',').map { it.trim().uppercase(Locale.US) }
+            .filter { it.length == 2 }.toSet()
+    }
     val list = remember(query) {
         val q = query.trim().lowercase(locale)
         if (q.isEmpty()) Countries.CODES
         else Countries.CODES.filter { code ->
             code.lowercase(locale).contains(q) || Countries.displayName(code, locale).lowercase(locale).contains(q)
         }
+    }
+    fun emit(newForeign: Boolean, codes: Set<String>) {
+        onPick(
+            when {
+                newForeign -> "!IR"
+                codes.isEmpty() -> ""
+                else -> codes.joinToString(",")
+            },
+        )
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -614,6 +694,12 @@ private fun CountryPane(
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
+        Text(
+            text = stringResource(R.string.exit_loc_multi_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+        )
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -633,15 +719,55 @@ private fun CountryPane(
                     code = "",
                     title = stringResource(R.string.exit_loc_auto),
                     selected = current.isBlank(),
-                    onClick = { onPick("") },
+                    onClick = { emit(false, emptySet()) },
                 )
             }
+            item(key = "__foreign__") {
+                // Globe row instead of a flag: "anywhere but here" is not one country.
+                Surface(
+                    onClick = { emit(!foreign, emptySet()) },
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (foreign) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Public,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp, 18.dp),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.exit_loc_foreign),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                stringResource(R.string.exit_loc_foreign_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = "!IR",
+                            style = AetherTextStyles.dataSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (foreign) SelectedCheck()
+                    }
+                }
+            }
             items(list, key = { it }) { code ->
+                val isOn = selected.contains(code)
                 CountryRow(
                     code = code,
                     title = Countries.displayName(code, locale),
-                    selected = current.equals(code, ignoreCase = true),
-                    onClick = { onPick(code) },
+                    selected = isOn,
+                    onClick = { emit(false, if (isOn) selected - code else selected + code) },
                 )
             }
         }

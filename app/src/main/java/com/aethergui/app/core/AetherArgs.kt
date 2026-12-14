@@ -25,7 +25,15 @@ object AetherArgs {
 
         // Keep identities and last-connection files in app storage.
         args += listOf("--config", File(filesDir, "aether.toml").absolutePath)
-        args += "-4"
+        // --ip replaces the old hardcoded -4: the profile now owns the choice
+        // (verified: "--ip <v4|v6|both>" in the v2.5.0 core help).
+        args += listOf(
+            "--ip", when (profile.ipVersion) {
+                IpVersion.V4 -> "v4"
+                IpVersion.V6 -> "v6"
+                IpVersion.BOTH -> "both"
+            },
+        )
 
         when (profile.method) {
             Method.MASQUE -> args += "--masque"
@@ -51,6 +59,27 @@ object AetherArgs {
         if (profile.sni.isNotBlank() && profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC) {
             // Comma list without spaces: the core picks one name per handshake.
             args += listOf("--masque-sni", profile.sni.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(","))
+        }
+        // Handshake opener, masque family on HTTP/3 only ("--opener takes
+        // auto, stun, quic-v2 or off"). AUTO stays silent so the core probes
+        // both on its own.
+        if (profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC && !profile.h2 &&
+            profile.opener != Opener.AUTO
+        ) {
+            args += listOf(
+                "--opener", when (profile.opener) {
+                    Opener.STUN -> "stun"
+                    Opener.QUIC_V2 -> "quic-v2"
+                    Opener.OFF -> "off"
+                    Opener.AUTO -> "auto"
+                },
+            )
+        }
+        // Resolvers used INSIDE the tunnel ("--dns <list>"). Empty keeps the
+        // core default (1.1.1.1,1.0.0.1); "off" would pass through verbatim.
+        if (profile.tunnelDns.isNotBlank()) {
+            val list = profile.tunnelDns.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",")
+            if (list.isNotEmpty()) args += listOf("--dns", list)
         }
         // Core v2.5.0 defaults to "firewall" noise on MASQUE and "balanced" on
         // WireGuard/gool, so OFF must be passed explicitly: leaving the flag

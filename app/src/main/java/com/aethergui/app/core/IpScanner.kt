@@ -9,12 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.SocketTimeoutException
 import kotlin.math.min
 
 /**
@@ -105,46 +102,53 @@ object IpScanner {
         val progress = MutableStateFlow(Progress(0, total, running = true))
         _results = results.asStateFlow()
         _progress = progress.asStateFlow()
-        val gate = Semaphore(PARALLELISM)
+
+        // A fixed worker pool that PULLS addresses from an atomic cursor.
+        // The old shape launched one coroutine per host - a /16 preset meant
+        // 65k live coroutines before any of them ran, which OOM'd the app into
+        // a force close on low-RAM phones ("the scan screen kills the app").
+        // With N workers there are exactly N sockets and N stack frames alive,
+        // whatever the range size is.
+        val cursor = java.util.concurrent.atomic.AtomicLong(loRaw)
+        val doneCounter = java.util.concurrent.atomic.AtomicInteger(0)
+        val workers = min(PARALLELISM, total)
 
         return scope.launch(Dispatchers.IO) {
-            var done = 0
-            for (host in loRaw..hi) {
-                if (!isActive) break
-                gate.acquire()
+            repeat(workers) {
                 launch {
-                    try {
-                        val t0 = System.nanoTime()
-                        val ok = runCatching {
-                            Socket().use { sock ->
-                                sock.tcpNoDelay = true
-                                sock.connect(InetSocketAddress(longToIp(host), port), timeoutMs)
-                                true
+                    while (isActive) {
+                        val host = cursor.getAndIncrement()
+                        if (host > hi) return@launch
+                        try {
+                            val t0 = System.nanoTime()
+                            val ok = runCatching {
+                                Socket().use { sock ->
+                                    sock.tcpNoDelay = true
+                                    sock.connect(InetSocketAddress(longToIp(host), port), timeoutMs)
+                                    true
+                                }
+                            }.getOrDefault(false)
+                            if (ok) {
+                                val ms = (System.nanoTime() - t0) / 1_000_000
+                                results.update { list ->
+                                    (list + Result(longToIp(host), ms))
+                                        .sortedBy { it.latencyMs }
+                                        .take(keepTop)
+                                }
                             }
-                        }.getOrDefault(false)
-                        if (ok) {
-                            val ms = (System.nanoTime() - t0) / 1_000_000
-                            results.update { list ->
-                                (list + Result(longToIp(host), ms))
-                                    .sortedBy { it.latencyMs }
-                                    .take(keepTop)
+                        } catch (_: Exception) {
+                        } finally {
+                            val d = doneCounter.incrementAndGet()
+                            if (d % 64 == 0 || d == total) {
+                                progress.value = Progress(d, total, true)
                             }
-                        }
-                    } catch (_: SocketTimeoutException) {
-                    } catch (_: Exception) {
-                    } finally {
-                        gate.release()
-                        val d = ++done
-                        if (d % 64 == 0 || d == total) {
-                            progress.value = Progress(d, total, true)
                         }
                     }
                 }
             }
-            // All workers launched; drain the gate so "finished" flips only after
-            // the last probe completed, not after the last launch.
-            repeat(PARALLELISM) { gate.acquire() }
-            progress.value = Progress(done, total, false)
+            // All workers exited (cursor exhausted or cancelled): flip the
+            // finished flag with the real count.
+            progress.value = Progress(doneCounter.get(), total, false)
         }
     }
 

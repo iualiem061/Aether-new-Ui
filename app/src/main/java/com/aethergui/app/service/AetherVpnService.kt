@@ -11,6 +11,7 @@ import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Settings
+import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.StatsBridge
 import com.aethergui.app.core.TunnelEngine
@@ -23,8 +24,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
-import java.net.InetSocketAddress
-import java.net.Socket
 
 /**
  * Full-device VPN mode. The service owns the TUN interface, hands its file
@@ -112,7 +111,7 @@ class AetherVpnService : VpnService() {
         // the IO coroutine. TunnelEngine serializes every native call FIFO on
         // its own thread, so a fast connect -> disconnect -> connect cycle can
         // never interleave the three calls, and the main thread never blocks.
-        val config = writeTunnelConfig(socksPort)
+        val config = writeTunnelConfig(socksPort, settings.tunMtu)
         serviceScope.launch(Dispatchers.IO) {
             if (stopping || !started) return@launch
             val engineOk = TunnelEngine.start(config.absolutePath, fd.fd)
@@ -195,7 +194,7 @@ class AetherVpnService : VpnService() {
         return runCatching {
             val builder = Builder()
                 .setSession(getString(R.string.app_name))
-                .setMtu(TUN_MTU)
+                .setMtu(settings.tunMtu.coerceIn(576, 9000))
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
             // IPv6 inside the tunnel too, or v6 traffic leaks around it.
@@ -231,13 +230,14 @@ class AetherVpnService : VpnService() {
         }.getOrNull()
     }
 
-    private fun writeTunnelConfig(socksPort: Int): File {
+    private fun writeTunnelConfig(socksPort: Int, tunMtu: Int): File {
+        val mtu = tunMtu.coerceIn(576, 9000)
         val file = File(cacheDir, "tunnel.yaml")
         file.writeText(
             """
             tunnel:
               name: tun0
-              mtu: $TUN_MTU
+              mtu: $mtu
               ipv4: 198.18.0.1
               ipv6: 'fc00::1'
             socks5:
@@ -254,12 +254,12 @@ class AetherVpnService : VpnService() {
         return file
     }
 
-    private fun proxyOpen(port: Int): Boolean = runCatching {
-        Socket().use { s ->
-            s.connect(InetSocketAddress("127.0.0.1", port), 800)
-            true
-        }
-    }.getOrDefault(false)
+    /**
+     * Real SOCKS5 greeting probe (see [SocksProbe]): a bare TCP connect
+     * succeeds on a self-connect too, which declared a false READY while the
+     * core was still scanning and blackholed all traffic behind the tunnel.
+     */
+    private fun proxyOpen(port: Int): Boolean = SocksProbe.answers(port)
 
     private fun startForegroundCompat() {
         val notification = NotificationHelper.build(
@@ -341,7 +341,6 @@ class AetherVpnService : VpnService() {
     companion object {
         const val ACTION_CONNECT = "com.aethergui.app.vpn.CONNECT"
         const val ACTION_STOP = "com.aethergui.app.vpn.STOP"
-        private const val TUN_MTU = 8500
 
         /** How long the tunnel may take to come up before we surface an error. */
         private const val READY_TIMEOUT_MS = 180_000L

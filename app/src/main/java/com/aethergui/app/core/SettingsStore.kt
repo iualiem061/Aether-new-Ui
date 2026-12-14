@@ -13,6 +13,10 @@ data class Settings(
     val socksPort: Int = 1819,
     val socksBindAll: Boolean = false,
     val dnsServers: String = "1.1.1.1,8.8.8.8",
+    /** MTU of the VPN's virtual interface; hev re-originates every flow, so
+     * this only shapes the app-to-tun hop. Large = fewer syscalls (default
+     * 8500); lossy paths may prefer ~1400 to shrink per-packet stakes. */
+    val tunMtu: Int = 8500,
     val autoReconnect: Boolean = true,
     val autoConnectBoot: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -56,6 +60,7 @@ class SettingsStore(context: Context) {
         socksPort = prefs.getInt("socks_port", 1819),
         socksBindAll = prefs.getBoolean("socks_bind_all", false),
         dnsServers = prefs.getString("dns_servers", "1.1.1.1,8.8.8.8") ?: "1.1.1.1,8.8.8.8",
+        tunMtu = prefs.getInt("tun_mtu", 8500),
         autoReconnect = prefs.getBoolean("auto_reconnect", true),
         autoConnectBoot = prefs.getBoolean("auto_connect_boot", false),
         themeMode = enumOr("theme_mode", ThemeMode.SYSTEM),
@@ -81,6 +86,7 @@ class SettingsStore(context: Context) {
             putInt("socks_port", next.socksPort)
             putBoolean("socks_bind_all", next.socksBindAll)
             putString("dns_servers", next.dnsServers)
+            putInt("tun_mtu", next.tunMtu)
             putBoolean("auto_reconnect", next.autoReconnect)
             putBoolean("auto_connect_boot", next.autoConnectBoot)
             putString("theme_mode", next.themeMode.name)

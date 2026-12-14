@@ -29,9 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -55,23 +53,26 @@ import com.aethergui.app.R
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.screens.AdvisorScreen
 import com.aethergui.app.ui.screens.HomeScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
-import com.aethergui.app.ui.screens.StatsScreen
 
 /**
- * The five top-level destinations. Display order matches the reference
- * design: home, locations, engines, speed, profile (right to left in RTL).
+ * The three top-level destinations: home, locations, settings. The old
+ * "engines" and "speed" tabs are gone on request - the core log and the
+ * Smart Advisor are one tap away from the home quick-tools row instead, and
+ * both keep their own back arrow.
  */
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, Icons.Filled.Home),
     PROFILES(R.string.tab_profiles, Icons.Filled.Public),
-    LOGS(R.string.tab_logs, Icons.Filled.RocketLaunch),
-    STATS(R.string.tab_stats, Icons.Filled.Speed),
     SETTINGS(R.string.tab_settings, Icons.Filled.Person),
 }
+
+/** Full-screen sub-pages opened from the home screen. */
+private enum class SubPage { LOGS, ADVISOR }
 
 /** Composition-local gate for the one-time VpnService consent dialog. */
 typealias VpnGate = (onReady: () -> Unit) -> Unit
@@ -85,6 +86,7 @@ private val NAV_BAR_MARGIN = 16.dp
 @Composable
 fun AppRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var subPage by rememberSaveable { mutableStateOf<SubPage?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val haptic = rememberHaptics()
     val compact = LocalConfiguration.current.screenWidthDp < 840
@@ -92,10 +94,8 @@ fun AppRoot() {
 
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.fillMaxSize()) {
-            // Tab changes crossfade with a tiny vertical settle; movement is
-            // dropped when the user turned animations off.
             AnimatedContent(
-                targetState = tab,
+                targetState = subPage ?: tab,
                 transitionSpec = {
                     if (reduced) {
                         fadeIn(tween(90)) togetherWith fadeOut(tween(90))
@@ -107,13 +107,20 @@ fun AppRoot() {
                     }
                 },
                 label = "tab-content",
-            ) { currentTab ->
-                when (currentTab) {
-                    Tab.HOME -> HomeScreen(onOpenProfiles = { tab = Tab.PROFILES }, snackbar = snackbar)
+            ) { current ->
+                @Suppress("ENUM_ENTRANCE")
+                when (current) {
+                    SubPage.LOGS -> LogsScreen(onBack = { subPage = null })
+                    SubPage.ADVISOR -> AdvisorScreen(onBack = { subPage = null }, snackbar = snackbar)
+                    Tab.HOME -> HomeScreen(
+                        onOpenProfiles = { tab = Tab.PROFILES },
+                        onOpenAdvisor = { subPage = SubPage.ADVISOR },
+                        onOpenLogs = { subPage = SubPage.LOGS },
+                        snackbar = snackbar,
+                    )
                     Tab.PROFILES -> ProfilesScreen(snackbar = snackbar)
-                    Tab.STATS -> StatsScreen(snackbar = snackbar)
-                    Tab.LOGS -> LogsScreen()
                     Tab.SETTINGS -> SettingsScreen(snackbar = snackbar)
+                    else -> {}
                 }
             }
         }
@@ -140,6 +147,7 @@ fun AppRoot() {
                 current = tab,
                 onSelect = {
                     haptic(ExpressiveHaptic.Tap)
+                    subPage = null
                     tab = it
                 },
                 modifier = Modifier
@@ -164,6 +172,7 @@ fun AppRoot() {
                         label = stringResource(t.labelRes),
                         onClick = {
                             haptic(ExpressiveHaptic.Tap)
+                            subPage = null
                             tab = t
                         },
                     )
@@ -184,8 +193,8 @@ fun AppRoot() {
 
 /**
  * The pill-shaped floating bar from the reference design: dark capsule with
- * five evenly spaced destinations; the selected one sits inside a softer
- * capsule highlight with a filled icon and bold label.
+ * evenly spaced destinations; the selected one sits inside a softer capsule
+ * highlight with a filled icon and bold label.
  */
 @Composable
 private fun FloatingNav(

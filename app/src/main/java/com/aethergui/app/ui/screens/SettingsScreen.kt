@@ -252,6 +252,31 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             )
                         }
                     }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            // MTU of the virtual tunnel interface: 8500 (default)
+                            // moves a big payload per syscall; lossy radio paths
+                            // often run smoother around 1400. The Smart Advisor's
+                            // path-MTU discovery gives the number that fits.
+                            var mtuText by remember(settings.tunMtu) { mutableStateOf(settings.tunMtu.toString()) }
+                            Text(stringResource(R.string.tun_mtu), style = MaterialTheme.typography.bodyLarge)
+                            OutlinedTextField(
+                                value = mtuText,
+                                onValueChange = { raw ->
+                                    mtuText = raw.filter(Char::isDigit).take(4)
+                                    mtuText.toIntOrNull()?.let { n ->
+                                        if (n in 576..9000) {
+                                            ConnectionManager.settings.update { s -> s.copy(tunMtu = n) }
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                supportingText = { Text(stringResource(R.string.tun_mtu_hint)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            )
+                        }
+                    }
                     GroupedRow(
                         position = RowPosition.MIDDLE,
                         onClick = { sub = SubScreen.SPLIT },
