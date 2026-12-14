@@ -13,7 +13,7 @@
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">Off</string>
     <string name="drag_hint_connect">Drag to connect</string>
-    <string name="drag_hint_disconnect">Drag back or tap to disconnect</string>
+    <string name="drag_hint_disconnect">Drag or tap to disconnect</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">Disconnected</string>
@@ -44,6 +44,13 @@
     <string name="method_mim_hint">MASQUE inside MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor inside the tunnel + proxy 1820</string>
+    <string name="method_psiphon">Psiphon inside the tunnel</string>
+    <string name="method_psiphon_hint">Psiphon inside the WARP tunnel + proxy 1821; try it when nothing else connects</string>
+    <string name="method_psiphon_only">Psiphon only</string>
+    <string name="method_psiphon_only_hint">Psiphon without WARP; a foreign exit by design - the surest way to a foreign IP</string>
+    <string name="psiphon_second_proxy">Psiphon exit proxy: 127.0.0.1:%1$d</string>
+    <string name="exit_colo">Cloudflare PoP</string>
+    <string name="exit_colo_hint">The datacenter city the traffic rides through</string>
     <string name="tor_second_proxy">Tor exit proxy: 127.0.0.1:%1$d</string>
 
     <!-- Connection progress -->
@@ -86,7 +93,7 @@
     <string name="profile_nat64">gool NAT64 country</string>
     <string name="nat64_off">Off (dial directly)</string>
     <string name="profile_exit_loc">Exit location</string>
-    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not one of the chosen countries; Foreign accepts every country except Iran; empty means no rule</string>
+    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not one of the chosen countries; Foreign accepts every country except Iran. On MASQUE the handshake is automatically routed via Germany to actually reach a foreign exit; empty means no rule</string>
     <string name="profile_noize">ClientHello noise profile</string>
     <string name="noize_off">Off</string>
     <string name="noize_off_hint">No added noise</string>
@@ -299,6 +306,7 @@
     <string name="error_endpoint_dead">The tunnel never came up with these settings. Check the endpoint and SNI, or clear the endpoint to let the scan find a working one.</string>
     <string name="error_startup_timeout">The tunnel could not start in time on this network. Try another endpoint, a lower security mode, or clear the endpoint to let the scan choose.</string>
     <string name="error_no_gateway">No usable gateway with these settings, even over HTTP/2 (TCP). Open the Detect tab to find the combination that works on this network, or change the endpoint / SNI.</string>
+    <string name="error_psiphon">Psiphon could not start or did not come up in time on this network. Try again, or switch the profile method to MASQUE.</string>
     <string name="error_connect_timeout">Connection timed out. The network may be blocking this endpoint; try another one or enable scanning.</string>
     <string name="error_port_busy">The SOCKS port is still held by a leftover core. It was cleaned up - try connecting again.</string>
     <string name="error_network_switch">The network changed and the tunnel stopped answering. Reconnect to continue.</string>

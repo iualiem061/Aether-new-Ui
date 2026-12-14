@@ -13,7 +13,7 @@
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">مغلق</string>
     <string name="drag_hint_connect">اسحب للاتصال</string>
-    <string name="drag_hint_disconnect">اسحب للخلف أو انقر لقطع الاتصال</string>
+    <string name="drag_hint_disconnect">اسحب أو المس للقطع</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">غير متصل</string>
@@ -44,6 +44,13 @@
     <string name="method_mim_hint">MASQUE داخل MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor داخل النفق + بروكسي 1820</string>
+    <string name="method_psiphon">Psiphon داخل النفق</string>
+    <string name="method_psiphon_hint">سيفون داخل نفق WARP + بروكسي 1821؛ جرّبه حين لا يتصل شيء آخر</string>
+    <string name="method_psiphon_only">Psiphon فقط</string>
+    <string name="method_psiphon_only_hint">سيفون بدون WARP؛ خروج أجنبي بطبيعته — أضمن طريق لعنوان أجنبي</string>
+    <string name="psiphon_second_proxy">بروكسي خروج سيفون: 127.0.0.1:%1$d</string>
+    <string name="exit_colo">نقطة Cloudflare</string>
+    <string name="exit_colo_hint">مدينة مركز البيانات التي يمرّ منها الاتصال</string>
     <string name="tor_second_proxy">بروكسي خروج Tor: 127.0.0.1:%1$d</string>
 
     <!-- Connection progress -->
@@ -299,6 +306,7 @@
     <string name="error_endpoint_dead">لم يقم النفق بهذه الإعدادات. تحقق من العنوان وSNI أو اترك حقل العنوان فارغًا ليجد الفحص عنوانًا يعمل.</string>
     <string name="error_startup_timeout">لم يبدأ النفق في الوقت المحدد على هذه الشبكة. جرّب عنوانًا آخر أو خفّض مستوى الحماية أو اترك حقل العنوان فارغًا ليختار الفحص.</string>
     <string name="error_no_gateway">لم يُعثر على بوابة صالحة حتى مع HTTP/2 (TCP). افتح تبويب «تشخيص» للعثور على أفضل تركيبة تعمل على هذه الشبكة أو غيّر العنوان/SNI.</string>
+    <string name="error_psiphon">لم ينجح سيفون في العمل على هذه الشبكة أو تأخر في الاستجابة. أعد المحاولة أو أعد طريقة الملف إلى MASQUE.</string>
     <string name="error_connect_timeout">انتهت مهلة الاتصال. قد تكون الشبكة تحجب هذا العنوان؛ جرّب غيره أو شغّل الفحص.</string>
     <string name="error_port_busy">لا يزال منفذ SOCKS بيد نواة قديمة. تم تنظيفه؛ أعد الاتصال.</string>
     <string name="error_network_switch">تغيّرت الشبكة وتوقف النفق عن الإجابة. أعد الاتصال للمتابعة.</string>

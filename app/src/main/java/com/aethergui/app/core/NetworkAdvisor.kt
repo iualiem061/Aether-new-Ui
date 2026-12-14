@@ -297,6 +297,10 @@ object NetworkAdvisor {
             Method.GOOL_CLASSIC -> args += "--gool-classic"
             Method.MIM -> args += "--mim"
             Method.TOR -> { args += "--masque" }
+            // The advisor never queues these itself, but hand them sane
+            // probes if a saved profile ever feeds one in.
+            Method.PSIPHON -> { args += "--psiphon-only" }
+            Method.PSIPHON_ONLY -> { args += "--psiphon-only" }
         }
         args += listOf("--bind", "127.0.0.1:$PROBE_PORT")
         // Fresh scan per combo so every candidate is measured from zero.

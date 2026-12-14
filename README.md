@@ -5,7 +5,9 @@ A native Android app (Kotlin + Compose, Material 3 Expressive) for the **[aether
 ## Features
 
 - **Two traffic modes:** full-device VPN (VpnService + tun2socks via hev-socks5-tunnel) and a local SOCKS5 proxy
-- **All six core transport methods:** MASQUE, WireGuard, gool, gool-classic (WiW), MiM and Tor
+- **All eight core transport methods:** MASQUE, WireGuard, gool, gool-classic (WiW), MiM, Tor, Psiphon-in-tunnel (aether -> warp -> psiphon, second proxy on 1821) and Psiphon-only (a real foreign exit by design, no WARP)
+- **Psiphon companion bundled:** the release's `psiphon-tunnel-core` ships per-ABI as `libpsiphon-tunnel-core.so` in `nativeLibraryDir` — the only exec-allowed path on Android 10+ — and the core finds it through `AETHER_NATIVE_LIB_DIR`
+- **Foreign exit made real:** on the MASQUE family, requesting an exit country (or `!IR`/Foreign) automatically routes the HTTP/3 handshake through the psiphon helper in DE (`--handshake-via`), so the exit actually lands abroad instead of looping on a policy WARP can never satisfy from Iran; the exit card also shows the Cloudflare PoP (colo) next to the exit country
 - **Profile management:** multiple configs with favorites, QR codes (generate + camera scan), clipboard and file import/export
 - **Endpoint scanner:** scan modes (turbo/balanced/thorough/stealth/ironclad) with live phase progress
 - **Endpoint picker:** in-profile IP/CIDR latency scanner (256 parallel TCP probes, live progress) plus 47 live-verified SNI names in seven themed groups (AI, Cloudflare, popular, study, Iran, Discord, other)
@@ -15,7 +17,7 @@ A native Android app (Kotlin + Compose, Material 3 Expressive) for the **[aether
 - **Split tunneling:** blacklist / whitelist over installed apps
 - **Phone-to-phone hotspot sharing:** serve SOCKS5 on the local network with address display, QR and connection guides for Android/iOS/desktop
 - **Logs:** core log buffer with filtering, auto-follow, copy and share
-- **Look & feel:** Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, five accent colors, Vazirmatn font
+- **Look & feel:** Liquid Glass design (accent-tinted glow wallpaper, frosted translucent modules with rim highlights, glass navigation bar) on top of Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, five accent colors, Vazirmatn font
 - **Language:** Persian, Arabic, English and system-follow, with full RTL
 - **Automation:** Quick Settings tile, connect on boot, watchdog auto-reconnect with backoff, Tasker broadcasts
 - **More:** biometric app lock, floating speed bubble, full backup/restore, core update check, WARP registration reset
@@ -91,7 +93,7 @@ AetherGUI/
 - **WARP identity files:** `aether.toml` / `aether-masque.toml` are written next to `--config`, i.e. inside the app's private storage; uninstalling removes them. "Reset registration" deletes them and re-registers the device (Cloudflare rate-limits repeat registrations).
 - **Traffic-loop prevention:** in VPN mode the app's own package is excluded via `addDisallowedApplication` so the core's sockets reach the internet directly.
 - **tun2socks:** uses `com.zaneschepke:hevtunnel` (a hev-socks5-tunnel wrapper) — no NDK compilation. TUN config is written in `AetherVpnService.writeTunnelConfig`.
-- **Tor PT:** the release `pt/` folder (lyrebird, psiphon-tunnel-core) is not bundled since executing binaries from writable storage is blocked on Android 10+. `--tor` works in-tunnel without bridges; Tor bridges are not available in this GUI.
+- **Tor PT:** only `psiphon-tunnel-core` is bundled (as `libpsiphon-tunnel-core.so`); lyrebird (obfs4 bridges) is not. `--tor` works in-tunnel without bridges; Tor bridges are not available in this GUI.
 - **SOCKS security:** the aether proxy has no authentication; keep network serving on only while sharing.
 
 ## Troubleshooting

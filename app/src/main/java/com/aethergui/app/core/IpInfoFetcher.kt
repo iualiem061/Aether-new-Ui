@@ -37,6 +37,7 @@ object IpInfoFetcher {
         var ip = ""
         var loc = ""
         var warp = ""
+        var colo = ""
         body.lineSequence().forEach { line ->
             val idx = line.indexOf('=')
             if (idx <= 0) return@forEach
@@ -46,9 +47,10 @@ object IpInfoFetcher {
                 "ip" -> ip = value
                 "loc" -> loc = value
                 "warp" -> warp = value
+                "colo" -> colo = value
             }
         }
-        return IpInfo(ip = ip, loc = loc, warp = warp)
+        return IpInfo(ip = ip, loc = loc, warp = warp, colo = colo)
     }
 
     /** Waits for the tunnel to answer; used right after CONNECTED flips on. */

@@ -74,6 +74,11 @@ class AetherSocksService : LifecycleService() {
                 // every HTTP/3 candidate, so fall back to the TCP transport
                 // once before surfacing the core's reason.
                 when (AetherProcess.fatal.value) {
+                    AetherProcess.CoreFatal.PSIPHON -> {
+                        ConnectionManager.markError(getString(R.string.error_psiphon))
+                        stopEverything()
+                        return@launch
+                    }
                     AetherProcess.CoreFatal.STARTUP_TIMEOUT,
                     AetherProcess.CoreFatal.NO_GATEWAY -> {
                         val current = ConnectionManager.activeProfile()

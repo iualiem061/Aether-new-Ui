@@ -60,6 +60,8 @@ import com.aethergui.app.ui.screens.HomeScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
+import com.aethergui.app.ui.theme.GlassWallpaper
+import com.aethergui.app.ui.theme.glassChrome
 
 /**
  * The five top-level destinations: home, the connection diagnosis, configs,
@@ -124,6 +126,9 @@ fun AppRoot() {
 
     if (compact) {
         Box(Modifier.fillMaxSize()) {
+            // Liquid Glass: the accent-tinted glow wallpaper sits behind
+            // everything; the translucent surfaces above show it through.
+            GlassWallpaper(Modifier.fillMaxSize())
             // Content starts clear of the status bar (the old layout let the
             // header texts collide with the system clock) and clear of the
             // floating bar at the bottom.
@@ -153,7 +158,9 @@ fun AppRoot() {
             )
         }
     } else {
-        Row(Modifier.fillMaxSize().statusBarsPadding()) {
+        Box(Modifier.fillMaxSize()) {
+            GlassWallpaper(Modifier.fillMaxSize())
+            Row(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(
                 Modifier
                     .width(96.dp)
@@ -181,6 +188,7 @@ fun AppRoot() {
                     SnackbarHost(snackbar, Modifier.padding(16.dp))
                 }
             }
+            }
         }
     }
 }
@@ -201,8 +209,7 @@ private fun FloatingNav(
         modifier = modifier
             .fillMaxWidth()
             .height(NAV_BAR_HEIGHT)
-            .clip(RoundedCornerShape(38.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .glassChrome(RoundedCornerShape(38.dp), elevated = true)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -231,7 +238,8 @@ private fun NavItem(
     modifier: Modifier = Modifier,
 ) {
     val bg = if (selected) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+        // Glass pill: the accent glows through the frosted bar.
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
     } else {
         androidx.compose.ui.graphics.Color.Transparent
     }

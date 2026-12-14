@@ -12,6 +12,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -62,6 +63,9 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.statePulse
+import com.aethergui.app.ui.theme.LocalGlassTones
+import com.aethergui.app.ui.theme.glassHighlight
+import com.aethergui.app.ui.theme.glassRimBrush
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -113,9 +117,13 @@ fun ConnectControl(
         ConnectionState.ERROR -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.outline
     }
+    // Liquid Glass hero: a frosted module in the normal states, a solid
+    // error slab when something went wrong (legibility first).
+    val glassTones = LocalGlassTones.current
+    val heroShape = RoundedCornerShape(32.dp)
     val cardColor = when (state) {
         ConnectionState.ERROR -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> glassTones.fill
     }
     val onCard = if (state == ConnectionState.ERROR) {
         MaterialTheme.colorScheme.onErrorContainer
@@ -144,8 +152,10 @@ fun ConnectControl(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .height(168.dp)
-                .clip(RoundedCornerShape(32.dp))
+                .clip(heroShape)
                 .background(cardColor)
+                .glassHighlight(heroShape, glassTones.highlight)
+                .border(1.dp, glassRimBrush(glassTones), heroShape)
                 .statePulse(key = state)
                 .semantics { stateDescription = stateLabel },
         ) {

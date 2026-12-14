@@ -13,12 +13,12 @@
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">خاموش</string>
     <string name="drag_hint_connect">برای اتصال بکشید</string>
-    <string name="drag_hint_disconnect">برای قطع، دکمه را بکشید یا لمس کنید</string>
+    <string name="drag_hint_disconnect">برای قطع بکش یا لمس کن</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">قطع است</string>
     <string name="status_connecting">در حال اتصال</string>
-    <string name="status_connected">متصل است</string>
+    <string name="status_connected">متصل</string>
     <string name="status_disconnecting">در حال قطع</string>
     <string name="status_error">اتصال ناموفق بود</string>
     <string name="action_connect">اتصال</string>
@@ -44,6 +44,13 @@
     <string name="method_mim_hint">MASQUE درون MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">تور داخل تونل + پروکسی ۱۸۲۰</string>
+    <string name="method_psiphon">Psiphon داخل تونل</string>
+    <string name="method_psiphon_hint">سایفون داخل تونل وارپ + پروکسی ۱۸۲۱؛ وقتی هیچ‌چیز وصل نمی‌شود امتحان کنید</string>
+    <string name="method_psiphon_only">فقط Psiphon</string>
+    <string name="method_psiphon_only_hint">سایفون بدون وارپ؛ خروج خارجی به‌صورت پیش‌فرض — مطمئن‌ترین راه آی‌پی خارج</string>
+    <string name="psiphon_second_proxy">پروکسی خروج سایفون: 127.0.0.1:%1$d</string>
+    <string name="exit_colo">لبه Cloudflare</string>
+    <string name="exit_colo_hint">شهرِ دیتاسنتری که ترافیک از آن عبور می‌کند</string>
     <string name="tor_second_proxy">پروکسی خروج تور: 127.0.0.1:%1$d</string>
 
     <!-- Connection progress -->
@@ -86,7 +93,7 @@
     <string name="profile_nat64">کشور NAT64 برای gool</string>
     <string name="nat64_off">خاموش (اتصال مستقیم)</string>
     <string name="profile_exit_loc">موقعیت خروج</string>
-    <string name="profile_exit_loc_hint">هسته فقط تونل‌هایی را می‌پذیرد که خروجشان در کشورهای انتخابی باشد؛ «خارجی» هر کشوری به‌جز ایران را قبول می‌کند؛ خالی یعنی بدون محدودیت</string>
+    <string name="profile_exit_loc_hint">هسته فقط تونل‌هایی را می‌پذیرد که خروجشان در کشورهای انتخابی باشد؛ «خارجی» هر کشوری به‌جز ایران را قبول می‌کند. در روش MASQUE برای رسیدن به خروجی خارجی، دست‌دادن خودکار از آلمان انجام می‌شود؛ خالی یعنی بدون محدودیت</string>
     <string name="profile_noize">الگوی نویز ClientHello</string>
     <string name="noize_off">خاموش</string>
     <string name="noize_off_hint">بدون نویز اضافه</string>
@@ -299,6 +306,7 @@
     <string name="error_endpoint_dead">تونل با این تنظیمات بالا نیامد. آدرس و SNI را بررسی کنید یا فیلد آدرس را خالی بگذارید تا اسکن یک آدرس سالم پیدا کند.</string>
     <string name="error_startup_timeout">تونل در این شبکه در زمان مقرر بالا نیامد. آدرس دیگری را امتحان کنید، حالت امنیتی را سبک‌تر کنید یا فیلد آدرس را خالی بگذارید تا اسکن انتخاب کند.</string>
     <string name="error_no_gateway">حتی با HTTP/2 (TCP) هم هیچ گیت‌وی سالمی پیدا نشد. از تب «تشخیص» بهترین ترکیبِ کارِآمد این شبکه را پیدا کنید یا آدرس/SNI را عوض کنید.</string>
+    <string name="error_psiphon">سایفون روی این شبکه راه‌اندازی نشد یا دیر جواب داد. دوباره تلاش کنید یا روش پروفایل را به MASQUE برگردانید.</string>
     <string name="error_connect_timeout">زمان اتصال تمام شد. ممکن است شبکه این آدرس را بسته باشد؛ آدرس دیگری را امتحان کنید یا اسکن را روشن کنید.</string>
     <string name="error_port_busy">پورت SOCKS هنوز دست یک هسته قدیمی است. پاک شد؛ دوباره وصل شوید.</string>
     <string name="error_network_switch">شبکه عوض شد و تونل جواب نمی‌دهد. برای ادامه دوباره وصل شوید.</string>

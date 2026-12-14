@@ -16,8 +16,15 @@ object AetherArgs {
     /** The Tor exit proxy the core opens next to the main SOCKS listener. */
     const val TOR_PROXY_PORT = 1820
 
+    /** The Psiphon exit proxy the core opens next to the main SOCKS listener
+     *  with --psiphon (the core's default --psiphon-bind is 127.0.0.1:1821). */
+    const val PSIPHON_PROXY_PORT = 1821
+
     /** Tunnel startup deadline handed to the core (its default is only 30s). */
     const val STARTUP_SECS = 120
+
+    /** Wider startup window for the Psiphon family: a hard line can take minutes. */
+    const val PSIPHON_STARTUP_SECS = 240
 
     fun build(profile: Profile, settings: Settings, filesDir: File): List<String> {
         val args = mutableListOf<String>()
@@ -42,6 +49,13 @@ object AetherArgs {
             Method.GOOL_CLASSIC -> args += "--gool-classic"
             Method.MIM -> args += "--mim"
             Method.TOR -> { args += "--masque"; args += "--tor" }
+            // Psiphon rides inside the WARP tunnel: the usual proxy keeps the
+            // warp exit and a second one (--psiphon-bind, 1821) comes out of
+            // psiphon. Psiphon-only drops WARP entirely: the main SOCKS port
+            // IS psiphon, so the exit is abroad by design - the real foreign
+            // exit that free WARP can never hand out from Iran.
+            Method.PSIPHON -> { args += "--masque"; args += "--psiphon" }
+            Method.PSIPHON_ONLY -> args += "--psiphon-only"
         }
 
         if (profile.method == Method.GOOL && profile.nat64.isNotBlank()) {
@@ -54,21 +68,37 @@ object AetherArgs {
         // helper (psiphon in a named region, or the given proxy) and the QUIC
         // connection then moves to this line, keeping the helper's country tag.
         // TCP (h2) cannot move addresses, so the flag is HTTP/3-only.
-        if (profile.handshakeVia.isNotBlank() && !profile.h2) {
+        if (profile.handshakeVia.isNotBlank() && !profile.h2 &&
+            profile.method.masqueFamily && profile.ipVersion != IpVersion.V6
+        ) {
             args += listOf("--handshake-via", profile.handshakeVia.trim())
+        } else if (
+            profile.exitLoc.isNotBlank() && profile.handshakeVia.isBlank() &&
+            !profile.h2 && profile.ipVersion != IpVersion.V6 &&
+            (profile.method == Method.MASQUE || profile.method == Method.MIM)
+        ) {
+            // A plain WARP session always geolocates to the client's own
+            // country (Cloudflare anchors the egress there), so an exit
+            // policy alone can never pass from Iran - the verify loop just
+            // spins forever. Move the handshake abroad instead: the core
+            // docs vouch for DE from Iranian lines ("from Iran, DE does")
+            // and --exit-loc then reads the helper's region and passes.
+            args += listOf("--handshake-via", "DE")
         }
         // Every dial the core makes (registration, handshake, data) goes
         // through this upstream proxy - chaining aether behind another proxy.
         if (profile.upstreamProxy.isNotBlank()) {
             args += listOf("--upstream", profile.upstreamProxy.trim())
         }
-        if (profile.peer.isNotBlank()) {
+        if (profile.peer.isNotBlank() && profile.method != Method.PSIPHON_ONLY) {
             args += listOf("--peer", profile.peer)
-        } else {
+        } else if (profile.method != Method.PSIPHON_ONLY) {
             // Core accepts: turbo | balanced | thorough | verified | ironclad.
             args += listOf("--scan", scanArg(profile.scanMode))
         }
-        if (profile.sni.isNotBlank() && profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC) {
+        if (profile.sni.isNotBlank() && profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC &&
+            profile.method != Method.PSIPHON_ONLY
+        ) {
             // Comma list without spaces: the core picks one name per handshake.
             args += listOf("--masque-sni", profile.sni.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(","))
         }
@@ -76,6 +106,7 @@ object AetherArgs {
         // auto, stun, quic-v2 or off"). AUTO stays silent so the core probes
         // both on its own.
         if (profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC && !profile.h2 &&
+            profile.method != Method.PSIPHON_ONLY &&
             profile.opener != Opener.AUTO
         ) {
             args += listOf(
@@ -111,7 +142,8 @@ object AetherArgs {
         // ECH hides the server name inside an encrypted ClientHello; only the
         // MASQUE family carries it, and it needs the same methods as --masque-sni.
         if (profile.ech == Ech.OFF ||
-            profile.method == Method.WG || profile.method == Method.GOOL_CLASSIC
+            profile.method == Method.WG || profile.method == Method.GOOL_CLASSIC ||
+            profile.method == Method.PSIPHON_ONLY
         ) {
             // off
         } else {
@@ -120,7 +152,8 @@ object AetherArgs {
         // Custom resolver for the ECH config lookup (cloudflare-ech.com by
         // default); only meaningful when ECH is on.
         if (profile.echDns.isNotBlank() && profile.ech == Ech.AUTO &&
-            profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC
+            profile.method != Method.WG && profile.method != Method.GOOL_CLASSIC &&
+            profile.method != Method.PSIPHON_ONLY
         ) {
             args += listOf("--ech-dns", profile.echDns.trim())
         }
@@ -155,14 +188,26 @@ object AetherArgs {
         if (settings.socksBindAll && profile.method == Method.TOR) {
             args += listOf("--tor-bind", "0.0.0.0:$TOR_PROXY_PORT")
         }
+        if (settings.socksBindAll && profile.method == Method.PSIPHON) {
+            args += listOf("--psiphon-bind", "0.0.0.0:$PSIPHON_PROXY_PORT")
+        }
 
         // The core gives a tunnel 30s by default ("--startup-secs", printed as
         // "[!] tunnel startup timed out"). On throttled networks a fresh MASQUE
         // registration regularly needs longer, which made hand-made profiles
         // die inside the deadline while the built-in scan restarted its own
         // timer per gateway. Give it real room; the GUI keeps its own, longer
-        // deadline and reports errors on its own.
-        args += listOf("--startup-secs", STARTUP_SECS.toString())
+        // deadline and reports errors on its own. Psiphon can legitimately take
+        // minutes to come up on a hard line (the core itself waits 180s), so
+        // the Psiphon methods get a wider window.
+        args += listOf(
+            "--startup-secs",
+            if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
+                PSIPHON_STARTUP_SECS.toString()
+            } else {
+                STARTUP_SECS.toString()
+            },
+        )
 
         // Reuse the last endpoint that carried traffic (the -lastconn cache
         // beside the identities) - the session default of aether 2.5.x.

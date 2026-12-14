@@ -198,6 +198,8 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
     Method.GOOL_CLASSIC -> MaterialShapes.Clover8Leaf.toShape()
     Method.MIM -> MaterialShapes.SoftBurst.toShape()
     Method.TOR -> MaterialShapes.Puffy.toShape()
+    Method.PSIPHON -> MaterialShapes.Clover4Leaf.toShape()
+    Method.PSIPHON_ONLY -> MaterialShapes.Sunny.toShape()
 }
 
 @Composable

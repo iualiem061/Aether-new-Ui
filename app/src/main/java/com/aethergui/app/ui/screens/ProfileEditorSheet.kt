@@ -199,6 +199,16 @@ fun ProfileEditorSheet(
                                 stringResource(R.string.method_tor),
                                 stringResource(R.string.method_tor_hint),
                             ),
+                            DropdownOption(
+                                Method.PSIPHON.name,
+                                stringResource(R.string.method_psiphon),
+                                stringResource(R.string.method_psiphon_hint),
+                            ),
+                            DropdownOption(
+                                Method.PSIPHON_ONLY.name,
+                                stringResource(R.string.method_psiphon_only),
+                                stringResource(R.string.method_psiphon_only_hint),
+                            ),
                         ),
                         onSelect = { key -> method = Method.valueOf(key) },
                         modifier = Modifier.fillMaxWidth(),

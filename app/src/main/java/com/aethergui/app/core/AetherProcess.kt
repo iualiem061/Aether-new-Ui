@@ -30,7 +30,7 @@ object AetherProcess {
     val phase: StateFlow<CorePhase> = _phase.asStateFlow()
 
     /** Fatal reasons the core reported about itself, for user-facing errors. */
-    enum class CoreFatal { NONE, STARTUP_TIMEOUT, NO_GATEWAY }
+    enum class CoreFatal { NONE, STARTUP_TIMEOUT, NO_GATEWAY, PSIPHON }
 
     private val _fatal = MutableStateFlow(CoreFatal.NONE)
     val fatal: StateFlow<CoreFatal> = _fatal.asStateFlow()
@@ -165,6 +165,9 @@ object AetherProcess {
                 .redirectErrorStream(true)
             pb.environment()["HOME"] = context.filesDir.absolutePath
             pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
+            // Where the pt/ companions live (libpsiphon-tunnel-core.so):
+            // the core looks for them in AETHER_NATIVE_LIB_DIR.
+            binary.parentFile?.absolutePath?.let { pb.environment()["AETHER_NATIVE_LIB_DIR"] = it }
             pb.environment()[OWNER_ENV] = android.os.Process.myPid().toString()
             env.forEach { (k, v) -> pb.environment()[k] = v }
             val p = pb.start()
@@ -257,6 +260,13 @@ object AetherProcess {
                 l.contains("no usable warp endpoint") ||
                 l.contains("no usable wireguard endpoint") ->
                 _fatal.value = CoreFatal.NO_GATEWAY
+            // Psiphon companions report their own deaths; surface them fast
+            // instead of letting the wide startup window run out.
+            l.contains("psiphon needs the psiphon-tunnel-core") ||
+                l.contains("psiphon did not come up in time") ||
+                l.contains("psiphon stopped before it was ready") ||
+                l.contains("psiphon would not start") ->
+                _fatal.value = CoreFatal.PSIPHON
         }
         val next = when {
             l.contains("socks5 proxy") || l.contains("proxy listening") || l.contains("listening on") ->

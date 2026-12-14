@@ -246,9 +246,15 @@ object ConnectionManager {
                 // to two rounds so a foreign-exit-only network cannot loop.
                 val wantForeign = activeProfile()?.exitLoc?.trim()
                     ?.let { it.isNotBlank() && !it.equals("IR", ignoreCase = true) } == true
-                if (wantForeign && tunneled.loc == "IR" && foreignGuardAttempts < 2) {
+                if (wantForeign && tunneled.loc == "IR" && foreignGuardAttempts < 2 &&
+                    activeProfile()?.method != Method.PSIPHON_ONLY
+                ) {
                     foreignGuardAttempts++
-                    AetherProcess.append("[-] exit landed in IR; rescanning for a foreign gateway")
+                    AetherProcess.append(
+                        "[-] exit landed in IR; Cloudflare anchors a WARP egress to the client's " +
+                            "own country, so plain WARP never reads foreign here. " +
+                            "Rescanning for a foreign gateway (try $foreignGuardAttempts/2)",
+                    )
                     _ip.value = null
                     _ipProtected.value = null
                     _state.value = ConnectionState.CONNECTING
@@ -263,6 +269,16 @@ object ConnectionManager {
                         }
                     }
                     return@launch
+                }
+                if (wantForeign && tunneled.loc == "IR") {
+                    // All rescans exhausted: keep this tunnel instead of looping,
+                    // and tell the user WHY the exit still reads Iranian and
+                    // what actually moves it abroad.
+                    AetherProcess.append(
+                        "[-] no foreign exit found: Cloudflare geolocates the WARP egress to " +
+                            "your own country. Use Psiphon (foreign exit by design), gool " +
+                            "(NAT64 exit), or handshake-via to move it abroad.",
+                    )
                 }
                 // Leak check: compare the tunneled exit against the real
                 // address. The app itself is excluded from the VPN (the core

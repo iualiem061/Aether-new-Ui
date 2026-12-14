@@ -11,6 +11,8 @@ enum class Method {
     @SerialName("gool_classic") GOOL_CLASSIC,
     @SerialName("mim") MIM,
     @SerialName("tor") TOR,
+    @SerialName("psiphon") PSIPHON,
+    @SerialName("psiphon_only") PSIPHON_ONLY,
 }
 
 /** Endpoint scan strategies supported by --scan. */
@@ -129,13 +131,25 @@ val Method.methodLabel: String
         Method.GOOL_CLASSIC -> "WiW"
         Method.MIM -> "MiM"
         Method.TOR -> "Tor"
+        Method.PSIPHON -> "Psiphon"
+        Method.PSIPHON_ONLY -> "Psiphon"
     }
+
+/** True when the method carries a WARP/MASQUE outer tunnel that the
+ *  MASQUE-family flags (SNI, opener, ECH, handshake-via) apply to. Gool's
+ *  outer hop is MASQUE, so it belongs here too; the classic gool's is
+ *  WireGuard, so it does not. */
+val Method.masqueFamily: Boolean
+    get() = this == Method.MASQUE || this == Method.GOOL || this == Method.MIM ||
+        this == Method.TOR || this == Method.PSIPHON
 
 @Serializable
 data class IpInfo(
     val ip: String = "",
     val loc: String = "",
     val warp: String = "",
+    /** Cloudflare PoP code (colo) from the trace: the city the session rides. */
+    val colo: String = "",
 ) {
     val warpOn: Boolean get() = warp == "on"
 }

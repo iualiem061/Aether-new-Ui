@@ -157,6 +157,13 @@ class AetherVpnService : VpnService() {
                 // finds no gateway at all, while the same tunnel over HTTP/2
                 // (TCP) still connects - so retry once with h2 before failing.
                 when (AetherProcess.fatal.value) {
+                    AetherProcess.CoreFatal.PSIPHON -> {
+                        // The psiphon companion itself failed; the h2 retry is a
+                        // masque move and would only burn time here.
+                        ConnectionManager.markError(getString(R.string.error_psiphon))
+                        stopEverything()
+                        return@launch
+                    }
                     AetherProcess.CoreFatal.STARTUP_TIMEOUT,
                     AetherProcess.CoreFatal.NO_GATEWAY -> {
                         val current = ConnectionManager.activeProfile()
@@ -368,6 +375,9 @@ class AetherVpnService : VpnService() {
         const val ACTION_STOP = "com.aethergui.app.vpn.STOP"
 
         /** How long the tunnel may take to come up before we surface an error. */
-        private const val READY_TIMEOUT_MS = 180_000L
+        // Psiphon can legitimately take a few minutes on a hard line, so the
+        // GUI window is wide; the loop still ends early on every core fatal
+        // (startup timeout, no usable gateway, psiphon not installed).
+        private const val READY_TIMEOUT_MS = 300_000L
     }
 }

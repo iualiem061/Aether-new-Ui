@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -18,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,7 @@ import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.AetherTextStyles
+import com.aethergui.app.ui.theme.glassModule
 import com.aethergui.app.util.Format
 
 /**
@@ -216,120 +218,28 @@ fun HomeScreen(
             )
         }
 
-        // Live readouts: session clock and throughput. On narrow phones the
-        // cards stack full-width so nothing is squeezed into half a screen
-        // ("the texts up top were cramped on my phone"); roomy screens keep
-        // them side by side.
-        val wide = LocalConfiguration.current.screenWidthDp >= 480
-        Column(
-            Modifier
+        // Live readouts: one glass module; every row is centred and airy -
+        // "clean rows, centred, creative".
+        StatsModule(
+            state = state,
+            startedAt = session.startedAt,
+            last = speeds.lastOrNull(),
+            session = session,
+            modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .statePulse(key = state),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (wide) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SessionCard(
-                        state = state,
-                        startedAt = session.startedAt,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SpeedsCard(
-                        last = speeds.lastOrNull(),
-                        session = session,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            } else {
-                SessionCard(
-                    state = state,
-                    startedAt = session.startedAt,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                SpeedsCard(
-                    last = speeds.lastOrNull(),
-                    session = session,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
+        )
 
         // Exit info card.
         if (state == ConnectionState.CONNECTED) {
-            Card(
+            ExitCard(
+                ip = ip,
+                ipProtected = ipProtected,
+                showTorProxy = activeProfile?.method == Method.TOR,
+                showPsiphonProxy = activeProfile?.method == Method.PSIPHON,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val ipValue = ip
-                    when {
-                        ipValue == null -> Text(
-                            text = stringResource(R.string.ip_check_running),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        ipValue.ip.isBlank() -> Text(
-                            text = stringResource(R.string.ip_check_failed),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        else -> {
-                            ExitRow(stringResource(R.string.ip_address), ipValue.ip)
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.ip_country),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    com.aethergui.app.ui.components.Flag(
-                                        ipValue.loc,
-                                        Modifier.size(26.dp, 18.dp),
-                                    )
-                                    Text(
-                                        ipValue.loc.ifBlank { "-" },
-                                        style = AetherTextStyles.dataMedium,
-                                    )
-                                }
-                            }
-                            when (ipProtected) {
-                                true -> StatusBadge(
-                                    text = stringResource(R.string.leak_protected),
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                false -> StatusBadge(
-                                    text = stringResource(R.string.leak_detected),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                                null -> {}
-                            }
-                            StatusBadge(
-                                text = if (ipValue.warpOn) stringResource(R.string.warp_status_on)
-                                else stringResource(R.string.warp_status_off),
-                                color = if (ipValue.warpOn) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
-                    if (activeProfile?.method == Method.TOR) {
-                        Text(
-                            text = stringResource(R.string.tor_second_proxy, AetherArgs.TOR_PROXY_PORT),
-                            style = AetherTextStyles.dataSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
+            )
         }
 
         // Active profile row.
@@ -364,118 +274,221 @@ fun HomeScreen(
     }
 }
 
+/** One centred stat cell: quiet eyebrow, big rolling value beneath. */
 @Composable
-private fun ExitRow(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+private fun StatCell(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    tint: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        DigitRoll(
+            text = value,
+            style = AetherTextStyles.dataMedium.copy(color = tint),
         )
-        Text(text = value, style = AetherTextStyles.dataMedium)
     }
 }
 
-/** Session duration card, clock icon + rolling digits. */
+/**
+ * The live-readout module: one glass card carrying a centred 2x2 grid -
+ * session clock, download, upload and the session totals, one airy row each.
+ */
 @Composable
-private fun SessionCard(state: ConnectionState, startedAt: Long, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier,
-    ) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Schedule,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-            Column {
-                Text(
-                    text = stringResource(R.string.session_time),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+private fun StatsModule(
+    state: ConnectionState,
+    startedAt: Long,
+    last: com.aethergui.app.core.SpeedSample?,
+    session: com.aethergui.app.core.SessionUsage,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.glassModule()) {
+        Column(Modifier.padding(vertical = 18.dp, horizontal = 12.dp)) {
+            Row(Modifier.fillMaxWidth()) {
                 val clock = if (state == ConnectionState.CONNECTED) elapsedFrom(startedAt) else 0L
-                // Session clock rolls digit by digit; value announced once for
-                // screen readers.
-                DigitRoll(
-                    text = Format.duration(clock),
-                    style = AetherTextStyles.numeralSmall,
-                    modifier = Modifier.padding(top = 6.dp),
-                    contentDescription = Format.duration(clock),
+                StatCell(
+                    icon = Icons.Rounded.Schedule,
+                    label = stringResource(R.string.session_time),
+                    value = Format.duration(clock),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                StatCell(
+                    icon = Icons.Rounded.ArrowDownward,
+                    label = stringResource(R.string.down_speed),
+                    value = Format.speed(last?.rxPerSec ?: 0.0),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            androidx.compose.material3.HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp, horizontal = 18.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+            )
+            Row(Modifier.fillMaxWidth()) {
+                StatCell(
+                    icon = Icons.Rounded.ArrowUpward,
+                    label = stringResource(R.string.up_speed),
+                    value = Format.speed(last?.txPerSec ?: 0.0),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.weight(1f),
+                )
+                StatCell(
+                    icon = Icons.Rounded.DataUsage,
+                    label = stringResource(R.string.stats_session),
+                    value = Format.bytes(session.rx) + " / " + Format.bytes(session.tx),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
     }
 }
 
-/** Live throughput card: down/up rows with arrows, session totals beneath. */
+/** One exit-fact cell: centred eyebrow label over the value. */
 @Composable
-private fun SpeedsCard(
-    last: com.aethergui.app.core.SpeedSample?,
-    session: com.aethergui.app.core.SessionUsage,
+private fun ExitCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Text(text = value, style = AetherTextStyles.dataMedium, maxLines = 1)
+    }
+}
+
+/**
+ * Exit info card, glass edition: the exit address centred as the hero, the
+ * country chip and warp state beside it, then a centred three-cell row with
+ * country, Cloudflare PoP and the leak verdict.
+ */
+@Composable
+private fun ExitCard(
+    ip: com.aethergui.app.core.IpInfo?,
+    ipProtected: Boolean?,
+    showTorProxy: Boolean,
+    showPsiphonProxy: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ArrowDownward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = stringResource(R.string.down_speed),
-                    style = MaterialTheme.typography.labelMedium,
+    Box(modifier.fillMaxWidth().glassModule()) {
+        Column(
+            Modifier.padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when {
+                ip == null -> Text(
+                    text = stringResource(R.string.ip_check_running),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
                 )
-                DigitRoll(
-                    text = Format.speed(last?.rxPerSec ?: 0.0),
-                    style = AetherTextStyles.dataMedium,
+                ip.ip.isBlank() -> Text(
+                    text = stringResource(R.string.ip_check_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> {
+                    // Hero: the exit address, centred and quiet.
+                    Text(
+                        text = ip.ip,
+                        style = AetherTextStyles.dataMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    // Country chip + warp state, centred as one row.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        com.aethergui.app.ui.components.Flag(
+                            ip.loc,
+                            Modifier.size(26.dp, 18.dp),
+                        )
+                        Text(
+                            text = ip.loc.ifBlank { "-" },
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        StatusBadge(
+                            text = if (ip.warpOn) stringResource(R.string.warp_status_on)
+                            else stringResource(R.string.warp_status_off),
+                            color = if (ip.warpOn) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    // Three centred facts: country, PoP, protection.
+                    Row(Modifier.fillMaxWidth()) {
+                        ExitCell(
+                            label = stringResource(R.string.ip_country),
+                            value = ip.loc.ifBlank { "-" },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ExitCell(
+                            label = stringResource(R.string.exit_colo),
+                            value = ip.colo.ifBlank { "-" },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ExitCell(
+                            label = stringResource(R.string.ip_address),
+                            value = ip.ip,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (ipProtected == true) {
+                        StatusBadge(
+                            text = stringResource(R.string.leak_protected),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else if (ipProtected == false) {
+                        StatusBadge(
+                            text = stringResource(R.string.leak_detected),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+            if (showTorProxy) {
+                Text(
+                    text = stringResource(R.string.tor_second_proxy, AetherArgs.TOR_PROXY_PORT),
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ArrowUpward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(18.dp),
-                )
+            if (showPsiphonProxy) {
                 Text(
-                    text = stringResource(R.string.up_speed),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = stringResource(R.string.psiphon_second_proxy, AetherArgs.PSIPHON_PROXY_PORT),
+                    style = AetherTextStyles.dataSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                DigitRoll(
-                    text = Format.speed(last?.txPerSec ?: 0.0),
-                    style = AetherTextStyles.dataMedium.copy(color = MaterialTheme.colorScheme.tertiary),
                 )
             }
-            Text(
-                text = stringResource(R.string.stats_session) + ": " +
-                    Format.bytes(session.rx) + " / " + Format.bytes(session.tx),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
