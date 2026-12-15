@@ -3,6 +3,8 @@ package com.aethergui.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,12 +103,60 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
     var confirmClearUsage by remember { mutableStateOf(false) }
 
     val back: () -> Unit = { sub = SubScreen.NONE }
+    val reduced = com.aethergui.app.ui.motion.rememberReducedMotion()
 
-    when (sub) {
-        SubScreen.SPLIT -> SplitTunnelScreen(onBack = back)
-        SubScreen.HOTSPOT -> HotspotScreen(onBack = back)
-        SubScreen.ARGS -> ArgsEditorScreen(onBack = back)
-        SubScreen.NONE -> {
+    // v1.0.17: sub-screens (split tunnel, hotspot, args) glide in from the
+    // end edge and settle with a soft spring instead of hard-swapping;
+    // leaving slides them back the way they came. Reduced motion = plain fade.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
+    androidx.compose.animation.AnimatedContent(
+        targetState = sub,
+        transitionSpec = {
+            if (reduced) {
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150))
+                    .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+            } else if (targetState == SubScreen.NONE) {
+                (
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+                        androidx.compose.animation.slideInHorizontally(
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
+                                stiffness = 380f,
+                            ),
+                        ) { if (rtl) it / 4 else -it / 4 } +
+                        androidx.compose.animation.scaleIn(initialScale = 0.98f, animationSpec = androidx.compose.animation.core.tween(200))
+                    ) togetherWith (
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                        androidx.compose.animation.slideOutHorizontally(
+                            androidx.compose.animation.core.tween(200),
+                        ) { if (rtl) -it / 4 else it / 4 }
+                )
+            } else {
+                (
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+                        androidx.compose.animation.slideInHorizontally(
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
+                                stiffness = 380f,
+                            ),
+                        ) { if (rtl) -it / 4 else it / 4 } +
+                        androidx.compose.animation.scaleIn(initialScale = 0.98f, animationSpec = androidx.compose.animation.core.tween(200))
+                    ) togetherWith (
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                        androidx.compose.animation.slideOutHorizontally(
+                            androidx.compose.animation.core.tween(200),
+                        ) { if (rtl) it / 4 else -it / 4 }
+                )
+            }
+        },
+        label = "settings-sub",
+    ) { current ->
+        when (current) {
+            SubScreen.SPLIT -> SplitTunnelScreen(onBack = back)
+            SubScreen.HOTSPOT -> HotspotScreen(onBack = back)
+            SubScreen.ARGS -> ArgsEditorScreen(onBack = back)
+            SubScreen.NONE -> {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -827,6 +877,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
             }
         }
+    }
     }
 
     // Update check dialog -----------------------------------------------------

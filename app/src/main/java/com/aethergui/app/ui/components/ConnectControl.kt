@@ -239,18 +239,31 @@ fun ConnectControl(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
-                        text = if (busy || state == ConnectionState.ERROR) phaseLabel else hintLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (state == ConnectionState.ERROR) {
-                            MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                    // v1.0.17: while the tunnel negotiates, the phase line gets
+                    // living dots that breathe WITH the text - the loading
+                    // signal and the words finally move as one body instead of
+                    // a static line next to a silent card.
+                    if (busy && !reduced) {
+                        TypingDots(
+                            label = phaseLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    } else {
+                        Text(
+                            text = if (busy || state == ConnectionState.ERROR) phaseLabel else hintLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state == ConnectionState.ERROR) {
+                                MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
 
                 // Wave track + draggable power knob. TAPPING anywhere on

@@ -163,6 +163,14 @@ data class Profile(
     val apiHost: String = "",
     /** Psiphon only: --psiphon-region, a preferred exit region (e.g. DE). */
     val psiphonRegion: String = "",
+    // -- v1.0.17, the core's in-tunnel routing lists: block refuses the
+    // connection outright, direct sends it out of the REAL interface
+    // (banking apps, LAN, domestic sites that reject foreign IPs).
+    // Entries: example.com | full: | keyword: | regexp: | 10.0.0.0/8 | port:25.
+    /** --route-block: destinations the tunnel refuses outright, comma list. */
+    val routeBlock: String = "",
+    /** --route-direct: destinations that go out of the real interface, comma list. */
+    val routeDirect: String = "",
     val extraArgs: String = "",
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),

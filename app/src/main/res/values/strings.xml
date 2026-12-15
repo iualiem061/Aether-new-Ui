@@ -504,6 +504,13 @@
     <string name="editor_api_host_hint">Host header of the registration request</string>
     <string name="editor_psiphon_region">Psiphon exit region</string>
     <string name="editor_psiphon_region_hint">Two-letter country code, e.g. DE; empty is automatic</string>
+
+    <!-- v1.0.17: the core's in-tunnel routing lists -->
+    <string name="editor_routes_section">Routing rules</string>
+    <string name="editor_route_block">Block list</string>
+    <string name="editor_route_block_hint">Refused outright, comma list: example.com, full:, keyword:, regexp:, 10.0.0.0/8, port:25</string>
+    <string name="editor_route_direct">Direct list</string>
+    <string name="editor_route_direct_hint">Goes out of the real interface (banking, LAN, local sites): bank.ir, full:example.com</string>
     <string name="editor_keepalive">Keepalive (s)</string>
     <string name="editor_validate_secs">Validate (s)</string>
     <string name="editor_reconnect_secs">Reconnect (s)</string>

@@ -487,6 +487,13 @@
     <string name="editor_api_host_hint">ترويسة Host لطلب التسجيل</string>
     <string name="editor_psiphon_region">منطقة خروج Psiphon</string>
     <string name="editor_psiphon_region_hint">رمز بلد من حرفين مثل DE؛ فارغ يعني تلقائي</string>
+
+    <!-- v1.0.17: the core's in-tunnel routing lists -->
+    <string name="editor_routes_section">قواعد التوجيه</string>
+    <string name="editor_route_block">قائمة الحظر</string>
+    <string name="editor_route_block_hint">يُرفض الاتصال تمامًا، افصل بفاصلة: example.com، full:، keyword:، regexp:، 10.0.0.0/8، port:25</string>
+    <string name="editor_route_direct">قائمة الاتصال المباشر</string>
+    <string name="editor_route_direct_hint">يخرج من الواجهة الحقيقية (البنوك، الشبكة المحلية، المواقع المحلية): bank.ir، full:example.com</string>
     <string name="editor_keepalive">Keepalive (ث)</string>
     <string name="editor_validate_secs">التحقق (ث)</string>
     <string name="editor_reconnect_secs">إعادة الاتصال (ث)</string>

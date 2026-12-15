@@ -98,6 +98,11 @@ object ConnectionManager {
         // core may still hold the SOCKS port and the identity files; clear it
         // before the first connect ever runs.
         scope.launch(Dispatchers.IO) { runCatching { AetherProcess.reapStale(appContext) } }
+        // v1.0.17: each profile owns a private identity directory now; move
+        // the shared legacy registration into the ACTIVE profile's directory
+        // so the upgrade keeps the user's existing registration. Runs inline
+        // (a few file copies) so it is guaranteed done before any connect.
+        runCatching { AetherArgs.migrateLegacyIdentity(appContext.filesDir, settings.settings.value.activeProfileId) }
         // v1.0.15: start listening for real-link changes (offline / captive
         // portal) so the home card and the connect path can speak the truth.
         LinkMonitor.start(appContext)
@@ -289,9 +294,9 @@ object ConnectionManager {
                     val relaunch = lastLaunchArgs
                     scope.launch(Dispatchers.IO) {
                         AetherProcess.stop()
-                        AetherArgs.clearLastConn(appContext.filesDir)
-                        val (mode2, profile2) = relaunch ?: return@launch
-                        val args = AetherArgs.build(profile2, settings.settings.value, appContext.filesDir)
+                        val relaunchArgs = relaunch ?: return@launch
+                        AetherArgs.clearLastConn(appContext.filesDir, relaunchArgs.second.id)
+                        val args = AetherArgs.build(relaunchArgs.second, settings.settings.value, appContext.filesDir)
                         if (AetherProcess.start(appContext, args, AetherArgs.envFor(settings.settings.value))) {
                             ConnectionManager.appendReconnectLog()
                         }

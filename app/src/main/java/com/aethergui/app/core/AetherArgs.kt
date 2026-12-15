@@ -26,12 +26,33 @@ object AetherArgs {
     /** Wider startup window for the Psiphon family: a hard line can take minutes. */
     const val PSIPHON_STARTUP_SECS = 240
 
+    /** v1.0.17: directory under the app's files storage where every profile
+     *  owns a PRIVATE identity directory. The core writes its registration
+     *  (aether.toml, aether-masque.toml, ...) and its cached last endpoint
+     *  (*-lastconn.toml) BESIDE the --config path, so a per-profile config
+     *  path makes each created config fully independent: two configs with the
+     *  same protocol but different locations no longer share one cached
+     *  gateway that pins the first config's exit. */
+    private const val IDS_DIR = "ids"
+
+    /** The private identity directory of one profile. */
+    fun identityDir(filesDir: File, profileId: String): File =
+        File(File(filesDir, IDS_DIR), profileId)
+
     fun build(profile: Profile, settings: Settings, filesDir: File): List<String> {
         val args = mutableListOf<String>()
         val bindAddr = if (settings.socksBindAll) "0.0.0.0" else "127.0.0.1"
 
-        // Keep identities and last-connection files in app storage.
-        args += listOf("--config", File(filesDir, "aether.toml").absolutePath)
+        // Keep identities and last-connection files in app storage - one
+        // private directory per profile (v1.0.17). Falls back to the legacy
+        // shared path only when the directory cannot be created.
+        val idDir = identityDir(filesDir, profile.id)
+        val configPath = if (idDir.exists() || idDir.mkdirs()) {
+            File(idDir, "aether.toml")
+        } else {
+            File(filesDir, "aether.toml")
+        }
+        args += listOf("--config", configPath.absolutePath)
         // --ip replaces the old hardcoded -4: the profile now owns the choice
         // (verified: "--ip <v4|v6|both>" in the v2.5.0 core help).
         args += listOf(
@@ -216,6 +237,17 @@ object AetherArgs {
             if (profile.mimInner.isNotBlank()) args += listOf("--mim-inner", profile.mimInner.trim())
         }
 
+        // v1.0.17: the core's in-tunnel routing lists. Block is checked first,
+        // then direct, otherwise the tunnel is used - verbatim comma lists,
+        // formats per Docs: example.com, full:example.com, keyword:doubleclick,
+        // regexp:^ad[0-9]+, 10.0.0.0/8 and port:25.
+        if (profile.routeBlock.isNotBlank()) {
+            args += listOf("--route-block", profile.routeBlock.trim())
+        }
+        if (profile.routeDirect.isNotBlank()) {
+            args += listOf("--route-direct", profile.routeDirect.trim())
+        }
+
         args += listOf("--bind", "$bindAddr:${settings.socksPort}")
         if (settings.socksBindAll && profile.method == Method.TOR) {
             args += listOf("--tor-bind", "0.0.0.0:$TOR_PROXY_PORT")
@@ -322,20 +354,59 @@ object AetherArgs {
         return out
     }
 
-    /** Deletes registration files; the next start registers a fresh device. */
+    /** Deletes registration files; the next start registers a fresh device.
+     *  v1.0.17: wipes every per-profile identity directory AND the legacy
+     *  shared set, so "reset identities" clears the whole app. */
     fun resetIdentities(filesDir: File) {
         val names = listOf(
             "aether.toml", "aether-masque.toml", "aether-wg.toml",
         )
         names.forEach { File(filesDir, it).delete() }
         clearLastConn(filesDir)
+        val idsRoot = File(filesDir, IDS_DIR)
+        idsRoot.listFiles()?.forEach { dir ->
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
+        idsRoot.delete()
     }
 
     /**
      * Drops the cached last-known-good gateway files so the next start scans
      * fresh instead of reusing the endpoint that landed on the wrong exit.
+     * v1.0.17: without a profileId the legacy root files are cleaned (all
+     * callers since v1.0.17 pass the profile id).
      */
-    fun clearLastConn(filesDir: File) {
-        filesDir.listFiles { f -> f.name.endsWith("-lastconn.toml") }?.forEach { it.delete() }
+    fun clearLastConn(filesDir: File, profileId: String? = null) {
+        val dir = profileId?.let { identityDir(filesDir, it) } ?: filesDir
+        dir.listFiles { f -> f.name.endsWith("-lastconn.toml") }?.forEach { it.delete() }
+    }
+
+    /**
+     * v1.0.17 one-shot migration: until now every profile shared ONE identity
+     * set at the storage root, so a second config with the same protocol
+     * silently reused the first one's registration and cached endpoint. Each
+     * profile now owns a private directory; the shared set moves into the
+     * ACTIVE profile's directory so the upgrade never forces a fresh
+     * registration for the config the person was actually using.
+     */
+    fun migrateLegacyIdentity(filesDir: File, activeProfileId: String?): Boolean {
+        val targetId = activeProfileId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        val legacy = filesDir.listFiles { f ->
+            f.isFile && (
+                f.name == "aether.toml" ||
+                    (f.name.startsWith("aether-") && f.name.endsWith(".toml"))
+                )
+        } ?: return false
+        if (legacy.isEmpty()) return false
+        val dir = identityDir(filesDir, targetId)
+        if (!dir.exists() && !dir.mkdirs()) return false
+        legacy.forEach { f ->
+            runCatching {
+                f.copyTo(File(dir, f.name), overwrite = true)
+                f.delete()
+            }
+        }
+        return true
     }
 }

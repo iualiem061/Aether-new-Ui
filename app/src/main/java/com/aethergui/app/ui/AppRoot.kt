@@ -394,16 +394,27 @@ private fun NavItem(
                 maxLines = 1,
             )
             // The rider dot: a 4dp accent bead that appears only under the
-            // active destination.
+            // active destination. v1.0.17: it springs in from zero instead of
+            // blinking into place, so the eye follows it onto the new tab.
+            val dotScale by animateFloatAsState(
+                targetValue = if (selected) 1f else 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "navDotScale",
+            )
             Box(
                 Modifier
                     .padding(top = 2.dp)
                     .size(4.dp)
+                    .graphicsLayer {
+                        scaleX = dotScale.coerceAtLeast(0.01f)
+                        scaleY = dotScale.coerceAtLeast(0.01f)
+                        alpha = dotScale
+                    }
                     .clip(CircleShape)
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else androidx.compose.ui.graphics.Color.Transparent,
-                    ),
+                    .background(MaterialTheme.colorScheme.primary),
             )
         }
     }

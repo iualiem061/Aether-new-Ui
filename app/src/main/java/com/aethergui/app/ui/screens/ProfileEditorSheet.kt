@@ -148,6 +148,9 @@ fun ProfileEditorSheet(
     var apiSni by remember { mutableStateOf(initial?.apiSni ?: "") }
     var apiHost by remember { mutableStateOf(initial?.apiHost ?: "") }
     var psiphonRegion by remember { mutableStateOf(initial?.psiphonRegion ?: "") }
+    // v1.0.17: the core's in-tunnel routing lists (--route-block/--route-direct).
+    var routeBlock by remember { mutableStateOf(initial?.routeBlock ?: "") }
+    var routeDirect by remember { mutableStateOf(initial?.routeDirect ?: "") }
 
     // ---------------------------------------------------------- compatibility --
     // v1.0.11: the editor never shows a flag the chosen method cannot carry.
@@ -700,6 +703,30 @@ fun ProfileEditorSheet(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    // v1.0.17: the core's in-tunnel routing lists. Block refuses
+                    // a destination outright (ads, trackers); direct sends it
+                    // out of the REAL interface - what banking apps, LAN
+                    // services and domestic sites that reject foreign IPs need.
+                    // Works for every method: the lists live inside the tunnel.
+                    SectionEyebrow(stringResource(R.string.editor_routes_section))
+                    OutlinedTextField(
+                        value = routeBlock,
+                        onValueChange = { routeBlock = it },
+                        label = { Text(stringResource(R.string.editor_route_block)) },
+                        supportingText = { Text(stringResource(R.string.editor_route_block_hint)) },
+                        minLines = 1,
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = routeDirect,
+                        onValueChange = { routeDirect = it },
+                        label = { Text(stringResource(R.string.editor_route_direct)) },
+                        supportingText = { Text(stringResource(R.string.editor_route_direct_hint)) },
+                        minLines = 1,
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Keepalive belongs to the WireGuard family only.
                         if (wgFamily) {
@@ -850,6 +877,8 @@ fun ProfileEditorSheet(
                                             } else {
                                                 ""
                                             },
+                                            routeBlock = routeBlock.trim(),
+                                            routeDirect = routeDirect.trim(),
                                             torBridges = torBridges,
                                             extraArgs = extraArgs.trim(),
                                         ),

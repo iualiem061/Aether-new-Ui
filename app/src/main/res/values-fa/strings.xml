@@ -504,6 +504,13 @@
     <string name="editor_api_host_hint">هدر Host درخواست ثبت‌نام</string>
     <string name="editor_psiphon_region">منطقه خروج Psiphon</string>
     <string name="editor_psiphon_region_hint">کد دو حرفی کشور، مثل DE؛ خالی یعنی خودکار</string>
+
+    <!-- v1.0.17: the core's in-tunnel routing lists -->
+    <string name="editor_routes_section">قواعد مسیریابی</string>
+    <string name="editor_route_block">فهرست بلاک</string>
+    <string name="editor_route_block_hint">اتصال کاملاً رد می‌شود، با کاما جدا کنید: example.com، full:، keyword:، regexp:، 10.0.0.0/8، port:25</string>
+    <string name="editor_route_direct">فهرست مستقیم</string>
+    <string name="editor_route_direct_hint">از رابط واقعی خارج می‌شود (بانک، شبکه محلی، سایت‌های داخلی): bank.ir، full:example.com</string>
     <string name="editor_keepalive">کیپ‌آلیو (ثانیه)</string>
     <string name="editor_validate_secs">اعتبارسنجی (ثانیه)</string>
     <string name="editor_reconnect_secs">اتصال مجدد (ثانیه)</string>
