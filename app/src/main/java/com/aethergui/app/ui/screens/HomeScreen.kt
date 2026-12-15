@@ -260,7 +260,9 @@ fun HomeScreen(
                     haptic(ExpressiveHaptic.Confirm)
                     scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
                 },
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .softAppear(delayMillis = 100, rise = 10.dp),
             )
         }
 

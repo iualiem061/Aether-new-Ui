@@ -212,7 +212,7 @@ fun StatTile(
     Surface(
         modifier = modifier
             .softAppear(delayMillis = appearDelayMillis, rise = 8.dp)
-            .softPopOnChange(key = value, scale = 1.06f),
+            .softPopOnChange(key = value, scale = 1.02f),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
