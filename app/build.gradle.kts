@@ -27,8 +27,8 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.0.12"
+        versionCode = 14
+        versionName = "1.0.13"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
@@ -126,9 +126,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-service:2.11.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
-
-    // Per-app biometric lock
-    implementation("androidx.biometric:biometric:1.1.0")
 
     // QR code scanning (CameraX preview + zxing decoding)
     val camerax = "1.6.2"

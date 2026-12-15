@@ -49,6 +49,7 @@ import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.util.Qr
 import java.net.NetworkInterface
 
@@ -71,9 +72,11 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
         TopAppBar(
             title = { Text(stringResource(R.string.split_title), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
-                }
+                SoftIconButton(
+                    onClick = onBack,
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.close),
+                )
             },
         )
         Text(
@@ -192,9 +195,11 @@ fun HotspotScreen(onBack: () -> Unit) {
         TopAppBar(
             title = { Text(stringResource(R.string.group_hotspot), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
-                }
+                SoftIconButton(
+                    onClick = onBack,
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.close),
+                )
             },
         )
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -332,9 +337,11 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
         TopAppBar(
             title = { Text(stringResource(R.string.args_editor), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
-                }
+                SoftIconButton(
+                    onClick = onBack,
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.close),
+                )
             },
         )
         Column(Modifier.padding(16.dp)) {

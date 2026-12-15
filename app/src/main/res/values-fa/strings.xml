@@ -104,7 +104,7 @@
     <string name="profile_nat64">کشور NAT64 برای gool</string>
     <string name="nat64_off">خاموش (اتصال مستقیم)</string>
     <string name="profile_exit_loc">موقعیت خروج</string>
-    <string name="profile_exit_loc_hint">هسته فقط تونل‌هایی را می‌پذیرد که خروجشان در کشورهای انتخابی باشد؛ «خارجی» هر کشوری به‌جز ایران را قبول می‌کند. در روش MASQUE برای رسیدن به خروجی خارجی، دست‌دادن خودکار از آلمان انجام می‌شود؛ خالی یعنی بدون محدودیت</string>
+    <string name="profile_exit_loc_hint">خروجی فقط از کشورهای انتخابی؛ «خارجی» = هر کشوری به‌جز ایران؛ خالی = بدون محدودیت.</string>
     <string name="profile_noize">الگوی نویز ClientHello</string>
     <string name="noize_off">خاموش</string>
     <string name="noize_off_hint">بدون نویز اضافه</string>
@@ -144,10 +144,12 @@
     <string name="qr_scan_title">اسکن کد QR کانفیگ</string>
     <string name="qr_scan_hint">دوربین را روی کد QR بگیرید</string>
     <string name="qr_invalid">این کد QR یک کانفیگ معتبر نیست</string>
-    <string name="clipboard_import">چسباندن از کلیپ‌بورد</string>
+    <string name="clipboard_import">وارد کردن کانفیگ</string>
+    <string name="copy_config">کپی کانفیگ</string>
     <string name="clipboard_import_done">کانفیگ از کلیپ‌بورد وارد شد</string>
-    <string name="file_import">ورود از فایل</string>
-    <string name="file_export">خروجی فایل</string>
+    <string name="copy_config_done">کانفیگ کپی شد</string>
+    <string name="file_import">وارد کردن از فایل</string>
+    <string name="file_export">پشتیبان‌گیری در فایل</string>
     <string name="delete_profile">حذف کانفیگ</string>
     <string name="delete_confirm">%1$s حذف شود؟</string>
     <string name="import_done">کانفیگ اضافه شد</string>
@@ -234,7 +236,7 @@
     <string name="hotspot_instructions_android">اندروید: تنظیمات Wi-Fi، ویرایش شبکه، پروکسی: دستی، میزبان: این آدرس، پورت: %1$d</string>
     <string name="hotspot_instructions_ios">آیفون/آیپد: جزئیات شبکه Wi-Fi، تنظیم پروکسی: دستی</string>
     <string name="hotspot_instructions_pc">ویندوز/مک: در تنظیمات شبکه یک پروکسی SOCKS5 روی این آدرس بگذارید</string>
-    <string name="hotspot_warning">پروکسی SOCKS5 رمز ندارد. هر کسی روی هات‌اسپات می‌تواند از آن استفاده کند. بعد از کار، اشتراک را خاموش کنید.</string>
+    <string name="hotspot_warning">پروکسی SOCKS رمز ندارد. بعد از کار، اشتراک را خاموش کنید.</string>
     <string name="hotspot_need_bind">اول «سرو دادن SOCKS5 روی شبکه» را روشن کنید</string>
     <string name="hotspot_no_address">هنوز آدرس محلی پیدا نشد</string>
 
@@ -254,11 +256,9 @@
     <string name="battery_optim_hint">تونل را در حالت صرفه‌جویی شدید باتری زنده نگه می‌دارد</string>
     <string name="floating_stats">حباب شناور سرعت</string>
     <string name="floating_stats_hint">سرعت دانلود و آپلود را روی اپ‌های دیگر نشان می‌دهد</string>
-    <string name="app_lock">قفل اپ</string>
-    <string name="app_lock_hint">هنگام باز شدن، اثر انگشت یا قفل صفحه بخواهد</string>
     <string name="tasker_title">اتوماسیون</string>
     <string name="tasker_hint">برودکست بفرستید: com.aethergui.app.action.CONNECT، DISCONNECT یا TOGGLE</string>
-    <string name="backup_export">خروجی گرفتن از همه</string>
+    <string name="backup_export">پشتیبان‌گیری از همه کانفیگ‌ها</string>
     <string name="backup_import">بازیابی از فایل</string>
     <string name="backup_done">بکاپ ذخیره شد</string>
     <string name="backup_import_done">%1$d کانفیگ بازیابی شد</string>
@@ -316,12 +316,12 @@
     <string name="error_vpn_permission">برای شروع تونل یک بار مجوز VPN لازم است</string>
     <string name="error_process_start">هسته aether اجرا نشد</string>
     <string name="error_tunnel_start">موتور tun2socks راه‌اندازی نشد</string>
-    <string name="error_endpoint_dead">تونل با این تنظیمات بالا نیامد. آدرس و SNI را بررسی کنید یا فیلد آدرس را خالی بگذارید تا اسکن یک آدرس سالم پیدا کند.</string>
-    <string name="error_startup_timeout">تونل در این شبکه در زمان مقرر بالا نیامد. آدرس دیگری را امتحان کنید، حالت امنیتی را سبک‌تر کنید یا فیلد آدرس را خالی بگذارید تا اسکن انتخاب کند.</string>
-    <string name="error_no_gateway">حتی با HTTP/2 (TCP) هم هیچ گیت‌وی سالمی پیدا نشد. از تب «تشخیص» بهترین ترکیبِ کارِآمد این شبکه را پیدا کنید یا آدرس/SNI را عوض کنید.</string>
-    <string name="error_psiphon">سایفون روی این شبکه راه‌اندازی نشد یا دیر جواب داد. دوباره تلاش کنید یا روش پروفایل را به MASQUE برگردانید.</string>
-    <string name="error_connect_timeout">زمان اتصال تمام شد. ممکن است شبکه این آدرس را بسته باشد؛ آدرس دیگری را امتحان کنید یا اسکن را روشن کنید.</string>
-    <string name="error_port_busy">پورت SOCKS هنوز دست یک هسته قدیمی است. پاک شد؛ دوباره وصل شوید.</string>
+    <string name="error_endpoint_dead">تونل بالا نیامد. آدرس و SNI را بررسی کنید یا فیلد آدرس را خالی کنید تا دوباره اسکن شود.</string>
+    <string name="error_startup_timeout">تونل در زمان مقرر بالا نیامد. آدرس دیگری را امتحان کنید یا فیلد آدرس را خالی کنید.</string>
+    <string name="error_no_gateway">گیت‌وی سالمی پیدا نشد، حتی با HTTP/2. از تب «تشخیص» ترکیب سالم را پیدا کنید.</string>
+    <string name="error_psiphon">سایفون روی این شبکه بالا نیامد. دوباره تلاش کنید یا روش را به MASQUE برگردانید.</string>
+    <string name="error_connect_timeout">زمان اتصال تمام شد. آدرس دیگری را امتحان کنید یا اسکن را روشن کنید.</string>
+    <string name="error_port_busy">پورت SOCKS دست یک هسته‌ی قدیمی بود؛ آزاد شد. دوباره تلاش کنید.</string>
     <string name="error_network_switch">شبکه عوض شد و تونل جواب نمی‌دهد. برای ادامه دوباره وصل شوید.</string>
     <string name="core_version_fmt">هسته %1$s · نسخه v%2$s</string>
     <string name="sni_pane_hint">یک نام سرور تأییدشده انتخاب کنید یا «خودکار» را بگذارید تا هسته بهترین نام را بردارد.</string>
@@ -329,8 +329,6 @@
     <string name="sni_auto_hint">هسته برای هر دست‌دادن بهترین نام را انتخاب می‌کند</string>
     <string name="error_file_read">خواندن آن فایل ممکن نشد</string>
     <string name="camera_permission">برای اسکن کد QR دوربین لازم است</string>
-    <string name="lock_title">Aether قفل است</string>
-    <string name="lock_unlock">باز کردن قفل</string>
     <string name="quick_settings_hint">اتصال و قطع از کاشی تنظیمات سریع</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">بازگشت</string>
@@ -350,7 +348,7 @@
 
     <!-- گزارش کرش (تب گزارش‌ها) -->
     <string name="crash_report_title">آخرین گزارش کرش</string>
-    <string name="crash_report_hint">اگر برنامه به‌طرز غیرمنتظره‌ای بسته شد، دلیلش همین‌جاست. موقع گزارش باگ، آن را کپی کنید.</string>
+    <string name="crash_report_hint">اگر برنامه بی‌دلیل بسته شد، دلیلش همین‌جاست؛ موقع گزارش، این را کپی کنید.</string>
     <string name="crash_copy">کپی گزارش کرش</string>
     <string name="crash_clear">پاک‌کردن گزارش کرش</string>
     <string name="scanner_selected">انتخاب‌شده</string>
@@ -358,7 +356,7 @@
     <string name="exit_loc_title">موقعیت خروج</string>
     <string name="country_search">جست‌وجوی کشور یا کد</string>
     <string name="scanner_title">یافتن نقطه‌ی اتصال</string>
-    <string name="scanner_hint">زمان دست‌دادن TCP هر نشانی را می‌سنجد؛ سریع‌ترین‌ها معمولاً بهترین مسیر تونل را هم می‌دهند.</string>
+    <string name="scanner_hint">زمان دست‌دادن TCP هر نشانی را می‌سنجد؛ سریع‌ترین‌ها بهترین تونل را می‌دهند.</string>
     <string name="scanner_range">بازه یا CIDR</string>
     <string name="scanner_range_hint">‏104.16.0.0/16 یا 104.16.0.1-104.16.0.255</string>
     <string name="scanner_port">پورت</string>
@@ -386,7 +384,7 @@
 
     <!-- مشاور هوشمند -->
     <string name="advisor_title">تشخیص اتصال بهتر</string>
-    <string name="advisor_subtitle">تمام ترکیب‌های پروتکل را با تونل واقعی روی همین شبکه تست می‌کند و بهترین تنظیم را پیشنهاد می‌دهد</string>
+    <string name="advisor_subtitle">تونل واقعی روی همین شبکه تست می‌شود و بهترین تنظیم پیشنهاد می‌شود</string>
     <string name="advisor_short">پیشنهاد بهترین تنظیم</string>
     <string name="advisor_start">شروع تحلیل</string>
     <string name="advisor_stop">توقف تحلیل</string>
@@ -430,12 +428,12 @@
     <string name="advisor_applied">اعمال شد. هر وقت خواستید وصل شوید.</string>
     <string name="advisor_dns_apply">اعمال ۳ DNS سریع‌تر</string>
     <string name="advisor_dns_applied">DNS تونل بروزرسانی شد: %1$s</string>
-    <string name="advisor_none_worked">هیچ ترکیبی از این شبکه به اینترنت نرسید. SNI دیگری یا IP دستی از اسکنر را امتحان کنید.</string>
+    <string name="advisor_none_worked">هیچ ترکیبی به اینترنت نرسید. SNI دیگری یا آدرس دستی را امتحان کنید.</string>
 
     <!-- ویرایشگر: نسخه IP / آغازگر / DNS تونل -->
     <string name="editor_adv_core">گزینه‌های پیشرفته هسته</string>
     <string name="editor_handshake_via">هندشیک از کشور دیگر</string>
-    <string name="editor_handshake_via_hint">کد کشوری مثل DE که هلپر psiphon هسته را در آن کشور بالا می‌آورد یا آدرس socks5/http؛ خروجی همان کشور می‌ماند با سرعت کامل. فقط HTTP/3.</string>
+    <string name="editor_handshake_via_hint">کد کشور (مثل DE) یا نشانی socks5 برای دست‌دادن؛ فقط HTTP/3.</string>
     <string name="editor_upstream">پروکسی بالادستی</string>
     <string name="editor_upstream_hint">تمام اتصال‌های هسته از این پروکسی عبور می‌کنند (socks5:// یا http://).</string>
     <string name="editor_keepalive">کیپ‌آلیو (ثانیه)</string>
@@ -487,29 +485,29 @@
     <string name="error_tunnel_dead">تونل دیگر داده پاس نمی‌داد؛ هسته دوباره راه افتاد</string>
     <string name="group_advanced">تنظیمات پیشرفته</string>
     <string name="adv_quick_reconnect">استفاده از آخرین درگاه سالم</string>
-    <string name="adv_quick_reconnect_hint">به‌جای اسکن تازه، آخرین درگاهی که واقعاً جواب داد دوباره بررسی می‌شود (--quick-reconnect)</string>
+    <string name="adv_quick_reconnect_hint">به‌جای اسکن تازه، از آخرین درگاه سالم استفاده می‌شود</string>
     <string name="adv_data_check">بررسی سخت‌گیرانه عبور داده</string>
-    <string name="adv_data_check_hint">درگاه فقط وقتی پذیرفته می‌شود که یک درخواست واقعی از داخلش رد شده باشد. خاموش کردنش سریع‌تر است ولی ممکنه درگاهی که داده را می‌بلعد رد بشه.</string>
+    <string name="adv_data_check_hint">درگاه فقط پس از عبور یک درخواست واقعی پذیرفته می‌شود. خاموش = سریع‌تر ولی پرریسک‌تر.</string>
     <string name="adv_h2_fallback">جایگزینی خودکار HTTP/2</string>
-    <string name="adv_h2_fallback_hint">وقتی UDP بسته است و MASQUE وصل نمی‌شود، قبل از شکست یک‌بار روی HTTP/2 (TCP) امتحان می‌شود</string>
+    <string name="adv_h2_fallback_hint">اگر UDP بسته بود، MASQUE یک‌بار روی HTTP/2 (TCP) امتحان می‌شود</string>
     <string name="adv_health">سلامت‌سنجی تونل</string>
-    <string name="adv_health_hint">تا وقتی وصل است، با این فاصله یک درخواست واقعی از تونل رد می‌شود؛ زمان رفت‌وبرگشتش به‌عنوان تأخیر نشان داده می‌شود و دو خط پشت‌سرهم یعنی ری‌استارت هسته</string>
+    <string name="adv_health_hint">با این فاصله یک درخواست واقعی از تونل رد می‌شود؛ دو خط پشت‌سرهم یعنی ری‌استارت هسته</string>
     <string name="adv_health_off">خاموش</string>
     <string name="adv_health_secs">%1$d ثانیه</string>
     <string name="adv_startup">مهلت برقراری تونل</string>
-    <string name="adv_startup_hint">هسته حداکثر چقدر وقت دارد تونل را بالا بیاورد تا تلاش رها شود (--startup-secs)</string>
+    <string name="adv_startup_hint">مدت زمان مجازِ بالا آمدن تونل</string>
     <string name="adv_startup_core">پیش‌فرض</string>
     <string name="adv_cooldown">استراحت درگاه خراب</string>
-    <string name="adv_cooldown_hint">درگاهی که دو بار در پنج دقیقه مرده باشد، تا این زمان از اسکن‌های بعدی کنار گذاشته می‌شود (خانواده WireGuard)</string>
+    <string name="adv_cooldown_hint">درگاهی که دو بار شکست خورده، تا این زمان از اسکن کنار می‌رود</string>
     <string name="adv_cooldown_core">پیش‌فرض</string>
     <string name="adv_cooldown_secs">%1$d دقیقه</string>
     <string name="adv_tls_fp">اثر انگشت TLS</string>
-    <string name="adv_tls_fp_hint">گروه‌های کلیدی که در هندشیک اعلام می‌شوند؛ ترکیب پساکوانتومی روی خطوط سانسوری قوی‌ترین است</string>
+    <string name="adv_tls_fp_hint">گروه‌های کلیدی هندشیک؛ ترکیب پساکوانتومی روی خط سانسوری قوی‌ترین است</string>
     <string name="adv_tls_default">پیش‌فرض</string>
     <string name="adv_tls_chrome">کروم</string>
     <string name="adv_tls_pq">پساکوانتومی</string>
     <string name="advisor_loc_section">بهترین لوکیشن خروج</string>
-    <string name="advisor_loc_intro">هر مسیر واقعاً روی همین شبکه بالا می‌آید و اندازه‌گیری می‌شود: هلپر هندشیک در آلمان و gool از NAT64 هلند، انگلیس، فنلاند و آمریکا. برنده، سریع‌ترین جوابی است که واقعاً خارج از کشور درآید.</string>
+    <string name="advisor_loc_intro">هر مسیر واقعاً روی همین شبکه بالا می‌آید و سنجیده می‌شود؛ سریع‌ترین خروجی واقعی خارجی برنده است.</string>
     <string name="advisor_loc_start">آزمون لوکیشن‌های خروج</string>
     <string name="advisor_loc_stop">توقف آزمون لوکیشن</string>
     <string name="advisor_loc_pending">در نوبت…</string>

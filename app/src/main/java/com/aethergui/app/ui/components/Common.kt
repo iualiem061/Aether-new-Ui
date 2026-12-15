@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,13 @@ import androidx.compose.ui.unit.sp
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.methodLabel
+import com.aethergui.app.ui.motion.rememberSoftBreathing
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softFloat
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softPulse
+import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
 
 /** Mono eyebrow above sections and groups, per the kit's content voice. */
@@ -62,7 +70,9 @@ fun SectionEyebrow(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = AetherTextStyles.eyebrow,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(bottom = 8.dp),
+        modifier = modifier
+            .padding(bottom = 8.dp)
+            .softAppear(delayMillis = 40, rise = 6.dp),
     )
 }
 
@@ -85,10 +95,10 @@ fun GroupedSection(
 }
 
 /**
- * Collapsible settings group, v1.0.12: the section title as a tidy tonal
- * BUTTON with a chevron that flips open, and the rows sliding in beneath it
- * - the same fold language the config editor uses. The header grows with its
- * text (no fixed height), so every language keeps a comfortable line.
+ * Collapsible settings group, v1.0.13 soft edition: the chevron turns on a
+ * gentle spring, the header yields under the finger, and the rows glide in
+ * beneath it. The header grows with its text (no fixed height), so every
+ * language keeps a comfortable line.
  */
 @Composable
 fun GroupedAccordionSection(
@@ -98,12 +108,13 @@ fun GroupedAccordionSection(
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
-    val chevron by animateFloatAsState(
+    val chevron by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(220),
+        animationSpec = softSpring(stiffness = 420f),
         label = "accordionChevron",
     )
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        val headerInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Surface(
             onClick = { expanded = !expanded },
             shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
@@ -112,7 +123,11 @@ fun GroupedAccordionSection(
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(headerInteraction)
+                .semantics { contentDescription = title },
+            interactionSource = headerInteraction,
         ) {
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -134,8 +149,13 @@ fun GroupedAccordionSection(
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(240)) + fadeIn(tween(200)),
-            exit = shrinkVertically(tween(220)) + fadeOut(tween(150)),
+            enter = expandVertically(
+                androidx.compose.animation.core.spring(
+                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                    stiffness = 380f,
+                ),
+            ) + fadeIn(androidx.compose.animation.core.tween(180)),
+            exit = shrinkVertically(androidx.compose.animation.core.tween(200)) + fadeOut(androidx.compose.animation.core.tween(140)),
         ) {
             Column(
                 Modifier.padding(top = 8.dp),
@@ -180,16 +200,19 @@ fun GroupedRow(
 
 enum class RowPosition { TOP, MIDDLE, BOTTOM, SOLO }
 
-/** One number plus a label, screen pattern "stats": 2-4 tiles, one strong tone max. */
+/** One number plus a label, screen pattern "stats": 2-4 tiles, one strong tone max. The number pops softly whenever its value changes. */
 @Composable
 fun StatTile(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    appearDelayMillis: Int = 0,
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier
+            .softAppear(delayMillis = appearDelayMillis, rise = 8.dp)
+            .softPopOnChange(key = value, scale = 1.06f),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -222,11 +245,18 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(32.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(32.dp)
+            .softAppear(rise = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier.size(96.dp).clip(shapeSeat).background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier
+                .size(96.dp)
+                .softFloat()
+                .clip(shapeSeat)
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {}
         Text(
@@ -248,9 +278,10 @@ fun EmptyState(
     }
 }
 
-/** Mono status pill with a dot, per "Badges and value pills". */
+/** Mono status pill with a dot, per "Badges and value pills"; [pulse] makes the dot breathe (live states). */
 @Composable
-fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier) {
+fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, pulse: Boolean = false) {
+    val breath = if (pulse) rememberSoftBreathing(periodMillis = 2600) else 0f
     Surface(
         modifier = modifier,
         shape = CircleShape,
@@ -261,7 +292,13 @@ fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { val s = 1f + 0.8f * breath; scaleX = s; scaleY = s }
+                    .clip(CircleShape)
+                    .background(color),
+            )
             Text(text, style = AetherTextStyles.dataSmall, color = color)
         }
     }
@@ -280,13 +317,38 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
     Method.PSIPHON_ONLY -> MaterialShapes.Sunny.toShape()
 }
 
+/**
+ * The config profile icon, v1.0.13 soft edition. When [active] the avatar
+ * breathes: a slow scale swell plus a glowing ring in the theme primary that
+ * softly pulses, and a one-time pop greets the activation itself. Inactive
+ * avatars stay perfectly still.
+ */
 @Composable
-fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier) {
+fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active: Boolean = false) {
+    val breath = if (active) rememberSoftBreathing() else 0f
+    val ring = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
+            .softPopOnChange(key = active)
+            .graphicsLayer {
+                val s = 1f + 0.035f * breath
+                scaleX = if (active) s else 1f
+                scaleY = if (active) s else 1f
+            }
             .size(size)
             .clip(method.shapeFor())
-            .background(MaterialTheme.colorScheme.secondaryContainer),
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .then(
+                if (active) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = ring.copy(alpha = softPulse(breath, floor = 0.35f)),
+                        shape = method.shapeFor(),
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(

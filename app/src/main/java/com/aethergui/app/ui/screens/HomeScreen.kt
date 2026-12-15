@@ -67,6 +67,8 @@ import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.theme.auroraCard
@@ -199,7 +201,7 @@ fun HomeScreen(
         // Mode switch: VPN vs plain SOCKS. The two buttons and the hint below
         // them already say what this is; the old "Default mode" eyebrow only
         // added a question mark.
-        Column(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp).softAppear(delayMillis = 40, rise = 8.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = settings.defaultMode == TrafficMode.VPN,
@@ -262,14 +264,19 @@ fun HomeScreen(
             )
         }
 
-        // Active profile row.
+        // Active profile row: the avatar breathes while the tunnel runs and the
+        // whole card yields softly under the finger.
         activeProfile?.let { profile ->
+            val cardInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                interactionSource = cardInteraction,
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .softPressed(cardInteraction, pressedScale = 0.97f)
+                    .softAppear(delayMillis = 80, rise = 8.dp),
                 onClick = onOpenProfiles,
             ) {
                 Row(
@@ -277,7 +284,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    MethodAvatar(profile.method, 44.dp)
+                    MethodAvatar(profile.method, 44.dp, active = state == ConnectionState.CONNECTED)
                     Column(Modifier.weight(1f)) {
                         Text(profile.name, style = MaterialTheme.typography.titleMediumEmphasized)
                         Text(
@@ -469,11 +476,15 @@ private fun ExitCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> {
-                    // Hero: the exit address, centred and quiet; one tap copies it.
+                    // Hero: the exit address, centred and quiet; one tap copies it,
+                    // with a soft press answering the finger.
+                    val ipPillInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Surface(
                         onClick = { onCopy(ip.ip) },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        interactionSource = ipPillInteraction,
+                        modifier = Modifier.softPressed(ipPillInteraction, pressedScale = 0.96f),
                     ) {
                         Row(
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -517,15 +528,19 @@ private fun ExitCard(
                             else stringResource(R.string.warp_status_off),
                             color = if (ip.warpOn) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.error,
+                            pulse = ip.warpOn,
                         )
                     }
                     // Proxy mode: the local SOCKS5 endpoint, ready to paste
-                    // into any app that needs it.
+                    // into any app that needs it; the pill gives softly on press.
                     socksPort?.let { port ->
+                        val socksPillInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Surface(
                             onClick = { onCopy("127.0.0.1:$port") },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer,
+                            interactionSource = socksPillInteraction,
+                            modifier = Modifier.softPressed(socksPillInteraction, pressedScale = 0.96f),
                         ) {
                             Row(
                                 Modifier.padding(horizontal = 14.dp, vertical = 6.dp),

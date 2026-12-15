@@ -89,6 +89,9 @@ import com.aethergui.app.ui.components.Flag
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.SelectionField
 import com.aethergui.app.ui.components.SelectedCheck
+import com.aethergui.app.ui.motion.softFloat
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -470,6 +473,7 @@ fun ProfileEditorSheet(
                                         Icons.Rounded.Public,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.softFloat(amplitude = 2.dp, periodMillis = 3600),
                                     )
                                     exitLoc.startsWith("!") -> Icon(
                                         Icons.Rounded.Public,
@@ -1362,10 +1366,11 @@ private fun EditorFold(
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val chevron by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(220),
+        animationSpec = softSpring(stiffness = 420f),
         label = "editorFoldChevron",
     )
     Column(Modifier.fillMaxWidth()) {
+        val foldInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Surface(
             onClick = { expanded = !expanded },
             shape = MaterialTheme.shapes.extraLarge,
@@ -1374,7 +1379,8 @@ private fun EditorFold(
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
-            modifier = Modifier.fillMaxWidth(),
+            interactionSource = foldInteraction,
+            modifier = Modifier.fillMaxWidth().softPressed(foldInteraction),
         ) {
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

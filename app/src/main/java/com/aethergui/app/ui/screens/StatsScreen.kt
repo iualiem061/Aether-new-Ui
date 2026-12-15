@@ -48,6 +48,7 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.DayUsage
 import com.aethergui.app.core.SessionUsage
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.components.SpeedChart
 import com.aethergui.app.ui.components.StatTile
 import com.aethergui.app.ui.components.StatusBadge
@@ -140,7 +141,7 @@ fun StatsScreen(snackbar: SnackbarHostState) {
         // 2. Live chart ---------------------------------------------------------------
         SpeedChart(
             samples = speeds,
-            modifier = Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
+            modifier = Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp).softAppear(delayMillis = 60, rise = 10.dp),
             description = if (speeds.isEmpty()) "" else {
                 val s = speeds.last()
                 stringResource(R.string.down_speed) + " " + Format.speed(s.rxPerSec) + ", " +
@@ -180,11 +181,13 @@ fun StatsScreen(snackbar: SnackbarHostState) {
                     value = Format.speed(session.peakRx),
                     label = stringResource(R.string.peak_down),
                     modifier = Modifier.weight(1f),
+                    appearDelayMillis = 90,
                 )
                 StatTile(
                     value = Format.speed(avgDown),
                     label = stringResource(R.string.avg_down),
                     modifier = Modifier.weight(1f),
+                    appearDelayMillis = 130,
                 )
             }
             if (connected) {

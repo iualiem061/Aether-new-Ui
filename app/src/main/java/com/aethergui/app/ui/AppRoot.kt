@@ -339,16 +339,48 @@ private fun RailButton(
         else androidx.compose.ui.graphics.Color.Transparent,
         label = "railBg",
     )
+    // v1.0.13: the rail answer the finger the same soft way the floating
+    // bar does - the active pill swells gently, the icon hops a little.
+    val pillScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.96f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy * 0.92f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "railPillScale",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.1f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy * 0.92f,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "railIconScale",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pillScale
+                scaleY = pillScale
+            }
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = fg, modifier = Modifier.size(26.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier
+                .size(26.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
+        )
         Spacer(Modifier.height(4.dp))
         Text(text = label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
     }

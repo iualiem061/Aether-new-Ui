@@ -104,7 +104,7 @@
     <string name="profile_nat64">gool NAT64 country</string>
     <string name="nat64_off">Off (dial directly)</string>
     <string name="profile_exit_loc">Exit location</string>
-    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not one of the chosen countries; Foreign accepts every country except Iran. On MASQUE the handshake is automatically routed via Germany to actually reach a foreign exit; empty means no rule</string>
+    <string name="profile_exit_loc_hint">Exit is limited to the chosen countries; Foreign = any country except Iran. Empty = no rule.</string>
     <string name="profile_noize">ClientHello noise profile</string>
     <string name="noize_off">Off</string>
     <string name="noize_off_hint">No added noise</string>
@@ -144,10 +144,12 @@
     <string name="qr_scan_title">Scan profile QR</string>
     <string name="qr_scan_hint">Point the camera at the QR code</string>
     <string name="qr_invalid">That QR code is not an Aether profile</string>
-    <string name="clipboard_import">Paste from clipboard</string>
-    <string name="clipboard_import_done">Profile imported from clipboard</string>
-    <string name="file_import">Import file</string>
-    <string name="file_export">Export file</string>
+    <string name="clipboard_import">Import config</string>
+    <string name="copy_config">Copy config</string>
+    <string name="clipboard_import_done">Config imported from clipboard</string>
+    <string name="copy_config_done">Config copied to clipboard</string>
+    <string name="file_import">Import from file</string>
+    <string name="file_export">Backup to file</string>
     <string name="delete_profile">Delete profile</string>
     <string name="delete_confirm">Delete %1$s?</string>
     <string name="import_done">Profile added</string>
@@ -234,7 +236,7 @@
     <string name="hotspot_instructions_android">Android: Wi-Fi settings, modify the network, proxy: Manual, host: this address, port: %1$d</string>
     <string name="hotspot_instructions_ios">iPhone/iPad: Wi-Fi network details, Configure Proxy: Manual</string>
     <string name="hotspot_instructions_pc">Windows/macOS: set a SOCKS5 proxy at this address in network settings</string>
-    <string name="hotspot_warning">The SOCKS5 proxy has no password. Anyone on the hotspot can use it. Turn sharing off when finished.</string>
+    <string name="hotspot_warning">The SOCKS proxy has no password. Turn sharing off when finished.</string>
     <string name="hotspot_need_bind">Turn on &quot;Serve SOCKS5 on the network&quot; first</string>
     <string name="hotspot_no_address">No local address found yet</string>
 
@@ -254,11 +256,9 @@
     <string name="battery_optim_hint">Keeps the tunnel alive under heavy power saving</string>
     <string name="floating_stats">Floating speed bubble</string>
     <string name="floating_stats_hint">Shows download and upload speed over other apps</string>
-    <string name="app_lock">Lock the app</string>
-    <string name="app_lock_hint">Ask for fingerprint or screen lock on open</string>
     <string name="tasker_title">Automation</string>
     <string name="tasker_hint">Send broadcasts: com.aethergui.app.action.CONNECT, DISCONNECT or TOGGLE</string>
-    <string name="backup_export">Export everything</string>
+    <string name="backup_export">Backup all profiles</string>
     <string name="backup_import">Restore from file</string>
     <string name="backup_done">Backup saved</string>
     <string name="backup_import_done">Restored %1$d profiles</string>
@@ -316,12 +316,12 @@
     <string name="error_vpn_permission">VPN permission is needed once to start the tunnel</string>
     <string name="error_process_start">The aether core could not start</string>
     <string name="error_tunnel_start">The tun2socks engine could not start</string>
-    <string name="error_endpoint_dead">The tunnel never came up with these settings. Check the endpoint and SNI, or clear the endpoint to let the scan find a working one.</string>
-    <string name="error_startup_timeout">The tunnel could not start in time on this network. Try another endpoint, a lower security mode, or clear the endpoint to let the scan choose.</string>
-    <string name="error_no_gateway">No usable gateway with these settings, even over HTTP/2 (TCP). Open the Detect tab to find the combination that works on this network, or change the endpoint / SNI.</string>
-    <string name="error_psiphon">Psiphon could not start or did not come up in time on this network. Try again, or switch the profile method to MASQUE.</string>
-    <string name="error_connect_timeout">Connection timed out. The network may be blocking this endpoint; try another one or enable scanning.</string>
-    <string name="error_port_busy">The SOCKS port is still held by a leftover core. It was cleaned up - try connecting again.</string>
+    <string name="error_endpoint_dead">The tunnel never came up. Check the endpoint and SNI, or clear the endpoint to rescan.</string>
+    <string name="error_startup_timeout">The tunnel did not start in time on this network. Try another endpoint, or clear it to rescan.</string>
+    <string name="error_no_gateway">No usable gateway, even over HTTP/2. Open the Detect tab to find a working combination.</string>
+    <string name="error_psiphon">Psiphon did not come up on this network. Try again or switch the method to MASQUE.</string>
+    <string name="error_connect_timeout">Connection timed out. Try another endpoint or enable scanning.</string>
+    <string name="error_port_busy">The SOCKS port was held by a leftover core; it was cleaned up. Try again.</string>
     <string name="error_network_switch">The network changed and the tunnel stopped answering. Reconnect to continue.</string>
     <string name="core_version_fmt">Core %1$s · App v%2$s</string>
     <string name="sni_pane_hint">Pick a verified server name, or Automatic to let the core choose the best one.</string>
@@ -329,8 +329,6 @@
     <string name="sni_auto_hint">The core picks the best name for each handshake</string>
     <string name="error_file_read">Could not read that file</string>
     <string name="camera_permission">The camera is needed to scan QR codes</string>
-    <string name="lock_title">Aether is locked</string>
-    <string name="lock_unlock">Unlock</string>
     <string name="quick_settings_hint">Connect and disconnect from the quick settings tile</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">Back</string>
@@ -358,7 +356,7 @@
     <string name="exit_loc_title">Exit location</string>
     <string name="country_search">Search country or code</string>
     <string name="scanner_title">Find an endpoint</string>
-    <string name="scanner_hint">Measures the TCP handshake time of every address; the fastest ones usually give the tunnel the best route too.</string>
+    <string name="scanner_hint">Measures the TCP handshake time of every address; the fastest usually tunnels best too.</string>
     <string name="scanner_range">Range or CIDR</string>
     <string name="scanner_range_hint">104.16.0.0/16 or 104.16.0.1-104.16.0.255</string>
     <string name="scanner_port">Port</string>
@@ -386,7 +384,7 @@
 
     <!-- Smart Advisor -->
     <string name="advisor_title">Better Connection Check</string>
-    <string name="advisor_subtitle">Tests every protocol combination with real tunnels on the live network and suggests the best configuration</string>
+    <string name="advisor_subtitle">Tests real tunnels on this network and suggests the best configuration</string>
     <string name="advisor_short">Suggest the best configuration</string>
     <string name="advisor_start">Start analysis</string>
     <string name="advisor_stop">Stop analysis</string>
@@ -430,12 +428,12 @@
     <string name="advisor_applied">Applied. Connect whenever you are ready.</string>
     <string name="advisor_dns_apply">Apply the 3 fastest resolvers</string>
     <string name="advisor_dns_applied">Tunnel DNS updated: %1$s</string>
-    <string name="advisor_none_worked">No combination reached the internet from this network. Try another SNI or a manual endpoint from the scanner.</string>
+    <string name="advisor_none_worked">No combination reached the internet. Try another SNI or a manual endpoint.</string>
 
     <!-- Editor: IP version / opener / tunnel DNS -->
     <string name="editor_adv_core">Advanced core options</string>
     <string name="editor_handshake_via">Handshake via (foreign exit)</string>
-    <string name="editor_handshake_via_hint">A two-letter region (e.g. DE) starts the core\'s psiphon helper there, or a socks5:// URL; the exit stays in that country at full speed. HTTP/3 only.</string>
+    <string name="editor_handshake_via_hint">A country code (e.g. DE) or a socks5:// URL for the handshake; HTTP/3 only.</string>
     <string name="editor_upstream">Upstream proxy</string>
     <string name="editor_upstream_hint">Every dial the core makes goes through this proxy (socks5:// or http://).</string>
     <string name="editor_keepalive">Keepalive (s)</string>
@@ -487,29 +485,29 @@
     <string name="error_tunnel_dead">The tunnel stopped carrying traffic and was restarted</string>
     <string name="group_advanced">Advanced settings</string>
     <string name="adv_quick_reconnect">Reuse the last working gateway</string>
-    <string name="adv_quick_reconnect_hint">Skip the fresh scan and re-verify the last endpoint that carried traffic (--quick-reconnect)</string>
+    <string name="adv_quick_reconnect_hint">Reuse the last working endpoint instead of a fresh scan</string>
     <string name="adv_data_check">Strict data-plane check</string>
-    <string name="adv_data_check_hint">Only accept a gateway after a real request passed through it. Off is faster, but a gateway that drops data can slip through.</string>
+    <string name="adv_data_check_hint">Accept a gateway only after a real request passed through it. Off is faster but less reliable.</string>
     <string name="adv_h2_fallback">Automatic HTTP/2 fallback</string>
-    <string name="adv_h2_fallback_hint">When UDP is blocked and MASQUE cannot connect, retry once over HTTP/2 (TCP) before failing</string>
+    <string name="adv_h2_fallback_hint">If UDP is blocked, retry MASQUE once over HTTP/2 (TCP)</string>
     <string name="adv_health">Tunnel health check</string>
-    <string name="adv_health_hint">While connected, a real request is pushed through the tunnel on this schedule; its round trip shows as the latency, and two misses restart the core</string>
+    <string name="adv_health_hint">A real request is sent through the tunnel on this schedule; two misses restart the core</string>
     <string name="adv_health_off">Off</string>
     <string name="adv_health_secs">%1$d s</string>
     <string name="adv_startup">Tunnel startup deadline</string>
-    <string name="adv_startup_hint">How long the core may take to bring the tunnel up before the attempt is abandoned (--startup-secs)</string>
+    <string name="adv_startup_hint">How long the core may take to bring the tunnel up</string>
     <string name="adv_startup_core">Core</string>
     <string name="adv_cooldown">Broken-endpoint cooldown</string>
-    <string name="adv_cooldown_hint">How long an endpoint that died twice in five minutes stays benched from rescans (WG family)</string>
+    <string name="adv_cooldown_hint">How long a twice-failed endpoint stays benched from rescans</string>
     <string name="adv_cooldown_core">Core</string>
     <string name="adv_cooldown_secs">%1$d min</string>
     <string name="adv_tls_fp">TLS fingerprint</string>
-    <string name="adv_tls_fp_hint">The key-share groups advertised in the handshake; the post-quantum blend is the strongest on censored lines</string>
+    <string name="adv_tls_fp_hint">Key-share groups for the handshake; post-quantum is strongest on censored lines</string>
     <string name="adv_tls_default">Default</string>
     <string name="adv_tls_chrome">Chrome</string>
     <string name="adv_tls_pq">Post-quantum</string>
     <string name="advisor_loc_section">Best exit location</string>
-    <string name="advisor_loc_intro">Each route is really started and measured on this network: a handshake helper in Germany, and gool through the Dutch, British, Finnish and American NAT64s. The fastest answer that really exits abroad wins.</string>
+    <string name="advisor_loc_intro">Each route is really started and measured on this network; the fastest real foreign exit wins.</string>
     <string name="advisor_loc_start">Test exit locations</string>
     <string name="advisor_loc_stop">Stop the location test</string>
     <string name="advisor_loc_pending">Waiting…</string>

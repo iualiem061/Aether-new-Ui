@@ -78,8 +78,14 @@ import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.ExpressiveHaptic
+import com.aethergui.app.ui.motion.SoftIconButton
+import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.SwipeToRevealRow
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softListItem
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.util.Qr
 import kotlinx.coroutines.launch
 
@@ -157,20 +163,26 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             TopAppBar(
                 title = { Text(stringResource(R.string.profiles_title), style = MaterialTheme.typography.headlineSmall) },
                 actions = {
-                    IconButton(onClick = { scanning = true }) {
-                        Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.qr_import))
-                    }
-                    IconButton(onClick = {
-                        importPayload(clipboard.getText()?.toString())
-                    }) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.clipboard_import))
-                    }
-                    IconButton(onClick = { filePicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) {
-                        Icon(Icons.Filled.FileOpen, contentDescription = stringResource(R.string.file_import))
-                    }
-                    IconButton(onClick = { fileSaver.launch("aethergui-profiles.json") }) {
-                        Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.file_export))
-                    }
+                    SoftIconButton(
+                        onClick = { scanning = true },
+                        icon = Icons.Filled.QrCodeScanner,
+                        contentDescription = stringResource(R.string.qr_import),
+                    )
+                    SoftIconButton(
+                        onClick = { importPayload(clipboard.getText()?.toString()) },
+                        icon = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.clipboard_import),
+                    )
+                    SoftIconButton(
+                        onClick = { filePicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                        icon = Icons.Filled.FileOpen,
+                        contentDescription = stringResource(R.string.file_import),
+                    )
+                    SoftIconButton(
+                        onClick = { fileSaver.launch("aethergui-profiles.json") },
+                        icon = Icons.Filled.Save,
+                        contentDescription = stringResource(R.string.file_export),
+                    )
                 },
             )
 
@@ -204,18 +216,28 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     if (favourites.isNotEmpty()) {
                         item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp)) }
                         items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
-                            ProfileRow(
-                                profile = favourites[i],
-                                active = favourites[i].id == activeId,
-                                menuOpen = menuFor?.id == favourites[i].id,
-                                onMenuToggle = { menuFor = if (menuFor?.id == favourites[i].id) null else favourites[i] },
-                                onMenuDismiss = { menuFor = null },
-                                onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(favourites[i].id) },
-                                onEdit = { editorFor = favourites[i]; showEditor = true },
-                                onQr = { qrProfile = favourites[i] },
-                                onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(favourites[i].id) },
-                                onDelete = { deleteFor = favourites[i] },
-                            )
+                            Box(Modifier.softListItem(i)) {
+                                ProfileRow(
+                                    profile = favourites[i],
+                                    active = favourites[i].id == activeId,
+                                    menuOpen = menuFor?.id == favourites[i].id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == favourites[i].id) null else favourites[i] },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(favourites[i].id) },
+                                    onEdit = { editorFor = favourites[i]; showEditor = true },
+                                    onQr = { qrProfile = favourites[i] },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(favourites[i]),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(favourites[i].id) },
+                                    onDelete = { deleteFor = favourites[i] },
+                                )
+                            }
                         }
                     }
                     if (others.isNotEmpty()) {
@@ -226,18 +248,28 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             )
                         }
                         items(others.size, key = { "all" + others[it].id }) { i ->
-                            ProfileRow(
-                                profile = others[i],
-                                active = others[i].id == activeId,
-                                menuOpen = menuFor?.id == others[i].id,
-                                onMenuToggle = { menuFor = if (menuFor?.id == others[i].id) null else others[i] },
-                                onMenuDismiss = { menuFor = null },
-                                onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(others[i].id) },
-                                onEdit = { editorFor = others[i]; showEditor = true },
-                                onQr = { qrProfile = others[i] },
-                                onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(others[i].id) },
-                                onDelete = { deleteFor = others[i] },
-                            )
+                            Box(Modifier.softListItem(i + (if (favourites.isEmpty()) 0 else 3))) {
+                                ProfileRow(
+                                    profile = others[i],
+                                    active = others[i].id == activeId,
+                                    menuOpen = menuFor?.id == others[i].id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == others[i].id) null else others[i] },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(others[i].id) },
+                                    onEdit = { editorFor = others[i]; showEditor = true },
+                                    onQr = { qrProfile = others[i] },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(others[i]),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(others[i].id) },
+                                    onDelete = { deleteFor = others[i] },
+                                )
+                            }
                         }
                     }
                     item { Spacer(Modifier.height(96.dp)) }
@@ -245,11 +277,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             }
         }
 
+        val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         ExtendedFloatingActionButton(
             onClick = { editorFor = null; showEditor = true },
+            interactionSource = fabInteraction,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(24.dp),
+                .padding(24.dp)
+                .softPressed(fabInteraction, pressedScale = 0.95f),
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
@@ -298,7 +333,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             title = { Text(stringResource(R.string.delete_profile)) },
             text = { Text(stringResource(R.string.delete_confirm, profile.name)) },
             confirmButton = {
-                TextButton(onClick = {
+                SoftTextButton(onClick = {
                     ConnectionManager.profiles.delete(profile.id)
                     if (ConnectionManager.settings.settings.value.activeProfileId == profile.id) {
                         ConnectionManager.setActiveProfile(null)
@@ -307,7 +342,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.cancel)) }
+                SoftTextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -323,6 +358,7 @@ private fun ProfileRow(
     onActivate: () -> Unit,
     onEdit: () -> Unit,
     onQr: () -> Unit,
+    onCopy: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -350,7 +386,7 @@ private fun ProfileRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                MethodAvatar(profile.method, 44.dp)
+                MethodAvatar(profile.method, 44.dp, active = active)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(profile.name, style = MaterialTheme.typography.titleMediumEmphasized)
@@ -379,6 +415,13 @@ private fun ProfileRow(
                             leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                             onClick = { onMenuDismiss(); onEdit() },
                         )
+                        // v1.0.13: copy the config as an aether:// link with one
+                        // standard action, the same payload the QR shows.
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.copy_config)) },
+                            leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                            onClick = { onMenuDismiss(); onCopy() },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.qr_export)) },
                             leadingIcon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
@@ -390,6 +433,7 @@ private fun ProfileRow(
                                 Icon(
                                     if (profile.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                     contentDescription = null,
+                                    modifier = Modifier.softPopOnChange(key = profile.favorite, scale = 1.25f),
                                 )
                             },
                             onClick = { onMenuDismiss(); onToggleFavorite() },
@@ -420,7 +464,9 @@ fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
                     androidx.compose.foundation.Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = title,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softAppear(rise = 6.dp),
                     )
                 } else {
                     Text(stringResource(R.string.error_generic))
@@ -428,7 +474,7 @@ fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            SoftTextButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND)
                     .putExtra(Intent.EXTRA_TEXT, text)
                     .setType("text/plain")
@@ -440,7 +486,7 @@ fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+            SoftTextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         },
     )
 }

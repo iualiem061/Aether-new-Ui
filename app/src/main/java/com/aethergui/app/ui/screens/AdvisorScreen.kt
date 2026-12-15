@@ -72,6 +72,11 @@ import com.aethergui.app.core.NetworkAdvisor
 import com.aethergui.app.ui.components.Flag
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.StatusBadge
+import com.aethergui.app.ui.motion.SoftIconButton
+import com.aethergui.app.ui.motion.SoftTextButton
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.util.Format
 import kotlinx.coroutines.launch
@@ -117,9 +122,11 @@ fun AdvisorScreen(
             title = { Text(stringResource(R.string.tab_advisor), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
+                    SoftIconButton(
+                        onClick = onBack,
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                    )
                 }
             },
         )
@@ -132,7 +139,8 @@ fun AdvisorScreen(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .softAppear(rise = 10.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -140,7 +148,9 @@ fun AdvisorScreen(
                         Icons.Rounded.Troubleshoot,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier
+                            .size(28.dp)
+                            .softPopOnChange(key = state.running),
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -181,7 +191,12 @@ fun AdvisorScreen(
                                 }
                         }
                     }
-                    OutlinedButton(onClick = { NetworkAdvisor.stop() }, modifier = Modifier.fillMaxWidth()) {
+                    val stopInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    OutlinedButton(
+                        onClick = { NetworkAdvisor.stop() },
+                        interactionSource = stopInteraction,
+                        modifier = Modifier.fillMaxWidth().softPressed(stopInteraction),
+                    ) {
                         Text(stringResource(R.string.advisor_stop))
                     }
                 } else {
@@ -192,10 +207,12 @@ fun AdvisorScreen(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+                    val startInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Button(
                         enabled = !busy,
                         onClick = { startAdvisor() },
-                        modifier = Modifier.fillMaxWidth(),
+                        interactionSource = startInteraction,
+                        modifier = Modifier.fillMaxWidth().softPressed(startInteraction),
                     ) {
                         Text(
                             text = if (state.recommendation == null) stringResource(R.string.advisor_start)
@@ -346,7 +363,7 @@ fun AdvisorScreen(
                                 )
                             }
                         }
-                        TextButton(onClick = {
+                        SoftTextButton(onClick = {
                             val best = NetworkAdvisor.bestDns(state.dnsResults)
                             if (best.isNotBlank()) {
                                 ConnectionManager.settings.update { it.copy(dnsServers = best) }
@@ -368,7 +385,9 @@ fun AdvisorScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softAppear(rise = 12.dp),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -376,7 +395,9 @@ fun AdvisorScreen(
                                 Icons.Rounded.CheckCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .softPopOnChange(key = rec, scale = 1.2f),
                             )
                             Text(
                                 text = stringResource(rec.combo.labelRes),
@@ -398,6 +419,7 @@ fun AdvisorScreen(
                                     StatusBadge(
                                         text = stringResource(R.string.warp_status_on),
                                         color = MaterialTheme.colorScheme.primary,
+                                        pulse = true,
                                     )
                                 }
                             }
@@ -418,6 +440,7 @@ fun AdvisorScreen(
                                 Switch(checked = enforceForeign, onCheckedChange = { enforceForeign = it })
                             }
                         }
+                        val applyInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Button(
                             onClick = {
                                 val active = ConnectionManager.activeProfile()
@@ -433,7 +456,8 @@ fun AdvisorScreen(
                                     scope.launch { snackbar.showSnackbar(context.getString(R.string.advisor_applied)) }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            interactionSource = applyInteraction,
+                            modifier = Modifier.fillMaxWidth().softPressed(applyInteraction),
                         ) {
                             Text(stringResource(R.string.advisor_apply))
                         }

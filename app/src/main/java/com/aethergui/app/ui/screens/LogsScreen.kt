@@ -53,6 +53,9 @@ import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.CrashGuard
 import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.motion.SoftIconButton
+import com.aethergui.app.ui.motion.SoftTextButton
+import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.theme.AetherTextStyles
 
 /**
@@ -105,28 +108,36 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             title = { Text(stringResource(R.string.logs_title), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
+                    SoftIconButton(
+                        onClick = onBack,
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                    )
                 }
             },
             actions = {
-                IconButton(onClick = {
-                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n")))
-                }) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_logs))
-                }
-                IconButton(onClick = {
-                    val send = Intent(Intent.ACTION_SEND)
-                        .putExtra(Intent.EXTRA_TEXT, visible.joinToString("\n"))
-                        .setType("text/plain")
-                    context.startActivity(Intent.createChooser(send, null))
-                }) {
-                    Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_logs))
-                }
-                IconButton(onClick = { AetherProcess.clearLog() }) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.clear_logs))
-                }
+                SoftIconButton(
+                    onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n")))
+                    },
+                    icon = Icons.Filled.ContentCopy,
+                    contentDescription = stringResource(R.string.copy_logs),
+                )
+                SoftIconButton(
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND)
+                            .putExtra(Intent.EXTRA_TEXT, visible.joinToString("\n"))
+                            .setType("text/plain")
+                        context.startActivity(Intent.createChooser(send, null))
+                    },
+                    icon = Icons.Filled.Share,
+                    contentDescription = stringResource(R.string.share_logs),
+                )
+                SoftIconButton(
+                    onClick = { AetherProcess.clearLog() },
+                    icon = Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.clear_logs),
+                )
             },
         )
 
@@ -137,6 +148,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
+                    .softAppear(rise = 8.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.errorContainer)
                     .padding(14.dp),
@@ -156,10 +168,10 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = {
+                    SoftTextButton(onClick = {
                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(report))
                     }) { Text(stringResource(R.string.crash_copy)) }
-                    TextButton(onClick = {
+                    SoftTextButton(onClick = {
                         runCatching { CrashGuard.clear(context) }
                         crashReport = null
                     }) { Text(stringResource(R.string.crash_clear)) }
@@ -178,9 +190,11 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.clear_logs))
-                    }
+                    SoftIconButton(
+                        onClick = { query = "" },
+                        icon = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.clear_logs),
+                    )
                 }
             },
             modifier = Modifier
@@ -195,6 +209,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .softAppear(delayMillis = 60)
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,

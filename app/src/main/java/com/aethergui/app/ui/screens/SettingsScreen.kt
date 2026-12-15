@@ -71,6 +71,7 @@ import com.aethergui.app.ui.components.InstagramIcon
 import com.aethergui.app.ui.components.RowPosition
 import com.aethergui.app.ui.components.SelectionField
 import com.aethergui.app.ui.components.TelegramIcon
+import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.util.Format
@@ -311,18 +312,11 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Privacy & security -------------------------------------------------
+                // v1.0.13: the biometric app lock was removed on request; the
+                // group keeps the identity reset.
                 GroupedAccordionSection(stringResource(R.string.group_privacy), Modifier.padding(top = 14.dp)) {
-                    GroupedRow(position = RowPosition.TOP) {
-                        SettingSwitch(
-                            label = stringResource(R.string.app_lock),
-                            hint = stringResource(R.string.app_lock_hint),
-                            checked = settings.appLock,
-                        ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(appLock = checked) }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.BOTTOM) {
-                        TextButton(onClick = { confirmResetIdentities = true }) {
+                    GroupedRow(position = RowPosition.SOLO) {
+                        SoftTextButton(onClick = { confirmResetIdentities = true }) {
                             Text(stringResource(R.string.reset_identity), color = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -672,7 +666,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                SoftTextButton(onClick = {
                     showUpdateDialog = false
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_RELEASES_URL)))
@@ -680,7 +674,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }) { Text(stringResource(R.string.open_release_page)) }
             },
             dismissButton = {
-                TextButton(onClick = { showUpdateDialog = false }) { Text(stringResource(R.string.close)) }
+                SoftTextButton(onClick = { showUpdateDialog = false }) { Text(stringResource(R.string.close)) }
             },
         )
     }
@@ -691,13 +685,13 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
             title = { Text(stringResource(R.string.reset_identity)) },
             text = { Text(stringResource(R.string.reset_identity_confirm)) },
             confirmButton = {
-                TextButton(onClick = {
+                SoftTextButton(onClick = {
                     AetherArgs.resetIdentities(context.filesDir)
                     confirmResetIdentities = false
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmResetIdentities = false }) { Text(stringResource(R.string.cancel)) }
+                SoftTextButton(onClick = { confirmResetIdentities = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

@@ -104,7 +104,7 @@
     <string name="profile_nat64">بلد NAT64 لـ gool</string>
     <string name="nat64_off">إيقاف (اتصال مباشر)</string>
     <string name="profile_exit_loc">موقع الخروج</string>
-    <string name="profile_exit_loc_hint">تقبل النواة فقط الأنفاق التي يطابق خروجها البلدان المختارة؛ «خارجي» يقبل أي بلد عدا إيران؛ الفارغ يعني بلا قيد</string>
+    <string name="profile_exit_loc_hint">الخروج فقط من البلدان المختارة؛ «خارجي» = أي بلد عدا إيران؛ الفارغ = بلا قيد.</string>
     <string name="profile_noize">نمط تشويش ClientHello</string>
     <string name="noize_off">إيقاف</string>
     <string name="noize_off_hint">بدون تشويش إضافي</string>
@@ -144,10 +144,12 @@
     <string name="qr_scan_title">امسح رمز QR للتهيئة</string>
     <string name="qr_scan_hint">وجّه الكاميرا نحو رمز QR</string>
     <string name="qr_invalid">رمز QR هذا ليس تهيئة Aether صالحة</string>
-    <string name="clipboard_import">لصق من الحافظة</string>
+    <string name="clipboard_import">استيراد الإعداد</string>
+    <string name="copy_config">نسخ التهيئة</string>
     <string name="clipboard_import_done">تم استيراد التهيئة من الحافظة</string>
+    <string name="copy_config_done">تم نسخ التهيئة</string>
     <string name="file_import">استيراد من ملف</string>
-    <string name="file_export">تصدير إلى ملف</string>
+    <string name="file_export">نسخة احتياطية إلى ملف</string>
     <string name="delete_profile">حذف التهيئة</string>
     <string name="delete_confirm">حذف %1$s؟</string>
     <string name="import_done">تمت إضافة التهيئة</string>
@@ -234,7 +236,7 @@
     <string name="hotspot_instructions_android">أندرويد: إعدادات Wi-Fi، تعديل الشبكة، البروكسي: يدوي، المضيف: هذا العنوان، المنفذ: %1$d</string>
     <string name="hotspot_instructions_ios">آيفون/آيباد: تفاصيل شبكة Wi-Fi، تهيئة البروكسي: يدوي</string>
     <string name="hotspot_instructions_pc">ويندوز/ماك: اضبط بروكسي SOCKS5 على هذا العنوان في إعدادات الشبكة</string>
-    <string name="hotspot_warning">بروكسي SOCKS5 بدون كلمة مرور. أي شخص على نقطة الاتصال يمكنه استخدامه. أوقف المشاركة عند الانتهاء.</string>
+    <string name="hotspot_warning">البروكسي بدون كلمة مرور. أوقف المشاركة عند الانتهاء.</string>
     <string name="hotspot_need_bind">فعّل «تقديم SOCKS5 على الشبكة» أولًا</string>
     <string name="hotspot_no_address">لم يُعثر على عنوان محلي بعد</string>
 
@@ -254,11 +256,9 @@
     <string name="battery_optim_hint">يُبقي النفق حيًّا في وضع توفير الطاقة الشديد</string>
     <string name="floating_stats">فقاعة السرعة العائمة</string>
     <string name="floating_stats_hint">تعرض سرعة التنزيل والرفع فوق التطبيقات الأخرى</string>
-    <string name="app_lock">قفل التطبيق</string>
-    <string name="app_lock_hint">طلب البصمة أو قفل الشاشة عند الفتح</string>
     <string name="tasker_title">الأتمتة</string>
     <string name="tasker_hint">أرسل بثّ com.aethergui.app.action.CONNECT أو DISCONNECT أو TOGGLE</string>
-    <string name="backup_export">تصدير كل شيء</string>
+    <string name="backup_export">نسخة احتياطية لكل الإعدادات</string>
     <string name="backup_import">استعادة من ملف</string>
     <string name="backup_done">تم حفظ النسخة الاحتياطية</string>
     <string name="backup_import_done">تمت استعادة %1$d تهيئة</string>
@@ -316,11 +316,11 @@
     <string name="error_vpn_permission">يلزم إذن VPN مرة واحدة لبدء النفق</string>
     <string name="error_process_start">تعذّر تشغيل نواة aether</string>
     <string name="error_tunnel_start">تعذّر تشغيل محرك tun2socks</string>
-    <string name="error_endpoint_dead">لم يقم النفق بهذه الإعدادات. تحقق من العنوان وSNI أو اترك حقل العنوان فارغًا ليجد الفحص عنوانًا يعمل.</string>
-    <string name="error_startup_timeout">لم يبدأ النفق في الوقت المحدد على هذه الشبكة. جرّب عنوانًا آخر أو خفّض مستوى الحماية أو اترك حقل العنوان فارغًا ليختار الفحص.</string>
-    <string name="error_no_gateway">لم يُعثر على بوابة صالحة حتى مع HTTP/2 (TCP). افتح تبويب «تشخيص» للعثور على أفضل تركيبة تعمل على هذه الشبكة أو غيّر العنوان/SNI.</string>
-    <string name="error_psiphon">لم ينجح سيفون في العمل على هذه الشبكة أو تأخر في الاستجابة. أعد المحاولة أو أعد طريقة الملف إلى MASQUE.</string>
-    <string name="error_connect_timeout">انتهت مهلة الاتصال. قد تكون الشبكة تحجب هذا العنوان؛ جرّب غيره أو شغّل الفحص.</string>
+    <string name="error_endpoint_dead">لم يقم النفق. تحقق من العنوان وSNI أو اترك الحقل فارغًا ليفحص من جديد.</string>
+    <string name="error_startup_timeout">لم يبدأ النفق في الوقت المناسب. جرّب عنوانًا آخر أو اترك الحقل فارغًا.</string>
+    <string name="error_no_gateway">لا توجد بوابة صالحة حتى عبر HTTP/2. افتح تبويب «تشخيص» للعثور على تركيبة تعمل.</string>
+    <string name="error_psiphon">لم يعمل سيفون على هذه الشبكة. أعد المحاولة أو حوّل الطريقة إلى MASQUE.</string>
+    <string name="error_connect_timeout">انتهت مهلة الاتصال. جرّب عنوانًا آخر أو فعّل الفحص.</string>
     <string name="error_port_busy">لا يزال منفذ SOCKS بيد نواة قديمة. تم تنظيفه؛ أعد الاتصال.</string>
     <string name="error_network_switch">تغيّرت الشبكة وتوقف النفق عن الإجابة. أعد الاتصال للمتابعة.</string>
     <string name="core_version_fmt">النواة %1$s · إصدار v%2$s</string>
@@ -329,8 +329,6 @@
     <string name="sni_auto_hint">تختار النواة أفضل اسم لكل مصافحة</string>
     <string name="error_file_read">تعذّرت قراءة ذلك الملف</string>
     <string name="camera_permission">الكاميرا ضرورية لمسح رموز QR</string>
-    <string name="lock_title">Aether مقفل</string>
-    <string name="lock_unlock">إلغاء القفل</string>
     <string name="quick_settings_hint">اتصل واقطع الاتصال من بلاطة الإعدادات السريعة</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">رجوع</string>
@@ -435,7 +433,7 @@
     <!-- المحرر: إصدار IP / البادئ / DNS النفق -->
     <string name="editor_adv_core">خيارات النواة المتقدمة</string>
     <string name="editor_handshake_via">المصافحة عبر بلد آخر</string>
-    <string name="editor_handshake_via_hint">رمز بلد مثل DE يُطلق مساعد psiphon في النواة هناك، أو عنوان socks5/http؛ يبقى الخروج في ذلك البلد بالسرعة الكاملة. لـ HTTP/3 فقط.</string>
+    <string name="editor_handshake_via_hint">رمز بلد (مثل DE) أو عنوان socks5 للمصافحة؛ HTTP/3 فقط.</string>
     <string name="editor_upstream">وكيل المنبع</string>
     <string name="editor_upstream_hint">تمرّ كل اتصالات النواة عبر هذا الوكيل (socks5:// أو http://).</string>
     <string name="editor_keepalive">Keepalive (ث)</string>
@@ -489,27 +487,27 @@
     <string name="adv_quick_reconnect">استخدام آخر بوابة عاملة</string>
     <string name="adv_quick_reconnect_hint">بدل الفحص من جديد، يُعاد التحقق من آخر نقطة نهاية أجابت فعلاً (--quick-reconnect)</string>
     <string name="adv_data_check">فحص صارم لمرور البيانات</string>
-    <string name="adv_data_check_hint">لا تُقبل البوابة إلا بعد أن يمر طلب حقيقي عبرها. إيقافه أسرع لكن قد تُقبل بوابة تُسقط البيانات.</string>
+    <string name="adv_data_check_hint">لا تُقبل البوابة إلا بعد أن يمر طلب حقيقي. الإيقاف أسرع لكنه أقل موثوقية.</string>
     <string name="adv_h2_fallback">التحويل التلقائي إلى HTTP/2</string>
     <string name="adv_h2_fallback_hint">عندما يُحجب UDP ويفشل MASQUE، تُجرَّب محاولة واحدة عبر HTTP/2 (TCP) قبل الفشل</string>
     <string name="adv_health">فحص صحة النفق</string>
-    <string name="adv_health_hint">أثناء الاتصال، يُدفع طلب حقيقي عبر النفق بهذه الفواصل؛ زمن الذهاب والعودة يظهر كزمن الاستجابة، وفشلان متتاليان يعيدان تشغيل النواة</string>
+    <string name="adv_health_hint">يُرسل طلب حقيقي عبر النفق بهذه الفواصل؛ فشلان متتاليان يعيدان تشغيل النواة</string>
     <string name="adv_health_off">إيقاف</string>
     <string name="adv_health_secs">%1$d ثانية</string>
     <string name="adv_startup">المهلة القصوى لرفع النفق</string>
     <string name="adv_startup_hint">كم من الوقت تملكه النواة لرفع النفق قبل التخلي عن المحاولة (--startup-secs)</string>
     <string name="adv_startup_core">الافتراضي</string>
     <string name="adv_cooldown">تهدئة نقطة النهاية المعطوبة</string>
-    <string name="adv_cooldown_hint">نقطة النهاية التي ماتت مرتين في خمس دقائق تُستبعد من الفحوص بهذا المقدار (عائلة WireGuard)</string>
+    <string name="adv_cooldown_hint">المدة التي تُستبعد فيها نقطة النهاية الفاشلة مرتين من الفحص</string>
     <string name="adv_cooldown_core">الافتراضي</string>
     <string name="adv_cooldown_secs">%1$d دقيقة</string>
     <string name="adv_tls_fp">بصمة TLS</string>
-    <string name="adv_tls_fp_hint">مجموعات المفاتيح المعلنة في المصافحة؛ المزيج ما بعد الكمي هو الأقوى على الخطوط الخاضعة للرقابة</string>
+    <string name="adv_tls_fp_hint">مجموعات المفاتيح في المصافحة؛ ما بعد الكم أقوى على الخطوط الخاضعة للرقابة</string>
     <string name="adv_tls_default">الافتراضي</string>
     <string name="adv_tls_chrome">كروم</string>
     <string name="adv_tls_pq">ما بعد الكم</string>
     <string name="advisor_loc_section">أفضل موقع خروج</string>
-    <string name="advisor_loc_intro">يُرفع كل مسار فعلاً ويُقاس على هذه الشبكة: مساعد المصافحة في ألمانيا، وgool عبر NAT64 هولندا وبريطانيا وفنلندا وأمريكا. أسرع إجابة تخرج فعلاً للخارج هي الفائزة.</string>
+    <string name="advisor_loc_intro">يُرفع كل مسار فعلاً ويُقاس على هذه الشبكة؛ أسرع خروج خارجي حقيقي هو الفائز.</string>
     <string name="advisor_loc_start">اختبار مواقع الخروج</string>
     <string name="advisor_loc_stop">إيقاف اختبار المواقع</string>
     <string name="advisor_loc_pending">في الانتظار…</string>

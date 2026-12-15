@@ -28,7 +28,6 @@ data class Settings(
     val splitPackages: Set<String> = emptySet(),
     val argsExtra: String = "",
     val floatingStats: Boolean = false,
-    val appLock: Boolean = false,
     val activeProfileId: String? = null,
     // -- v1.0.11 advanced settings ------------------------------------------
     /** Tunnel startup deadline handed to --startup-secs; 0 = the core's own 30s. */
@@ -90,7 +89,6 @@ class SettingsStore(context: Context) {
         splitPackages = prefs.getStringSet("split_packages", emptySet())?.toSet() ?: emptySet(),
         argsExtra = prefs.getString("args_extra", "") ?: "",
         floatingStats = prefs.getBoolean("floating_stats", false),
-        appLock = prefs.getBoolean("app_lock", false),
         activeProfileId = prefs.getString("active_profile_id", null),
         startupSecs = prefs.getInt("startup_secs", 120),
         endpointCooldownSecs = prefs.getInt("endpoint_cooldown_secs", 0),
@@ -123,7 +121,6 @@ class SettingsStore(context: Context) {
             putStringSet("split_packages", next.splitPackages)
             putString("args_extra", next.argsExtra)
             putBoolean("floating_stats", next.floatingStats)
-            putBoolean("app_lock", next.appLock)
             putString("active_profile_id", next.activeProfileId)
             putInt("startup_secs", next.startupSecs)
             putInt("endpoint_cooldown_secs", next.endpointCooldownSecs)
