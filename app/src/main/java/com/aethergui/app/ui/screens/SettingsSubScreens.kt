@@ -2,7 +2,10 @@ package com.aethergui.app.ui.screens
 
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,9 +49,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.SmartBypass
@@ -68,36 +73,43 @@ import java.net.NetworkInterface
 // ---------------------------------------------------------------------------------------
 
 /**
- * The per-app picker, v1.0.15 edition. Two layers live here:
+ * The per-app picker, v1.0.16 edition.
  *
- *  - the manual picker that always existed: blacklist/whitelist, search,
- *    checkboxes;
- *  - the Iranian-apps assist: a one-tap "add all installed Iranian apps"
- *    button and an automatic mode that re-detects them at every connect,
- *    so bank, taxi and shop apps ride the home network directly while the
- *    tunnel handles the rest.
+ * The layout now follows the same card law as the rest of the app:
+ *  - the two modes are equal-width selection cards (64dp tall, one accent
+ *    border on the chosen one) instead of two cramped segments;
+ *  - every app row is the same height with the same paddings, so the list
+ *    reads as one clean ledger;
+ *  - the launcher inventory runs off the main thread inside its own
+ *    try/catch AND falls back to an honest empty list, so no device
+ *    quirk (a themed label that throws, a stuck PackageManager) can ever
+ *    throw the person out of the screen again.
  *
- * The list loads off the main thread now (PackageManager can take a beat on
- * older devices): a quiet shimmer stands in until the rows are real.
+ * The Iranian-apps assist keeps both layers: the one-tap "add all installed
+ * Iranian apps" button and the automatic re-detect at every connect.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplitTunnelScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     var search by rememberSaveable { mutableStateOf("") }
-    // Off-thread launcher inventory; null = still scanning.
+    // Off-thread launcher inventory; null = still scanning. The producer is
+    // armoured end to end: anything unexpected settles as an empty list
+    // instead of a crash (the "entering split tunneling throws me out" bug).
     val apps by produceState<List<com.aethergui.app.core.AppEntry>?>(
         initialValue = null,
         key1 = Unit,
     ) {
-        // Off the main thread: label loading on a big app drawer can take a
-        // beat, and the shimmer rows cover exactly this wait.
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            SmartBypass.installedApps(context)
-        }
+        value = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                SmartBypass.installedApps(context)
+            }
+        }.getOrDefault(emptyList())
     }
-    val filtered = apps?.filter {
+    val list = apps ?: emptyList<com.aethergui.app.core.AppEntry>()
+    val filtered = list.filter {
         it.label.contains(search, true) || it.packageName.contains(search, true)
     }
 
@@ -118,20 +130,27 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        SingleChoiceSegmentedButtonRow(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+
+        // v1.0.16: the two modes as proper selection cards - equal width,
+        // equal height, the chosen one in the accent, the quiet one plain.
+        // Radio semantics stay: exactly one mode can be active.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SegmentedButton(
+            ModeCard(
+                title = stringResource(R.string.split_mode_blacklist),
                 selected = settings.splitMode == SplitMode.BLACKLIST,
                 onClick = { ConnectionManager.settings.update { s -> s.copy(splitMode = SplitMode.BLACKLIST) } },
-                shape = SegmentedButtonDefaults.itemShape(0, 2),
-                label = { Text(stringResource(R.string.split_mode_blacklist)) },
+                modifier = Modifier.weight(1f),
             )
-            SegmentedButton(
+            ModeCard(
+                title = stringResource(R.string.split_mode_whitelist),
                 selected = settings.splitMode == SplitMode.WHITELIST,
                 onClick = { ConnectionManager.settings.update { s -> s.copy(splitMode = SplitMode.WHITELIST) } },
-                shape = SegmentedButtonDefaults.itemShape(1, 2),
-                label = { Text(stringResource(R.string.split_mode_whitelist)) },
+                modifier = Modifier.weight(1f),
             )
         }
 
@@ -185,15 +204,22 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                 }
                 TextButton(
                     onClick = {
-                        val added = SmartBypass.addIranianToBypass(context)
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(
-                                if (added > 0) R.string.split_iranian_added else R.string.split_iranian_zero,
-                                added,
-                            ),
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        // v1.0.16: the sweep leaves the main thread too; a big
+                        // drawer on an old phone has no business freezing the
+                        // tap that started it.
+                        scope.launch {
+                            val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                SmartBypass.addIranianToBypass(context)
+                            }
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(
+                                    if (added > 0) R.string.split_iranian_added else R.string.split_iranian_zero,
+                                    added,
+                                ),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                     },
                     enabled = settings.splitMode == SplitMode.BLACKLIST,
                 ) {
@@ -217,32 +243,36 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
             placeholder = { Text(stringResource(R.string.split_search)) },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         )
         Text(
             text = stringResource(R.string.split_selected, settings.splitPackages.size),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (apps == null) {
-                // v1.0.15: the PackageManager scan can take a beat on older
-                // devices; shimmer rows say "working", not "broken".
-                items(7) { _ ->
+                // The PackageManager scan can take a beat on older devices;
+                // shimmer rows say "working", not "broken".
+                items(6) { _ ->
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 1.dp)
+                            .height(56.dp)
                             .livelyShimmer(),
-                    ) {
-                        Box(Modifier.fillMaxWidth().height(52.dp))
-                    }
+                    ) {}
                 }
-            } else if (filtered!!.isEmpty()) {
-                items(1) { _ ->
+            } else if (filtered.isEmpty()) {
+                item {
                     Text(
                         text = stringResource(R.string.split_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -251,40 +281,47 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                     )
                 }
             } else {
-                items(filtered!!.size) { index ->
-                    val app = filtered!![index]
+                items(filtered.size, key = { filtered[it].packageName }) { index ->
+                    val app = filtered[index]
                     val checked = app.packageName in settings.splitPackages
                     val iranian = SmartBypass.isIranian(app)
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (checked) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 1.dp)
                             .livelyStagger(index),
                     ) {
                         Row(
-                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            Modifier
+                                .height(56.dp)
+                                .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(app.label, style = MaterialTheme.typography.bodyLarge)
-                                    if (iranian) {
-                                        Spacer4()
-                                        // v1.0.15: the "this one is Iranian"
-                                        // marker, so the smart sweep can be
-                                        // reviewed at a glance.
-                                        StatusBadge(
-                                            text = stringResource(R.string.split_iranian_badge),
-                                            color = MaterialTheme.colorScheme.tertiary,
-                                        )
-                                    }
-                                }
+                                Text(
+                                    app.label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
                                 Text(
                                     app.packageName,
                                     style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (iranian) {
+                                Spacer8()
+                                StatusBadge(
+                                    text = stringResource(R.string.split_iranian_badge),
+                                    color = MaterialTheme.colorScheme.tertiary,
                                 )
                             }
                             Box(Modifier.livelyWobbleOnChange(checked)) {
@@ -301,6 +338,70 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            item { androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}
+
+/**
+ * One mode card of the split picker: a fixed 64dp seat, the title on its
+ * own single line, a small radio dot that fills when chosen. The accent
+ * border belongs to the chosen card alone, so the eye finds the answer
+ * before it reads the words.
+ */
+@Composable
+private fun ModeCard(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val borderColor by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.surfaceContainerHighest,
+        label = "splitModeBorder",
+    )
+    val bg by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        label = "splitModeBg",
+    )
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = bg,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
+        modifier = modifier.height(64.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else androidx.compose.ui.graphics.Color.Transparent,
+                    )
+                    .border(
+                        width = 2.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant,
+                        shape = CircleShape,
+                    ),
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
     }
 }

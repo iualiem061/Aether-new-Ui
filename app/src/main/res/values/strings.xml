@@ -188,7 +188,7 @@
     <string name="logs_copied">Logs copied</string>
 
     <!-- Settings -->
-    <string name="settings_title">Profile</string>
+    <string name="settings_title">Settings</string>
 
     <!-- v1.0.15: General settings group -->
     <string name="group_general">General</string>
@@ -228,15 +228,22 @@
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
     <string name="appearance_font_size">Font size</string>
-    <string name="font_scale_compact">Compact</string>
-    <string name="font_scale_standard">Standard</string>
-    <string name="font_scale_large">Large</string>
+    <string name="font_scale_pct_fmt">%1$d%%</string>
+    <string name="font_scale_hint">Step the whole app type between 85% and 130% of the system size</string>
     <string name="appearance_reduce_motion">Reduce motion</string>
     <string name="appearance_reduce_motion_hint">Calm the decorative animations</string>
     <string name="appearance_keep_screen_on">Keep screen on while connected</string>
     <string name="appearance_keep_screen_on_hint">The display stays awake until you disconnect</string>
     <string name="appearance_aurora">Aurora background</string>
-    <string name="appearance_aurora_hint">The soft moving light behind the app</string>
+    <string name="appearance_aurora_hint">The soft light behind the app</string>
+    <string name="aurora_mode_animated">Animated</string>
+    <string name="aurora_mode_static">Static</string>
+    <string name="aurora_mode_off">Off</string>
+    <string name="appearance_haptics">Touch feedback</string>
+    <string name="appearance_haptics_hint">Every soft touch answer can be silenced at once</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_cyan">Cyan</string>
 
     <string name="group_connection">Connection</string>
     <string name="default_mode">Default mode</string>

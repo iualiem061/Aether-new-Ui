@@ -33,6 +33,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -57,10 +58,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.BuildConfig
 import com.aethergui.app.R
 import com.aethergui.app.core.Accent
+import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CoreUpdater
-import com.aethergui.app.core.FontScale
 import com.aethergui.app.core.LanguageMode
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TlsFingerprint
@@ -189,7 +190,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // v1.0.12: every settings block is a collapsible accordion -
                 // the title is a button that folds its rows open, the same
                 // language as the config editor's advanced fold.
-                GroupedAccordionSection(stringResource(R.string.group_appearance), Modifier.padding(top = 14.dp), initiallyExpanded = true) {
+                GroupedAccordionSection(stringResource(R.string.group_appearance), Modifier.padding(top = 16.dp), initiallyExpanded = true) {
                     GroupedRow(position = RowPosition.TOP) {
                         SelectionField(
                             label = stringResource(R.string.theme),
@@ -277,22 +278,44 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                         )
                     }
 
-                    // v1.0.15: font scale rides on top of the system size.
+                    // v1.0.16: the font size is a manual stepped slider -
+                    // 85% to 130% of the system scale in 5% clicks, live
+                    // percent readout on the row's other end.
                     GroupedRow(position = RowPosition.MIDDLE) {
-                        SelectionField(
-                            label = stringResource(R.string.appearance_font_size),
-                            selectedKey = settings.fontScale.name,
-                            options = listOf(
-                                DropdownOption(FontScale.COMPACT.name, stringResource(R.string.font_scale_compact)),
-                                DropdownOption(FontScale.STANDARD.name, stringResource(R.string.font_scale_standard)),
-                                DropdownOption(FontScale.LARGE.name, stringResource(R.string.font_scale_large)),
-                            ),
-                            onSelect = { key ->
-                                haptic(ExpressiveHaptic.Tap)
-                                ConnectionManager.settings.update { it.copy(fontScale = FontScale.valueOf(key)) }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.appearance_font_size),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = stringResource(R.string.font_scale_pct_fmt, settings.fontScalePct),
+                                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Slider(
+                                value = settings.fontScalePct.toFloat(),
+                                onValueChange = { v ->
+                                    val pct = ((v / 5f).toInt() * 5).coerceIn(85, 130)
+                                    if (pct != settings.fontScalePct) {
+                                        haptic(ExpressiveHaptic.Confirm)
+                                        ConnectionManager.settings.update { it.copy(fontScalePct = pct) }
+                                    }
+                                },
+                                valueRange = 85f..130f,
+                                steps = 8,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.font_scale_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SettingSwitch(
@@ -312,19 +335,68 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { it.copy(keepScreenOn = checked) }
                         }
                     }
-                    GroupedRow(position = RowPosition.BOTTOM) {
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         SettingSwitch(
-                            label = stringResource(R.string.appearance_aurora),
-                            hint = stringResource(R.string.appearance_aurora_hint),
-                            checked = settings.auroraBackground,
+                            label = stringResource(R.string.appearance_haptics),
+                            hint = stringResource(R.string.appearance_haptics_hint),
+                            checked = settings.hapticFeedback,
                         ) { checked ->
-                            ConnectionManager.settings.update { it.copy(auroraBackground = checked) }
+                            ConnectionManager.settings.update { it.copy(hapticFeedback = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        Column {
+                            Text(
+                                stringResource(R.string.appearance_aurora),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.appearance_aurora_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            // v1.0.16: the backdrop is a three-way pick - a
+                            // living glow, the same glow frozen still, or none
+                            // at all - instead of a single on/off switch.
+                            SingleChoiceSegmentedButtonRow(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                            ) {
+                                SegmentedButton(
+                                    selected = settings.auroraMode == AuroraMode.ANIMATED,
+                                    onClick = {
+                                        haptic(ExpressiveHaptic.Tap)
+                                        ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.ANIMATED) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(0, 3),
+                                    label = { Text(stringResource(R.string.aurora_mode_animated)) },
+                                )
+                                SegmentedButton(
+                                    selected = settings.auroraMode == AuroraMode.STATIC,
+                                    onClick = {
+                                        haptic(ExpressiveHaptic.Tap)
+                                        ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.STATIC) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(1, 3),
+                                    label = { Text(stringResource(R.string.aurora_mode_static)) },
+                                )
+                                SegmentedButton(
+                                    selected = settings.auroraMode == AuroraMode.OFF,
+                                    onClick = {
+                                        haptic(ExpressiveHaptic.Tap)
+                                        ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.OFF) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(2, 3),
+                                    label = { Text(stringResource(R.string.aurora_mode_off)) },
+                                )
+                            }
                         }
                     }
                 }
 
                 // Connection --------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_connection), Modifier.padding(top = 14.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_connection), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         Column {
                             Text(stringResource(R.string.default_mode), style = MaterialTheme.typography.bodyLarge)
@@ -433,7 +505,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // Privacy & security -------------------------------------------------
                 // v1.0.13: the biometric app lock was removed on request; the
                 // group keeps the identity reset.
-                GroupedAccordionSection(stringResource(R.string.group_privacy), Modifier.padding(top = 14.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_privacy), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.SOLO) {
                         SoftTextButton(onClick = { confirmResetIdentities = true }) {
                             Text(stringResource(R.string.reset_identity), color = MaterialTheme.colorScheme.error)
@@ -442,7 +514,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Keep alive ----------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_reliability), Modifier.padding(top = 14.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_reliability), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.auto_reconnect),
@@ -482,7 +554,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // variable from the v2.5.0 manual; nothing invented. v1.0.12:
                 // the cramped fixed-width segmented rows are gone - each pick
                 // is a dropdown field that sizes itself to its own words.
-                GroupedAccordionSection(stringResource(R.string.group_advanced), Modifier.padding(top = 14.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_advanced), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.adv_quick_reconnect),
@@ -594,20 +666,12 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Overlay -------------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_overlay), Modifier.padding(top = 14.dp)) {
-                    GroupedRow(position = RowPosition.SOLO) {
-                        SettingSwitch(
-                            label = stringResource(R.string.floating_stats),
-                            hint = stringResource(R.string.floating_stats_hint),
-                            checked = settings.floatingStats,
-                        ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(floatingStats = checked) }
-                        }
-                    }
-                }
+                // v1.0.16: the floating speed bubble is retired on request -
+                // it had no purpose of its own. The status notification
+                // carries the live numbers now, so no overlay layer is needed.
 
                 // Automation -----------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_automation), Modifier.padding(top = 14.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_automation), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.SOLO) {
                         Column {
                             Text(stringResource(R.string.tasker_title), style = MaterialTheme.typography.bodyLarge)
@@ -622,7 +686,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Core --------------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_core), Modifier.padding(top = 14.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_core), Modifier.padding(top = 16.dp)) {
                     GroupedRow(
                         position = RowPosition.TOP,
                         onClick = { sub = SubScreen.ARGS },
@@ -656,7 +720,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // About -------------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.about), Modifier.padding(top = 14.dp)) {
+                GroupedAccordionSection(stringResource(R.string.about), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         Column {
                             Row(
@@ -914,6 +978,9 @@ private fun accentPreviewColor(accent: Accent) = when (accent) {
     Accent.FOREST -> androidx.compose.ui.graphics.Color(0xFF1B6B4A)
     Accent.SUNSET -> androidx.compose.ui.graphics.Color(0xFF8A5000)
     Accent.ROSE -> androidx.compose.ui.graphics.Color(0xFFAF295A)
+    Accent.VIOLET -> androidx.compose.ui.graphics.Color(0xFF6D31B0)
+    Accent.GOLD -> androidx.compose.ui.graphics.Color(0xFF8A6500)
+    Accent.CYAN -> androidx.compose.ui.graphics.Color(0xFF006590)
 }
 
 private fun applyLanguage(mode: LanguageMode) {

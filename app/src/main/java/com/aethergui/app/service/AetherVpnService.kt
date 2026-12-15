@@ -11,6 +11,7 @@ import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.LinkMonitor
+import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Settings
 import com.aethergui.app.core.SocksProbe
@@ -92,6 +93,10 @@ class AetherVpnService : VpnService() {
             return
         }
         startForegroundCompat()
+        // v1.0.16: the shade starts telling the truth from second one - the
+        // phase line ticks while the core warms up, the stats line takes over
+        // the moment the tunnel answers.
+        startLiveNotification()
         val settings = ConnectionManager.settings.settings.value
         val fd = establishTunnel(settings)
         if (fd == null) {
@@ -179,7 +184,7 @@ class AetherVpnService : VpnService() {
                         val current = ConnectionManager.activeProfile()
                         if (!AetherProcess.h2FallbackTried &&
                             ConnectionManager.settings.settings.value.autoH2Fallback &&
-                            current != null && current.method == Method.MASQUE && !current.h2
+                            current != null && current.method.masqueCarrier && !current.h2
                         ) {
                             AetherProcess.h2FallbackTried = true
                             AetherProcess.append(
@@ -240,11 +245,12 @@ class AetherVpnService : VpnService() {
     }
 
     /**
-     * v1.0.15: while the tunnel is up, the status notification carries the
-     * live numbers - ping, down/up speed, exit location - as PLAIN TEXT
-     * (no emoji, per request). Refreshes every few seconds; stops with the
-     * tunnel. When the real link drops mid-session and link alerts are on,
-     * the line says so honestly instead of showing a fake quiet "connected".
+     * v1.0.16: one live job now drives the status text for BOTH halves of the
+     * session - while CONNECTING it follows the core's own phases every few
+     * seconds (so the shade shows real progress, not a frozen "connecting"),
+     * and once the tunnel is up it carries the live numbers (or the honest
+     * "internet is offline" line when the link drops mid-session and alerts
+     * are on). Plain text only, no emoji, per the original request.
      */
     private var liveNotifJob: kotlinx.coroutines.Job? = null
 
@@ -252,46 +258,15 @@ class AetherVpnService : VpnService() {
         liveNotifJob?.cancel()
         liveNotifJob = serviceScope.launch(Dispatchers.IO) {
             while (isActive && started && !stopping) {
-                val s = ConnectionManager.settings.settings.value
-                if (!s.notifStats) {
-                    updateNotification(
-                        getString(R.string.notif_connected),
-                        NotificationHelper.STATE_CONNECTED,
-                    )
-                    return@launch
-                }
-                val text = if (s.linkAlerts &&
-                    LinkMonitor.isOnline(this@AetherVpnService).not()
-                ) {
-                    getString(R.string.link_status_offline)
-                } else {
-                    statsLine()
-                }
-                updateNotification(text, NotificationHelper.STATE_CONNECTED)
+                val connected = ConnectionManager.state.value == ConnectionState.CONNECTED
+                val text = NotificationStats.connectedText(this@AetherVpnService, connected)
+                updateNotification(
+                    text,
+                    if (connected) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
+                )
                 delay(3_000)
             }
         }
-    }
-
-    /** The live line: ping | down | up | exit. Plain words and digits only. */
-    private fun statsLine(): String {
-        val latency = ConnectionManager.latencyMs.value
-        val last = ConnectionManager.stats.speeds.value.lastOrNull()
-        // loc is the two-letter country code; show the localized name.
-        val exit = ConnectionManager.ipInfo.value?.loc?.takeIf { it.isNotBlank() }
-            ?.let { com.aethergui.app.core.Countries.displayName(it) }
-        val pingPart = latency?.let { getString(R.string.notif_stat_ping, it) }
-            ?: getString(R.string.notif_stat_ping_none)
-        val downPart = getString(
-            R.string.notif_stat_down,
-            com.aethergui.app.util.Format.speed(last?.rxPerSec ?: 0.0),
-        )
-        val upPart = getString(
-            R.string.notif_stat_up,
-            com.aethergui.app.util.Format.speed(last?.txPerSec ?: 0.0),
-        )
-        val exitPart = exit ?: getString(R.string.notif_stat_exit_unknown)
-        return getString(R.string.notif_stat_fmt, pingPart, downPart, upPart, exitPart)
     }
 
     private fun establishTunnel(settings: Settings): ParcelFileDescriptor? {

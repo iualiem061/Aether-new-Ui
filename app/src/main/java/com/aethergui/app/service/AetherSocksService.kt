@@ -10,6 +10,7 @@ import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Method
+import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.TrafficMode
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,10 @@ class AetherSocksService : LifecycleService() {
 
     @Volatile private var started = false
     @Volatile private var stopping = false
+    private val serviceScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.IO,
+    )
+    private var liveNotifJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +66,10 @@ class AetherSocksService : LifecycleService() {
             return
         }
         startForegroundCompat()
+        // v1.0.16: the plain-SOCKS shade carries the same live line as the VPN
+        // one - the core's phase while warming up, then ping/down/up/exit.
+        // In v1.0.15 this mode never showed a single number.
+        startLiveNotification()
 
         val socksPort = ConnectionManager.settings.settings.value.socksPort
         if (!ConnectionManager.launchCore(this, TrafficMode.SOCKS)) {
@@ -84,7 +93,7 @@ class AetherSocksService : LifecycleService() {
                         val current = ConnectionManager.activeProfile()
                         if (!AetherProcess.h2FallbackTried &&
                             ConnectionManager.settings.settings.value.autoH2Fallback &&
-                            current != null && current.method == Method.MASQUE && !current.h2
+                            current != null && current.method.masqueCarrier && !current.h2
                         ) {
                             AetherProcess.h2FallbackTried = true
                             AetherProcess.append(
@@ -140,6 +149,25 @@ class AetherSocksService : LifecycleService() {
         runCatching { nm.notify(NotificationHelper.NOTIF_ID, notification) }
     }
 
+    /**
+     * v1.0.16: the shared live ticker - phase text while the core warms up,
+     * the stats line once the listener answers. Stops with the service.
+     */
+    private fun startLiveNotification() {
+        liveNotifJob?.cancel()
+        liveNotifJob = serviceScope.launch(Dispatchers.IO) {
+            while (isActive && started && !stopping) {
+                val connected = ConnectionManager.state.value == com.aethergui.app.core.ConnectionState.CONNECTED
+                val text = NotificationStats.connectedText(this@AetherSocksService, connected)
+                updateNotification(
+                    text,
+                    if (connected) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
+                )
+                kotlinx.coroutines.delay(3_000)
+            }
+        }
+    }
+
     /** Real SOCKS5 greeting probe - a bare connect also succeeds on self-connects. */
     private fun proxyOpen(port: Int): Boolean = SocksProbe.answers(port)
 
@@ -160,6 +188,7 @@ class AetherSocksService : LifecycleService() {
         if (stopping) return
         stopping = true
         started = false
+        liveNotifJob?.cancel()
         ConnectionManager.onServiceStopped(TrafficMode.SOCKS)
         ConnectionManager.afterEngineTeardown()
         stopForegroundCompat()

@@ -191,7 +191,7 @@ fun GroupedRow(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
     }
 }
 

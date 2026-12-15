@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
+import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.motion.ExpressiveHaptic
@@ -98,8 +99,8 @@ typealias VpnGate = (onReady: () -> Unit) -> Unit
 val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { { it() } }
 
 /** Total footprint of the floating bar: height plus its bottom margins. */
-private val NAV_BAR_HEIGHT = 76.dp
-private val NAV_BAR_MARGIN = 16.dp
+private val NAV_BAR_HEIGHT = 64.dp
+private val NAV_BAR_MARGIN = 14.dp
 
 @Composable
 fun AppRoot() {
@@ -179,11 +180,18 @@ fun AppRoot() {
         Box(Modifier.fillMaxSize()) {
             // The Aurora glow: two breathing accent discs drifting behind the
             // layout, over a plain theme surface. Cards above stay opaque.
-            // v1.0.15: the Appearance switch can calm it to a flat surface.
+            // v1.0.16: the Appearance pick can also freeze it to a still frame
+            // or turn it off entirely.
             content(
                 Modifier
                     .fillMaxSize()
-                    .then(if (settings.auroraBackground) Modifier.auroraBackdrop() else Modifier)
+                    .then(
+                        when (settings.auroraMode) {
+                            AuroraMode.ANIMATED -> Modifier.auroraBackdrop()
+                            AuroraMode.STATIC -> Modifier.auroraBackdrop(animated = false)
+                            AuroraMode.OFF -> Modifier
+                        }
+                    )
                     .statusBarsPadding()
                     .padding(bottom = NAV_BAR_HEIGHT + NAV_BAR_MARGIN * 2 + 8.dp),
             )
@@ -210,7 +218,13 @@ fun AppRoot() {
         Box(
             Modifier
                 .fillMaxSize()
-                .then(if (settings.auroraBackground) Modifier.auroraBackdrop() else Modifier),
+                .then(
+                    when (settings.auroraMode) {
+                        AuroraMode.ANIMATED -> Modifier.auroraBackdrop()
+                        AuroraMode.STATIC -> Modifier.auroraBackdrop(animated = false)
+                        AuroraMode.OFF -> Modifier
+                    }
+                ),
         ) {
             Row(Modifier.fillMaxSize().statusBarsPadding()) {
                 Column(
@@ -246,12 +260,17 @@ fun AppRoot() {
 }
 
 /**
- * The floating capsule, v1.0.15 edition: a solid surfaceContainerHighest
- * pill (no glass), evenly spaced destinations - and now the selection is a
- * single accent squircle that SLIDES from slot to slot under the icons
- * with a soft spring overshoot, while each icon does its little hop. The
- * position math is raw-pixel (absoluteOffset) so RTL puts slot zero on the
- * right and the pill still lands exactly under it.
+ * The navigation, v1.0.16 edition - the rectangle is gone.
+ *
+ * The old bar drew one full-width slab behind all five destinations plus a
+ * rider pill whose position was raw-pixel math; in Persian that math pushed
+ * the pill off the wrong edge, so picking Settings lit up Home's slot.
+ * The new bar has NO container and NO cross-item arithmetic: each destination
+ * owns its own small squircle that springs up behind it when it becomes
+ * active and melts away when it does not. Five independent springs cannot
+ * misalign in any layout direction, there is nothing left to slide, and the
+ * bottom of the screen reads as five quiet items floating over the aurora
+ * instead of a slab with icons in it.
  */
 @Composable
 private fun FloatingNav(
@@ -260,59 +279,23 @@ private fun FloatingNav(
     modifier: Modifier = Modifier,
 ) {
     val source = remember { MutableInteractionSource() }
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val count = Tab.entries.size
-    BoxWithConstraints(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(NAV_BAR_HEIGHT)
-            .clip(RoundedCornerShape(38.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .height(NAV_BAR_HEIGHT),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val slot = (maxWidth - 8.dp) / count
-        val index = Tab.entries.indexOf(current).coerceAtLeast(0)
-        // Raw offset (no RTL mirroring): slot zero sits on the LEFT in LTR
-        // and on the RIGHT in RTL.
-        val target = if (rtl) {
-            4.dp + slot * (count - 1 - index)
-        } else {
-            4.dp + slot * index
-        }
-        val pillX by animateDpAsState(
-            targetValue = target,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-            label = "navPillX",
-        )
-        // The rider pill, sliding between destinations.
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .absoluteOffset(x = pillX)
-                .size(width = slot, height = 64.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-        )
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Tab.entries.forEach { t ->
-                val selected = current == t
-                NavItem(
-                    icon = t.icon,
-                    label = stringResource(t.labelRes),
-                    selected = selected,
-                    onClick = { onSelect(t) },
-                    interactionSource = if (selected) source else null,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        Tab.entries.forEach { t ->
+            val selected = current == t
+            NavItem(
+                icon = t.icon,
+                label = stringResource(t.labelRes),
+                selected = selected,
+                onClick = { onSelect(t) },
+                interactionSource = if (selected) source else null,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -326,8 +309,28 @@ private fun NavItem(
     interactionSource: MutableInteractionSource?,
     modifier: Modifier = Modifier,
 ) {
-    // The icon does a small scale hop the moment its tab becomes active;
-    // the sliding pill behind carries the selection highlight.
+    // v1.0.16: the item's own squircle. It springs up from 80% with a soft
+    // overshoot the moment its tab activates - the whole selection signal,
+    // with no slab behind the bar and no sliding pill to misplace in RTL.
+    val pillScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.80f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "navPillScale",
+    )
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(180),
+        label = "navPillAlpha",
+    )
+    val pillColor by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f),
+        label = "navPillColor",
+    )
+    // The icon hops the moment its tab becomes active.
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1.12f else 1f,
         animationSpec = spring(
@@ -341,50 +344,68 @@ private fun NavItem(
         else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "navFg",
     )
-    Column(
+    Box(
         modifier = modifier
-            .height(64.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .height(NAV_BAR_HEIGHT)
+            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier
-                .size(24.dp)
-                .graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = fg,
-            maxLines = 1,
-        )
-        // The rider dot: a 4dp accent bead that appears only under the
-        // active destination, giving the bar its own quiet pulse.
+        // The squircle grows from the middle of the item, never wider than
+        // its own slot, so neighbouring items never touch.
         Box(
             Modifier
-                .padding(top = 2.dp)
-                .size(4.dp)
-                .clip(CircleShape)
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary
-                    else androidx.compose.ui.graphics.Color.Transparent,
-                ),
+                .fillMaxWidth()
+                .height(NAV_BAR_HEIGHT)
+                .clip(RoundedCornerShape(20.dp))
+                .graphicsLayer {
+                    scaleX = pillScale
+                    scaleY = pillScale
+                    alpha = pillAlpha
+                }
+                .background(pillColor),
         )
+        Column(
+            Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                color = fg,
+                maxLines = 1,
+            )
+            // The rider dot: a 4dp accent bead that appears only under the
+            // active destination.
+            Box(
+                Modifier
+                    .padding(top = 2.dp)
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+            )
+        }
     }
 }
 

@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.dp
  * above it keep fully opaque surfaces, so the glow reads as atmosphere
  * between the cards instead of through them.
  *
+ * v1.0.16: [animated] false freezes the pair of glows to a hand-picked
+ * still frame - the same picture, zero moving parts - so the Appearance
+ * section can offer both a living and a fixed backdrop.
+ *
  * Details that make it Aether's own:
  *  - one large accent glow drifting slowly around the upper-start corner,
  *  - one smaller tertiary glow circling near the bottom-end corner,
@@ -43,7 +47,7 @@ import androidx.compose.ui.unit.dp
  *  - a faint dot lattice over the whole field, denser near the top edge.
  */
 @Composable
-fun Modifier.auroraBackdrop(): Modifier {
+fun Modifier.auroraBackdrop(animated: Boolean = true): Modifier {
     val scheme = MaterialTheme.colorScheme
     val glowMain = scheme.primary
     val glowSecond = scheme.tertiary
@@ -64,15 +68,21 @@ fun Modifier.auroraBackdrop(): Modifier {
         animationSpec = infiniteRepeatable(tween(23_000, easing = LinearEasing)),
         label = "aurora-drift-b",
     )
+    // The still frame: fixed fractions chosen so the frozen composition sits
+    // balanced on both orientations (main glow upper-start, echo low-end).
+    val driftAFrozen = 0.34f
+    val driftBFrozen = 0.58f
 
     return drawBehind {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@drawBehind
+        val tA = if (animated) driftA else driftAFrozen
+        val tB = if (animated) driftB else driftBFrozen
 
         // Main glow: a wide soft disc wandering around the upper-start third.
-        val ax = w * (0.22f + 0.10f * kotlin.math.sin(driftA * 2f * Math.PI.toFloat()))
-        val ay = h * (0.14f + 0.05f * kotlin.math.cos(driftA * 2.6f * Math.PI.toFloat()))
+        val ax = w * (0.22f + 0.10f * kotlin.math.sin(tA * 2f * Math.PI.toFloat()))
+        val ay = h * (0.14f + 0.05f * kotlin.math.cos(tA * 2.6f * Math.PI.toFloat()))
         val aRadius = w * 0.55f
         drawCircle(
             brush = Brush.radialGradient(
@@ -85,8 +95,8 @@ fun Modifier.auroraBackdrop(): Modifier {
         )
 
         // Secondary glow: smaller, opposite corner, tertiary hue.
-        val bx = w * (0.86f - 0.07f * kotlin.math.sin(driftB * 2f * Math.PI.toFloat()))
-        val by = h * (0.72f + 0.06f * kotlin.math.cos(driftB * 1.7f * Math.PI.toFloat()))
+        val bx = w * (0.86f - 0.07f * kotlin.math.sin(tB * 2f * Math.PI.toFloat()))
+        val by = h * (0.72f + 0.06f * kotlin.math.cos(tB * 1.7f * Math.PI.toFloat()))
         val bRadius = w * 0.42f
         drawCircle(
             brush = Brush.radialGradient(

@@ -61,11 +61,11 @@ class MainActivity : AppCompatActivity() {
             val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
             val state by ConnectionManager.state.collectAsStateWithLifecycle()
 
-            // v1.0.15: the whole type scale rides the Appearance font-size
-            // switch, on top of the system font scale.
+            // v1.0.16: the whole type scale rides the manual font-size slider,
+            // on top of the system font scale (85%..130% in 5% steps).
             val base = LocalDensity.current
-            val scaledDensity = remember(settings.fontScale, base) {
-                Density(base.density, base.fontScale * settings.fontScale.multiplier)
+            val scaledDensity = remember(settings.fontScalePct, base) {
+                Density(base.density, base.fontScale * (settings.fontScalePct / 100f))
             }
 
             // v1.0.15: keep the display awake while the tunnel is up when the

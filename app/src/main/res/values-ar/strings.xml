@@ -188,7 +188,7 @@
     <string name="logs_copied">تم نسخ السجلات</string>
 
     <!-- Settings -->
-    <string name="settings_title">الملف الشخصي</string>
+    <string name="settings_title">الإعدادات</string>
 
     <!-- v1.0.15: قسم الإعدادات العامة -->
     <string name="group_general">عام</string>
@@ -227,16 +227,6 @@
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
-    <string name="appearance_font_size">حجم الخط</string>
-    <string name="font_scale_compact">مضغوط</string>
-    <string name="font_scale_standard">قياسي</string>
-    <string name="font_scale_large">كبير</string>
-    <string name="appearance_reduce_motion">تقليل الحركة</string>
-    <string name="appearance_reduce_motion_hint">يهدّئ الحركات الزخرفية</string>
-    <string name="appearance_keep_screen_on">إبقاء الشاشة مضاءة أثناء الاتصال</string>
-    <string name="appearance_keep_screen_on_hint">تبقى الشاشة مضاءة حتى قطع الاتصال</string>
-    <string name="appearance_aurora">خلفية الشفق</string>
-    <string name="appearance_aurora_hint">الضوء الناعم المتحرك خلف التطبيق</string>
 
     <string name="group_connection">الاتصال</string>
     <string name="default_mode">الوضع الافتراضي</string>
@@ -593,4 +583,22 @@
     <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
     <string name="editor_handshake_h2">المساعد الخارجي يعمل على HTTP/3 فقط — أطفئ H2 لاستخدامه.</string>
     <string name="editor_handshake_v6">المساعد الخارجي يحتاج بوابة IPv4 — غيّر نسخة IP.</string>
+    <string name="appearance_font_size">حجم الخط</string>
+    <string name="font_scale_pct_fmt">٪%1$d</string>
+    <string name="font_scale_hint">اضبط نص التطبيق كله بين ٪٨٥ و ٪١٣٠ من حجم النظام</string>
+    <string name="appearance_reduce_motion">تقليل الحركة</string>
+    <string name="appearance_reduce_motion_hint">تهدئة الحركات التزيينية</string>
+    <string name="appearance_keep_screen_on">إبقاء الشاشة مضاءة أثناء الاتصال</string>
+    <string name="appearance_keep_screen_on_hint">تبقى الشاشة مضاءة حتى تقطع الاتصال</string>
+    <string name="appearance_aurora">خلفية الشفق</string>
+    <string name="appearance_aurora_hint">الضوء الناعم خلف التطبيق</string>
+    <string name="aurora_mode_animated">متحرك</string>
+    <string name="aurora_mode_static">ثابت</string>
+    <string name="aurora_mode_off">معطل</string>
+    <string name="appearance_haptics">اللمس الاهتزازي</string>
+    <string name="appearance_haptics_hint">سكّت اهتزاز كل الأزرار مرة واحدة</string>
+    <string name="accent_violet">بنفسجي</string>
+    <string name="accent_gold">ذهبي</string>
+    <string name="accent_cyan">سماوي</string>
+
 </resources>

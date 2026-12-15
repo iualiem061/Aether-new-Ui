@@ -27,7 +27,6 @@ data class Settings(
     val splitMode: SplitMode = SplitMode.BLACKLIST,
     val splitPackages: Set<String> = emptySet(),
     val argsExtra: String = "",
-    val floatingStats: Boolean = false,
     val activeProfileId: String? = null,
     // -- v1.0.11 advanced settings ------------------------------------------
     /** Tunnel startup deadline handed to --startup-secs; 0 = the core's own 30s. */
@@ -57,14 +56,17 @@ data class Settings(
     /** Connect as soon as the app opens (needs a saved profile). */
     val autoConnectOpen: Boolean = false,
     // -- v1.0.15 appearance settings -----------------------------------------
-    /** Multiplier on the whole type scale. */
-    val fontScale: FontScale = FontScale.STANDARD,
+    /** v1.0.16: manual font size as a percent of the system scale (85..130),
+     *  set with a stepped slider in Appearance. */
+    val fontScalePct: Int = 100,
     /** Freeze ambient/decorative motion (accessibility). */
     val reduceMotion: Boolean = false,
     /** Keep the screen awake while the tunnel is up. */
     val keepScreenOn: Boolean = false,
-    /** The animated aurora backdrop; off = a plain flat surface. */
-    val auroraBackground: Boolean = true,
+    /** v1.0.16: the backdrop as a living glow, a still frame, or off. */
+    val auroraMode: AuroraMode = AuroraMode.ANIMATED,
+    /** v1.0.16: silence every soft touch answer at once. */
+    val hapticFeedback: Boolean = true,
     // -- v1.0.15 smart Iranian bypass ----------------------------------------
     /** Re-detect installed Iranian apps at connect and keep them out of the tunnel. */
     val smartIranianBypass: Boolean = false,
@@ -88,10 +90,34 @@ class SettingsStore(context: Context) {
         if (settingsVersion < 2) {
             prefs.edit().remove("dynamic_color").putInt("settings_version", 2).apply()
         }
+        // Runs before the first read(): folds the retired switches into their
+        // v1.0.16 replacements so upgrades keep the person's choices.
+        migrate()
     }
 
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    /** v1.0.16 migrations, each runs exactly once:
+     *  - the old 3-step font switch folds into the manual 85..130% slider;
+     *  - the aurora on/off switch becomes animated / static / off;
+     *  - the removed floating-bubble switch is cleared away. */
+    private fun migrate() {
+        val editor = prefs.edit()
+        if (!prefs.contains("font_scale_pct")) {
+            val pct = when (prefs.getString("font_scale", null)) {
+                "COMPACT" -> 90
+                "LARGE" -> 115
+                else -> 100
+            }
+            editor.putInt("font_scale_pct", pct).remove("font_scale")
+        }
+        if (!prefs.contains("aurora_mode")) {
+            val mode = if (prefs.getBoolean("aurora_background", true)) "ANIMATED" else "OFF"
+            editor.putString("aurora_mode", mode).remove("aurora_background")
+        }
+        editor.remove("floating_stats").apply()
+    }
 
     private fun read(): Settings = Settings(
         defaultMode = enumOr("default_mode", TrafficMode.VPN),
@@ -109,7 +135,6 @@ class SettingsStore(context: Context) {
         splitMode = enumOr("split_mode", SplitMode.BLACKLIST),
         splitPackages = prefs.getStringSet("split_packages", emptySet())?.toSet() ?: emptySet(),
         argsExtra = prefs.getString("args_extra", "") ?: "",
-        floatingStats = prefs.getBoolean("floating_stats", false),
         activeProfileId = prefs.getString("active_profile_id", null),
         startupSecs = prefs.getInt("startup_secs", 120),
         endpointCooldownSecs = prefs.getInt("endpoint_cooldown_secs", 0),
@@ -122,10 +147,11 @@ class SettingsStore(context: Context) {
         linkAlerts = prefs.getBoolean("link_alerts", true),
         confirmDisconnect = prefs.getBoolean("confirm_disconnect", false),
         autoConnectOpen = prefs.getBoolean("auto_connect_open", false),
-        fontScale = enumOr("font_scale", FontScale.STANDARD),
+        fontScalePct = prefs.getInt("font_scale_pct", 100).coerceIn(85, 130),
         reduceMotion = prefs.getBoolean("reduce_motion", false),
         keepScreenOn = prefs.getBoolean("keep_screen_on", false),
-        auroraBackground = prefs.getBoolean("aurora_background", true),
+        auroraMode = enumOr("aurora_mode", AuroraMode.ANIMATED),
+        hapticFeedback = prefs.getBoolean("haptic_feedback", true),
         smartIranianBypass = prefs.getBoolean("smart_iranian_bypass", false),
     )
 
@@ -150,7 +176,6 @@ class SettingsStore(context: Context) {
             putString("split_mode", next.splitMode.name)
             putStringSet("split_packages", next.splitPackages)
             putString("args_extra", next.argsExtra)
-            putBoolean("floating_stats", next.floatingStats)
             putString("active_profile_id", next.activeProfileId)
             putInt("startup_secs", next.startupSecs)
             putInt("endpoint_cooldown_secs", next.endpointCooldownSecs)
@@ -163,10 +188,11 @@ class SettingsStore(context: Context) {
             putBoolean("link_alerts", next.linkAlerts)
             putBoolean("confirm_disconnect", next.confirmDisconnect)
             putBoolean("auto_connect_open", next.autoConnectOpen)
-            putString("font_scale", next.fontScale.name)
+            putInt("font_scale_pct", next.fontScalePct.coerceIn(85, 130))
             putBoolean("reduce_motion", next.reduceMotion)
             putBoolean("keep_screen_on", next.keepScreenOn)
-            putBoolean("aurora_background", next.auroraBackground)
+            putString("aurora_mode", next.auroraMode.name)
+            putBoolean("haptic_feedback", next.hapticFeedback)
             putBoolean("smart_iranian_bypass", next.smartIranianBypass)
             apply()
         }

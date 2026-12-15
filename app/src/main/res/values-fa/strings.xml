@@ -188,7 +188,7 @@
     <string name="logs_copied">گزارش‌ها کپی شد</string>
 
     <!-- Settings -->
-    <string name="settings_title">پروفایل</string>
+    <string name="settings_title">تنظیمات</string>
 
     <!-- v1.0.15: بخش تنظیمات عمومی -->
     <string name="group_general">عمومی</string>
@@ -228,15 +228,22 @@
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
     <string name="appearance_font_size">اندازه فونت</string>
-    <string name="font_scale_compact">فشرده</string>
-    <string name="font_scale_standard">استاندارد</string>
-    <string name="font_scale_large">درشت</string>
+    <string name="font_scale_pct_fmt">٪%1$d</string>
+    <string name="font_scale_hint">متن کل اپ را بین ۸۵٪ تا ۱۳۰٪ اندازه سیستم تنظیم کنید</string>
     <string name="appearance_reduce_motion">کاهش انیمیشن</string>
     <string name="appearance_reduce_motion_hint">حرکت‌های تزئینی کم می‌شود</string>
     <string name="appearance_keep_screen_on">روشن ماندن صفحه هنگام اتصال</string>
     <string name="appearance_keep_screen_on_hint">تا قطع اتصال، صفحه خاموش نمی‌شود</string>
     <string name="appearance_aurora">پس‌زمینه شفق</string>
-    <string name="appearance_aurora_hint">نور ملایم و متحرک پشت اپ</string>
+    <string name="appearance_aurora_hint">نور ملایم پشت اپ</string>
+    <string name="aurora_mode_animated">متحرک</string>
+    <string name="aurora_mode_static">ثابت</string>
+    <string name="aurora_mode_off">خاموش</string>
+    <string name="appearance_haptics">لرزش لمسی</string>
+    <string name="appearance_haptics_hint">پاسخ لرزشی همه دکمه‌ها یک‌جا خاموش می‌شود</string>
+    <string name="accent_violet">بنفش</string>
+    <string name="accent_gold">طلایی</string>
+    <string name="accent_cyan">فیروزه‌ای</string>
 
     <string name="group_connection">اتصال</string>
     <string name="default_mode">حالت پیش‌فرض</string>

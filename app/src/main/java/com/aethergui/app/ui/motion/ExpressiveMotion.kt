@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -132,7 +133,16 @@ fun View.expressiveHaptic(kind: ExpressiveHaptic) {
 @Composable
 fun rememberHaptics(): (ExpressiveHaptic) -> Unit {
     val view = LocalView.current
-    return remember(view) { { kind -> view.expressiveHaptic(kind) } }
+    // v1.0.16: the Appearance switch silences every touch answer at once;
+    // a disabled lambda is cheaper and cleaner than gating each call site.
+    val settings by com.aethergui.app.core.ConnectionManager.settings.settings.collectAsState()
+    return remember(view, settings.hapticFeedback) {
+        if (settings.hapticFeedback) {
+            { kind -> view.expressiveHaptic(kind) }
+        } else {
+            { _ -> }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

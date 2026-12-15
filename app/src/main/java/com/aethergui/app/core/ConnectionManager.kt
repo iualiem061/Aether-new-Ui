@@ -11,7 +11,6 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.aethergui.app.service.AetherSocksService
 import com.aethergui.app.service.AetherVpnService
-import com.aethergui.app.service.FloatingStatsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -241,7 +240,8 @@ object ConnectionManager {
         activeMode = mode
         _state.value = ConnectionState.CONNECTING
         reconnectAttempts = 0
-        if (s.floatingStats) runCatching { FloatingStatsService.start(appContext) }
+        // v1.0.16: the floating speed bubble is retired - the status
+        // notification carries the live line instead.
         startWatchdog()
         true
     }.getOrDefault(false)
@@ -408,11 +408,6 @@ object ConnectionManager {
         foreignGuardAttempts = 0
         if (_state.value != ConnectionState.ERROR) {
             _state.value = ConnectionState.DISCONNECTED
-        }
-        if (settings.settings.value.floatingStats) {
-            // startService() is refused while the app is backgrounded (quick
-            // tile / automation disconnect); never let that throw here.
-            runCatching { FloatingStatsService.stop(appContext) }
         }
     }
 

@@ -71,7 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
-import com.aethergui.app.ui.motion.livelySpin
+import com.aethergui.app.ui.motion.livelyOrbit
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Noize
 import com.aethergui.app.core.Profile
@@ -387,11 +387,14 @@ private fun ProfileRow(
             onClick = onActivate,
         ) {
             Row(
-                Modifier.padding(12.dp),
+                Modifier.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(Modifier.livelySpin(negotiating)) {
+                // v1.0.16: a satellite circles the negotiating avatar instead
+                // of spinning the whole globe - the face stays readable and the
+                // motion reads as "reaching the network", not a loading wheel.
+                Box(Modifier.livelyOrbit(negotiating)) {
                     MethodAvatar(profile.method, 44.dp, active = active)
                 }
                 Column(Modifier.weight(1f)) {

@@ -60,13 +60,13 @@ enum class Opener { AUTO, STUN, QUIC_V2, OFF }
 enum class TorBridges { AUTO, BRIDGES_FIRST, OFF }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
-enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
+enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE, VIOLET, GOLD, CYAN }
 enum class LanguageMode { SYSTEM, FA, EN, AR }
 enum class SplitMode { BLACKLIST, WHITELIST }
 
-/** UI type scale (v1.0.15): a small/standard/large multiplier on top of the
- *  system font size, applied via the composition density. */
-enum class FontScale(val multiplier: Float) { COMPACT(0.9f), STANDARD(1.0f), LARGE(1.15f) }
+/** v1.0.16: the backdrop can be a living glow, the same glow frozen to a
+ *  still frame, or turned off entirely - the Appearance section owns the pick. */
+enum class AuroraMode { ANIMATED, STATIC, OFF }
 
 /** Honest link verdict for the pre-flight check and the home status chip. */
 enum class LinkQuality { UNKNOWN, OFFLINE, ONLINE }

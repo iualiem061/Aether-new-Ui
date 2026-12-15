@@ -384,6 +384,71 @@ fun TypingDots(
 }
 
 /**
+ * 17. Orbit, v1.0.16: a small accent satellite tracing an elliptical loop
+ * around the element while [active], with a short arc of light trailing it -
+ * the busy mark for icons whose FACE must stay readable (a profile globe
+ * spinning on its axis reads as a decade-old loading spinner; a satellite
+ * circling it says "reaching the network" and keeps the glyph upright).
+ * Parks hidden when off; reduced motion leaves a single quiet static ring.
+ */
+@Composable
+fun Modifier.livelyOrbit(active: Boolean, color: Color? = null): Modifier {
+    val reduced = rememberReducedMotion()
+    if (!active) return this
+    val orbitColor = color ?: MaterialTheme.colorScheme.primary
+    val transition = rememberInfiniteTransition(label = "lively-orbit")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 1_900, easing = LinearEasing)),
+        label = "lively-orbit-a",
+    )
+    return drawWithContent {
+        drawContent()
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val rx = size.width * 0.46f
+        val ry = size.height * 0.34f
+        if (reduced) {
+            // A still, faint ring carries the same meaning without motion.
+            drawCircle(
+                color = orbitColor.copy(alpha = 0.22f),
+                radius = kotlin.math.min(rx, ry),
+                center = Offset(cx, cy),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+            )
+            return@drawWithContent
+        }
+        val rad = kotlin.math.PI.toFloat() * angle / 180f
+        // The elliptical path squashes the loop so it reads as a satellite
+        // field, not a clock hand.
+        val satX = cx + rx * kotlin.math.cos(rad)
+        val satY = cy + ry * kotlin.math.sin(rad)
+        // Trailing light: a short arc behind the satellite, thickest at the
+        // head, thinnest at the tail - the wake of the moving dot.
+        val tail = 70f
+        var t = 0
+        val steps = 10
+        while (t < steps) {
+            val f = t.toFloat() / steps
+            val tailRad = rad - (tail / 180f * kotlin.math.PI.toFloat()) * (1f - f)
+            val px = cx + rx * kotlin.math.cos(tailRad)
+            val py = cy + ry * kotlin.math.sin(tailRad)
+            drawCircle(
+                color = orbitColor.copy(alpha = 0.34f * (1f - f)),
+                radius = 1.6.dp.toPx() * (1f - 0.55f * f),
+                center = Offset(px, py),
+            )
+            t++
+        }
+        // The satellite itself, with a soft breathing halo so it never reads
+        // as a dead pixel.
+        drawCircle(orbitColor.copy(alpha = 0.20f), radius = 5.dp.toPx(), center = Offset(satX, satY))
+        drawCircle(orbitColor, radius = 2.4.dp.toPx(), center = Offset(satX, satY))
+    }
+}
+
+/**
  * 16. Spin: slow continuous rotation of ANY content while [active] -
  * wraps avatars and icons that are "working on it" (the negotiating profile
  * globe). Parks at 0 when off. [SpinningIcon] is the ImageVector shortcut.
