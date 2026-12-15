@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +60,7 @@ import com.aethergui.app.core.Accent
 import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CoreUpdater
+import com.aethergui.app.core.FontScale
 import com.aethergui.app.core.LanguageMode
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TlsFingerprint
@@ -75,6 +77,7 @@ import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.util.Format
+import kotlinx.coroutines.launch
 
 /** Which settings sub-screen, if any, is open. */
 private enum class SubScreen { NONE, SPLIT, HOTSPOT, ARGS }
@@ -87,12 +90,14 @@ private enum class SubScreen { NONE, SPLIT, HOTSPOT, ARGS }
 @Composable
 fun SettingsScreen(snackbar: SnackbarHostState) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val haptic = rememberHaptics()
     var sub by rememberSaveable { mutableStateOf(SubScreen.NONE) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<CoreUpdater.Result?>(null) }
     var confirmResetIdentities by remember { mutableStateOf(false) }
+    var confirmClearUsage by remember { mutableStateOf(false) }
 
     val back: () -> Unit = { sub = SubScreen.NONE }
 
@@ -111,11 +116,80 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                     title = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall) },
                 )
 
+                // General -----------------------------------------------------------
+                // v1.0.15: the everyday switches that are neither look nor
+                // plumbing: what the notification carries, honest link
+                // alerts, a guard before disconnect, connect-on-open, and the
+                // usage reset.
+                GroupedAccordionSection(stringResource(R.string.group_general), initiallyExpanded = true) {
+                    GroupedRow(position = RowPosition.TOP) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_notif_stats),
+                            hint = stringResource(R.string.general_notif_stats_hint),
+                            checked = settings.notifStats,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(notifStats = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_link_alerts),
+                            hint = stringResource(R.string.general_link_alerts_hint),
+                            checked = settings.linkAlerts,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(linkAlerts = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_confirm_disconnect),
+                            hint = stringResource(R.string.general_confirm_disconnect_hint),
+                            checked = settings.confirmDisconnect,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(confirmDisconnect = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_auto_connect_open),
+                            hint = stringResource(R.string.general_auto_connect_open_hint),
+                            checked = settings.autoConnectOpen,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(autoConnectOpen = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        SoftTextButton(onClick = { confirmClearUsage = true }) {
+                            Text(stringResource(R.string.general_clear_usage), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+
+                if (confirmClearUsage) {
+                    AlertDialog(
+                        onDismissRequest = { confirmClearUsage = false },
+                        title = { Text(stringResource(R.string.general_clear_usage)) },
+                        text = { Text(stringResource(R.string.general_clear_usage_confirm)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmClearUsage = false
+                                ConnectionManager.stats.resetHistory()
+                                scope.launch { snackbar.showSnackbar(context.getString(R.string.usage_cleared)) }
+                            }) { Text(stringResource(R.string.delete)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { confirmClearUsage = false }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                        },
+                    )
+                }
+
                 // Appearance --------------------------------------------------------
                 // v1.0.12: every settings block is a collapsible accordion -
                 // the title is a button that folds its rows open, the same
                 // language as the config editor's advanced fold.
-                GroupedAccordionSection(stringResource(R.string.group_appearance), initiallyExpanded = true) {
+                GroupedAccordionSection(stringResource(R.string.group_appearance), Modifier.padding(top = 14.dp), initiallyExpanded = true) {
                     GroupedRow(position = RowPosition.TOP) {
                         SelectionField(
                             label = stringResource(R.string.theme),
@@ -184,7 +258,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             }
                         }
                     }
-                    GroupedRow(position = RowPosition.BOTTOM) {
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         SelectionField(
                             label = stringResource(R.string.language),
                             selectedKey = settings.language.name,
@@ -201,6 +275,51 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+
+                    // v1.0.15: font scale rides on top of the system size.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.appearance_font_size),
+                            selectedKey = settings.fontScale.name,
+                            options = listOf(
+                                DropdownOption(FontScale.COMPACT.name, stringResource(R.string.font_scale_compact)),
+                                DropdownOption(FontScale.STANDARD.name, stringResource(R.string.font_scale_standard)),
+                                DropdownOption(FontScale.LARGE.name, stringResource(R.string.font_scale_large)),
+                            ),
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { it.copy(fontScale = FontScale.valueOf(key)) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_reduce_motion),
+                            hint = stringResource(R.string.appearance_reduce_motion_hint),
+                            checked = settings.reduceMotion,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(reduceMotion = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_keep_screen_on),
+                            hint = stringResource(R.string.appearance_keep_screen_on_hint),
+                            checked = settings.keepScreenOn,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(keepScreenOn = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_aurora),
+                            hint = stringResource(R.string.appearance_aurora_hint),
+                            checked = settings.auroraBackground,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(auroraBackground = checked) }
+                        }
                     }
                 }
 

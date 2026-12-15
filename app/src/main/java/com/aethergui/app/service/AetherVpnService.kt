@@ -10,6 +10,7 @@ import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.LinkMonitor
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Settings
 import com.aethergui.app.core.SocksProbe
@@ -115,9 +116,18 @@ class AetherVpnService : VpnService() {
         val config = writeTunnelConfig(socksPort, settings.tunMtu)
         serviceScope.launch(Dispatchers.IO) {
             if (stopping || !started) return@launch
-            val engineOk = TunnelEngine.start(config.absolutePath, fd.fd)
-            if (!engineOk) {
-                ConnectionManager.markError(getString(R.string.error_tunnel_start))
+            val engine = TunnelEngine.start(config.absolutePath, fd.fd)
+            if (!engine.ok) {
+                // v1.0.15: keep the native complaint for the Logs screen, then
+                // tell the person WHICH half is broken: an offline phone reads
+                // exactly like an engine crash without this.
+                AetherProcess.append("[-] tun2socks engine failed: ${engine.reason ?: "unknown"}")
+                val offline = !LinkMonitor.isOnline(this@AetherVpnService)
+                val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_engine_local
+                ConnectionManager.markError(
+                    getString(R.string.error_tunnel_start),
+                    getString(hintRes),
+                )
                 stopEverything()
                 return@launch
             }
@@ -210,6 +220,7 @@ class AetherVpnService : VpnService() {
                         getString(R.string.notif_connected),
                         NotificationHelper.STATE_CONNECTED,
                     )
+                    startLiveNotification()
                     return@launch
                 }
                 delay(1000)
@@ -217,10 +228,70 @@ class AetherVpnService : VpnService() {
             // Deadline hit without a listener: surface it instead of leaving
             // the UI spinning in "Connecting" forever.
             if (isActive && !stopping && started) {
-                ConnectionManager.markError(getString(R.string.error_connect_timeout))
+                val offline = !LinkMonitor.isOnline(this@AetherVpnService)
+                val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
+                ConnectionManager.markError(
+                    getString(R.string.error_connect_timeout),
+                    getString(hintRes),
+                )
                 stopEverything()
             }
         }
+    }
+
+    /**
+     * v1.0.15: while the tunnel is up, the status notification carries the
+     * live numbers - ping, down/up speed, exit location - as PLAIN TEXT
+     * (no emoji, per request). Refreshes every few seconds; stops with the
+     * tunnel. When the real link drops mid-session and link alerts are on,
+     * the line says so honestly instead of showing a fake quiet "connected".
+     */
+    private var liveNotifJob: kotlinx.coroutines.Job? = null
+
+    private fun startLiveNotification() {
+        liveNotifJob?.cancel()
+        liveNotifJob = serviceScope.launch(Dispatchers.IO) {
+            while (isActive && started && !stopping) {
+                val s = ConnectionManager.settings.settings.value
+                if (!s.notifStats) {
+                    updateNotification(
+                        getString(R.string.notif_connected),
+                        NotificationHelper.STATE_CONNECTED,
+                    )
+                    return@launch
+                }
+                val text = if (s.linkAlerts &&
+                    LinkMonitor.isOnline(this@AetherVpnService).not()
+                ) {
+                    getString(R.string.link_status_offline)
+                } else {
+                    statsLine()
+                }
+                updateNotification(text, NotificationHelper.STATE_CONNECTED)
+                delay(3_000)
+            }
+        }
+    }
+
+    /** The live line: ping | down | up | exit. Plain words and digits only. */
+    private fun statsLine(): String {
+        val latency = ConnectionManager.latencyMs.value
+        val last = ConnectionManager.stats.speeds.value.lastOrNull()
+        // loc is the two-letter country code; show the localized name.
+        val exit = ConnectionManager.ipInfo.value?.loc?.takeIf { it.isNotBlank() }
+            ?.let { com.aethergui.app.core.Countries.displayName(it) }
+        val pingPart = latency?.let { getString(R.string.notif_stat_ping, it) }
+            ?: getString(R.string.notif_stat_ping_none)
+        val downPart = getString(
+            R.string.notif_stat_down,
+            com.aethergui.app.util.Format.speed(last?.rxPerSec ?: 0.0),
+        )
+        val upPart = getString(
+            R.string.notif_stat_up,
+            com.aethergui.app.util.Format.speed(last?.txPerSec ?: 0.0),
+        )
+        val exitPart = exit ?: getString(R.string.notif_stat_exit_unknown)
+        return getString(R.string.notif_stat_fmt, pingPart, downPart, upPart, exitPart)
     }
 
     private fun establishTunnel(settings: Settings): ParcelFileDescriptor? {
@@ -327,6 +398,8 @@ class AetherVpnService : VpnService() {
         if (stopping) return
         stopping = true
         started = false
+        liveNotifJob?.cancel()
+        liveNotifJob = null
         // 1. Cut the stats source and stop the sampler first; the join is
         //    bounded inside StatsCollector so this returns almost at once.
         StatsBridge.tunnelStats = null

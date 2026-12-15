@@ -58,6 +58,28 @@ object AetherArgs {
             Method.PSIPHON_ONLY -> args += "--psiphon-only"
         }
 
+        // v1.0.15, from PattNG's AetherKeys: a custom registration API
+        // frontend (--api-address/--api-sni/--api-host) for lines where the
+        // built-in enroll endpoint is blocked, and a preferred Psiphon exit
+        // region. Only passed when the profile actually carries a value, so
+        // the core defaults stay untouched otherwise.
+        if (profile.method != Method.PSIPHON_ONLY) {
+            profile.apiAddress.trim().takeIf { it.isNotEmpty() }?.let {
+                args += listOf("--api-address", it)
+            }
+            profile.apiSni.trim().takeIf { it.isNotEmpty() }?.let {
+                args += listOf("--api-sni", it)
+            }
+            profile.apiHost.trim().takeIf { it.isNotEmpty() }?.let {
+                args += listOf("--api-host", it)
+            }
+        }
+        if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
+            profile.psiphonRegion.trim().takeIf { it.isNotEmpty() }?.let {
+                args += listOf("--psiphon-region", it)
+            }
+        }
+
         if (profile.method == Method.GOOL && profile.nat64.isNotBlank()) {
             args += listOf("--nat64", profile.nat64)
         }

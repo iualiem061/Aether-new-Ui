@@ -68,33 +68,37 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.ui.motion.AnimatedStateIcon
 import com.aethergui.app.ui.motion.ExpressiveHaptic
+import com.aethergui.app.ui.motion.TypingDots
+import com.aethergui.app.ui.motion.livelyBurst
+import com.aethergui.app.ui.motion.livelyHeartbeat
+import com.aethergui.app.ui.motion.livelyRings
+import com.aethergui.app.ui.motion.livelyShake
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberBreathing
 import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.motion.sin01
 import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.auroraCard
 import kotlin.math.PI
+import kotlin.math.log10
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The home hero, v1.0.12 "Aurora Slider": a solid, quiet card carrying a
- * rolling sine track and a glowing power knob. Drag the knob across the wave
- * to connect, drag it back (or tap anywhere on the track) to disconnect.
+ * The home hero, v1.0.12 "Aurora Slider"; v1.0.15 makes the line DANCE.
  *
- * Details that make it feel alive without ever shouting:
- *  - the wave keeps rolling slowly even while idle (its phase drifts, 9s a
- *    lap) so the control never looks frozen;
- *  - while the tunnel is negotiated a comet highlight travels the wave with a
- *    soft gradient tail and a glowing head - no hard segment edges anywhere;
- *  - once connected the wave fills with an accent gradient that follows the
- *    knob, and a soft elliptical light (radial, not rectangular) drifts along
- *    the wave every few seconds;
- *  - the knob carries a breathing accent ring while connected and a press
- *    scale while dragged;
- *  - the header keeps the state on its own single line with the hint under
- *    it, so every language - fa, ar, en - lays out tidy without crowding.
+ * The wave is no longer one sine: three harmonics with their own speeds add
+ * up to a living line, and while the tunnel is up the whole dance reacts to
+ * the REAL download speed (amplitude swells with traffic), so the control is
+ * an honest traffic meter. Crest sparkles ride the wave while connected, a
+ * comet with an echo tail hunts during the handshake, radar rings pulse
+ * around the knob while busy, and a one-shot burst marks the connect.
+ *
+ * Drag the knob across the wave to connect, drag it back (or tap anywhere
+ * on the track) to disconnect. Everything collapses to still under reduced
+ * motion.
  */
 @Composable
 fun ConnectControl(
@@ -104,6 +108,7 @@ fun ConnectControl(
     hintLabel: String,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    speedBps: Double = 0.0,
 ) {
     val haptic = rememberHaptics()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -192,6 +197,9 @@ fun ConnectControl(
                     },
                 )
                 .statePulse(key = state)
+                // v1.0.15: a refused connect gives the card one short "no"
+                // wobble - motion as feedback, not decoration.
+                .livelyShake(state.takeIf { it == ConnectionState.ERROR })
                 .semantics { stateDescription = stateLabel },
         ) {
             Column(Modifier.fillMaxSize()) {
@@ -217,6 +225,7 @@ fun ConnectControl(
                         Box(
                             Modifier
                                 .size(10.dp)
+                                .livelyHeartbeat(active = connected)
                                 .clip(CircleShape)
                                 .background(statusDot),
                         )
@@ -309,15 +318,33 @@ fun ConnectControl(
                         val width = size.width
                         val height = size.height
                         if (width <= 0f) return@Canvas
-                        val amplitude = height * 0.22f
+
+                        // v1.0.15 "the dancing line": three harmonics with
+                        // independent speeds stack into a living wave, and the
+                        // amplitude reacts to the REAL download speed - more
+                        // traffic, livelier dance. Idle stays quiet.
                         val cycles = (width / 46.dp.toPx()).coerceAtLeast(3f)
                         val midY = height / 2f
+                        // 0 (idle) .. 1 (multi-MB/s): a log curve so the first
+                        // kilobytes already move the line, saturation is calm.
+                        val traffic = if (connected) {
+                            (log10(1.0 + speedBps) / log10(1.0 + 1_200_000.0))
+                                .toFloat().coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        val amplitude = height * (0.16f + 0.10f * traffic)
+                        val breathAmp = 1f + 0.08f * breathe
 
-                        // The wave rolls: the idle phase drifts a full cycle
-                        // every nine seconds so the resting track is never
-                        // a frozen line.
-                        fun waveY(x: Float): Float =
-                            midY + amplitude * sin(2f * PI.toFloat() * cycles * x / width + wavePhase)
+                        fun waveY(x: Float): Float {
+                            val k = 2f * PI.toFloat() * cycles / width
+                            val t = if (reduced) 0f else wavePhase
+                            return midY + amplitude * breathAmp * (
+                                0.72f * sin(k * x + t) +
+                                    0.22f * sin(k * 2.31f * x - t * 1.7f) +
+                                    0.09f * sin(k * 3.73f * x + t * 2.6f)
+                                )
+                        }
 
                         val base = Path().apply {
                             moveTo(0f, waveY(0f))
@@ -328,14 +355,25 @@ fun ConnectControl(
                             }
                         }
                         val waveStroke = Stroke(width = 5f, cap = StrokeCap.Round)
+
+                        // v1.0.15 under-glow: a wide, low-alpha accent pass
+                        // UNDER the main line makes the wave read as a lit
+                        // wire instead of a bare stroke.
+                        if (connected || busy) {
+                            drawPath(
+                                base,
+                                color = fillColor.copy(alpha = if (reduced) 0.06f else 0.13f),
+                                style = Stroke(width = 15f, cap = StrokeCap.Round),
+                            )
+                        }
                         drawPath(base, trackColor, style = waveStroke)
 
                         if (busy) {
-                            // The comet, v1.0.12: a gradient tail that fades
-                            // smoothly into the track colour (no hard
-                            // segment start), a glowing head bead with a
-                            // soft halo, and a slower lap so the whole thing
-                            // reads as drifting light, not a line dance.
+                            // The comet, v1.0.12, sharpened in v1.0.15: a
+                            // gradient tail fading into the track colour, a
+                            // bright head bead, plus an ECHO segment behind
+                            // the head at lower alpha and a breathing halo -
+                            // reads as drifting light, not a blinking loader.
                             val segStart = (indeterminateX * width).coerceIn(-width * 0.3f, width)
                             val seg = width * 0.22f
                             val lit = Path().apply {
@@ -357,10 +395,34 @@ fun ConnectControl(
                                 ),
                                 style = waveStroke,
                             )
-                            // Comet head: a soft halo first, then a bright bead.
+                            // Echo: a second, fainter wake trailing the head.
+                            if (!reduced) {
+                                val echoStart = segStart - seg * 0.55f
+                                val echo = Path().apply {
+                                    moveTo(echoStart, waveY(echoStart))
+                                    var x = echoStart
+                                    while (x <= echoStart + seg * 0.5f) {
+                                        lineTo(x, waveY(x))
+                                        x += 5f
+                                    }
+                                }
+                                drawPath(
+                                    echo,
+                                    brush = Brush.horizontalGradient(
+                                        0f to fillColor.copy(alpha = 0f),
+                                        1f to fillColor.copy(alpha = 0.25f),
+                                        startX = echoStart,
+                                        endX = echoStart + seg * 0.5f,
+                                    ),
+                                    style = Stroke(width = 4f, cap = StrokeCap.Round),
+                                )
+                            }
+                            // Comet head: a soft halo first, then a bright bead;
+                            // the halo breathes with the lap position.
                             val headX = segStart + seg
                             val headY = waveY(headX)
-                            drawCircle(fillColor.copy(alpha = 0.22f), radius = 9f, center = Offset(headX, headY))
+                            val haloPulse = if (reduced) 0f else sin(2f * PI.toFloat() * indeterminateX * 3f)
+                            drawCircle(fillColor.copy(alpha = 0.18f + 0.08f * haloPulse), radius = 9f + 3f * haloPulse, center = Offset(headX, headY))
                             drawCircle(fillColor, radius = 4f, center = Offset(headX, headY))
                         } else if (progress > 0.001f) {
                             // The fill follows the knob in an accent gradient
@@ -407,6 +469,22 @@ fun ConnectControl(
                                     )
                                 }
                             }
+
+                            // v1.0.15 crest sparkles: five soft beads ride the
+                            // wave at spaced phases, fading in and out as they
+                            // travel - the "traffic is flowing" detail.
+                            repeat(5) { i ->
+                                val phase = (shimmerX * 1.15f + i * 0.2f) % 1f
+                                val sparkX = phase * width
+                                val sparkY = waveY(sparkX)
+                                // Brighter beads with real traffic.
+                                val sparkAlpha = (0.35f + 0.45f * traffic) *
+                                    sin01(phase * 2f) * (1f - phase * 0.35f)
+                                if (sparkAlpha > 0.02f) {
+                                    drawCircle(fillColor.copy(alpha = sparkAlpha * 0.35f), radius = 6f, center = Offset(sparkX, sparkY))
+                                    drawCircle(accentSecond.copy(alpha = sparkAlpha), radius = 2.4f, center = Offset(sparkX, sparkY))
+                                }
+                            }
                         }
                     }
 
@@ -440,6 +518,11 @@ fun ConnectControl(
                             .align(Alignment.CenterStart)
                             .absoluteOffset { IntOffset(knobX.roundToInt(), 0) }
                             .size(knobSize + 14.dp)
+                            // v1.0.15: radar rings while the handshake runs,
+                            // and a one-shot success burst the moment the
+                            // tunnel lands.
+                            .livelyRings(active = busy)
+                            .livelyBurst(connected)
                             .graphicsLayer {
                                 scaleX = knobScale
                                 scaleY = knobScale
@@ -479,8 +562,15 @@ fun ConnectControl(
                                 .border(2.dp, accent.copy(alpha = if (connected) 0.55f else 0.25f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.PowerSettingsNew,
+                            // v1.0.15: the power glyph quarter-turns and
+                            // springs between its states - the knob itself
+                            // answers the connection, not just its colour.
+                            AnimatedStateIcon(
+                                key = connected,
+                                icons = mapOf(
+                                    false to Icons.Filled.PowerSettingsNew,
+                                    true to Icons.Filled.PowerSettingsNew,
+                                ),
                                 contentDescription = null,
                                 tint = if (connected) accent else MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.size(28.dp),
@@ -491,10 +581,11 @@ fun ConnectControl(
             }
         }
 
-        // Quiet phase readout under the card while negotiating.
+        // Quiet phase readout under the card while negotiating, with the
+        // v1.0.15 typing dots - the app is visibly still working on it.
         if (busy) {
-            Text(
-                text = phaseLabel,
+            TypingDots(
+                label = phaseLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier

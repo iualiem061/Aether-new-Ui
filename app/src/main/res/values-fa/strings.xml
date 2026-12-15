@@ -189,6 +189,24 @@
 
     <!-- Settings -->
     <string name="settings_title">پروفایل</string>
+
+    <!-- v1.0.15: بخش تنظیمات عمومی -->
+    <string name="group_general">عمومی</string>
+    <string name="general_notif_stats">آمار در نوتیفیکیشن</string>
+    <string name="general_notif_stats_hint">پینگ، سرعت و لوکیشن خروج را نشان می‌دهد</string>
+    <string name="general_link_alerts">هشدار اینترنت</string>
+    <string name="general_link_alerts_hint">اگر اینترنت ضعیف یا قطع بود خبر می‌دهد</string>
+    <string name="general_confirm_disconnect">تأیید قبل از قطع</string>
+    <string name="general_confirm_disconnect_hint">قبل از بستن تونل یک بار سؤال می‌کند</string>
+    <string name="general_auto_connect_open">اتصال خودکار هنگام اجرا</string>
+    <string name="general_auto_connect_open_hint">با باز شدن اپ وصل می‌شود</string>
+    <string name="general_clear_usage">پاک کردن تاریخچه مصرف</string>
+    <string name="general_clear_usage_confirm">تاریخچه مصرف روزانه و اپ‌ها پاک شود؟</string>
+    <string name="usage_cleared">تاریخچه مصرف پاک شد</string>
+    <string name="confirm_disconnect_title">اتصال قطع شود؟</string>
+    <string name="confirm_disconnect_text">تونل بسته می‌شود و ترافیک مستقیم می‌رود.</string>
+    <string name="confirm_disconnect_yes">قطع کن</string>
+
     <string name="group_appearance">ظاهر</string>
     <string name="theme">تم</string>
     <string name="theme_system">سیستم</string>
@@ -209,6 +227,16 @@
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
+    <string name="appearance_font_size">اندازه فونت</string>
+    <string name="font_scale_compact">فشرده</string>
+    <string name="font_scale_standard">استاندارد</string>
+    <string name="font_scale_large">درشت</string>
+    <string name="appearance_reduce_motion">کاهش انیمیشن</string>
+    <string name="appearance_reduce_motion_hint">حرکت‌های تزئینی کم می‌شود</string>
+    <string name="appearance_keep_screen_on">روشن ماندن صفحه هنگام اتصال</string>
+    <string name="appearance_keep_screen_on_hint">تا قطع اتصال، صفحه خاموش نمی‌شود</string>
+    <string name="appearance_aurora">پس‌زمینه شفق</string>
+    <string name="appearance_aurora_hint">نور ملایم و متحرک پشت اپ</string>
 
     <string name="group_connection">اتصال</string>
     <string name="default_mode">حالت پیش‌فرض</string>
@@ -282,6 +310,15 @@
     <string name="split_empty">اپی با این جستجو پیدا نشد</string>
     <string name="split_vpn_only">تونل‌زنی تفکیکی فقط در حالت VPN اعمال می‌شود</string>
 
+    <!-- v1.0.15: عبور هوشمند اپ‌های ایرانی -->
+    <string name="split_iranian_smart">عبور هوشمند اپ‌های ایرانی</string>
+    <string name="split_iranian_smart_hint">اپ‌های ایرانی خودکار از تونل خارج می‌شوند</string>
+    <string name="split_add_iranian">افزودن اپ‌های ایرانی نصب‌شده</string>
+    <string name="split_iranian_added">%1$d اپ ایرانی اضافه شد</string>
+    <string name="split_iranian_zero">اپ ایرانی جدیدی پیدا نشد</string>
+    <string name="split_iranian_badge">ایرانی</string>
+    <string name="split_iranian_whitelist_note">حالت هوشمند فقط با «همه به‌جز انتخاب‌شده‌ها» کار می‌کند</string>
+
     <!-- Notifications -->
     <string name="notif_channel_vpn">وضعیت اتصال</string>
     <string name="notif_channel_vpn_desc">نشان می‌دهد تونل برقرار است یا نه</string>
@@ -292,6 +329,19 @@
     <string name="notif_disconnected">Aether قطع است</string>
     <string name="notif_action_disconnect">قطع اتصال</string>
     <string name="notif_action_connect">اتصال</string>
+
+    <!-- v1.0.15: خط آمار زنده در نوتیف (متن ساده، بدون ایموجی) -->
+    <string name="notif_stat_fmt">%1$s | %2$s | %3$s | %4$s</string>
+    <string name="notif_stat_ping">پینگ %1$dms</string>
+    <string name="notif_stat_ping_none">پینگ --</string>
+    <string name="notif_stat_down">دانلود %1$s</string>
+    <string name="notif_stat_up">آپلود %1$s</string>
+    <string name="notif_stat_exit_unknown">لوکیشن نامشخص</string>
+    <string name="link_status_offline">اینترنت قطع است</string>
+    <string name="link_status_weak">اینترنت ضعیف است</string>
+    <string name="hint_no_internet">اینترنت گوشی قطع است؛ اول شبکه را وصل کنید.</string>
+    <string name="hint_engine_local">خطا محلی است، نه از سرعت اینترنت. دوباره تلاش کنید؛ اگر تکرار شد گوشی را ری‌استارت کنید.</string>
+    <string name="hint_slow_line">خط کند یا محدود است. دوباره تلاش کنید یا تشخیص را اجرا کنید.</string>
 
     <!-- Common -->
     <string name="ok">باشه</string>
@@ -436,6 +486,17 @@
     <string name="editor_handshake_via_hint">کد کشور (مثل DE) یا نشانی socks5 برای دست‌دادن؛ فقط HTTP/3.</string>
     <string name="editor_upstream">پروکسی بالادستی</string>
     <string name="editor_upstream_hint">تمام اتصال‌های هسته از این پروکسی عبور می‌کنند (socks5:// یا http://).</string>
+
+    <!-- v1.0.15: API ثبت‌نام سفارشی (از PattNG) + منطقه Psiphon -->
+    <string name="editor_api_section">API ثبت‌نام</string>
+    <string name="editor_api_address">آدرس API (host:port)</string>
+    <string name="editor_api_address_hint">فرانت‌اند سفارشی برای ثبت‌نام WARP؛ خالی یعنی پیش‌فرض</string>
+    <string name="editor_api_sni">SNI برای API</string>
+    <string name="editor_api_sni_hint">نام سرور در هندشِیک ثبت‌نام</string>
+    <string name="editor_api_host">هدر Host برای API</string>
+    <string name="editor_api_host_hint">هدر Host درخواست ثبت‌نام</string>
+    <string name="editor_psiphon_region">منطقه خروج Psiphon</string>
+    <string name="editor_psiphon_region_hint">کد دو حرفی کشور، مثل DE؛ خالی یعنی خودکار</string>
     <string name="editor_keepalive">کیپ‌آلیو (ثانیه)</string>
     <string name="editor_validate_secs">اعتبارسنجی (ثانیه)</string>
     <string name="editor_reconnect_secs">اتصال مجدد (ثانیه)</string>
@@ -479,6 +540,7 @@
     <!-- v1.0.11: متن‌های خودمانی، تأخیر زنده، تنظیمات پیشرفته، آزمون لوکیشن -->
     <string name="tunnel_latency">تأخیر تونل</string>
     <string name="stats_totals_fmt">نشست · %1$s دریافت · %2$s ارسال</string>
+    <string name="stats_totals_separator">·</string>
     <string name="leak_label">بررسی نشتی</string>
     <string name="leak_protected_short">محافظت‌شده</string>
     <string name="leak_detected_short">نشتی!</string>

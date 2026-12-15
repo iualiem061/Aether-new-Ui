@@ -143,6 +143,11 @@ fun ProfileEditorSheet(
     var wiwInner by remember { mutableStateOf(initial?.wiwInner ?: "") }
     var mimOuter by remember { mutableStateOf(initial?.mimOuter ?: "") }
     var mimInner by remember { mutableStateOf(initial?.mimInner ?: "") }
+    // v1.0.15, from PattNG's AetherKeys: custom registration API + Psiphon region.
+    var apiAddress by remember { mutableStateOf(initial?.apiAddress ?: "") }
+    var apiSni by remember { mutableStateOf(initial?.apiSni ?: "") }
+    var apiHost by remember { mutableStateOf(initial?.apiHost ?: "") }
+    var psiphonRegion by remember { mutableStateOf(initial?.psiphonRegion ?: "") }
 
     // ---------------------------------------------------------- compatibility --
     // v1.0.11: the editor never shows a flag the chosen method cannot carry.
@@ -651,6 +656,50 @@ fun ProfileEditorSheet(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+
+                    // v1.0.15, from PattNG's AetherKeys: the registration API
+                    // can be pointed at a custom frontend - address, SNI and
+                    // Host - the standard trick when the stock enroll endpoint
+                    // is blocked on the local line. Only the tunnel-registering
+                    // methods need it (psiphon-only drops WARP entirely).
+                    if (method != Method.PSIPHON_ONLY) {
+                        SectionEyebrow(stringResource(R.string.editor_api_section))
+                        OutlinedTextField(
+                            value = apiAddress,
+                            onValueChange = { apiAddress = it },
+                            label = { Text(stringResource(R.string.editor_api_address)) },
+                            supportingText = { Text(stringResource(R.string.editor_api_address_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = apiSni,
+                            onValueChange = { apiSni = it },
+                            label = { Text(stringResource(R.string.editor_api_sni)) },
+                            supportingText = { Text(stringResource(R.string.editor_api_sni_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = apiHost,
+                            onValueChange = { apiHost = it },
+                            label = { Text(stringResource(R.string.editor_api_host)) },
+                            supportingText = { Text(stringResource(R.string.editor_api_host_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    // v1.0.15, from PattNG: Psiphon's preferred exit region.
+                    if (method == Method.PSIPHON || method == Method.PSIPHON_ONLY) {
+                        OutlinedTextField(
+                            value = psiphonRegion,
+                            onValueChange = { psiphonRegion = it.filter { c -> c.isLetter() || c == ',' }.uppercase().take(12) },
+                            label = { Text(stringResource(R.string.editor_psiphon_region)) },
+                            supportingText = { Text(stringResource(R.string.editor_psiphon_region_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Keepalive belongs to the WireGuard family only.
                         if (wgFamily) {
@@ -793,6 +842,14 @@ fun ProfileEditorSheet(
                                             wiwInner = wiwInner.trim(),
                                             mimOuter = mimOuter.trim(),
                                             mimInner = mimInner.trim(),
+                                            apiAddress = apiAddress.trim(),
+                                            apiSni = apiSni.trim(),
+                                            apiHost = apiHost.trim(),
+                                            psiphonRegion = if (method == Method.PSIPHON || method == Method.PSIPHON_ONLY) {
+                                                psiphonRegion.trim().uppercase()
+                                            } else {
+                                                ""
+                                            },
                                             torBridges = torBridges,
                                             extraArgs = extraArgs.trim(),
                                         ),
@@ -1322,7 +1379,7 @@ private fun ScannerPane(
                         ) {
                             Text(
                                 text = hit.ip,
-                                style = AetherTextStyles.dataMedium,
+                                style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataMedium,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(

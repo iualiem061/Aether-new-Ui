@@ -65,6 +65,13 @@ object ConnectionManager {
     private val _error = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _error.asStateFlow()
 
+    /** v1.0.15: the one-line actionable hint shown under the error banner.
+     *  Answers "what do I do now?" - e.g. "your internet is offline" under
+     *  an engine-start failure, so nobody has to guess whether the line or
+     *  the phone was at fault. */
+    private val _errorHint = MutableStateFlow<String?>(null)
+    val errorHint: StateFlow<String?> = _errorHint.asStateFlow()
+
     @Volatile
     var activeMode: TrafficMode? = null
         private set
@@ -92,6 +99,9 @@ object ConnectionManager {
         // core may still hold the SOCKS port and the identity files; clear it
         // before the first connect ever runs.
         scope.launch(Dispatchers.IO) { runCatching { AetherProcess.reapStale(appContext) } }
+        // v1.0.15: start listening for real-link changes (offline / captive
+        // portal) so the home card and the connect path can speak the truth.
+        LinkMonitor.start(appContext)
         installNetworkMonitor()
     }
 
@@ -119,7 +129,11 @@ object ConnectionManager {
                 ?: profiles.profiles.value.firstOrNull()
                 ?: profiles.add(Profile(id = "default", name = "MASQUE"))
             val effectiveMode = mode ?: settings.settings.value.defaultMode
+            // v1.0.15: refresh the Iranian bypass list first, so a newly
+            // installed local app is never tunneled by accident.
+            runCatching { SmartBypass.syncIfEnabled(context) }
             _error.value = null
+            _errorHint.value = null
             foreignGuardAttempts = 0
             AetherProcess.h2FallbackTried = false
             setActiveProfile(profile.id)
@@ -359,7 +373,13 @@ object ConnectionManager {
     }
 
     fun markError(message: String?) {
+        markError(message, null)
+    }
+
+    /** v1.0.15: an error plus the one-line "what now" hint under it. */
+    fun markError(message: String?, hint: String?) {
         _error.value = message
+        _errorHint.value = hint
         healthJob?.cancel()
         healthJob = null
         _tunnelAlive.value = false

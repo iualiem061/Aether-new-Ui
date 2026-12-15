@@ -108,11 +108,6 @@ fun GroupedAccordionSection(
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
-    val chevron by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = softSpring(stiffness = 420f),
-        label = "accordionChevron",
-    )
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val headerInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Surface(
@@ -137,13 +132,15 @@ fun GroupedAccordionSection(
                     text = title,
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.primary,
+                    // Standard start alignment: right edge in Persian/Arabic,
+                    // left edge in English - never centre, never forced.
                     modifier = Modifier.weight(1f),
                 )
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.graphicsLayer { rotationZ = chevron },
+                // v1.0.15: the chevron swings past its target and settles -
+                // the expressive version of "expand".
+                com.aethergui.app.ui.motion.ExpandableChevron(
+                    expanded = expanded,
+                    modifier = Modifier,
                 )
             }
         }

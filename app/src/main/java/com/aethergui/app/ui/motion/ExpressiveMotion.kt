@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,15 +78,18 @@ import kotlin.math.roundToInt
 
 /**
  * True when the person has turned animations off (Settings > Accessibility >
- * Remove animations). Drop movement, bounce, rotation and ambient loops; keep
- * short fades.
+ * Remove animations) OR the in-app Reduce motion switch (v1.0.15). Drop
+ * movement, bounce, rotation and ambient loops; keep short fades.
  */
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = androidx.compose.ui.platform.LocalContext.current
-    return remember(context) {
+    val appSetting by com.aethergui.app.core.ConnectionManager.settings.settings
+        .collectAsStateWithLifecycle()
+    val systemOff = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
+    return systemOff || appSetting.reduceMotion
 }
 
 // ---------------------------------------------------------------------------------------------

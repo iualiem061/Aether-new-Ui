@@ -47,6 +47,27 @@ data class Settings(
     val healthCheckSecs: Int = 30,
     /** On a UDP-blocked line, retry MASQUE once over HTTP/2 before failing. */
     val autoH2Fallback: Boolean = true,
+    // -- v1.0.15 general settings --------------------------------------------
+    /** Live ping/speed/exit line in the status notification (plain text, no emoji). */
+    val notifStats: Boolean = true,
+    /** Warn on the home card when the internet is offline or the line is weak. */
+    val linkAlerts: Boolean = true,
+    /** Ask before a manual disconnect. */
+    val confirmDisconnect: Boolean = false,
+    /** Connect as soon as the app opens (needs a saved profile). */
+    val autoConnectOpen: Boolean = false,
+    // -- v1.0.15 appearance settings -----------------------------------------
+    /** Multiplier on the whole type scale. */
+    val fontScale: FontScale = FontScale.STANDARD,
+    /** Freeze ambient/decorative motion (accessibility). */
+    val reduceMotion: Boolean = false,
+    /** Keep the screen awake while the tunnel is up. */
+    val keepScreenOn: Boolean = false,
+    /** The animated aurora backdrop; off = a plain flat surface. */
+    val auroraBackground: Boolean = true,
+    // -- v1.0.15 smart Iranian bypass ----------------------------------------
+    /** Re-detect installed Iranian apps at connect and keep them out of the tunnel. */
+    val smartIranianBypass: Boolean = false,
 )
 
 /**
@@ -97,6 +118,15 @@ class SettingsStore(context: Context) {
         strictDataCheck = prefs.getBoolean("strict_data_check", true),
         healthCheckSecs = prefs.getInt("health_check_secs", 30),
         autoH2Fallback = prefs.getBoolean("auto_h2_fallback", true),
+        notifStats = prefs.getBoolean("notif_stats", true),
+        linkAlerts = prefs.getBoolean("link_alerts", true),
+        confirmDisconnect = prefs.getBoolean("confirm_disconnect", false),
+        autoConnectOpen = prefs.getBoolean("auto_connect_open", false),
+        fontScale = enumOr("font_scale", FontScale.STANDARD),
+        reduceMotion = prefs.getBoolean("reduce_motion", false),
+        keepScreenOn = prefs.getBoolean("keep_screen_on", false),
+        auroraBackground = prefs.getBoolean("aurora_background", true),
+        smartIranianBypass = prefs.getBoolean("smart_iranian_bypass", false),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -129,6 +159,15 @@ class SettingsStore(context: Context) {
             putBoolean("strict_data_check", next.strictDataCheck)
             putInt("health_check_secs", next.healthCheckSecs)
             putBoolean("auto_h2_fallback", next.autoH2Fallback)
+            putBoolean("notif_stats", next.notifStats)
+            putBoolean("link_alerts", next.linkAlerts)
+            putBoolean("confirm_disconnect", next.confirmDisconnect)
+            putBoolean("auto_connect_open", next.autoConnectOpen)
+            putString("font_scale", next.fontScale.name)
+            putBoolean("reduce_motion", next.reduceMotion)
+            putBoolean("keep_screen_on", next.keepScreenOn)
+            putBoolean("aurora_background", next.auroraBackground)
+            putBoolean("smart_iranian_bypass", next.smartIranianBypass)
             apply()
         }
         _settings.update { next }

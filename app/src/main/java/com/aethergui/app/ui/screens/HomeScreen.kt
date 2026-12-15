@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -37,8 +38,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +77,13 @@ import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.theme.auroraCard
+import com.aethergui.app.ui.theme.Aether
+import com.aethergui.app.ui.motion.CountUpText
+import com.aethergui.app.ui.motion.MarqueeText
+import com.aethergui.app.ui.motion.livelyBounceIn
+import com.aethergui.app.ui.motion.livelyGlowPulse
+import com.aethergui.app.core.LinkMonitor
+import com.aethergui.app.core.LinkQuality
 import com.aethergui.app.util.Format
 import kotlinx.coroutines.launch
 
@@ -95,6 +107,8 @@ fun HomeScreen(
     val ip by ConnectionManager.ipInfo.collectAsStateWithLifecycle()
     val ipProtected by ConnectionManager.ipProtected.collectAsStateWithLifecycle()
     val error by ConnectionManager.lastError.collectAsStateWithLifecycle()
+    val errorHint by ConnectionManager.errorHint.collectAsStateWithLifecycle()
+    val linkQuality by LinkMonitor.quality.collectAsStateWithLifecycle()
     val phase by AetherProcess.phase.collectAsStateWithLifecycle()
     val session by ConnectionManager.stats.session.collectAsStateWithLifecycle()
     val speeds by ConnectionManager.stats.speeds.collectAsStateWithLifecycle()
@@ -163,16 +177,59 @@ fun HomeScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                     modifier = Modifier.padding(horizontal = 16.dp),
                 ) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(16.dp),
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        // v1.0.15: the "what now" line - offline phone, local
+                        // engine fault, slow line. One short sentence under
+                        // the failure, never guessing.
+                        errorHint?.let { hint ->
+                            Text(
+                                text = hint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // v1.0.15: honest link chip - the app tells the person when the
+        // internet itself is off (no wifi/data) or the line is crawling,
+        // instead of letting every failure look the same.
+        if (settings.linkAlerts) {
+            val offline = linkQuality == LinkQuality.OFFLINE
+            val weak = state == ConnectionState.CONNECTED && (latency ?: 0L) > 700L
+            val chipRes = when {
+                offline -> R.string.link_status_offline
+                weak -> R.string.link_status_weak
+                else -> null
+            }
+            chipRes?.let { res ->
+                Row(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .softAppear(delayMillis = 60),
+                ) {
+                    StatusBadge(
+                        text = stringResource(res),
+                        color = if (offline) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            Aether.extended.highlight
+                        },
+                        pulse = true,
                     )
                 }
             }
         }
 
+        var confirmDisconnect by remember { mutableStateOf(false) }
         ConnectControl(
             state = state,
             phaseLabel = when (state) {
@@ -186,17 +243,45 @@ fun HomeScreen(
             },
             stateLabel = stateLabel,
             hintLabel = dragHint,
+            // v1.0.15: the wave dances to the real download speed.
+            speedBps = speeds.lastOrNull()?.rxPerSec ?: 0.0,
             onToggle = {
                 when (state) {
                     ConnectionState.CONNECTED, ConnectionState.CONNECTING,
                     ConnectionState.DISCONNECTING,
-                    -> ConnectionManager.disconnect(context)
+                    -> {
+                        // v1.0.15: an optional guard before a manual stop.
+                        if (state == ConnectionState.CONNECTED && settings.confirmDisconnect) {
+                            confirmDisconnect = true
+                        } else {
+                            ConnectionManager.disconnect(context)
+                        }
+                    }
                     else -> vpnGate {
                         ConnectionManager.connect(context, settings.defaultMode)
                     }
                 }
             },
         )
+
+        if (confirmDisconnect) {
+            AlertDialog(
+                onDismissRequest = { confirmDisconnect = false },
+                title = { Text(stringResource(R.string.confirm_disconnect_title)) },
+                text = { Text(stringResource(R.string.confirm_disconnect_text)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDisconnect = false
+                        ConnectionManager.disconnect(context)
+                    }) { Text(stringResource(R.string.confirm_disconnect_yes)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDisconnect = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
 
         // Mode switch: VPN vs plain SOCKS. The two buttons and the hint below
         // them already say what this is; the old "Default mode" eyebrow only
@@ -356,7 +441,13 @@ private fun StatsModule(
     latencyMs: Long?,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.auroraCard()) {
+    Box(
+        modifier
+            // v1.0.15: the live module breathes a faint accent border while
+            // the tunnel is up.
+            .livelyGlowPulse(active = state == ConnectionState.CONNECTED)
+            .auroraCard(),
+    ) {
         Column(Modifier.padding(vertical = 18.dp, horizontal = 12.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 val clock = if (state == ConnectionState.CONNECTED) elapsedFrom(startedAt) else 0L
@@ -399,7 +490,9 @@ private fun StatsModule(
                 modifier = Modifier.padding(vertical = 12.dp, horizontal = 18.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
             )
-            // Session totals: one centred, quiet row.
+            // Session totals: one centred, quiet row. v1.0.15: the numbers
+            // roll to their new value instead of snapping - the counter feels
+            // like a meter, not a printer.
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -412,12 +505,20 @@ private fun StatsModule(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.width(6.dp))
+                CountUpText(
+                    value = session.rx,
+                    format = { Format.bytes(it) },
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
-                    text = stringResource(
-                        R.string.stats_totals_fmt,
-                        Format.bytes(session.rx),
-                        Format.bytes(session.tx),
-                    ),
+                    text = stringResource(R.string.stats_totals_separator),
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CountUpText(
+                    value = session.tx,
+                    format = { Format.bytes(it) },
                     style = AetherTextStyles.dataSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -460,7 +561,7 @@ private fun ExitCard(
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth().auroraCard()) {
+    Box(modifier.fillMaxWidth().livelyBounceIn(ip?.ip).auroraCard()) {
         Column(
             Modifier.padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -495,7 +596,7 @@ private fun ExitCard(
                         ) {
                             Text(
                                 text = ip.ip,
-                                style = AetherTextStyles.dataMedium,
+                                style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                             )
@@ -518,12 +619,14 @@ private fun ExitCard(
                             ip.loc,
                             Modifier.size(26.dp, 18.dp),
                         )
-                        Text(
+                        // v1.0.15: a long localized country name scrolls once
+                        // instead of dying mid-word with an ellipsis.
+                        MarqueeText(
                             text = if (ip.loc.isBlank()) "-"
                             else Countries.displayName(ip.loc) + " · " + ip.loc,
                             style = MaterialTheme.typography.titleMediumEmphasized,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
+                            modifier = Modifier.width(170.dp),
                         )
                         StatusBadge(
                             text = if (ip.warpOn) stringResource(R.string.warp_status_on)
@@ -551,7 +654,7 @@ private fun ExitCard(
                             ) {
                                 Text(
                                     text = "127.0.0.1:$port",
-                                    style = AetherTextStyles.dataSmall,
+                                    style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     maxLines = 1,
                                 )

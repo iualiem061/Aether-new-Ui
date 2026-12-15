@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.ui.motion.livelySpin
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Noize
 import com.aethergui.app.core.Profile
@@ -362,6 +364,9 @@ private fun ProfileRow(
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // v1.0.15: the active profile's globe spins while the handshake runs.
+    val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
+    val negotiating = active && tunnelState == ConnectionState.CONNECTING
     SwipeToRevealRow(
         onDelete = onDelete,
         action = {
@@ -386,7 +391,9 @@ private fun ProfileRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                MethodAvatar(profile.method, 44.dp, active = active)
+                Box(Modifier.livelySpin(negotiating)) {
+                    MethodAvatar(profile.method, 44.dp, active = active)
+                }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(profile.name, style = MaterialTheme.typography.titleMediumEmphasized)

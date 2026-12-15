@@ -189,6 +189,24 @@
 
     <!-- Settings -->
     <string name="settings_title">الملف الشخصي</string>
+
+    <!-- v1.0.15: قسم الإعدادات العامة -->
+    <string name="group_general">عام</string>
+    <string name="general_notif_stats">الإحصاءات في الإشعار</string>
+    <string name="general_notif_stats_hint">البنغ والسرعة والموقع أثناء الاتصال</string>
+    <string name="general_link_alerts">تنبيهات الإنترنت</string>
+    <string name="general_link_alerts_hint">يخبرك عندما يكون الإنترنت ضعيفًا أو مقطوعًا</string>
+    <string name="general_confirm_disconnect">تأكيد قبل قطع الاتصال</string>
+    <string name="general_confirm_disconnect_hint">يسألك مرة قبل إغلاق النفق</string>
+    <string name="general_auto_connect_open">اتصال عند فتح التطبيق</string>
+    <string name="general_auto_connect_open_hint">يتصل فور بدء التطبيق</string>
+    <string name="general_clear_usage">مسح سجل الاستهلاك</string>
+    <string name="general_clear_usage_confirm">حذف سجل الاستهلاك اليومي والتطبيقات؟</string>
+    <string name="usage_cleared">تم مسح سجل الاستهلاك</string>
+    <string name="confirm_disconnect_title">قطع الاتصال؟</string>
+    <string name="confirm_disconnect_text">سيغلق النفق وتذهب البيانات مباشرة.</string>
+    <string name="confirm_disconnect_yes">قطع الاتصال</string>
+
     <string name="group_appearance">المظهر</string>
     <string name="theme">السمة</string>
     <string name="theme_system">النظام</string>
@@ -209,6 +227,16 @@
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
+    <string name="appearance_font_size">حجم الخط</string>
+    <string name="font_scale_compact">مضغوط</string>
+    <string name="font_scale_standard">قياسي</string>
+    <string name="font_scale_large">كبير</string>
+    <string name="appearance_reduce_motion">تقليل الحركة</string>
+    <string name="appearance_reduce_motion_hint">يهدّئ الحركات الزخرفية</string>
+    <string name="appearance_keep_screen_on">إبقاء الشاشة مضاءة أثناء الاتصال</string>
+    <string name="appearance_keep_screen_on_hint">تبقى الشاشة مضاءة حتى قطع الاتصال</string>
+    <string name="appearance_aurora">خلفية الشفق</string>
+    <string name="appearance_aurora_hint">الضوء الناعم المتحرك خلف التطبيق</string>
 
     <string name="group_connection">الاتصال</string>
     <string name="default_mode">الوضع الافتراضي</string>
@@ -282,6 +310,15 @@
     <string name="split_empty">لا تطبيقات تطابق البحث</string>
     <string name="split_vpn_only">تقسيم النفق يعمل في وضع VPN فقط</string>
 
+    <!-- v1.0.15: تجاوز التطبيقات الإيرانية بذكاء -->
+    <string name="split_iranian_smart">تجاوز ذكي للتطبيقات الإيرانية</string>
+    <string name="split_iranian_smart_hint">تُبعد التطبيقات الإيرانية عن النفق تلقائيًا</string>
+    <string name="split_add_iranian">إضافة التطبيقات الإيرانية المثبتة</string>
+    <string name="split_iranian_added">أُضيف %1$d تطبيقًا إيرانيًا</string>
+    <string name="split_iranian_zero">لم يُعثر على تطبيق إيراني جديد</string>
+    <string name="split_iranian_badge">إيراني</string>
+    <string name="split_iranian_whitelist_note">الوضع الذكي يعمل مع «الكل عدا المحدد» فقط</string>
+
     <!-- Notifications -->
     <string name="notif_channel_vpn">حالة الاتصال</string>
     <string name="notif_channel_vpn_desc">يُظهر ما إذا كان النفق قائمًا</string>
@@ -292,6 +329,19 @@
     <string name="notif_disconnected">Aether غير متصل</string>
     <string name="notif_action_disconnect">قطع الاتصال</string>
     <string name="notif_action_connect">اتصال</string>
+
+    <!-- v1.0.15: سطر الإحصاءات الحية في الإشعار (نص عادي، بدون رموز تعبيرية) -->
+    <string name="notif_stat_fmt">%1$s | %2$s | %3$s | %4$s</string>
+    <string name="notif_stat_ping">بنغ %1$dms</string>
+    <string name="notif_stat_ping_none">بنغ --</string>
+    <string name="notif_stat_down">تنزيل %1$s</string>
+    <string name="notif_stat_up">رفع %1$s</string>
+    <string name="notif_stat_exit_unknown">الموقع غير معروف</string>
+    <string name="link_status_offline">الإنترنت مقطوع</string>
+    <string name="link_status_weak">الإنترنت ضعيف</string>
+    <string name="hint_no_internet">إنترنت الهاتف مقطوع. اتصل بالشبكة أولًا.</string>
+    <string name="hint_engine_local">الخلل محلي وليس من سرعة الإنترنت. أعد المحاولة؛ وإذا تكرر أعد تشغيل الهاتف.</string>
+    <string name="hint_slow_line">الخط بطيء أو مقيد. أعد المحاولة أو شغّل الفحص.</string>
 
     <!-- Common -->
     <string name="ok">حسنًا</string>
@@ -436,6 +486,17 @@
     <string name="editor_handshake_via_hint">رمز بلد (مثل DE) أو عنوان socks5 للمصافحة؛ HTTP/3 فقط.</string>
     <string name="editor_upstream">وكيل المنبع</string>
     <string name="editor_upstream_hint">تمرّ كل اتصالات النواة عبر هذا الوكيل (socks5:// أو http://).</string>
+
+    <!-- v1.0.15: واجهة تسجيل API مخصصة (من PattNG) + منطقة Psiphon -->
+    <string name="editor_api_section">واجهة تسجيل API</string>
+    <string name="editor_api_address">عنوان API (host:port)</string>
+    <string name="editor_api_address_hint">واجهة مخصصة لتسجيل WARP؛ اتركه فارغًا للافتراضي</string>
+    <string name="editor_api_sni">SNI للـAPI</string>
+    <string name="editor_api_sni_hint">اسم الخادم في مصافحة التسجيل</string>
+    <string name="editor_api_host">ترويسة Host للـAPI</string>
+    <string name="editor_api_host_hint">ترويسة Host لطلب التسجيل</string>
+    <string name="editor_psiphon_region">منطقة خروج Psiphon</string>
+    <string name="editor_psiphon_region_hint">رمز بلد من حرفين مثل DE؛ فارغ يعني تلقائي</string>
     <string name="editor_keepalive">Keepalive (ث)</string>
     <string name="editor_validate_secs">التحقق (ث)</string>
     <string name="editor_reconnect_secs">إعادة الاتصال (ث)</string>
@@ -479,6 +540,7 @@
     <!-- v1.0.11 -->
     <string name="tunnel_latency">زمن النفق</string>
     <string name="stats_totals_fmt">الجلسة · %1$s تنزيل · %2$s رفع</string>
+    <string name="stats_totals_separator">·</string>
     <string name="leak_label">فحص التسريب</string>
     <string name="leak_protected_short">محمي</string>
     <string name="leak_detected_short">تسريب!</string>

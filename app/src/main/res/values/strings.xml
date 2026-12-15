@@ -189,6 +189,24 @@
 
     <!-- Settings -->
     <string name="settings_title">Profile</string>
+
+    <!-- v1.0.15: General settings group -->
+    <string name="group_general">General</string>
+    <string name="general_notif_stats">Stats in the notification</string>
+    <string name="general_notif_stats_hint">Ping, speed and exit location while connected</string>
+    <string name="general_link_alerts">Internet alerts</string>
+    <string name="general_link_alerts_hint">Tells you when the internet is weak or off</string>
+    <string name="general_confirm_disconnect">Confirm before disconnect</string>
+    <string name="general_confirm_disconnect_hint">Asks once before closing the tunnel</string>
+    <string name="general_auto_connect_open">Connect on app open</string>
+    <string name="general_auto_connect_open_hint">Connects as soon as the app starts</string>
+    <string name="general_clear_usage">Clear usage history</string>
+    <string name="general_clear_usage_confirm">Delete the daily and per-app usage history?</string>
+    <string name="usage_cleared">Usage history cleared</string>
+    <string name="confirm_disconnect_title">Disconnect?</string>
+    <string name="confirm_disconnect_text">The tunnel will close and traffic will go direct.</string>
+    <string name="confirm_disconnect_yes">Disconnect</string>
+
     <string name="group_appearance">Appearance</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
@@ -209,6 +227,16 @@
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
+    <string name="appearance_font_size">Font size</string>
+    <string name="font_scale_compact">Compact</string>
+    <string name="font_scale_standard">Standard</string>
+    <string name="font_scale_large">Large</string>
+    <string name="appearance_reduce_motion">Reduce motion</string>
+    <string name="appearance_reduce_motion_hint">Calm the decorative animations</string>
+    <string name="appearance_keep_screen_on">Keep screen on while connected</string>
+    <string name="appearance_keep_screen_on_hint">The display stays awake until you disconnect</string>
+    <string name="appearance_aurora">Aurora background</string>
+    <string name="appearance_aurora_hint">The soft moving light behind the app</string>
 
     <string name="group_connection">Connection</string>
     <string name="default_mode">Default mode</string>
@@ -282,6 +310,15 @@
     <string name="split_empty">No apps match the search</string>
     <string name="split_vpn_only">Split tunneling applies in VPN mode</string>
 
+    <!-- v1.0.15: smart Iranian bypass -->
+    <string name="split_iranian_smart">Smart bypass for Iranian apps</string>
+    <string name="split_iranian_smart_hint">Iranian apps are kept off the tunnel automatically</string>
+    <string name="split_add_iranian">Add installed Iranian apps</string>
+    <string name="split_iranian_added">%1$d Iranian apps added</string>
+    <string name="split_iranian_zero">No new Iranian app was found</string>
+    <string name="split_iranian_badge">IR</string>
+    <string name="split_iranian_whitelist_note">Smart bypass needs the "All except chosen" mode</string>
+
     <!-- Notifications -->
     <string name="notif_channel_vpn">Connection status</string>
     <string name="notif_channel_vpn_desc">Shows whether the tunnel is up</string>
@@ -292,6 +329,19 @@
     <string name="notif_disconnected">Aether is disconnected</string>
     <string name="notif_action_disconnect">Disconnect</string>
     <string name="notif_action_connect">Connect</string>
+
+    <!-- v1.0.15: live stats line in the status notification (plain text, no emoji) -->
+    <string name="notif_stat_fmt">%1$s | %2$s | %3$s | %4$s</string>
+    <string name="notif_stat_ping">Ping %1$dms</string>
+    <string name="notif_stat_ping_none">Ping --</string>
+    <string name="notif_stat_down">Down %1$s</string>
+    <string name="notif_stat_up">Up %1$s</string>
+    <string name="notif_stat_exit_unknown">Exit unknown</string>
+    <string name="link_status_offline">Internet is offline</string>
+    <string name="link_status_weak">Internet is weak</string>
+    <string name="hint_no_internet">Your internet is offline. Connect to a network first.</string>
+    <string name="hint_engine_local">The failure is local, not your net speed. Try again; if it repeats, restart the phone.</string>
+    <string name="hint_slow_line">The line is slow or restricted. Try again, or run a detection.</string>
 
     <!-- Common -->
     <string name="ok">OK</string>
@@ -436,6 +486,17 @@
     <string name="editor_handshake_via_hint">A country code (e.g. DE) or a socks5:// URL for the handshake; HTTP/3 only.</string>
     <string name="editor_upstream">Upstream proxy</string>
     <string name="editor_upstream_hint">Every dial the core makes goes through this proxy (socks5:// or http://).</string>
+
+    <!-- v1.0.15: custom registration API (from PattNG AetherKeys) + Psiphon region -->
+    <string name="editor_api_section">Registration API</string>
+    <string name="editor_api_address">API address (host:port)</string>
+    <string name="editor_api_address_hint">Custom frontend for WARP registration; empty keeps the default</string>
+    <string name="editor_api_sni">API SNI</string>
+    <string name="editor_api_sni_hint">Server name shown in the registration handshake</string>
+    <string name="editor_api_host">API Host header</string>
+    <string name="editor_api_host_hint">Host header of the registration request</string>
+    <string name="editor_psiphon_region">Psiphon exit region</string>
+    <string name="editor_psiphon_region_hint">Two-letter country code, e.g. DE; empty is automatic</string>
     <string name="editor_keepalive">Keepalive (s)</string>
     <string name="editor_validate_secs">Validate (s)</string>
     <string name="editor_reconnect_secs">Reconnect (s)</string>
@@ -479,6 +540,7 @@
     <!-- v1.0.11: casual connect hints, live latency, advanced settings, location ladder -->
     <string name="tunnel_latency">Tunnel latency</string>
     <string name="stats_totals_fmt">Session · %1$s down · %2$s up</string>
+    <string name="stats_totals_separator">·</string>
     <string name="leak_label">Leak check</string>
     <string name="leak_protected_short">Protected</string>
     <string name="leak_detected_short">Leaking</string>

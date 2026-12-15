@@ -64,6 +64,13 @@ enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
 enum class LanguageMode { SYSTEM, FA, EN, AR }
 enum class SplitMode { BLACKLIST, WHITELIST }
 
+/** UI type scale (v1.0.15): a small/standard/large multiplier on top of the
+ *  system font size, applied via the composition density. */
+enum class FontScale(val multiplier: Float) { COMPACT(0.9f), STANDARD(1.0f), LARGE(1.15f) }
+
+/** Honest link verdict for the pre-flight check and the home status chip. */
+enum class LinkQuality { UNKNOWN, OFFLINE, ONLINE }
+
 /**
  * Global TLS fingerprint preset (v1.0.11): what key-share groups the
  * handshakes advertise. The core's own default mimics Chrome; PQ puts the
@@ -146,6 +153,16 @@ data class Profile(
     val mimInner: String = "",
     /** Tor only: the bridge policy (--tor-bridges / --no-tor-bridges). */
     val torBridges: TorBridges = TorBridges.AUTO,
+    // -- v1.0.15, from PattNG's AetherKeys: a custom registration API
+    // frontend, for lines where the built-in enroll endpoint is blocked.
+    /** --api-address: host:port of the registration API. */
+    val apiAddress: String = "",
+    /** --api-sni: server name the registration handshake presents. */
+    val apiSni: String = "",
+    /** --api-host: Host header for the registration request. */
+    val apiHost: String = "",
+    /** Psiphon only: --psiphon-region, a preferred exit region (e.g. DE). */
+    val psiphonRegion: String = "",
     val extraArgs: String = "",
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),

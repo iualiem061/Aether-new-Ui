@@ -3,6 +3,7 @@ package com.aethergui.app
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,12 +11,18 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.LocalVpnGate
 import com.aethergui.app.ui.VpnGate
 import com.aethergui.app.ui.theme.AetherThemeHost
@@ -52,7 +59,31 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
-            CompositionLocalProvider(LocalVpnGate provides vpnGate) {
+            val state by ConnectionManager.state.collectAsStateWithLifecycle()
+
+            // v1.0.15: the whole type scale rides the Appearance font-size
+            // switch, on top of the system font scale.
+            val base = LocalDensity.current
+            val scaledDensity = remember(settings.fontScale, base) {
+                Density(base.density, base.fontScale * settings.fontScale.multiplier)
+            }
+
+            // v1.0.15: keep the display awake while the tunnel is up when the
+            // person asked for it; released the moment it drops.
+            DisposableEffect(state, settings.keepScreenOn) {
+                val window = this@MainActivity.window
+                if (state == ConnectionState.CONNECTED && settings.keepScreenOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                onDispose { }
+            }
+
+            CompositionLocalProvider(
+                LocalVpnGate provides vpnGate,
+                LocalDensity provides scaledDensity,
+            ) {
                 AetherThemeHost(
                     themeMode = settings.themeMode,
                     accent = settings.accent,

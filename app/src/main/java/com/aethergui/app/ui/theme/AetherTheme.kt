@@ -152,6 +152,21 @@ object AetherTextStyles {
     val eyebrow = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight(500), letterSpacing = 1.2.sp)
     val dataMedium = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp)
     val dataSmall = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight(500), letterSpacing = 0.3.sp)
+
+    // v1.0.15: the strict-LTR variants, for values that are guaranteed Latin
+    // (IP addresses, host:port endpoints, package ids, core command lines).
+    // They read LEFT-TO-RIGHT and hug the LEFT edge even inside the Persian
+    // layout - the standard treatment for technical data in an RTL app -
+    // while the base data styles stay neutral so localized words in them
+    // keep their own natural alignment.
+    val ltrDataMedium = dataMedium.copy(
+        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Left,
+    )
+    val ltrDataSmall = dataSmall.copy(
+        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Left,
+    )
 }
 
 /** Roles Material 3 has no slot for: the loud highlight fill and success colours. */

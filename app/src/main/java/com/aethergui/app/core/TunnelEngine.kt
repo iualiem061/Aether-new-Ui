@@ -33,6 +33,20 @@ import java.util.concurrent.atomic.AtomicBoolean
  *     stop used to leave the UI in "Disconnecting" forever - the "it won't
  *     disconnect" bug.
  */
+/**
+ * Result of a native engine start, v1.0.15. A bare Boolean used to hide
+ * WHY tun2socks failed, which made every failure read the same.
+ */
+data class StartResult(
+    val ok: Boolean,
+    /** Human-readable failure cause: the JNI exception text, or "timeout". */
+    val reason: String? = null,
+) {
+    companion object {
+        val OK = StartResult(true)
+    }
+}
+
 object TunnelEngine {
 
     private const val START_TIMEOUT_MS = 12_000L
@@ -67,11 +81,14 @@ object TunnelEngine {
      * setup, and never longer than [START_TIMEOUT_MS]; must NOT be called
      * from the engine thread itself.
      */
-    fun start(configPath: String, fd: Int): Boolean =
-        runCatching {
-            executor.submit(java.util.concurrent.Callable { startLocked(configPath, fd) })
-                .get(START_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        }.getOrDefault(false)
+    fun start(configPath: String, fd: Int): StartResult {
+        val future = executor.submit(java.util.concurrent.Callable { startLocked(configPath, fd) })
+        return runCatching { future.get(START_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+            // The future was cancelled/timed out on this thread; the engine
+            // thread may still be inside the native call - stopLocked handles
+            // the cleanup on the next shutdown, exactly like a stuck stop.
+            .getOrElse { StartResult(false, "start timeout: ${it.javaClass.simpleName}") }
+    }
 
     /**
      * Frees the native engine. Never blocks the caller and never hangs:
@@ -116,13 +133,21 @@ object TunnelEngine {
         if (arr != null && arr.size >= 4) arr else null
     }
 
-    private fun startLocked(configPath: String, fd: Int): Boolean = synchronized(lock) {
+    private fun startLocked(configPath: String, fd: Int): StartResult = synchronized(lock) {
         // The 1.0.1 binding returns void: a clean call (no exception) is the
-        // only success signal it exposes.
-        val ok = runCatching { TProxyService.TProxyStartService(configPath, fd) }.isSuccess
-        running = ok
-        if (ok) nativeStarted = true
-        ok
+        // only success signal it exposes. Anything it throws is the exact
+        // native complaint (bad config, unusable fd, port conflict) - keep
+        // it, the old code threw it away.
+        val outcome = runCatching { TProxyService.TProxyStartService(configPath, fd) }
+        if (outcome.isSuccess) {
+            running = true
+            nativeStarted = true
+            StartResult.OK
+        } else {
+            running = false
+            val t = outcome.exceptionOrNull()
+            StartResult(false, t?.message ?: t?.javaClass?.simpleName ?: "native start failed")
+        }
     }
 
     private fun stopLocked() = synchronized(lock) {

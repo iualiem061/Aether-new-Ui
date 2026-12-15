@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,10 +51,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.SmartBypass
 import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.motion.SoftIconButton
+import com.aethergui.app.ui.motion.livelyShimmer
+import com.aethergui.app.ui.motion.livelyStagger
+import com.aethergui.app.ui.motion.livelyWobbleOnChange
 import com.aethergui.app.util.Qr
 import java.net.NetworkInterface
 
@@ -57,14 +67,37 @@ import java.net.NetworkInterface
 // Split tunneling
 // ---------------------------------------------------------------------------------------
 
+/**
+ * The per-app picker, v1.0.15 edition. Two layers live here:
+ *
+ *  - the manual picker that always existed: blacklist/whitelist, search,
+ *    checkboxes;
+ *  - the Iranian-apps assist: a one-tap "add all installed Iranian apps"
+ *    button and an automatic mode that re-detects them at every connect,
+ *    so bank, taxi and shop apps ride the home network directly while the
+ *    tunnel handles the rest.
+ *
+ * The list loads off the main thread now (PackageManager can take a beat on
+ * older devices): a quiet shimmer stands in until the rows are real.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplitTunnelScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     var search by rememberSaveable { mutableStateOf("") }
-    val apps = remember { loadInstalledApps(context) }
-    val filtered = apps.filter {
+    // Off-thread launcher inventory; null = still scanning.
+    val apps by produceState<List<com.aethergui.app.core.AppEntry>?>(
+        initialValue = null,
+        key1 = Unit,
+    ) {
+        // Off the main thread: label loading on a big app drawer can take a
+        // beat, and the shimmer rows cover exactly this wait.
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            SmartBypass.installedApps(context)
+        }
+    }
+    val filtered = apps?.filter {
         it.label.contains(search, true) || it.packageName.contains(search, true)
     }
 
@@ -101,6 +134,81 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                 label = { Text(stringResource(R.string.split_mode_whitelist)) },
             )
         }
+
+        // v1.0.15: the Iranian-apps assist. The smart toggle re-detects at
+        // every connect; the button is the one-tap manual sweep. Both are
+        // additive - they never remove a person's own choices.
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BrightnessAuto,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 10.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.split_iranian_smart),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = if (settings.splitMode == SplitMode.BLACKLIST) {
+                                stringResource(R.string.split_iranian_smart_hint)
+                            } else {
+                                stringResource(R.string.split_iranian_whitelist_note)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.smartIranianBypass,
+                        enabled = settings.splitMode == SplitMode.BLACKLIST,
+                        onCheckedChange = { on ->
+                            ConnectionManager.settings.update { s -> s.copy(smartIranianBypass = on) }
+                        },
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        val added = SmartBypass.addIranianToBypass(context)
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(
+                                if (added > 0) R.string.split_iranian_added else R.string.split_iranian_zero,
+                                added,
+                            ),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    enabled = settings.splitMode == SplitMode.BLACKLIST,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AddCircleOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer8()
+                    Text(stringResource(R.string.split_add_iranian))
+                }
+            }
+        }
+
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -118,36 +226,78 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(16.dp),
         )
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            items(filtered.size) { index ->
-                val app = filtered[index]
-                val checked = app.packageName in settings.splitPackages
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 1.dp),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            if (apps == null) {
+                // v1.0.15: the PackageManager scan can take a beat on older
+                // devices; shimmer rows say "working", not "broken".
+                items(7) { _ ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp)
+                            .livelyShimmer(),
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(app.label, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                app.packageName,
-                                style = com.aethergui.app.ui.theme.AetherTextStyles.dataSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Box(Modifier.fillMaxWidth().height(52.dp))
+                    }
+                }
+            } else if (filtered!!.isEmpty()) {
+                items(1) { _ ->
+                    Text(
+                        text = stringResource(R.string.split_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+            } else {
+                items(filtered!!.size) { index ->
+                    val app = filtered!![index]
+                    val checked = app.packageName in settings.splitPackages
+                    val iranian = SmartBypass.isIranian(app)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp)
+                            .livelyStagger(index),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(app.label, style = MaterialTheme.typography.bodyLarge)
+                                    if (iranian) {
+                                        Spacer4()
+                                        // v1.0.15: the "this one is Iranian"
+                                        // marker, so the smart sweep can be
+                                        // reviewed at a glance.
+                                        StatusBadge(
+                                            text = stringResource(R.string.split_iranian_badge),
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    app.packageName,
+                                    style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Box(Modifier.livelyWobbleOnChange(checked)) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { on ->
+                                        val next = settings.splitPackages.toMutableSet()
+                                        if (on) next += app.packageName else next -= app.packageName
+                                        ConnectionManager.settings.update { s -> s.copy(splitPackages = next) }
+                                    },
+                                )
+                            }
                         }
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { on ->
-                                val next = settings.splitPackages.toMutableSet()
-                                if (on) next += app.packageName else next -= app.packageName
-                                ConnectionManager.settings.update { s -> s.copy(splitPackages = next) }
-                            },
-                        )
                     }
                 }
             }
@@ -155,22 +305,14 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
     }
 }
 
-private fun loadInstalledApps(context: android.content.Context): List<com.aethergui.app.core.AppEntry> {
-    val pm = context.packageManager
-    val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return runCatching {
-        pm.queryIntentActivities(launcherIntent, 0)
-            .mapNotNull { info ->
-                val app = info.activityInfo?.applicationInfo ?: return@mapNotNull null
-                com.aethergui.app.core.AppEntry(
-                    packageName = app.packageName,
-                    label = app.loadLabel(pm).toString(),
-                    uid = app.uid,
-                )
-            }
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase() }
-    }.getOrDefault(emptyList())
+@Composable
+private fun Spacer8() {
+    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+}
+
+@Composable
+private fun Spacer4() {
+    androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
 }
 
 // ---------------------------------------------------------------------------------------
@@ -355,13 +497,13 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
             )
             Text(
                 text = "${parsed.size} flags",
-                style = com.aethergui.app.ui.theme.AetherTextStyles.dataSmall,
+                style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
             Text(
                 text = "aether " + parsed.joinToString(" "),
-                style = com.aethergui.app.ui.theme.AetherTextStyles.dataSmall,
+                style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
