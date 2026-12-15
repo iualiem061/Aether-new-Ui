@@ -114,12 +114,13 @@ object AetherArgs {
                 TorBridges.AUTO -> {}
             }
         }
-        // --exit-loc only makes sense where the WARP egress country is
-        // negotiable: the masque family via a handshake helper, and gool via
-        // its NAT64 list. Tor, Psiphon, WireGuard and the classic gool pick
-        // their own exit and would either ignore or refuse the rule.
-        if (profile.exitLoc.isNotBlank() && profile.method.routeFamily) {
-            args += listOf("--exit-loc", profile.exitLoc)
+        // v1.0.18: the exit policy goes through Countries.sanitizeExitLoc so
+        // the core never sees a positive country the method cannot reach -
+        // an unsatisfiable --exit-loc is exactly what made gool+DE and
+        // masque+US reconnect forever. "!IR" and a positive "IR" survive.
+        val effLoc = Countries.sanitizeExitLoc(profile.method, profile.exitLoc)
+        if (effLoc.isNotBlank() && profile.method.routeFamily) {
+            args += listOf("--exit-loc", effLoc)
         }
         // Foreign exit at full speed: the HTTP/3 handshake goes abroad via a
         // helper (psiphon in a named region, or the given proxy) and the QUIC
@@ -132,7 +133,7 @@ object AetherArgs {
         ) {
             args += listOf("--handshake-via", profile.handshakeVia.trim())
         } else if (
-            profile.exitLoc.isNotBlank() && profile.handshakeVia.isBlank() &&
+            effLoc.isNotBlank() && effLoc != "IR" && profile.handshakeVia.isBlank() &&
             !profile.h2 && profile.ipVersion != IpVersion.V6 &&
             (profile.method == Method.MASQUE || profile.method == Method.MIM)
         ) {
@@ -142,6 +143,10 @@ object AetherArgs {
             // spins forever. Move the handshake abroad instead: the core
             // docs vouch for DE from Iranian lines ("from Iran, DE does")
             // and --exit-loc then reads the helper's region and passes.
+            // v1.0.18: with sanitizeExitLoc the only positives that arrive
+            // here are DE (the helper's own region, so the policy matches)
+            // and "!IR" (any foreign exit passes, DE included); a positive
+            // "IR" deliberately skips the helper and keeps the egress home.
             args += listOf("--handshake-via", "DE")
         }
         // Every dial the core makes (registration, handshake, data) goes

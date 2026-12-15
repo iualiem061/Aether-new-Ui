@@ -30,7 +30,7 @@ object AetherProcess {
     val phase: StateFlow<CorePhase> = _phase.asStateFlow()
 
     /** Fatal reasons the core reported about itself, for user-facing errors. */
-    enum class CoreFatal { NONE, STARTUP_TIMEOUT, NO_GATEWAY, PSIPHON }
+    enum class CoreFatal { NONE, STARTUP_TIMEOUT, NO_GATEWAY, PSIPHON, EXIT_POLICY }
 
     private val _fatal = MutableStateFlow(CoreFatal.NONE)
     val fatal: StateFlow<CoreFatal> = _fatal.asStateFlow()
@@ -49,6 +49,19 @@ object AetherProcess {
      */
     @Volatile
     var h2FallbackTried: Boolean = false
+
+    /**
+     * One-shot per session, v1.0.18: set when a pinned --peer that never
+     * verified has been retried with the automatic endpoint scan. A forced
+     * peer makes the core skip its own scan ("probe skipped"), so a dead pin
+     * would otherwise fail every reconnect with the same four dead profiles.
+     * Reset by a fresh [ConnectionManager.connect].
+     */
+    @Volatile
+    var peerFallbackTried: Boolean = false
+
+    /** Exit-policy refusals seen this run; four verdicts = EXIT_POLICY. */
+    private var exitRejects = 0
 
     @Volatile
     var lastExitCode: Int = Int.MIN_VALUE
@@ -147,6 +160,7 @@ object AetherProcess {
         runCatching { reapStale(context) }
         _phase.value = CorePhase.STARTING
         _fatal.value = CoreFatal.NONE
+        exitRejects = 0
         // The APK ships with extractNativeLibs so the installer unpacks the
         // bundled core here; nativeLibraryDir is the only exec-allowed path on
         // API 29+ (exec from app data dirs is blocked by the W^X restriction).
@@ -256,6 +270,14 @@ object AetherProcess {
         // of waiting for the 45s dead-process detector.
         when {
             l.contains("tunnel startup timed out") -> _fatal.value = CoreFatal.STARTUP_TIMEOUT
+            l.contains("exit location") && l.contains("rejected") -> {
+                // v1.0.18: an exit policy the line cannot satisfy (the chosen
+                // NAT64 down in gool, a masque ask the helper cannot hand out)
+                // makes the core reconnect forever - each round refuses once
+                // more. Four refusals in one run are a verdict, not bad luck.
+                exitRejects++
+                if (exitRejects >= 4) _fatal.value = CoreFatal.EXIT_POLICY
+            }
             l.contains("no usable masque gateway") ||
                 l.contains("no usable warp endpoint") ||
                 l.contains("no usable wireguard endpoint") ->

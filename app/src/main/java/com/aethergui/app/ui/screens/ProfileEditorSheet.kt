@@ -177,6 +177,11 @@ fun ProfileEditorSheet(
         if (!method.routeFamily) {
             if (exitLoc.isNotBlank()) exitLoc = ""
             if (handshakeVia.isNotBlank()) handshakeVia = ""
+        } else {
+            // v1.0.18: a country the new method cannot reach cannot ride
+            // along either (DE belongs to masque/mim, NL/GB/FI/US to gool).
+            val sanitized = Countries.sanitizeExitLoc(method, exitLoc)
+            if (sanitized != exitLoc.trim().uppercase(Locale.US)) exitLoc = sanitized
         }
         // Tor's bridge policy rides along only with Tor.
         if (method != Method.TOR && torBridges != TorBridges.AUTO) torBridges = TorBridges.AUTO
@@ -848,7 +853,7 @@ fun ProfileEditorSheet(
                                             sni = sni.trim(),
                                             scanMode = scanMode,
                                             nat64 = nat64.trim(),
-                                            exitLoc = exitLoc.trim().uppercase(Locale.US),
+                                            exitLoc = Countries.sanitizeExitLoc(method, exitLoc),
                                             ipVersion = ipVersion,
                                             opener = opener,
                                             tunnelDns = tunnelDns.trim(),
@@ -892,6 +897,7 @@ fun ProfileEditorSheet(
                 }
 
                 EditorPane.COUNTRY -> CountryPane(
+                    method = method,
                     current = exitLoc,
                     onPick = { exitLoc = it },
                     onBack = { pane = EditorPane.FORM },
@@ -1045,9 +1051,15 @@ private fun SniRow(
  * "foreign IP" mode) or "DE,NL,..." (allow-list - try each until one
  * answers). Tapping several countries builds the allow-list; "Foreign"
  * is exclusive with it; "automatic" clears everything.
+ *
+ * v1.0.18: the list offers ONLY the countries [method] can actually reach
+ * (Countries.exitChoices - masque/mim get the DE helper, gool gets its
+ * public NAT64 set). The full ISO list produced picks the core could only
+ * refuse forever, which read as "selected one country, got another".
  */
 @Composable
 private fun CountryPane(
+    method: Method,
     current: String,
     onPick: (String) -> Unit,
     onBack: () -> Unit,
@@ -1062,10 +1074,11 @@ private fun CountryPane(
         else current.split(',').map { it.trim().uppercase(Locale.US) }
             .filter { it.length == 2 }.toSet()
     }
-    val list = remember(query) {
+    val choices = Countries.exitChoices(method)
+    val list = remember(query, method) {
         val q = query.trim().lowercase(locale)
-        if (q.isEmpty()) Countries.CODES
-        else Countries.CODES.filter { code ->
+        if (q.isEmpty()) choices
+        else choices.filter { code ->
             code.lowercase(locale).contains(q) || Countries.displayName(code, locale).lowercase(locale).contains(q)
         }
     }
@@ -1090,7 +1103,10 @@ private fun CountryPane(
             )
         }
         Text(
-            text = stringResource(R.string.exit_loc_multi_hint),
+            text = stringResource(
+                if (method == Method.GOOL) R.string.exit_loc_hint_gool
+                else R.string.exit_loc_hint_masque
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, top = 2.dp),

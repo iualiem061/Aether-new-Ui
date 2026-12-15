@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aethergui.app.R
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.methodLabel
@@ -297,6 +299,49 @@ fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, pulse
                     .background(color),
             )
             Text(text, style = AetherTextStyles.dataSmall, color = color)
+        }
+    }
+}
+
+/**
+ * The WARP state chip, v1.0.18. The exit card used to squeeze the mixed-script
+ * "WARP فعال" into one mono-styled token beside the country name, and on a
+ * narrow screen the last chip in the row was crushed - the Latin brand word
+ * came out compacted. Here "WARP" renders as its own strict-LTR token next
+ * to the localized word, with real spacing between the two, and the chip
+ * sits on its own centred line so it always has room.
+ */
+@Composable
+fun WarpStatusBadge(active: Boolean, modifier: Modifier = Modifier) {
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val breath = if (active) rememberSoftBreathing(periodMillis = 2600) else 0f
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = color.copy(alpha = 0.14f),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { val s = 1f + 0.8f * breath; scaleX = s; scaleY = s }
+                    .clip(CircleShape)
+                    .background(color),
+            )
+            Text(
+                text = "WARP",
+                style = AetherTextStyles.ltrDataSmall,
+                color = color,
+            )
+            Text(
+                text = stringResource(if (active) R.string.warp_word_on else R.string.warp_word_off),
+                style = MaterialTheme.typography.labelMedium,
+                color = color,
+            )
         }
     }
 }

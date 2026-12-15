@@ -140,7 +140,32 @@ object ConnectionManager {
             _errorHint.value = null
             foreignGuardAttempts = 0
             AetherProcess.h2FallbackTried = false
+            AetherProcess.peerFallbackTried = false
             setActiveProfile(profile.id)
+            // v1.0.18: an honest stop when the profile carries an exit country
+            // its method can never reach - a pre-v1.0.18 pick, or a restored
+            // backup. The core would loop on the unsatisfiable policy; the
+            // editor now only offers reachable countries, so this mostly
+            // explains old saved configs instead of burning battery on them.
+            val rawLoc = profile.exitLoc.trim()
+            if (rawLoc.isNotEmpty() && !rawLoc.startsWith("!") && profile.method.routeFamily) {
+                val allowed = Countries.exitChoices(profile.method)
+                val unreachable = rawLoc.split(',')
+                    .map { it.trim().uppercase(java.util.Locale.US) }
+                    .filter { it.length == 2 && it != "IR" && it !in allowed }
+                if (unreachable.isNotEmpty()) {
+                    val hintRes = if (profile.method == Method.GOOL) {
+                        com.aethergui.app.R.string.hint_exit_unsupported_gool
+                    } else {
+                        com.aethergui.app.R.string.hint_exit_unsupported_masque
+                    }
+                    markError(
+                        appContext.getString(com.aethergui.app.R.string.error_exit_unsupported),
+                        appContext.getString(hintRes),
+                    )
+                    return false
+                }
+            }
             val intent = when (effectiveMode) {
                 TrafficMode.VPN ->
                     Intent(context, AetherVpnService::class.java)
@@ -250,6 +275,28 @@ object ConnectionManager {
         startWatchdog()
         true
     }.getOrDefault(false)
+
+    /**
+     * v1.0.18: one automatic retry that drops a pinned --peer which never
+     * verified, so the core's own endpoint scan can look for a live one. A
+     * forced peer skips that scan ("probe skipped" in the logs), so a dead
+     * pin otherwise fails every reconnect with the same dead profiles. One
+     * shot per session via [AetherProcess.peerFallbackTried]; returns true
+     * when the relaunch was started.
+     */
+    fun tryPeerFallback(context: Context, mode: TrafficMode): Boolean {
+        if (AetherProcess.peerFallbackTried) return false
+        val current = activeProfile() ?: return false
+        if (current.peer.isBlank()) return false
+        AetherProcess.peerFallbackTried = true
+        AetherProcess.append(
+            "[-] pinned endpoint ${current.peer} never verified; retrying once with the " +
+                "automatic scan (clear the profile's endpoint field to pin one again)",
+        )
+        _error.value = null
+        _errorHint.value = null
+        return launchCore(context, mode, current.copy(peer = ""))
+    }
 
     /** The tunnel (or the plain listener) started serving traffic. */
     fun markConnected(port: Int) {

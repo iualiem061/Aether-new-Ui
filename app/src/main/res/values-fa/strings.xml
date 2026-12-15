@@ -77,6 +77,10 @@
     <string name="ip_address">آی‌پی خروج</string>
     <string name="warp_status_on">WARP فعال</string>
     <string name="warp_status_off">WARP غیرفعال</string>
+    <!-- v1.0.18: نشان WARP کارت خروج، کلمه برند را به‌عنوان توکن مستقل کنار
+         واژه فارسی می‌گذارد تا هیچ‌کدام فشرده نشود. -->
+    <string name="warp_word_on">فعال</string>
+    <string name="warp_word_off">غیرفعال</string>
     <string name="ip_check_failed">خواندن اطلاعات خروج ممکن نشد</string>
 
     <!-- Profiles -->
@@ -546,6 +550,16 @@
     <string name="exit_loc_foreign_hint">هر کشوری به‌جز ایران</string>
     <string name="exit_loc_foreign_short">خارجی (!IR)</string>
     <string name="exit_loc_multi_hint">یک یا چند کشور را انتخاب کنید — تونل از اولین کشور جواب‌دهنده استفاده می‌کند</string>
+    <!-- v1.0.18: انتخابگر فقط کشورهایی را نشان می‌دهد که آن حالت واقعاً
+         می‌تواند به آن‌ها برسد (طبق مستندات هسته). -->
+    <string name="exit_loc_hint_masque">خروجی خارجی در MASQUE/MiM از طریق دستیار handshake در آلمان ساخته می‌شود؛ DE، «خروجی خارجی» یا «خودکار» گزینه‌هایی هستند که واقعاً وصل می‌شوند</string>
+    <string name="exit_loc_hint_gool">خروجی خارجی در gool از طریق NAT64های عمومی ممکن است: هلند، بریتانیا، فنلاند یا آمریکا</string>
+    <string name="error_exit_unsupported">این کشور در این حالت قابل دریافت نیست</string>
+    <string name="hint_exit_unsupported_masque">در MASQUE و MiM خروجی خارجی فقط از طریق دستیار handshake در آلمان (DE) ممکن است. DE، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
+    <string name="hint_exit_unsupported_gool">در gool خروجی خارجی فقط از طریق NAT64های عمومی ممکن است: هلند، بریتانیا، فنلاند یا آمریکا. یکی از این‌ها، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
+    <string name="error_exit_policy">موقعیت خروجی انتخاب‌شده در دسترس نیست</string>
+    <string name="hint_exit_policy_masque">دستیار آلمان (DE) الان خروجی نمی‌دهد. «خروجی خارجی» یا «خودکار» را انتخاب کنید یا بعداً دوباره امتحان کنید.</string>
+    <string name="hint_exit_policy_gool">NAT64 کشور انتخابی فعلاً پاسخ نمی‌دهد. «خودکار» یا یکی از NL/GB/FI/US را امتحان کنید یا بعداً دوباره تلاش کنید.</string>
 
     <!-- ابزارهای صفحه خانه -->
     <string name="tool_logs">لاگ هسته</string>

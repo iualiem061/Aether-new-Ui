@@ -77,6 +77,10 @@
     <string name="ip_address">Exit IP</string>
     <string name="warp_status_on">WARP on</string>
     <string name="warp_status_off">WARP off</string>
+    <!-- v1.0.18: the exit card's WARP chip renders the brand word as its own
+         token next to the localized state word, so neither squeezes. -->
+    <string name="warp_word_on">on</string>
+    <string name="warp_word_off">off</string>
     <string name="ip_check_failed">Could not read exit info</string>
 
     <!-- Profiles -->
@@ -546,6 +550,16 @@
     <string name="exit_loc_foreign_hint">Any country except Iran</string>
     <string name="exit_loc_foreign_short">Foreign (!IR)</string>
     <string name="exit_loc_multi_hint">Pick one or more countries — the tunnel uses the first that answers</string>
+    <!-- v1.0.18: the picker only offers countries the method can actually
+         reach (per the core docs); these say so, per family. -->
+    <string name="exit_loc_hint_masque">A foreign exit in MASQUE/MiM rides the handshake helper in Germany, so DE, Foreign or Automatic are the picks that actually connect</string>
+    <string name="exit_loc_hint_gool">A foreign exit in gool rides public NAT64 servers: Netherlands, Britain, Finland or the United States</string>
+    <string name="error_exit_unsupported">This country cannot be reached in this mode</string>
+    <string name="hint_exit_unsupported_masque">In MASQUE and MiM a foreign exit only comes from the handshake helper in Germany (DE). Pick DE, Foreign, or Automatic.</string>
+    <string name="hint_exit_unsupported_gool">In gool a foreign exit only comes from the public NAT64 servers: Netherlands, Britain, Finland or the United States. Pick one of those, Foreign, or Automatic.</string>
+    <string name="error_exit_policy">The selected exit location could not be reached</string>
+    <string name="hint_exit_policy_masque">The German (DE) helper is not handing out an exit right now. Pick Foreign or Automatic, or try again later.</string>
+    <string name="hint_exit_policy_gool">The NAT64 of the chosen country is not answering right now. Try Automatic or one of NL/GB/FI/US, or try again later.</string>
 
     <!-- Home quick tools -->
     <string name="tool_logs">Core log</string>

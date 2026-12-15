@@ -155,12 +155,18 @@ class AetherVpnService : VpnService() {
                 if (!AetherProcess.isRunning) {
                     // The watchdog restarts the core, but if it keeps dying
                     // (bad manual endpoint) tell the user instead of spinning
-                    // in "Connecting" forever.
+                    // in "Connecting" forever. v1.0.18: first give the core's
+                    // own endpoint scan one chance - a pinned --peer skips
+                    // that scan, so a dead pin otherwise fails forever.
                     deadMillis += now - lastTick
                     if (deadMillis > 45_000L) {
-                        ConnectionManager.markError(getString(R.string.error_endpoint_dead))
-                        stopEverything()
-                        return@launch
+                        if (ConnectionManager.tryPeerFallback(this@AetherVpnService, TrafficMode.VPN)) {
+                            deadMillis = 0L
+                        } else {
+                            ConnectionManager.markError(getString(R.string.error_endpoint_dead))
+                            stopEverything()
+                            return@launch
+                        }
                     }
                 } else {
                     deadMillis = 0
@@ -179,10 +185,31 @@ class AetherVpnService : VpnService() {
                         stopEverything()
                         return@launch
                     }
+                    AetherProcess.CoreFatal.EXIT_POLICY -> {
+                        // v1.0.18: the exit policy cannot be satisfied on this
+                        // line (the chosen NAT64 is down, the helper cannot hand
+                        // out the asked country). Stop instead of looping and
+                        // say what this method can actually reach.
+                        val hintRes =
+                            if (ConnectionManager.activeProfile()?.method == com.aethergui.app.core.Method.GOOL) {
+                                R.string.hint_exit_policy_gool
+                            } else {
+                                R.string.hint_exit_policy_masque
+                            }
+                        ConnectionManager.markError(
+                            getString(R.string.error_exit_policy),
+                            getString(hintRes),
+                        )
+                        stopEverything()
+                        return@launch
+                    }
                     AetherProcess.CoreFatal.STARTUP_TIMEOUT,
                     AetherProcess.CoreFatal.NO_GATEWAY -> {
                         val current = ConnectionManager.activeProfile()
-                        if (!AetherProcess.h2FallbackTried &&
+                        if (ConnectionManager.tryPeerFallback(this@AetherVpnService, TrafficMode.VPN)) {
+                            // Relaunched with the automatic scan; fatal resets
+                            // on start() and the loop keeps watching.
+                        } else if (!AetherProcess.h2FallbackTried &&
                             ConnectionManager.settings.settings.value.autoH2Fallback &&
                             current != null && current.method.masqueCarrier && !current.h2
                         ) {
@@ -193,13 +220,22 @@ class AetherVpnService : VpnService() {
                             if (!ConnectionManager.launchCore(
                                     this@AetherVpnService,
                                     TrafficMode.VPN,
-                                    current.copy(h2 = true),
+                                    current.copy(
+                                        h2 = true,
+                                        // v1.0.18: never re-pin an endpoint that
+                                        // already failed its peer-fallback round.
+                                        peer = if (AetherProcess.peerFallbackTried) "" else current.peer,
+                                    ),
                                 )
                             ) {
                                 ConnectionManager.markError(getString(R.string.error_no_gateway))
                                 stopEverything()
+                                return@launch
                             }
-                            // fatal resets on start(); the loop keeps watching.
+                            // v1.0.18 fix: this used to return even after a
+                            // successful relaunch, killing the watch loop while
+                            // the h2 tunnel was coming up - the UI then sat on
+                            // "Connecting" with a live tunnel. Keep watching.
                         } else {
                             val msgRes = if (AetherProcess.fatal.value == AetherProcess.CoreFatal.STARTUP_TIMEOUT) {
                                 R.string.error_startup_timeout
@@ -208,8 +244,8 @@ class AetherVpnService : VpnService() {
                             }
                             ConnectionManager.markError(getString(msgRes))
                             stopEverything()
+                            return@launch
                         }
-                        return@launch
                     }
                     AetherProcess.CoreFatal.NONE -> {}
                 }

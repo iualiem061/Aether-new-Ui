@@ -42,6 +42,41 @@ object Countries {
     val NAT64_CHOICES: List<String> = listOf("NL", "GB", "FI", "US")
 
     /**
+     * v1.0.18: the positive exit-country picks a method can actually reach,
+     * straight from the core's own rules ("Leaving from another country" in
+     * the v2.5.0 docs):
+     *  - masque and mim steer the exit only through the handshake helper,
+     *    and the docs vouch for DE alone from Iranian lines ("from Iran,
+     *    DE does"); any other positive pick used to spin the core forever
+     *    on an --exit-loc it could never satisfy;
+     *  - gool steers it through its public NAT64 list: NL, GB, FI, US;
+     *  - everything else (wg, gool-classic, tor, psiphon) picks its own exit
+     *    and carries no exit country at all.
+     */
+    fun exitChoices(method: Method): List<String> = when (method) {
+        Method.MASQUE, Method.MIM -> listOf("DE")
+        Method.GOOL -> NAT64_CHOICES
+        else -> emptyList()
+    }
+
+    /**
+     * Drops the positive country picks [method] can never reach, so the core
+     * never receives an --exit-loc it would loop on. The "!XX" block-list
+     * form survives everywhere (any exit except the named country), and a
+     * positive "IR" survives everywhere too: the client's own country is
+     * always reachable on the plain WARP egress, pinning the session at home.
+     */
+    fun sanitizeExitLoc(method: Method, exitLoc: String): String {
+        val t = exitLoc.trim().uppercase(Locale.US)
+        if (t.isEmpty()) return ""
+        if (t.startsWith("!")) return t
+        val allowed = exitChoices(method)
+        val kept = t.split(',').map { it.trim() }
+            .filter { c -> c.length == 2 && (c == "IR" || allowed.contains(c)) }
+        return kept.distinct().joinToString(",")
+    }
+
+    /**
      * Localized country name from the system locale data; falls back to the
      * code itself when the platform has no entry.
      */

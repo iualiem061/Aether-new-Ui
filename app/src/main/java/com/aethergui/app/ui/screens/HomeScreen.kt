@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -68,6 +69,7 @@ import com.aethergui.app.ui.components.ConnectControl
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SelectedCheck
 import com.aethergui.app.ui.components.StatusBadge
+import com.aethergui.app.ui.components.WarpStatusBadge
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.DigitRoll
@@ -608,9 +610,10 @@ private fun ExitCard(
                             )
                         }
                     }
-                    // Location chip + warp state, centred as one row: the
-                    // localized country NAME next to its code, so the row
-                    // reads "آلمان · DE" in Persian, "Germany · DE" in English.
+                    // Location line, v1.0.18: flag + name alone, centred -
+                    // the name keeps its natural width up to 210dp and marquees
+                    // past that, so short names stay centred and nothing that
+                    // would share the row can ever be squeezed.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -626,16 +629,15 @@ private fun ExitCard(
                             else Countries.displayName(ip.loc) + " · " + ip.loc,
                             style = MaterialTheme.typography.titleMediumEmphasized,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.width(170.dp),
-                        )
-                        StatusBadge(
-                            text = if (ip.warpOn) stringResource(R.string.warp_status_on)
-                            else stringResource(R.string.warp_status_off),
-                            color = if (ip.warpOn) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.error,
-                            pulse = ip.warpOn,
+                            modifier = Modifier.widthIn(max = 210.dp),
                         )
                     }
+                    // WARP state on its own centred line, v1.0.18: the badge
+                    // used to sit beside the country name, where a fixed-width
+                    // text chip ran out of row and crushed "WARP" on narrow
+                    // screens. WarpStatusBadge renders the Latin word as its
+                    // own token and always has room on a dedicated line.
+                    WarpStatusBadge(active = ip.warpOn)
                     // Proxy mode: the local SOCKS5 endpoint, ready to paste
                     // into any app that needs it; the pill gives softly on press.
                     socksPort?.let { port ->

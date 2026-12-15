@@ -78,6 +78,7 @@ class AetherSocksService : LifecycleService() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             val deadline = System.currentTimeMillis() + 300_000L
+            var deadMillis = 0L
             while (isActive && System.currentTimeMillis() < deadline) {
                 // Same honest retry as the VPN path: a UDP-blocked line kills
                 // every HTTP/3 candidate, so fall back to the TCP transport
@@ -88,10 +89,30 @@ class AetherSocksService : LifecycleService() {
                         stopEverything()
                         return@launch
                     }
+                    AetherProcess.CoreFatal.EXIT_POLICY -> {
+                        // v1.0.18: the exit policy cannot be satisfied on this
+                        // line. Stop instead of looping and say what this
+                        // method can actually reach.
+                        val hintRes =
+                            if (ConnectionManager.activeProfile()?.method == com.aethergui.app.core.Method.GOOL) {
+                                R.string.hint_exit_policy_gool
+                            } else {
+                                R.string.hint_exit_policy_masque
+                            }
+                        ConnectionManager.markError(
+                            getString(R.string.error_exit_policy),
+                            getString(hintRes),
+                        )
+                        stopEverything()
+                        return@launch
+                    }
                     AetherProcess.CoreFatal.STARTUP_TIMEOUT,
                     AetherProcess.CoreFatal.NO_GATEWAY -> {
                         val current = ConnectionManager.activeProfile()
-                        if (!AetherProcess.h2FallbackTried &&
+                        if (ConnectionManager.tryPeerFallback(this@AetherSocksService, TrafficMode.SOCKS)) {
+                            // Relaunched with the automatic scan; fatal resets
+                            // on start() and the loop keeps watching.
+                        } else if (!AetherProcess.h2FallbackTried &&
                             ConnectionManager.settings.settings.value.autoH2Fallback &&
                             current != null && current.method.masqueCarrier && !current.h2
                         ) {
@@ -102,7 +123,12 @@ class AetherSocksService : LifecycleService() {
                             if (!ConnectionManager.launchCore(
                                     this@AetherSocksService,
                                     TrafficMode.SOCKS,
-                                    current.copy(h2 = true),
+                                    current.copy(
+                                        h2 = true,
+                                        // v1.0.18: never re-pin an endpoint that
+                                        // already failed its peer-fallback round.
+                                        peer = if (AetherProcess.peerFallbackTried) "" else current.peer,
+                                    ),
                                 )
                             ) {
                                 ConnectionManager.markError(getString(R.string.error_no_gateway))
@@ -127,8 +153,19 @@ class AetherSocksService : LifecycleService() {
                     return@launch
                 }
                 if (!AetherProcess.isRunning) {
+                    // v1.0.18: a pinned endpoint that keeps killing the core
+                    // gets one automatic scan retry, then the honest error at
+                    // the deadline (the VPN path shows it at 45 s).
+                    deadMillis += 2000
+                    if (deadMillis > 45_000L &&
+                        ConnectionManager.tryPeerFallback(this@AetherSocksService, TrafficMode.SOCKS)
+                    ) {
+                        deadMillis = 0L
+                    }
                     delay(2000)
                     continue
+                } else {
+                    deadMillis = 0
                 }
                 if (proxyOpen(socksPort) && AetherProcess.phase.value == CorePhase.READY) {
                     ConnectionManager.markConnected(socksPort)

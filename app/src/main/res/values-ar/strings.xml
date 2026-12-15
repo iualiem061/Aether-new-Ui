@@ -77,6 +77,10 @@
     <string name="ip_address">عنوان IP للخروج</string>
     <string name="warp_status_on">WARP مفعّل</string>
     <string name="warp_status_off">WARP غیر مفعّل</string>
+    <!-- v1.0.18: شارة WARP في بطاقة الخروج تفصل الكلمة اللاتينية عن
+         الكلمة العربية حتى لا تنضغط أي منهما. -->
+    <string name="warp_word_on">مفعّل</string>
+    <string name="warp_word_off">متوقف</string>
     <string name="ip_check_failed">تعذّرت قراءة معلومات الخروج</string>
 
     <!-- Profiles -->
@@ -529,6 +533,16 @@
     <string name="exit_loc_foreign_hint">أي بلد عدا إيران</string>
     <string name="exit_loc_foreign_short">خارجي (!IR)</string>
     <string name="exit_loc_multi_hint">اختر بلدًا أو أكثر — يستخدم النفق أول بلد يجيب</string>
+    <!-- v1.0.18: لا يعرض المُنتقي سوى البلدان التي يمكن للوضع الوصول إليها
+         فعلًا (بحسب مستندات النواة). -->
+    <string name="exit_loc_hint_masque">الخروج الأجنبي في MASQUE/MiM يتم عبر مساعد المصافحة في ألمانيا؛ لذا DE أو «أجنبي» أو «تلقائي» هي الخيارات التي تتصل فعلًا</string>
+    <string name="exit_loc_hint_gool">الخروج الأجنبي في gool يتم عبر خوادم NAT64 العامة: هولندا أو بريطانيا أو فنلندا أو أمريكا</string>
+    <string name="error_exit_unsupported">لا يمكن الوصول إلى هذا البلد في هذا الوضع</string>
+    <string name="hint_exit_unsupported_masque">في MASQUE وMiM لا يأتي الخروج الأجنبي إلا عبر مساعد المصافحة في ألمانيا (DE). اختر DE أو «أجنبي» أو «تلقائي».</string>
+    <string name="hint_exit_unsupported_gool">في gool لا يأتي الخروج الأجنبي إلا عبر خوادم NAT64 العامة: هولندا أو بريطانيا أو فنلندا أو أمريكا. اختر أحدها أو «أجنبي» أو «تلقائي».</string>
+    <string name="error_exit_policy">لا يمكن الوصول إلى موقع الخروج المختار</string>
+    <string name="hint_exit_policy_masque">مساعد ألمانيا (DE) لا يقدّم خروجًا الآن. اختر «أجنبي» أو «تلقائي» أو أعد المحاولة لاحقًا.</string>
+    <string name="hint_exit_policy_gool">خادم NAT64 للبلد المختار لا يستجيب الآن. جرّب «تلقائي» أو أحد NL/GB/FI/US أو أعد المحاولة لاحقًا.</string>
 
     <!-- أدوات الشاشة الرئيسية -->
     <string name="tool_logs">سجل النواة</string>
