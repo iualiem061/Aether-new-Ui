@@ -44,6 +44,13 @@
     <string name="method_mim_hint">MASQUE درون MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">تور داخل تونل + پروکسی ۱۸۲۰</string>
+    <string name="tor_bridges">پل‌های Tor</string>
+    <string name="tor_bridges_auto">خودکار</string>
+    <string name="tor_bridges_auto_hint">هسته فقط وقتی Tor ساده مسدود بود سراغ پل‌های obfs4 می‌رود</string>
+    <string name="tor_bridges_first">اول پل‌ها</string>
+    <string name="tor_bridges_first_hint">از اول می‌رود سراغ پل‌ها، بدون امتحان Tor ساده — برای شبکه‌های سخت‌گیر</string>
+    <string name="tor_bridges_off">فقط Tor ساده</string>
+    <string name="tor_bridges_off_hint">هرچه هم شبکه مسدود باشد، از پل استفاده نمی‌کند</string>
     <string name="method_psiphon">Psiphon داخل تونل</string>
     <string name="method_psiphon_hint">سایفون داخل تونل وارپ + پروکسی ۱۸۲۱؛ وقتی هیچ‌چیز وصل نمی‌شود امتحان کنید</string>
     <string name="method_psiphon_only">فقط Psiphon</string>
@@ -52,6 +59,10 @@
     <string name="exit_colo">لبه Cloudflare</string>
     <string name="exit_colo_hint">شهرِ دیتاسنتری که ترافیک از آن عبور می‌کند</string>
     <string name="tor_second_proxy">پروکسی خروج تور: 127.0.0.1:%1$d</string>
+    <string name="copied_to_clipboard">کپی شد</string>
+    <string name="copy_ip">کپی آی‌پی خروج</string>
+    <string name="copy_endpoint">کپی سرور و پورت</string>
+    <string name="socks_endpoint_hint">نشانی پروکسی SOCKS5 روی همین دستگاه — برای کپی لمس کنید</string>
 
     <!-- Connection progress -->
     <string name="phase_starting">راه‌اندازی هسته</string>
@@ -258,7 +269,7 @@
     <string name="about_creator">سازنده نسخه گرافیکی</string>
     <string name="about_telegram">تلگرام</string>
     <string name="about_instagram">اینستاگرام</string>
-    <string name="about_body">رابط گرافیکی برای هسته aether، کلاینت متن‌باز دور زن سانسور از CluvexStudio. این اپ هسته را باندل می‌کند و یک رابط Material 3 Expressive به آن می‌دهد.</string>
+    <string name="about_body">یک کلاینت متن‌باز برای هسته aether. تونل‌های پشتیبانی‌شده: MASQUE، WireGuard، gool، gool-classic، mimic، Tor و Psiphon.</string>
     <string name="open_source">مخزن پروژه</string>
     <string name="licenses_title">مجوزهای متن‌باز</string>
 
@@ -274,6 +285,8 @@
     <!-- Notifications -->
     <string name="notif_channel_vpn">وضعیت اتصال</string>
     <string name="notif_channel_vpn_desc">نشان می‌دهد تونل برقرار است یا نه</string>
+    <string name="notif_channel_results">نتایج تشخیص</string>
+    <string name="notif_channel_results_desc">وقتی تشخیص شبکه تمام شد خبر می‌دهد</string>
     <string name="notif_connected">Aether ترافیک شما را محافظت می‌کند</string>
     <string name="notif_connecting">در حال اتصال به گیت‌وی</string>
     <string name="notif_disconnected">Aether قطع است</string>
@@ -368,6 +381,8 @@
     <string name="group_editor_route">مسیر خروج</string>
     <string name="group_editor_obfuscation">پوشش و نویز</string>
     <string name="group_editor_advanced">پیشرفته</string>
+    <string name="editor_advanced_fold">گزینه‌های پیشرفته</string>
+    <string name="editor_advanced_fold_hint">DNS تونل، پروکسی بالادستی، کیپ‌آلیو و فلگ‌های دقیق هسته</string>
 
     <!-- مشاور هوشمند -->
     <string name="advisor_title">تشخیص اتصال بهتر</string>
@@ -494,10 +509,19 @@
     <string name="adv_tls_chrome">کروم</string>
     <string name="adv_tls_pq">پساکوانتومی</string>
     <string name="advisor_loc_section">بهترین لوکیشن خروج</string>
-    <string name="advisor_loc_intro">هر مسیر واقعاً روی همین شبکه بالا می‌آید و اندازه می‌شود: هلپرِ دست‌دادن در آلمان، و gool از NAT64 هلند، انگلیس، فنلاند و آمریکا. سریع‌ترین جوابی که واقعاً خارج از کشور درآمد برنده است.</string>
+    <string name="advisor_loc_intro">هر مسیر واقعاً روی همین شبکه بالا می‌آید و اندازه‌گیری می‌شود: هلپر هندشیک در آلمان و gool از NAT64 هلند، انگلیس، فنلاند و آمریکا. برنده، سریع‌ترین جوابی است که واقعاً خارج از کشور درآید.</string>
     <string name="advisor_loc_start">آزمون لوکیشن‌های خروج</string>
     <string name="advisor_loc_stop">توقف آزمون لوکیشن</string>
     <string name="advisor_loc_pending">در نوبت…</string>
+    <string name="advisor_loc_steady">پایدار %1$dms</string>
+    <string name="advisor_loc_unstable">تونل یک بار جواب داد و بعد ساکت شد</string>
+    <string name="advisor_skip_udp">رد شد: UDP روی این شبکه جواب نمی‌دهد</string>
+    <string name="advisor_notif_loc_title">بهترین لوکیشن خروج پیدا شد</string>
+    <string name="advisor_notif_rec_title">بهترین تنظیم اتصال پیدا شد</string>
+    <string name="advisor_notif_none_title">هیچ مسیری جواب نداد</string>
+    <string name="advisor_notif_body_fmt">%1$s · خروج %2$s در %3$s ثانیه</string>
+    <string name="advisor_notif_none_body">هیچ‌کدام از مسیرهای تست‌شده روی این شبکه جواب ندادند</string>
+    <string name="advisor_notif_skip_udp_body">UDP روی این خط قطع است؛ همه مسیرهای کاندید به آن نیاز دارند</string>
     <string name="advisor_loc_running">در حال برقراری تونل واقعی…</string>
     <string name="advisor_loc_exit_fmt">خروج %2$s در %1$s</string>
     <string name="advisor_loc_time_fmt">%1$s ثانیه</string>

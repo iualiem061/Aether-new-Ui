@@ -50,6 +50,15 @@ enum class IpVersion { V4, V6, BOTH }
  */
 enum class Opener { AUTO, STUN, QUIC_V2, OFF }
 
+/**
+ * Tor bridge policy (v1.0.12), the one big core flag the GUI never surfaced:
+ * the core fetches obfs4 bridges on its own when plain Tor looks blocked.
+ * AUTO leaves that judgment to it, BRIDGES_FIRST skips plain Tor entirely
+ * (--tor-bridges), OFF never uses bridges however blocked the line looks
+ * (--no-tor-bridges).
+ */
+enum class TorBridges { AUTO, BRIDGES_FIRST, OFF }
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
 enum class LanguageMode { SYSTEM, FA, EN, AR }
@@ -135,6 +144,8 @@ data class Profile(
     val mimOuter: String = "",
     /** MiM only: --mim-inner hop. */
     val mimInner: String = "",
+    /** Tor only: the bridge policy (--tor-bridges / --no-tor-bridges). */
+    val torBridges: TorBridges = TorBridges.AUTO,
     val extraArgs: String = "",
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),

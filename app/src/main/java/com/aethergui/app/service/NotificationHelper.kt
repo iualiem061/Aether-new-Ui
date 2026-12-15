@@ -11,11 +11,13 @@ import androidx.core.app.NotificationCompat
 import com.aethergui.app.MainActivity
 import com.aethergui.app.R
 
-/** Shared notification plumbing for the two foreground services. */
+/** Shared notification plumbing for the two foreground services + results. */
 object NotificationHelper {
 
     const val NOTIF_ID = 4211
+    const val NOTIF_RESULTS_ID = 4212
     const val CHANNEL_STATUS = "connection_status"
+    const val CHANNEL_RESULTS = "advisor_results"
 
     const val STATE_CONNECTING = 0
     const val STATE_CONNECTED = 1
@@ -35,6 +37,17 @@ object NotificationHelper {
         channel.description = context.getString(R.string.notif_channel_vpn_desc)
         channel.setShowBadge(false)
         manager.createNotificationChannel(channel)
+
+        // v1.0.12: the detection results channel - one quiet ping when an
+        // analysis finishes, tappable straight back into the app.
+        val results = NotificationChannel(
+            CHANNEL_RESULTS,
+            context.getString(R.string.notif_channel_results),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        )
+        results.description = context.getString(R.string.notif_channel_results_desc)
+        results.setShowBadge(true)
+        manager.createNotificationChannel(results)
     }
 
     /** Builds the status notification; [serviceClass] receives the stop action. */
@@ -63,5 +76,31 @@ object NotificationHelper {
             builder.addAction(0, context.getString(R.string.notif_action_disconnect), stop)
         }
         return builder.build()
+    }
+
+    /**
+     * v1.0.12: the detection verdict as a notification - short, creative and
+     * tappable, fired once when an analysis (or exit-location ladder) lands.
+     * Auto-cancels on tap; never ongoing.
+     */
+    fun advisorResult(context: Context, title: String, body: String) {
+        val open = PendingIntent.getActivity(
+            context, 2,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_RESULTS)
+            .setSmallIcon(R.drawable.ic_tile_shield)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIF_RESULTS_ID, notification)
+        }
     }
 }

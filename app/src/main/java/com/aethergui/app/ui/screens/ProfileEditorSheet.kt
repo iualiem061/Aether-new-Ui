@@ -7,10 +7,15 @@
 package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
@@ -56,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -71,6 +78,7 @@ import com.aethergui.app.core.Opener
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.SniPresets
+import com.aethergui.app.core.TorBridges
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.masqueFamily
 import com.aethergui.app.core.routeFamily
@@ -122,6 +130,7 @@ fun ProfileEditorSheet(
     var tunnelDns by remember { mutableStateOf(initial?.tunnelDns ?: "") }
     var handshakeVia by remember { mutableStateOf(initial?.handshakeVia ?: "") }
     var upstreamProxy by remember { mutableStateOf(initial?.upstreamProxy ?: "") }
+    var torBridges by remember { mutableStateOf(initial?.torBridges ?: TorBridges.AUTO) }
     var keepaliveSecs by remember { mutableStateOf((initial?.keepaliveSecs ?: 0).toString()) }
     var validateSecs by remember { mutableStateOf((initial?.validateSecs ?: 0).toString()) }
     var reconnectSecs by remember { mutableStateOf((initial?.reconnectSecs ?: 0).toString()) }
@@ -158,6 +167,8 @@ fun ProfileEditorSheet(
             if (exitLoc.isNotBlank()) exitLoc = ""
             if (handshakeVia.isNotBlank()) handshakeVia = ""
         }
+        // Tor's bridge policy rides along only with Tor.
+        if (method != Method.TOR && torBridges != TorBridges.AUTO) torBridges = TorBridges.AUTO
         if (method != Method.GOOL && nat64.isNotBlank()) nat64 = ""
         if (!wgFamily && keepaliveSecs != "0") keepaliveSecs = "0"
         if (method != Method.MASQUE) {
@@ -328,6 +339,36 @@ fun ProfileEditorSheet(
                         )
                     }
 
+                    // Tor bridge policy (v1.0.12): the one big core flag the
+                    // editor never surfaced. The core judges on its own by
+                    // default; on a strict line the person can go straight to
+                    // bridges - or insist on plain Tor forever.
+                    if (method == Method.TOR) {
+                        SelectionField(
+                            label = stringResource(R.string.tor_bridges),
+                            selectedKey = torBridges.name,
+                            options = listOf(
+                                DropdownOption(
+                                    TorBridges.AUTO.name,
+                                    stringResource(R.string.tor_bridges_auto),
+                                    stringResource(R.string.tor_bridges_auto_hint),
+                                ),
+                                DropdownOption(
+                                    TorBridges.BRIDGES_FIRST.name,
+                                    stringResource(R.string.tor_bridges_first),
+                                    stringResource(R.string.tor_bridges_first_hint),
+                                ),
+                                DropdownOption(
+                                    TorBridges.OFF.name,
+                                    stringResource(R.string.tor_bridges_off),
+                                    stringResource(R.string.tor_bridges_off_hint),
+                                ),
+                            ),
+                            onSelect = { key -> torBridges = TorBridges.valueOf(key) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     SelectionField(
                         label = stringResource(R.string.editor_ip_version),
                         selectedKey = ipVersion.name,
@@ -419,13 +460,27 @@ fun ProfileEditorSheet(
                             readOnly = true,
                             singleLine = true,
                             leadingIcon = {
-                                // "!IR" is not Iran: draw the neutral seat instead of
-                                // the Iran flag for a not-Iran rule.
-                                Flag(
-                                    if (exitLoc.startsWith("!")) ""
-                                    else exitLoc.filter { c -> c.isLetter() }.take(2),
-                                    Modifier.size(26.dp, 18.dp),
-                                )
+                                // The three seats: a GLOBE for "automatic"
+                                // (the core picks the exit itself), a globe
+                                // in the accent for "!IR" (anywhere but
+                                // here is not one country), the flag of the
+                                // chosen country otherwise.
+                                when {
+                                    exitLoc.isBlank() -> Icon(
+                                        Icons.Rounded.Public,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    exitLoc.startsWith("!") -> Icon(
+                                        Icons.Rounded.Public,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    else -> Flag(
+                                        exitLoc.filter { c -> c.isLetter() }.take(2),
+                                        Modifier.size(26.dp, 18.dp),
+                                    )
+                                }
                             },
                             trailingIcon = { Icon(Icons.Rounded.Place, contentDescription = null) },
                             modifier = Modifier.fillMaxWidth(),
@@ -538,21 +593,27 @@ fun ProfileEditorSheet(
                     }
 
                     // -- Advanced -------------------------------------------------------
-                    SectionEyebrow(stringResource(R.string.group_editor_advanced))
-                    OutlinedTextField(
-                        value = tunnelDns,
-                        onValueChange = { tunnelDns = it },
-                        label = { Text(stringResource(R.string.editor_tunnel_dns)) },
-                        supportingText = { Text(stringResource(R.string.editor_tunnel_dns_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    // v1.0.12: the advanced block folds shut behind its own
+                    // title button - the editor opens tidy, and the deep core
+                    // options wait one tap away.
+                    EditorFold(
+                        title = stringResource(R.string.editor_advanced_fold),
+                        subtitle = stringResource(R.string.editor_advanced_fold_hint),
+                    ) {
+                        OutlinedTextField(
+                            value = tunnelDns,
+                            onValueChange = { tunnelDns = it },
+                            label = { Text(stringResource(R.string.editor_tunnel_dns)) },
+                            supportingText = { Text(stringResource(R.string.editor_tunnel_dns_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
-                    // Core options the aether manual exposes but the old GUI
-                    // never surfaced (the v1.0.9 audit): foreign-exit handshake,
-                    // upstream chaining, WireGuard keepalive, MASQUE validation
-                    // windows, TLS-group order, ECH resolver, pinned hops.
-                    SectionEyebrow(stringResource(R.string.editor_adv_core))
+                        // Core options the aether manual exposes but the old GUI
+                        // never surfaced (the v1.0.9 audit): foreign-exit handshake,
+                        // upstream chaining, WireGuard keepalive, MASQUE validation
+                        // windows, TLS-group order, ECH resolver, pinned hops.
+                        SectionEyebrow(stringResource(R.string.editor_adv_core))
                     // The foreign-exit helper: route family only, HTTP/3 only,
                     // IPv4 only - exactly the core's constraints. When the
                     // current combination cannot carry it (h2 on, or IPv6),
@@ -684,6 +745,7 @@ fun ProfileEditorSheet(
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    } // EditorFold
 
                     Row(
                         Modifier
@@ -727,6 +789,7 @@ fun ProfileEditorSheet(
                                             wiwInner = wiwInner.trim(),
                                             mimOuter = mimOuter.trim(),
                                             mimInner = mimInner.trim(),
+                                            torBridges = torBridges,
                                             extraArgs = extraArgs.trim(),
                                         ),
                                 )
@@ -957,12 +1020,34 @@ private fun CountryPane(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item(key = "__auto__") {
-                CountryRow(
-                    code = "",
-                    title = stringResource(R.string.exit_loc_auto),
-                    selected = current.isBlank(),
+                // The automatic row, v1.0.12: a globe seat instead of the
+                // empty flag frame - "let the core pick" reads as the whole
+                // world, not as nothing.
+                Surface(
                     onClick = { emit(false, emptySet()) },
-                )
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (current.isBlank()) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Public,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp, 18.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.exit_loc_auto),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (current.isBlank()) SelectedCheck()
+                    }
+                }
             }
             item(key = "__foreign__") {
                 // Globe row instead of a flag: "anywhere but here" is not one country.
@@ -1259,6 +1344,75 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/**
+ * Collapsible block for the profile editor's advanced options, v1.0.12: the
+ * title as a tidy tonal button with a flipping chevron, the fields sliding
+ * in beneath. Collapsed by default so the form opens quiet.
+ */
+@Composable
+private fun EditorFold(
+    title: String,
+    subtitle: String,
+    initiallyExpanded: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val chevron by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(220),
+        label = "editorFoldChevron",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Surface(
+            onClick = { expanded = !expanded },
+            shape = MaterialTheme.shapes.extraLarge,
+            color = if (expanded) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.graphicsLayer { rotationZ = chevron },
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(240)) + fadeIn(tween(200)),
+            exit = shrinkVertically(tween(220)) + fadeOut(tween(150)),
+        ) {
+            Column(
+                Modifier.padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                content()
+            }
+        }
     }
 }
 

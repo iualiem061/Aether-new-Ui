@@ -44,6 +44,13 @@
     <string name="method_mim_hint">MASQUE داخل MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor داخل النفق + بروكسي 1820</string>
+    <string name="tor_bridges">جسور Tor</string>
+    <string name="tor_bridges_auto">تلقائي</string>
+    <string name="tor_bridges_auto_hint">تلجأ النواة إلى جسور obfs4 فقط عندما يكون Tor المباشر محجوبًا</string>
+    <string name="tor_bridges_first">الجسور أولاً</string>
+    <string name="tor_bridges_first_hint">يتخطى Tor المباشر ويذهب إلى الجسور مباشرة — للشبكات الصارمة</string>
+    <string name="tor_bridges_off">Tor المباشر فقط</string>
+    <string name="tor_bridges_off_hint">لا يستخدم الجسور أبدًا مهما كانت الشبكة محجوبة</string>
     <string name="method_psiphon">Psiphon داخل النفق</string>
     <string name="method_psiphon_hint">سيفون داخل نفق WARP + بروكسي 1821؛ جرّبه حين لا يتصل شيء آخر</string>
     <string name="method_psiphon_only">Psiphon فقط</string>
@@ -52,6 +59,10 @@
     <string name="exit_colo">نقطة Cloudflare</string>
     <string name="exit_colo_hint">مدينة مركز البيانات التي يمرّ منها الاتصال</string>
     <string name="tor_second_proxy">بروكسي خروج Tor: 127.0.0.1:%1$d</string>
+    <string name="copied_to_clipboard">تم النسخ</string>
+    <string name="copy_ip">نسخ عنوان IP الخارج</string>
+    <string name="copy_endpoint">نسخ الخادم والمنفذ</string>
+    <string name="socks_endpoint_hint">عنوان SOCKS5 المحلي — المس للنسخ إلى أي تطبيق</string>
 
     <!-- Connection progress -->
     <string name="phase_starting">جارٍ تشغيل النواة</string>
@@ -258,7 +269,7 @@
     <string name="about_creator">صانع النسخة الرسومية</string>
     <string name="about_telegram">تيليجرام</string>
     <string name="about_instagram">إنستجرام</string>
-    <string name="about_body">واجهة رسومية لنواة aether، عميل مفتوح المصدر لتجاوز الرقابة من CluvexStudio. يضم هذا التطبيق النواة ويضيف واجهة Material 3 Expressive.</string>
+    <string name="about_body">عميل مفتوح المصدر لنواة aether. الأنفاق المدعومة: MASQUE و WireGuard و gool و gool-classic و mimic و Tor و Psiphon.</string>
     <string name="open_source">مستودع المشروع</string>
     <string name="licenses_title">تراخيص مفتوحة المصدر</string>
 
@@ -274,6 +285,8 @@
     <!-- Notifications -->
     <string name="notif_channel_vpn">حالة الاتصال</string>
     <string name="notif_channel_vpn_desc">يُظهر ما إذا كان النفق قائمًا</string>
+    <string name="notif_channel_results">نتائج الكشف</string>
+    <string name="notif_channel_results_desc">يخبرك عند انتهاء فحص الشبكة</string>
     <string name="notif_connected">يحمي Aether حركة بياناتك</string>
     <string name="notif_connecting">جارٍ الاتصال ببوابة</string>
     <string name="notif_disconnected">Aether غير متصل</string>
@@ -368,6 +381,8 @@
     <string name="group_editor_route">مسار الخروج</string>
     <string name="group_editor_obfuscation">التشويش</string>
     <string name="group_editor_advanced">متقدم</string>
+    <string name="editor_advanced_fold">الخيارات المتقدمة</string>
+    <string name="editor_advanced_fold_hint">DNS النفق، البروكسي العلوي، keepalive وخيارات النواة الدقيقة</string>
 
     <!-- المستشار الذكي -->
     <string name="advisor_title">تشخيص الاتصال الأفضل</string>
@@ -498,6 +513,15 @@
     <string name="advisor_loc_start">اختبار مواقع الخروج</string>
     <string name="advisor_loc_stop">إيقاف اختبار المواقع</string>
     <string name="advisor_loc_pending">في الانتظار…</string>
+    <string name="advisor_loc_steady">ثابت %1$dms</string>
+    <string name="advisor_loc_unstable">أجاب النفق مرة ثم صمت</string>
+    <string name="advisor_skip_udp">تم تخطيه: لا يستجيب UDP على هذه الشبكة</string>
+    <string name="advisor_notif_loc_title">تم العثور على أفضل موقع خروج</string>
+    <string name="advisor_notif_rec_title">تم العثور على أفضل إعداد اتصال</string>
+    <string name="advisor_notif_none_title">لا يوجد مسار يعمل</string>
+    <string name="advisor_notif_body_fmt">%1$s · خروج %2$s في %3$s ثانية</string>
+    <string name="advisor_notif_none_body">فشلت جميع المسارات المختبرة على هذه الشبكة</string>
+    <string name="advisor_notif_skip_udp_body">UDP ميت على هذا الخط؛ كل المسارات المرشحة تحتاجه</string>
     <string name="advisor_loc_running">يجري التفاوض على نفق حقيقي…</string>
     <string name="advisor_loc_exit_fmt">خروج %2$s في %1$s</string>
     <string name="advisor_loc_time_fmt">%1$s ثانية</string>

@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -56,6 +57,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
@@ -204,6 +207,11 @@ private class RollDirection(var last: String, var dir: Int)
  * values roll up, decreasing values roll down, and simultaneous changes start
  * right to left [staggerMillis] apart. Use a tabular numeral style so widths
  * never jump.
+ *
+ * The roll is pinned to LTR: the row lays its per-character Texts out in
+ * logical order even in Persian/Arabic. Without the pin, a Row mirrors under
+ * RTL and "743ms" renders as "sm743", "KB/s" as "s/BK" — data must keep its
+ * world-wide reading order no matter the app language.
  */
 @Composable
 fun DigitRoll(
@@ -224,25 +232,27 @@ fun DigitRoll(
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val reduced = rememberReducedMotion()
-    Row(modifier.clearAndSetSemantics { this.contentDescription = contentDescription }) {
-        text.forEachIndexed { index, char ->
-            val fromRight = text.length - 1 - index
-            key(fromRight) {
-                AnimatedContent(
-                    targetState = char,
-                    transitionSpec = {
-                        val delay = fromRight * staggerMillis
-                        val transform = if (reduced) {
-                            fadeIn(effects) togetherWith fadeOut(effects)
-                        } else {
-                            (slideInVertically(spatial) { h -> h * dir } + fadeIn(tween(90, delay))) togetherWith
-                                (slideOutVertically(tween(180, delay, FastOutSlowInEasing)) { h -> -h * dir } +
-                                    fadeOut(tween(120, delay)))
-                        }
-                        transform using SizeTransform(clip = true)
-                    },
-                    label = "digitRoll",
-                ) { c -> Text(c.toString(), style = style) }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier.clearAndSetSemantics { this.contentDescription = contentDescription }) {
+            text.forEachIndexed { index, char ->
+                val fromRight = text.length - 1 - index
+                key(fromRight) {
+                    AnimatedContent(
+                        targetState = char,
+                        transitionSpec = {
+                            val delay = fromRight * staggerMillis
+                            val transform = if (reduced) {
+                                fadeIn(effects) togetherWith fadeOut(effects)
+                            } else {
+                                (slideInVertically(spatial) { h -> h * dir } + fadeIn(tween(90, delay))) togetherWith
+                                    (slideOutVertically(tween(180, delay, FastOutSlowInEasing)) { h -> -h * dir } +
+                                        fadeOut(tween(120, delay)))
+                            }
+                            transform using SizeTransform(clip = true)
+                        },
+                        label = "digitRoll",
+                    ) { c -> Text(c.toString(), style = style) }
+                }
             }
         }
     }

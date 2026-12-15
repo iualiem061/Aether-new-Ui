@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.rounded.Troubleshoot
@@ -70,15 +69,16 @@ import com.aethergui.app.ui.theme.auroraBackdrop
 
 /**
  * The five top-level destinations: home, the connection diagnosis, configs,
- * the core log and settings. Detection and logs live in the bar itself now,
- * one tap from anywhere in the app.
+ * the core log and settings. Each icon is the thing itself, not a stand-in:
+ * the gear for settings (never a person), the globe for configs because an
+ * exit location is what a config ultimately picks.
  */
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, Icons.Filled.Home),
     ADVISOR(R.string.tab_advisor, Icons.Rounded.Troubleshoot),
     PROFILES(R.string.tab_profiles, Icons.Filled.Public),
     LOGS(R.string.tab_logs, Icons.AutoMirrored.Rounded.Article),
-    SETTINGS(R.string.tab_settings, Icons.Filled.Person),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
 }
 
 /** Composition-local gate for the one-time VpnService consent dialog. */

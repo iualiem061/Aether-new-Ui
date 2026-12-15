@@ -65,8 +65,8 @@ import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.components.DropdownOption
 import com.aethergui.app.ui.components.GithubIcon
+import com.aethergui.app.ui.components.GroupedAccordionSection
 import com.aethergui.app.ui.components.GroupedRow
-import com.aethergui.app.ui.components.GroupedSection
 import com.aethergui.app.ui.components.InstagramIcon
 import com.aethergui.app.ui.components.RowPosition
 import com.aethergui.app.ui.components.SelectionField
@@ -111,7 +111,10 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 )
 
                 // Appearance --------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_appearance)) {
+                // v1.0.12: every settings block is a collapsible accordion -
+                // the title is a button that folds its rows open, the same
+                // language as the config editor's advanced fold.
+                GroupedAccordionSection(stringResource(R.string.group_appearance), initiallyExpanded = true) {
                     GroupedRow(position = RowPosition.TOP) {
                         SelectionField(
                             label = stringResource(R.string.theme),
@@ -201,7 +204,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Connection --------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_connection), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_connection), Modifier.padding(top = 14.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         Column {
                             Text(stringResource(R.string.default_mode), style = MaterialTheme.typography.bodyLarge)
@@ -308,7 +311,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Privacy & security -------------------------------------------------
-                GroupedSection(stringResource(R.string.group_privacy), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_privacy), Modifier.padding(top = 14.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.app_lock),
@@ -326,7 +329,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Keep alive ----------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_reliability), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_reliability), Modifier.padding(top = 14.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.auto_reconnect),
@@ -363,8 +366,10 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
 
                 // Advanced (v1.0.11) -------------------------------------------------------
                 // Every option here maps onto a real core flag or environment
-                // variable from the v2.5.0 manual; nothing invented.
-                GroupedSection(stringResource(R.string.group_advanced), Modifier.padding(top = 24.dp)) {
+                // variable from the v2.5.0 manual; nothing invented. v1.0.12:
+                // the cramped fixed-width segmented rows are gone - each pick
+                // is a dropdown field that sizes itself to its own words.
+                GroupedAccordionSection(stringResource(R.string.group_advanced), Modifier.padding(top = 14.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.adv_quick_reconnect),
@@ -393,141 +398,90 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                         }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(
-                                text = stringResource(R.string.adv_health),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.adv_health_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                listOf(0, 15, 30, 60).forEachIndexed { i, secs ->
-                                    SegmentedButton(
-                                        selected = settings.healthCheckSecs == secs,
-                                        onClick = {
-                                            haptic(ExpressiveHaptic.Tap)
-                                            ConnectionManager.settings.update { s -> s.copy(healthCheckSecs = secs) }
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(i, 4),
-                                        label = {
-                                            Text(
-                                                if (secs == 0) stringResource(R.string.adv_health_off)
-                                                else stringResource(R.string.adv_health_secs, secs),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        // v1.0.12: a dropdown that sizes to its own words.
+                        // The old fixed-width segmented row clipped its
+                        // "پیش‌فرض" labels mid-word in Persian.
+                        SelectionField(
+                            label = stringResource(R.string.adv_health),
+                            selectedKey = settings.healthCheckSecs.toString(),
+                            options = listOf(0, 15, 30, 60).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) stringResource(R.string.adv_health_off)
+                                    else stringResource(R.string.adv_health_secs, secs),
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(healthCheckSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.adv_health_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(
-                                text = stringResource(R.string.adv_startup),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.adv_startup_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                listOf(0, 60, 120, 180, 240).forEachIndexed { i, secs ->
-                                    SegmentedButton(
-                                        selected = settings.startupSecs == secs,
-                                        onClick = {
-                                            haptic(ExpressiveHaptic.Tap)
-                                            ConnectionManager.settings.update { s -> s.copy(startupSecs = secs) }
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(i, 5),
-                                        label = {
-                                            Text(
-                                                if (secs == 0) stringResource(R.string.adv_startup_core)
-                                                else "${secs}s",
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        SelectionField(
+                            label = stringResource(R.string.adv_startup),
+                            selectedKey = settings.startupSecs.toString(),
+                            options = listOf(0, 60, 120, 180, 240).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) stringResource(R.string.adv_startup_core) else "${secs}s",
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(startupSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.adv_startup_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(
-                                text = stringResource(R.string.adv_cooldown),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.adv_cooldown_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                listOf(0, 60, 300, 900).forEachIndexed { i, secs ->
-                                    SegmentedButton(
-                                        selected = settings.endpointCooldownSecs == secs,
-                                        onClick = {
-                                            haptic(ExpressiveHaptic.Tap)
-                                            ConnectionManager.settings.update { s -> s.copy(endpointCooldownSecs = secs) }
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(i, 4),
-                                        label = {
-                                            Text(
-                                                if (secs == 0) stringResource(R.string.adv_cooldown_core)
-                                                else stringResource(R.string.adv_cooldown_secs, secs / 60),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        SelectionField(
+                            label = stringResource(R.string.adv_cooldown),
+                            selectedKey = settings.endpointCooldownSecs.toString(),
+                            options = listOf(0, 60, 300, 900).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) stringResource(R.string.adv_cooldown_core)
+                                    else stringResource(R.string.adv_cooldown_secs, secs / 60),
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(endpointCooldownSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.adv_cooldown_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(
-                                text = stringResource(R.string.adv_tls_fp),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.adv_tls_fp_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                TlsFingerprint.entries.forEachIndexed { i, fp ->
-                                    SegmentedButton(
-                                        selected = settings.tlsFingerprint == fp,
-                                        onClick = {
-                                            haptic(ExpressiveHaptic.Tap)
-                                            ConnectionManager.settings.update { s -> s.copy(tlsFingerprint = fp) }
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(i, TlsFingerprint.entries.size),
-                                        label = {
-                                            Text(
-                                                when (fp) {
-                                                    TlsFingerprint.DEFAULT -> stringResource(R.string.adv_tls_default)
-                                                    TlsFingerprint.CHROME -> stringResource(R.string.adv_tls_chrome)
-                                                    TlsFingerprint.PQ -> stringResource(R.string.adv_tls_pq)
-                                                },
-                                                maxLines = 1,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        SelectionField(
+                            label = stringResource(R.string.adv_tls_fp),
+                            selectedKey = settings.tlsFingerprint.name,
+                            options = TlsFingerprint.entries.map { fp ->
+                                DropdownOption(
+                                    fp.name,
+                                    when (fp) {
+                                        TlsFingerprint.DEFAULT -> stringResource(R.string.adv_tls_default)
+                                        TlsFingerprint.CHROME -> stringResource(R.string.adv_tls_chrome)
+                                        TlsFingerprint.PQ -> stringResource(R.string.adv_tls_pq)
+                                    },
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(tlsFingerprint = TlsFingerprint.valueOf(key)) }
+                            },
+                            supportingText = stringResource(R.string.adv_tls_fp_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
 
                 // Overlay -------------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_overlay), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_overlay), Modifier.padding(top = 14.dp)) {
                     GroupedRow(position = RowPosition.SOLO) {
                         SettingSwitch(
                             label = stringResource(R.string.floating_stats),
@@ -540,7 +494,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Automation -----------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_automation), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_automation), Modifier.padding(top = 14.dp)) {
                     GroupedRow(position = RowPosition.SOLO) {
                         Column {
                             Text(stringResource(R.string.tasker_title), style = MaterialTheme.typography.bodyLarge)
@@ -555,7 +509,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Core --------------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_core), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_core), Modifier.padding(top = 14.dp)) {
                     GroupedRow(
                         position = RowPosition.TOP,
                         onClick = { sub = SubScreen.ARGS },
@@ -589,7 +543,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // About -------------------------------------------------------------
-                GroupedSection(stringResource(R.string.about), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.about), Modifier.padding(top = 14.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         Column {
                             Row(
@@ -662,6 +616,10 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
+                            // v1.0.12: the about says what the app IS - an
+                            // open-source client on the aether core and the
+                            // tunnels it speaks - and stays silent about how
+                            // it was designed or built.
                             Text(
                                 text = stringResource(R.string.about_body),
                                 style = MaterialTheme.typography.bodyMedium,

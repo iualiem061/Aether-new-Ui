@@ -61,6 +61,16 @@ object AetherArgs {
         if (profile.method == Method.GOOL && profile.nat64.isNotBlank()) {
             args += listOf("--nat64", profile.nat64)
         }
+        // Tor bridge policy (v1.0.12): the core fetches obfs4 bridges on its
+        // own when plain Tor looks blocked; the profile only nudges that
+        // judgment - straight to bridges, or never at all.
+        if (profile.method == Method.TOR) {
+            when (profile.torBridges) {
+                TorBridges.BRIDGES_FIRST -> args += "--tor-bridges"
+                TorBridges.OFF -> args += "--no-tor-bridges"
+                TorBridges.AUTO -> {}
+            }
+        }
         // --exit-loc only makes sense where the WARP egress country is
         // negotiable: the masque family via a handshake helper, and gool via
         // its NAT64 list. Tor, Psiphon, WireGuard and the classic gool pick

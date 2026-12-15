@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,12 +49,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.absoluteOffset
@@ -64,6 +63,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -79,18 +79,22 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The home hero, v1.0.11 "Aurora Slider": a solid, quiet card carrying a
+ * The home hero, v1.0.12 "Aurora Slider": a solid, quiet card carrying a
  * rolling sine track and a glowing power knob. Drag the knob across the wave
  * to connect, drag it back (or tap anywhere on the track) to disconnect.
  *
  * Details that make it feel alive without ever shouting:
  *  - the wave keeps rolling slowly even while idle (its phase drifts, 9s a
  *    lap) so the control never looks frozen;
- *  - while the tunnel is negotiated a comet highlight travels the wave;
+ *  - while the tunnel is negotiated a comet highlight travels the wave with a
+ *    soft gradient tail and a glowing head - no hard segment edges anywhere;
  *  - once connected the wave fills with an accent gradient that follows the
- *    knob, and a soft light band sweeps across the card every few seconds;
+ *    knob, and a soft elliptical light (radial, not rectangular) drifts along
+ *    the wave every few seconds;
  *  - the knob carries a breathing accent ring while connected and a press
- *    scale while dragged.
+ *    scale while dragged;
+ *  - the header keeps the state on its own single line with the hint under
+ *    it, so every language - fa, ar, en - lays out tidy without crowding.
  */
 @Composable
 fun ConnectControl(
@@ -145,7 +149,7 @@ fun ConnectControl(
     val fillColor = if (state == ConnectionState.ERROR) errorColor else accent
 
     // Ambient motion: the wave rolls on its own clock; the breathing ring
-    // around the knob; the connected shimmer band. All collapse to still
+    // around the knob; the connected light drift. All collapse to still
     // when the person has animations off.
     val ambient = rememberInfiniteTransition(label = "connect-ambient")
     val wavePhase by ambient.animateFloat(
@@ -157,13 +161,13 @@ fun ConnectControl(
     val shimmerX by ambient.animateFloat(
         initialValue = -0.35f,
         targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 4_200, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 5_600, easing = LinearEasing)),
         label = "connect-shimmer",
     )
     val indeterminateX by ambient.animateFloat(
         initialValue = -0.3f,
         targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing)),
         label = "connect-wave-x",
     )
     val breathe = rememberBreathing(2600)
@@ -191,17 +195,20 @@ fun ConnectControl(
                 .semantics { stateDescription = stateLabel },
         ) {
             Column(Modifier.fillMaxSize()) {
-                // Header: status on the leading side, hint on the trailing side.
+                // Header, tidy in every language: the state on its own single
+                // line (dot + label, never wrapped, never crowded), and the
+                // hint (or the negotiating phase / the failure note) as a
+                // quieter second line under it. Long translations ellipsize
+                // instead of pushing into the wave.
                 val onCard = if (state == ConnectionState.ERROR) {
                     MaterialTheme.colorScheme.onErrorContainer
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
-                Row(
+                Column(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -217,14 +224,21 @@ fun ConnectControl(
                             text = stateLabel,
                             style = MaterialTheme.typography.titleLargeEmphasized,
                             color = onCard,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Spacer(Modifier.weight(1f))
                     Text(
-                        text = if (busy) phaseLabel else hintLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        text = if (busy || state == ConnectionState.ERROR) phaseLabel else hintLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state == ConnectionState.ERROR) {
+                            MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
 
@@ -313,11 +327,15 @@ fun ConnectControl(
                                 x += 5f
                             }
                         }
-                        drawPath(base, trackColor, style = Stroke(width = 5f))
+                        val waveStroke = Stroke(width = 5f, cap = StrokeCap.Round)
+                        drawPath(base, trackColor, style = waveStroke)
 
                         if (busy) {
-                            // The comet: a lit segment with a bright head,
-                            // riding the wave while the tunnel is negotiated.
+                            // The comet, v1.0.12: a gradient tail that fades
+                            // smoothly into the track colour (no hard
+                            // segment start), a glowing head bead with a
+                            // soft halo, and a slower lap so the whole thing
+                            // reads as drifting light, not a line dance.
                             val segStart = (indeterminateX * width).coerceIn(-width * 0.3f, width)
                             val seg = width * 0.22f
                             val lit = Path().apply {
@@ -328,9 +346,22 @@ fun ConnectControl(
                                     x += 5f
                                 }
                             }
-                            drawPath(lit, fillColor, style = Stroke(width = 5f))
-                            // Comet head: a small bright bead at the front.
-                            drawCircle(fillColor, radius = 5f, center = Offset(segStart + seg, waveY(segStart + seg)))
+                            drawPath(
+                                lit,
+                                brush = Brush.horizontalGradient(
+                                    0f to fillColor.copy(alpha = 0.06f),
+                                    0.6f to fillColor.copy(alpha = 0.55f),
+                                    1f to fillColor,
+                                    startX = segStart,
+                                    endX = segStart + seg,
+                                ),
+                                style = waveStroke,
+                            )
+                            // Comet head: a soft halo first, then a bright bead.
+                            val headX = segStart + seg
+                            val headY = waveY(headX)
+                            drawCircle(fillColor.copy(alpha = 0.22f), radius = 9f, center = Offset(headX, headY))
+                            drawCircle(fillColor, radius = 4f, center = Offset(headX, headY))
                         } else if (progress > 0.001f) {
                             // The fill follows the knob in an accent gradient
                             // (primary into tertiary), so a connected wave
@@ -342,37 +373,39 @@ fun ConnectControl(
                             // left, so the fill grows from the right edge.
                             if (rtl) {
                                 clipRect(left = width * (1f - progress)) {
-                                    drawPath(base, fillBrush, style = Stroke(width = 5f))
+                                    drawPath(base, fillBrush, style = waveStroke)
                                 }
                             } else {
                                 clipRect(right = width * progress) {
-                                    drawPath(base, fillBrush, style = Stroke(width = 5f))
+                                    drawPath(base, fillBrush, style = waveStroke)
                                 }
                             }
                         }
 
-                        // The connected shimmer: one soft light band drifting
-                        // across the track, saying "data is moving".
+                        // The connected drift, v1.0.12: one soft ELLIPTICAL
+                        // light riding the wave - a radial gradient stretched
+                        // sideways, so every edge fades to nothing. The old
+                        // full-height band had hard rectangular top and
+                        // bottom edges that read as a rendering leak.
                         if (connected && !reduced) {
-                            val bandCenter = shimmerX * width
-                            val bandW = width * 0.16f
-                            clipRect(0f, 0f, width, height) {
-                                drawRoundRect(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            androidx.compose.ui.graphics.lerp(
-                                                fillColor, Color.White, 0.35f,
-                                            ).copy(alpha = 0.10f),
-                                            Color.Transparent,
+                            val bandCx = shimmerX * width
+                            val bandCy = waveY(bandCx.coerceIn(0f, width))
+                            val bandRx = width * 0.14f
+                            val bandRy = height * 0.42f
+                            if (bandRx > 0f && bandRy > 0f) {
+                                scale(scaleX = bandRx / bandRy, scaleY = 1f, pivot = Offset(bandCx, bandCy)) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            0f to fillColor.copy(alpha = 0.22f),
+                                            0.55f to fillColor.copy(alpha = 0.08f),
+                                            1f to fillColor.copy(alpha = 0f),
+                                            center = Offset(bandCx, bandCy),
+                                            radius = bandRy,
                                         ),
-                                        startX = bandCenter - bandW,
-                                        endX = bandCenter + bandW,
-                                    ),
-                                    topLeft = Offset(bandCenter - bandW, 0f),
-                                    size = androidx.compose.ui.geometry.Size(bandW * 2f, height),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f),
-                                )
+                                        radius = bandRy,
+                                        center = Offset(bandCx, bandCy),
+                                    )
+                                }
                             }
                         }
                     }
@@ -413,7 +446,11 @@ fun ConnectControl(
                             }
                             .clickable(
                                 interactionSource = interaction,
-                                indication = ripple(),
+                                // No ripple: the knob already answers the
+                                // finger with its own press scale, and a
+                                // tinted overlay on top of the glow read as
+                                // a smudge.
+                                indication = null,
                                 role = Role.Switch,
                             ) {
                                 haptic(
@@ -467,4 +504,3 @@ fun ConnectControl(
         }
     }
 }
-

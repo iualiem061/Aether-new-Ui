@@ -237,6 +237,30 @@ object NetworkAdvisor {
                         progressPercent = 100,
                     )
                 }
+                // v1.0.12: the analysis posts its verdict as a notification,
+                // so the person can leave the app and still get the answer.
+                if (rec != null) {
+                    notifyAdvisor(
+                        appContext,
+                        title = appContext.getString(R.string.advisor_notif_rec_title),
+                        body = appContext.getString(
+                            R.string.advisor_notif_body_fmt,
+                            appContext.getString(rec.combo.labelRes),
+                            rec.exitCountry,
+                            java.lang.String.format(
+                                java.util.Locale.US,
+                                "%.1f",
+                                (best?.handshakeMs ?: 0L) / 1000.0,
+                            ),
+                        ),
+                    )
+                } else {
+                    notifyAdvisor(
+                        appContext,
+                        title = appContext.getString(R.string.advisor_notif_none_title),
+                        body = appContext.getString(R.string.advisor_notif_none_body),
+                    )
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 _state.update { it.copy(running = false, aborted = true) }
                 throw e
@@ -684,10 +708,15 @@ object NetworkAdvisor {
         val status: ProbeStatus = ProbeStatus.PENDING,
         /** Spawn -> first byte of a REAL request through the tunnel, ms. */
         val connectMs: Long = -1,
+        /** Median round-trip of the follow-up traces once the tunnel is up;
+         * the steady-state speed, -1 when it was never measured. */
+        val steadyMs: Long = -1,
         val exitCountry: String = "",
         val exitIp: String = "",
         val warp: Boolean = false,
         val failReason: String? = null,
+        /** Localized reason shown when the ladder SKIPPED this probe. */
+        val skipRes: Int? = null,
     )
 
     /** Per-probe budget: a handshake helper (psiphon in a region) takes longer. */
@@ -713,15 +742,44 @@ object NetworkAdvisor {
         LocationProbe(id = "nat64_us", method = Method.GOOL, nat64 = "US"),
     )
 
-    /** Starts the exit-location ladder. Shares the single job slot with the
-     *  main analysis so the two can never overlap the scratch port. */
+    /** Starts the exit-location ladder, v1.0.12: the network is fingerprinted
+     *  FIRST - its UDP reachability decides which routes are even worth
+     *  spawning, and its facts are published for the screen - then each
+     *  surviving route is really started, measured cold AND steady (median of
+     *  follow-up traces), and only routes whose exit really landed abroad are
+     *  ranked: by steady latency first, time-to-first-byte second.
+     *
+     *  Shares the single job slot with the main analysis so the two can
+     *  never overlap the scratch port. */
     fun startLocationTest(context: Context): Job {
         if (isRunning) return job!!
         val appContext = context.applicationContext
         job = scope.launch(Dispatchers.IO) {
             _state.update { it.copy(locationRunning = true, locationResults = LOCATION_LADDER.map { LocationResult(it) }) }
             try {
+                // 0. Fingerprint the live network before touching a single
+                // core: every ladder route needs UDP (QUIC or WireGuard),
+                // so on a UDP-dead line spawning them would only burn
+                // minutes and hand back five identical failures.
+                val fp = fingerprint(appContext)
+                _state.update { it.copy(fingerprint = fp) }
                 val results = mutableListOf<LocationResult>()
+                if (!fp.udp) {
+                    _state.update { s ->
+                        s.copy(
+                            locationResults = LOCATION_LADDER.map {
+                                LocationResult(it, status = ProbeStatus.SKIPPED, skipRes = R.string.advisor_skip_udp)
+                            },
+                            locationRunning = false,
+                        )
+                    }
+                    notifyAdvisor(
+                        appContext,
+                        title = appContext.getString(R.string.advisor_notif_none_title),
+                        body = appContext.getString(R.string.advisor_notif_skip_udp_body),
+                    )
+                    return@launch
+                }
                 LOCATION_LADDER.forEachIndexed { i, probe ->
                     ensureActive()
                     _state.update { s ->
@@ -739,11 +797,35 @@ object NetworkAdvisor {
                         )
                     }
                 }
-                // Rank: foreign exits only, fastest first.
+                // Rank: foreign exits only; the STEADY latency decides (a
+                // route that answers fast but then crawls loses to a calmer
+                // one), with the cold time-to-first-byte as the tie-break.
                 val best = results
                     .filter { it.status == ProbeStatus.OK && it.exitCountry.isNotBlank() && it.exitCountry != "IR" }
-                    .minByOrNull { it.connectMs }
+                    .sortedWith(
+                        compareBy<LocationResult> { if (it.steadyMs > 0) it.steadyMs else it.connectMs }
+                            .thenBy { it.connectMs },
+                    )
+                    .firstOrNull()
                 _state.update { it.copy(locationBest = best, locationRunning = false) }
+                if (best != null) {
+                    notifyAdvisor(
+                        appContext,
+                        title = appContext.getString(R.string.advisor_notif_loc_title),
+                        body = appContext.getString(
+                            R.string.advisor_notif_body_fmt,
+                            probeLabel(appContext, best.probe),
+                            best.exitCountry,
+                            java.lang.String.format(java.util.Locale.US, "%.1f", best.connectMs / 1000.0),
+                        ),
+                    )
+                } else {
+                    notifyAdvisor(
+                        appContext,
+                        title = appContext.getString(R.string.advisor_notif_none_title),
+                        body = appContext.getString(R.string.advisor_notif_none_body),
+                    )
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 _state.update { it.copy(locationRunning = false) }
                 throw e
@@ -752,6 +834,22 @@ object NetworkAdvisor {
             }
         }
         return job!!
+    }
+
+    /** Localized one-line label of a ladder route, shared by the screen and
+     *  the completion notification. */
+    fun probeLabel(context: Context, probe: LocationProbe): String =
+        if (probe.method == Method.MASQUE) {
+            context.getString(R.string.advisor_loc_hv, probe.handshakeVia)
+        } else {
+            context.getString(R.string.advisor_loc_nat64, probe.nat64)
+        }
+
+    /** Quiet completion notification; creative, brief, and tappable. */
+    private fun notifyAdvisor(context: Context, title: String, body: String) {
+        runCatching {
+            com.aethergui.app.service.NotificationHelper.advisorResult(context, title, body)
+        }
     }
 
     /** The CLI for one location probe: the route is pinned, the port is the
@@ -829,14 +927,43 @@ object NetworkAdvisor {
                 }
 
                 if (info != null && info.ip.isNotBlank()) {
-                    LocationResult(
-                        probe = probe,
-                        status = ProbeStatus.OK,
-                        connectMs = System.currentTimeMillis() - startedAt,
-                        exitCountry = info.loc,
-                        exitIp = info.ip,
-                        warp = info.warpOn,
-                    )
+                    // v1.0.12: the first answer alone can be luck. Two more
+                    // real traces ride the same tunnel; their median round-trip
+                    // is the steady speed, and a tunnel that cannot carry
+                    // them both is called a failure, not a winner.
+                    val firstByteAt = System.currentTimeMillis()
+                    val followUps = mutableListOf<Long>()
+                    var flaky = 0
+                    repeat(2) {
+                        delay(600)
+                        val t0 = System.currentTimeMillis()
+                        val more = IpInfoFetcher.fetch(PROBE_PORT, timeoutMs = 8_000)
+                        if (more != null && more.ip.isNotBlank()) {
+                            followUps += System.currentTimeMillis() - t0
+                        } else {
+                            flaky++
+                        }
+                    }
+                    if (flaky >= 2) {
+                        LocationResult(
+                            probe = probe,
+                            status = ProbeStatus.FAIL,
+                            failReason = context.getString(R.string.advisor_loc_unstable),
+                        )
+                    } else {
+                        val steady = followUps.sorted().let {
+                            if (it.isEmpty()) -1L else it[it.size / 2]
+                        }
+                        LocationResult(
+                            probe = probe,
+                            status = ProbeStatus.OK,
+                            connectMs = firstByteAt - startedAt,
+                            steadyMs = steady,
+                            exitCountry = info.loc,
+                            exitIp = info.ip,
+                            warp = info.warpOn,
+                        )
+                    }
                 } else {
                     LocationResult(
                         probe = probe,

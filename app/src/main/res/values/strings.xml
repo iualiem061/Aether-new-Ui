@@ -44,6 +44,13 @@
     <string name="method_mim_hint">MASQUE inside MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor inside the tunnel + proxy 1820</string>
+    <string name="tor_bridges">Tor bridges</string>
+    <string name="tor_bridges_auto">Automatic</string>
+    <string name="tor_bridges_auto_hint">The core falls back to obfs4 bridges only when plain Tor is blocked</string>
+    <string name="tor_bridges_first">Bridges first</string>
+    <string name="tor_bridges_first_hint">Skips plain Tor and goes straight to bridges — for strict networks</string>
+    <string name="tor_bridges_off">Plain Tor only</string>
+    <string name="tor_bridges_off_hint">Never uses bridges, however blocked the network looks</string>
     <string name="method_psiphon">Psiphon inside the tunnel</string>
     <string name="method_psiphon_hint">Psiphon inside the WARP tunnel + proxy 1821; try it when nothing else connects</string>
     <string name="method_psiphon_only">Psiphon only</string>
@@ -52,6 +59,10 @@
     <string name="exit_colo">Cloudflare PoP</string>
     <string name="exit_colo_hint">The datacenter city the traffic rides through</string>
     <string name="tor_second_proxy">Tor exit proxy: 127.0.0.1:%1$d</string>
+    <string name="copied_to_clipboard">Copied</string>
+    <string name="copy_ip">Copy the exit IP address</string>
+    <string name="copy_endpoint">Copy server and port</string>
+    <string name="socks_endpoint_hint">Local SOCKS5 endpoint — tap to copy it into any app</string>
 
     <!-- Connection progress -->
     <string name="phase_starting">Starting core</string>
@@ -258,7 +269,7 @@
     <string name="about_creator">Creator of the GUI version</string>
     <string name="about_telegram">Telegram</string>
     <string name="about_instagram">Instagram</string>
-    <string name="about_body">A GUI for the aether core, an open-source censorship circumvention client by CluvexStudio. This app bundles the core binary and adds a Material 3 Expressive interface.</string>
+    <string name="about_body">An open-source client for the aether core. Supported tunnels: MASQUE, WireGuard, gool, gool-classic, mimic, Tor and Psiphon.</string>
     <string name="open_source">Project repository</string>
     <string name="licenses_title">Open source licences</string>
 
@@ -274,6 +285,8 @@
     <!-- Notifications -->
     <string name="notif_channel_vpn">Connection status</string>
     <string name="notif_channel_vpn_desc">Shows whether the tunnel is up</string>
+    <string name="notif_channel_results">Detection results</string>
+    <string name="notif_channel_results_desc">Pings you when a network detection finishes</string>
     <string name="notif_connected">Aether is protecting your traffic</string>
     <string name="notif_connecting">Connecting to a gateway</string>
     <string name="notif_disconnected">Aether is disconnected</string>
@@ -368,6 +381,8 @@
     <string name="group_editor_route">Exit route</string>
     <string name="group_editor_obfuscation">Obfuscation</string>
     <string name="group_editor_advanced">Advanced</string>
+    <string name="editor_advanced_fold">Advanced options</string>
+    <string name="editor_advanced_fold_hint">Tunnel DNS, upstream proxy, keepalive and the core\'s fine flags</string>
 
     <!-- Smart Advisor -->
     <string name="advisor_title">Better Connection Check</string>
@@ -498,6 +513,15 @@
     <string name="advisor_loc_start">Test exit locations</string>
     <string name="advisor_loc_stop">Stop the location test</string>
     <string name="advisor_loc_pending">Waiting…</string>
+    <string name="advisor_loc_steady">steady %1$dms</string>
+    <string name="advisor_loc_unstable">Tunnel answered once, then went silent</string>
+    <string name="advisor_skip_udp">Skipped: UDP does not answer on this network</string>
+    <string name="advisor_notif_loc_title">Best exit location found</string>
+    <string name="advisor_notif_rec_title">Best connection setup found</string>
+    <string name="advisor_notif_none_title">No working route</string>
+    <string name="advisor_notif_body_fmt">%1$s · exit %2$s · %3$ss</string>
+    <string name="advisor_notif_none_body">Every tested route failed on this network</string>
+    <string name="advisor_notif_skip_udp_body">UDP is dead on this line; every candidate route needs it</string>
     <string name="advisor_loc_running">Negotiating a real tunnel…</string>
     <string name="advisor_loc_exit_fmt">Exit %2$s in %1$s</string>
     <string name="advisor_loc_time_fmt">%1$s s</string>

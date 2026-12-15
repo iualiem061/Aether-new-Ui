@@ -114,7 +114,7 @@ fun AdvisorScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         TopAppBar(
-            title = { Text(stringResource(R.string.advisor_title), style = MaterialTheme.typography.headlineSmall) },
+            title = { Text(stringResource(R.string.tab_advisor), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
@@ -504,6 +504,28 @@ private fun LocationLadderSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            // v1.0.12: the verdict starts from a fresh read of THIS network -
+            // its type, its UDP reachability and its raw TCP round-trip are
+            // the facts every ranking below stands on.
+            state.fingerprint?.let { fp ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FpChip(
+                        text = fp.networkType.ifBlank { "-" },
+                        modifier = Modifier.weight(1f),
+                    )
+                    FpChip(
+                        text = stringResource(
+                            if (fp.udp) R.string.advisor_udp_on else R.string.advisor_udp_off,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    FpChip(
+                        text = if (fp.tcpMs > 0) stringResource(R.string.advisor_ms_fmt, fp.tcpMs) else "-",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
             val running = state.locationRunning
             when {
                 running -> OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
@@ -545,7 +567,12 @@ private fun LocationLadderSection(
                                     stringResource(
                                         R.string.advisor_loc_time_fmt,
                                         java.lang.String.format(java.util.Locale.US, "%.1f", best.connectMs / 1000.0),
-                                    ),
+                                    ) +
+                                    if (best.steadyMs > 0) {
+                                        " · " + stringResource(R.string.advisor_loc_steady, best.steadyMs)
+                                    } else {
+                                        ""
+                                    },
                                 style = AetherTextStyles.dataSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -608,8 +635,13 @@ private fun LocationProbeRow(result: NetworkAdvisor.LocationResult) {
                             R.string.advisor_loc_exit_fmt,
                             java.lang.String.format(java.util.Locale.US, "%.1f", result.connectMs / 1000.0),
                             result.exitCountry,
-                        )
-                        NetworkAdvisor.ProbeStatus.SKIPPED -> stringResource(R.string.advisor_loc_pending)
+                        ) + if (result.steadyMs > 0) {
+                            " · " + stringResource(R.string.advisor_loc_steady, result.steadyMs)
+                        } else {
+                            ""
+                        }
+                        NetworkAdvisor.ProbeStatus.SKIPPED ->
+                            stringResource(result.skipRes ?: R.string.advisor_loc_pending)
                         NetworkAdvisor.ProbeStatus.FAIL -> result.failReason?.take(48)
                             ?: stringResource(R.string.advisor_combo_fail)
                     },

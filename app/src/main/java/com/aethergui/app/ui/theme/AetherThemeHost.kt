@@ -2,10 +2,12 @@ package com.aethergui.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.core.view.WindowCompat
 import com.aethergui.app.core.Accent
 import com.aethergui.app.core.ThemeMode
@@ -43,6 +45,12 @@ fun AetherThemeHost(
         dynamicColor = dynamicColor,
         amoledBlack = amoled,
     ) {
-        content()
+        // v1.0.12: ripples are off app-wide. The white/tinted overlay that
+        // flashed under a finger read as smudges over the aurora surfaces; the
+        // components already answer touches with their own scale, chevron and
+        // haptic feedback, so the touch stays answered - just clean.
+        CompositionLocalProvider(LocalRippleConfiguration provides null) {
+            content()
+        }
     }
 }

@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
@@ -37,11 +39,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.BuildConfig
@@ -50,6 +55,7 @@ import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.Countries
 import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.TrafficMode
@@ -65,6 +71,7 @@ import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.theme.auroraCard
 import com.aethergui.app.util.Format
+import kotlinx.coroutines.launch
 
 /**
  * Home tab, built on the Hub pattern: greeting eyebrow, the hero connect
@@ -79,6 +86,8 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val haptic = rememberHaptics()
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val ip by ConnectionManager.ipInfo.collectAsStateWithLifecycle()
@@ -187,9 +196,10 @@ fun HomeScreen(
             },
         )
 
-        // Mode switch: VPN vs plain SOCKS.
+        // Mode switch: VPN vs plain SOCKS. The two buttons and the hint below
+        // them already say what this is; the old "Default mode" eyebrow only
+        // added a question mark.
         Column(Modifier.padding(horizontal = 16.dp)) {
-            SectionEyebrow(stringResource(R.string.default_mode))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = settings.defaultMode == TrafficMode.VPN,
@@ -242,6 +252,12 @@ fun HomeScreen(
                 ipProtected = ipProtected,
                 showTorProxy = activeProfile?.method == Method.TOR,
                 showPsiphonProxy = activeProfile?.method == Method.PSIPHON,
+                socksPort = if (settings.defaultMode == TrafficMode.SOCKS) settings.socksPort else null,
+                onCopy = { text ->
+                    clipboard.setText(AnnotatedString(text))
+                    haptic(ExpressiveHaptic.Confirm)
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
+                },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -420,9 +436,10 @@ private fun ExitCell(label: String, value: String, modifier: Modifier = Modifier
 }
 
 /**
- * Exit info card: the exit address centred as the hero, the country chip and
- * warp state beside it, then PoP and the leak verdict - each fact exactly
- * once, on one tidy row.
+ * Exit info card, v1.0.12: the exit address as the hero with a one-tap copy,
+ * the localized location name with its country code, the warp state beside
+ * it, the SOCKS endpoint ready to copy when the session runs in proxy mode,
+ * then PoP and the leak verdict - each fact exactly once, on one tidy row.
  */
 @Composable
 private fun ExitCard(
@@ -430,6 +447,8 @@ private fun ExitCard(
     ipProtected: Boolean?,
     showTorProxy: Boolean,
     showPsiphonProxy: Boolean,
+    socksPort: Int?,
+    onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth().auroraCard()) {
@@ -450,14 +469,34 @@ private fun ExitCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> {
-                    // Hero: the exit address, centred and quiet.
-                    Text(
-                        text = ip.ip,
-                        style = AetherTextStyles.dataMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                    )
-                    // Country chip + warp state, centred as one row.
+                    // Hero: the exit address, centred and quiet; one tap copies it.
+                    Surface(
+                        onClick = { onCopy(ip.ip) },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = ip.ip,
+                                style = AetherTextStyles.dataMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = stringResource(R.string.copy_ip),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    // Location chip + warp state, centred as one row: the
+                    // localized country NAME next to its code, so the row
+                    // reads "آلمان · DE" in Persian, "Germany · DE" in English.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -467,15 +506,50 @@ private fun ExitCard(
                             Modifier.size(26.dp, 18.dp),
                         )
                         Text(
-                            text = ip.loc.ifBlank { "-" },
+                            text = if (ip.loc.isBlank()) "-"
+                            else Countries.displayName(ip.loc) + " · " + ip.loc,
                             style = MaterialTheme.typography.titleMediumEmphasized,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                         )
                         StatusBadge(
                             text = if (ip.warpOn) stringResource(R.string.warp_status_on)
                             else stringResource(R.string.warp_status_off),
                             color = if (ip.warpOn) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    // Proxy mode: the local SOCKS5 endpoint, ready to paste
+                    // into any app that needs it.
+                    socksPort?.let { port ->
+                        Surface(
+                            onClick = { onCopy("127.0.0.1:$port") },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "127.0.0.1:$port",
+                                    style = AetherTextStyles.dataSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.copy_endpoint),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.socks_endpoint_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     // The remaining facts, once each: PoP and the leak verdict.
