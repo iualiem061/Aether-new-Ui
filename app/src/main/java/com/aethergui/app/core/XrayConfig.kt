@@ -219,20 +219,27 @@ object XrayConfig {
         }
     }.getOrNull()
 
-    /** vless://uuid@host:port?...#name and trojan://password@host:port?...#name. */
+    /** vless://uuid@host:port?...#name and trojan://password@host:port?...#name.
+     *  v1.0.22 health pass (the user's core-config audit): the userinfo was
+     *  taken VERBATIM, so a percent-encoded Trojan password stayed encoded and
+     *  the server refused the auth; the host parser also died on every link
+     *  without a port and on bracketed IPv6. All three fixed. */
     private fun parseQueryLink(raw: String, method: Method): Profile? {
         val body = raw.substringAfter("://")
+        // A '+' in a name fragment is a literal plus, not form-encoding space -
+        // URLDecoder alone would turn "C++ Node" into "C  Node".
         val fragment = body.substringAfter('#', "")
-        val name = URLDecoder.decode(fragment, "UTF-8").ifBlank { method.methodLabel }
+        val name = URLDecoder.decode(fragment.replace("+", "%2B"), "UTF-8").ifBlank { method.methodLabel }
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
-        val userinfo = hostPart.substringBefore('@')
+        // The userinfo is percent-encoded in the wild (Trojan passwords with
+        // special characters) - decode it or the server sees %40, not @.
+        val userinfo = URLDecoder.decode(hostPart.substringBefore('@'), "UTF-8")
         val hostport = hostPart.substringAfter('@', "")
         if (hostport.isBlank() || userinfo.isBlank()) return null
-        val host = hostport.substringBeforeLast(':')
-        val port = hostport.substringAfterLast(':').toIntOrNull() ?: return null
-        if (host.isBlank() || port <= 0) return null
+        val (host, port) = parseHostPort(hostport) ?: return null
+        if (host.isBlank()) return null
         val q = parseQuery(query)
         val security = when (q["security"]) {
             "tls" -> XraySecurity.TLS
@@ -376,13 +383,45 @@ object XrayConfig {
             if (p.xrayAlpn.isNotBlank()) q += "alpn=${enc(p.xrayAlpn)}"
             if (p.xrayCipherSuites.isNotBlank()) q += "cipherSuites=${enc(p.xrayCipherSuites)}"
             if (p.xrayInsecure) q += "allowInsecure=1"
-            val userinfo = java.net.URLEncoder.encode(p.xrayId, "UTF-8")
+            val userinfo = enc(p.xrayId)
             "$scheme://$userinfo@${p.xrayAddress}:${p.xrayPort}?${q.joinToString("&")}#${enc(p.name)}"
         }
         else -> ""
     }
 
-    private fun enc(v: String) = java.net.URLEncoder.encode(v, "UTF-8")
+    /** Percent-encoding, not form-encoding: a space is %20 everywhere so
+     *  other clients (PattNG, v2rayNG) decode the shared links losslessly
+     *  (v1.0.22 health pass - URLEncoder's "+" mangled values with spaces). */
+    private fun enc(v: String) = java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20")
+
+    /**
+     * v1.0.22: host:port the way the links actually come - "[2001:db8::1]:443",
+     * "example.com" (defaults to 443, the standard TLS port for this family)
+     * and the classic "host:443" alike.
+     */
+    private fun parseHostPort(hostport: String): Pair<String, Int>? {
+        if (hostport.startsWith("[")) {
+            val close = hostport.indexOf(']')
+            if (close < 0) return null
+            val host = hostport.substring(1, close)
+            val after = hostport.substring(close + 1)
+            if (after.startsWith(':')) {
+                val port = after.substring(1).toIntOrNull() ?: return null
+                if (port <= 0) return null
+                return host to port
+            }
+            return host to 443
+        }
+        val colon = hostport.lastIndexOf(':')
+        if (colon >= 0) {
+            val port = hostport.substring(colon + 1).toIntOrNull()
+            if (port != null && port in 1..65535) {
+                return hostport.substring(0, colon) to port
+            }
+        }
+        // No port at all - the family's standard port instead of a rejection.
+        return hostport to 443
+    }
 
     private fun parseQuery(query: String): Map<String, String> =
         query.split('&').mapNotNull {

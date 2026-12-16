@@ -66,6 +66,7 @@ import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.softPulse
 import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
+import com.aethergui.app.ui.theme.NAV_ROUNDNESS_COMPOSE
 import com.aethergui.app.ui.theme.auroraCard
 import com.aethergui.app.ui.theme.methodSeat
 
@@ -224,9 +225,10 @@ fun FloatingTitleBar(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .softAppear(rise = 6.dp)
-            // v1.0.21: the top slab matches the bottom bar's 70% roundness -
-            // one shape language from the first row to the last.
-            .auroraCard(percent = 70)
+            // v1.0.22: the top slab matches the bottom bar's 60% roundness -
+            // one shape language from the first row to the last, and no longer
+            // the clamped stadium the v1.0.21 "70" rendered as.
+            .auroraCard(percent = NAV_ROUNDNESS_COMPOSE)
             .padding(start = 4.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

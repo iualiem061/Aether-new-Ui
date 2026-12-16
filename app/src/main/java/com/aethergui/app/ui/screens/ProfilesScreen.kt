@@ -617,12 +617,15 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 )
                             }
                         }
-                    item(key = "grid-tail", span = { GridItemSpan(2) }) { Spacer(Modifier.height(96.dp)) }
+                    item(key = "grid-tail", span = { GridItemSpan(2) }) { Spacer(Modifier.height(118.dp)) }
                 }
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    // v1.0.22: the cards used to sit 2dp apart - the crammed
+                    // stack the user flagged on the Locations screenshot. A
+                    // full 8dp gutter lets every card breathe on its own.
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (favourites.isNotEmpty()) {
                         item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp)) }
@@ -726,7 +729,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             }
                         }
                     }
-                    item { Spacer(Modifier.height(96.dp)) }
+                    // v1.0.22: taller tail so the floating bar and the FAB
+                    // never shade the last card.
+                    item { Spacer(Modifier.height(118.dp)) }
                 }
             }
         }
@@ -903,7 +908,10 @@ private fun ProfileRow(
             onClick = onActivate,
         ) {
             Row(
-                Modifier.padding(14.dp),
+                // v1.0.22: 14dp inner padding left the status lines glued to
+                // the card edges on the screenshot - the airy 16dp the home
+                // modules already use.
+                Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1166,13 +1174,16 @@ private fun SubscriptionImportCard(
                 }
                 drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
             }
-            .padding(12.dp),
+            // v1.0.22: the cramped 12dp box the user flagged - the import
+            // card now carries the same 16dp breathing room as every other
+            // card on the page.
+            .padding(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1180,7 +1191,7 @@ private fun SubscriptionImportCard(
                     Icons.Filled.Link,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
             Column(Modifier.weight(1f)) {
@@ -1188,6 +1199,7 @@ private fun SubscriptionImportCard(
                     text = stringResource(R.string.sub_import_title),
                     style = MaterialTheme.typography.titleSmallEmphasized,
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.sub_import_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -1195,7 +1207,7 @@ private fun SubscriptionImportCard(
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = url,
@@ -1290,8 +1302,13 @@ private fun BatchTestCard(
         modifier
             .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 15.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
+        // v1.0.22: the title, the hint and the button used to share ONE row,
+        // so on a narrow screen the Persian words shattered letter by letter
+        // (the worst defect on the Locations screenshot). The card now splits
+        // in two rows: the headline keeps its full width, the hint wraps
+        // freely beside the button.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.batch_title),
@@ -1309,19 +1326,29 @@ private fun BatchTestCard(
                     style = AetherTextStyles.dataSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
-            } else if (totalCount > 0) {
-                Text(
-                    text = stringResource(R.string.batch_idle_hint, totalCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
-            Spacer(Modifier.width(10.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (progress.running) {
+                Spacer(Modifier.weight(1f))
                 Button(onClick = onCancel, shape = RoundedCornerShape(14.dp)) {
                     Text(stringResource(R.string.batch_cancel))
                 }
             } else {
+                if (totalCount > 0) {
+                    Text(
+                        text = stringResource(R.string.batch_idle_hint, totalCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 Button(
                     onClick = onRun,
                     enabled = totalCount > 0,

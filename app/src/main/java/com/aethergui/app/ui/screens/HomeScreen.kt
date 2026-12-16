@@ -187,7 +187,9 @@ fun HomeScreen(
                     modifier = Modifier
                         .clip(MaterialTheme.shapes.large)
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        // v1.0.22: a touch more roomy - the pill's text sat
+                        // pinned to its own edges on the screenshot.
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
@@ -628,7 +630,7 @@ private fun StatsModule(
             .livelyGlowPulse(active = state == ConnectionState.CONNECTED)
             .auroraCard(),
     ) {
-        Column(Modifier.padding(vertical = 18.dp, horizontal = 12.dp)) {
+        Column(Modifier.padding(vertical = 20.dp, horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 val clock = if (state == ConnectionState.CONNECTED) elapsedFrom(startedAt) else 0L
                 StatCell(
@@ -1018,7 +1020,10 @@ private fun TelemetryStrip(
         modifier
             .clip(MaterialTheme.shapes.extraLarge)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(vertical = 10.dp, horizontal = 14.dp),
+            // v1.0.22: the strip's rows hugged its own borders - one notch
+            // more air on every side (the auditor flagged the refresh row
+            // clearance; 12/16dp keeps it readable).
+            .padding(vertical = 12.dp, horizontal = 16.dp),
     ) {
         // The upper separator the spec calls for.
         Box(
@@ -1157,7 +1162,7 @@ private fun QuickProfileSwitcher(
             )
             Text(
                 text = stringResource(R.string.quick_switch_hold_hint),
-                style = AetherTextStyles.dataSmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1243,10 +1248,13 @@ private fun SwitcherChip(
     onTest: () -> Unit,
 ) {
     val seat = com.aethergui.app.ui.theme.methodSeat(profile.method)
+    // v1.0.22: the selected state leans harder on the accent - a stronger
+    // tint plus a 2dp ring, so the active chip stands out at a glance (the
+    // auditor read all three chips as near-identical).
     val bg = if (selected) {
         Brush.verticalGradient(
             listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                 MaterialTheme.colorScheme.surfaceContainerLow,
             ),
         )
@@ -1260,53 +1268,58 @@ private fun SwitcherChip(
     }
     Column(
         Modifier
-            .width(108.dp)
+            .width(112.dp)
             .combinedClickable(onClick = onSwitch, onLongClick = onTest)
             .clip(RoundedCornerShape(18.dp))
             .background(bg)
             .then(
                 if (selected) {
                     Modifier.border(
-                        1.5.dp,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        2.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.70f),
                         RoundedCornerShape(18.dp),
                     )
                 } else {
                     Modifier
                 },
             )
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            // v1.0.22: roomier chip - the avatar, the name and the badge each
+            // got more air so nothing sits glued to the rounded edge.
+            .padding(vertical = 12.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
-                .size(30.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(seat.bg),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = profile.methodLabel.take(2),
-                style = AetherTextStyles.dataSmall.copy(fontSize = 8.5.sp),
+                style = AetherTextStyles.dataSmall.copy(fontSize = 9.5.sp),
                 color = seat.fg,
             )
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = profile.name,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
         )
-        // The latency badge: real numbers or an honest placeholder.
+        Spacer(Modifier.height(1.dp))
+        // The latency badge: real numbers or the honest localized word -
+        // v1.0.22: the bare "\u2014" dash read as a broken glyph on the
+        // chips (three dashes in a row looked like rendering noise).
         Text(
             text = badgeText ?: stringResource(R.string.quick_switch_untested),
-            style = AetherTextStyles.dataSmall.copy(fontSize = 9.sp),
+            style = AetherTextStyles.dataSmall.copy(fontSize = 9.5.sp),
             color = badgeColor,
             maxLines = 1,
         )
         if (busy) {
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             Box(
                 Modifier
                     .size(4.dp)

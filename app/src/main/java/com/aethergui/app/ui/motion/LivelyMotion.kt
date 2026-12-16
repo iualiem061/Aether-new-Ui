@@ -2,6 +2,8 @@
 
 package com.aethergui.app.ui.motion
 
+
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -54,6 +56,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 
 /**
+ * v1.0.22: the shared ambient period factor for this device - all of this
+ * file's infinite loops stretch by it, so the moving decorations read smooth
+ * on weaker phones too (the user's "smoother based on processing power").
+ */
+@Composable
+private fun rememberAmbientScale(): Float = rememberDeviceTier().ambientPeriodScale
+
+/**
  * LivelyMotion, v1.0.15 - the second motion library.
  *
  * [SoftMotion] carries the calm ambient layer (springs, breathing, drift).
@@ -79,10 +89,11 @@ import androidx.compose.ui.unit.dp
 fun Modifier.livelyShimmer(enabled: Boolean = true, bandAlpha: Float = 0.10f): Modifier {
     if (!enabled) return this
     val transition = rememberInfiniteTransition(label = "lively-shimmer")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     val fraction by transition.animateFloat(
         initialValue = -0.6f,
         targetValue = 1.6f,
-        animationSpec = infiniteRepeatable(tween(1_650, easing = FastOutLinearInEasing)),
+        animationSpec = infiniteRepeatable(tween((1_650 * ambient).toInt(), easing = FastOutLinearInEasing)),
         label = "lively-shimmer-x",
     )
     val band = MaterialTheme.colorScheme.onSurface
@@ -206,11 +217,12 @@ fun Modifier.livelyGlowPulse(active: Boolean, color: Color? = null): Modifier {
     val reduced = rememberReducedMotion()
     val glowColor = color ?: MaterialTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "lively-glow")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     val breath by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            tween(if (reduced) 600_000 else 2_600, easing = FastOutSlowInEasing),
+            tween(if (reduced) 600_000 else (2_600 * ambient).toInt(), easing = FastOutSlowInEasing),
             RepeatMode.Reverse,
         ),
         label = "lively-glow-b",
@@ -236,10 +248,11 @@ fun Modifier.livelyHeartbeat(active: Boolean): Modifier {
     val reduced = rememberReducedMotion()
     if (!active || reduced) return this
     val transition = rememberInfiniteTransition(label = "lively-heart")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     val beat by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1_600, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween((1_600 * ambient).toInt(), easing = LinearEasing)),
         label = "lively-heart-b",
     )
     val scale = keyframeBeat(beat)
@@ -272,10 +285,11 @@ fun Modifier.livelyRings(active: Boolean, color: Color? = null): Modifier {
     if (!active) return this
     val ringColor = color ?: MaterialTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "lively-rings")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     val t by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 1_900, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (1_900 * ambient).toInt(), easing = LinearEasing)),
         label = "lively-rings-t",
     )
     return drawWithContent {
@@ -356,6 +370,7 @@ fun TypingDots(
 ) {
     val reduced = rememberReducedMotion()
     val transition = rememberInfiniteTransition(label = "lively-dots")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
         Text(text = label, style = style, color = color)
         Spacer(Modifier.width(4.dp))
@@ -364,7 +379,7 @@ fun TypingDots(
                 initialValue = 0.25f,
                 targetValue = 0.9f,
                 animationSpec = infiniteRepeatable(
-                    tween(560, delayMillis = i * 180, easing = FastOutSlowInEasing),
+                    tween((560 * ambient).toInt(), delayMillis = i * 180, easing = FastOutSlowInEasing),
                     RepeatMode.Reverse,
                 ),
                 label = "lively-dot-$i",
@@ -397,10 +412,11 @@ fun Modifier.livelyOrbit(active: Boolean, color: Color? = null): Modifier {
     if (!active) return this
     val orbitColor = color ?: MaterialTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "lively-orbit")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     val angle by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 1_900, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (1_900 * ambient).toInt(), easing = LinearEasing)),
         label = "lively-orbit-a",
     )
     return drawWithContent {
@@ -457,10 +473,11 @@ fun Modifier.livelyOrbit(active: Boolean, color: Color? = null): Modifier {
 fun Modifier.livelySpin(active: Boolean): Modifier {
     val reduced = rememberReducedMotion()
     val transition = rememberInfiniteTransition(label = "lively-spin")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     val angle by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 2_200, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (2_200 * ambient).toInt(), easing = LinearEasing)),
         label = "lively-spin-a",
     )
     if (!active) return this
@@ -481,10 +498,11 @@ fun SpinningIcon(
 ) {
     val reduced = rememberReducedMotion()
     val spin = rememberInfiniteTransition(label = "lively-spin")
+    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
     val angle by spin.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 2_200, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (2_200 * ambient).toInt(), easing = LinearEasing)),
         label = "lively-spin-a",
     )
     Icon(

@@ -630,6 +630,13 @@
     <string name="accent_violet">بنفسجي</string>
     <string name="accent_gold">ذهبي</string>
     <string name="accent_cyan">سماوي</string>
+    <!-- v1.0.22: the six new ready-made palette combinations. -->
+    <string name="accent_cherry">كرزي</string>
+    <string name="accent_mint">نعناعي</string>
+    <string name="accent_sapphire">ياقوت</string>
+    <string name="accent_lavender">لافندر</string>
+    <string name="accent_tangerine">برتقالي</string>
+    <string name="accent_onyx">عقيق أسود</string>
     <!-- v1.0.20: نواة Xray (من PattNG) -->
     <string name="method_vless">VLESS</string>
     <string name="method_vless_hint">خادم حقيقي (نواة Xray): ألصق الرابط أو عبّئ الحقول</string>
@@ -717,7 +724,7 @@
     <string name="quick_switcher_title">تبديل سريع</string>
     <string name="quick_switch_hold_hint">اضغط مطولاً = اختبار</string>
     <string name="quick_switcher_more">+%1$d</string>
-    <string name="quick_switch_untested">\u2014</string>
+    <string name="quick_switch_untested">غير مختبر</string>
     <!-- v1.0.21: صفحة تفاصيل الاتصال -->
     <string name="details_title">تفاصيل الاتصال</string>
     <string name="details_core_aether">نواة aether %1$s</string>

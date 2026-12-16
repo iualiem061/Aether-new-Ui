@@ -98,7 +98,18 @@ enum class Opener { AUTO, STUN, QUIC_V2, OFF }
 enum class TorBridges { AUTO, BRIDGES_FIRST, OFF }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
-enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE, VIOLET, GOLD, CYAN }
+
+/**
+ * The ready-made colour palette combinations. v1.0.22 adds six new ones on
+ * the user's request ("add several ready-made palette combinations"):
+ * CHERRY (crimson), MINT (fresh green), SAPPHIRE (royal blue), LAVENDER
+ * (soft periwinkle), TANGERINE (bright orange) and ONYX (graphite mono with
+ * a moonlight glow). Stored by name, so old installs keep their pick.
+ */
+enum class Accent {
+    AETHER, OCEAN, FOREST, SUNSET, ROSE, VIOLET, GOLD, CYAN,
+    CHERRY, MINT, SAPPHIRE, LAVENDER, TANGERINE, ONYX,
+}
 enum class LanguageMode { SYSTEM, FA, EN, AR }
 enum class SplitMode { BLACKLIST, WHITELIST }
 

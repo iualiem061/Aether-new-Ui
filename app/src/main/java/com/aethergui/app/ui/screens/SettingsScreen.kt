@@ -1,3 +1,6 @@
+// v1.0.22: FlowRow hosts the wrapped palette chips.
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
@@ -326,30 +329,65 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
                             Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
-                            Row(
-                                Modifier.padding(top = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            // v1.0.22: the picker became a wrapped grid of
+                            // COMBINATION chips - three signature hues plus the
+                            // localized name each - because fourteen single dots
+                            // cannot fit one row, and a lone dot never showed
+                            // what the palette actually combines.
+                            androidx.compose.foundation.layout.FlowRow(
+                                Modifier.padding(top = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Accent.entries.forEach { accent ->
+                                    val selected = settings.accent == accent
                                     Surface(
-                                        shape = CircleShape,
-                                        color = accentPreviewColor(accent),
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape),
                                         onClick = {
                                             haptic(ExpressiveHaptic.Tap)
                                             ConnectionManager.settings.update { it.copy(accent = accent, dynamicColor = false) }
                                         },
-                                        border = if (settings.accent == accent) {
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                        },
+                                        border = if (selected) {
                                             androidx.compose.foundation.BorderStroke(
-                                                3.dp,
+                                                2.dp,
                                                 MaterialTheme.colorScheme.primary,
                                             )
                                         } else {
                                             null
                                         },
-                                    ) {}
+                                    ) {
+                                        Column(
+                                            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                accentCombo(accent).forEach { color ->
+                                                    Box(
+                                                        Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(color),
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = stringResource(accentLabelRes(accent)),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(top = 6.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1088,6 +1126,53 @@ private fun accentPreviewColor(accent: Accent) = when (accent) {
     Accent.VIOLET -> androidx.compose.ui.graphics.Color(0xFF6D31B0)
     Accent.GOLD -> androidx.compose.ui.graphics.Color(0xFF8A6500)
     Accent.CYAN -> androidx.compose.ui.graphics.Color(0xFF006590)
+    // v1.0.22: the six new ready-made combinations.
+    Accent.CHERRY -> androidx.compose.ui.graphics.Color(0xFFA31D3B)
+    Accent.MINT -> androidx.compose.ui.graphics.Color(0xFF00805C)
+    Accent.SAPPHIRE -> androidx.compose.ui.graphics.Color(0xFF1749CE)
+    Accent.LAVENDER -> androidx.compose.ui.graphics.Color(0xFF5B63A8)
+    Accent.TANGERINE -> androidx.compose.ui.graphics.Color(0xFFC43C00)
+    Accent.ONYX -> androidx.compose.ui.graphics.Color(0xFF39414D)
+}
+
+/**
+ * v1.0.22: the combo preview - each palette chip shows its three signature
+ * hues (primary, secondary, tertiary) so the person picks a COMBINATION,
+ * not a single dot.
+ */
+private fun accentCombo(accent: Accent): List<androidx.compose.ui.graphics.Color> = when (accent) {
+    Accent.AETHER -> listOf(0xFF3B54C4, 0xFF2C6765, 0xFF7A4E8F)
+    Accent.OCEAN -> listOf(0xFF00696B, 0xFF3B54C4, 0xFF7A4E8F)
+    Accent.FOREST -> listOf(0xFF1B6B4A, 0xFF2C6765, 0xFF7A4E8F)
+    Accent.SUNSET -> listOf(0xFF8A5000, 0xFF2C3A8F, 0xFF7A4E8F)
+    Accent.ROSE -> listOf(0xFFAF295A, 0xFF2C6765, 0xFF7A4E8F)
+    Accent.VIOLET -> listOf(0xFF6D31B0, 0xFF655A6F, 0xFF824D9C)
+    Accent.GOLD -> listOf(0xFF8A6500, 0xFF6E5D30, 0xFF4C6546)
+    Accent.CYAN -> listOf(0xFF006590, 0xFF4E616D, 0xFF605A7F)
+    Accent.CHERRY -> listOf(0xFFA31D3B, 0xFF7C5460, 0xFF8A6500)
+    Accent.MINT -> listOf(0xFF00805C, 0xFF4F616D, 0xFF605A7F)
+    Accent.SAPPHIRE -> listOf(0xFF1749CE, 0xFF8E4956, 0xFF00696B)
+    Accent.LAVENDER -> listOf(0xFF5B63A8, 0xFF984062, 0xFF006A6A)
+    Accent.TANGERINE -> listOf(0xFFC43C00, 0xFF00696B, 0xFF8F4A38)
+    Accent.ONYX -> listOf(0xFF39414D, 0xFF535F72, 0xFF6D5677)
+}.map { androidx.compose.ui.graphics.Color(it) }
+
+/** The localized palette name chip by chip. */
+private fun accentLabelRes(accent: Accent) = when (accent) {
+    Accent.AETHER -> R.string.accent_aether
+    Accent.OCEAN -> R.string.accent_ocean
+    Accent.FOREST -> R.string.accent_forest
+    Accent.SUNSET -> R.string.accent_sunset
+    Accent.ROSE -> R.string.accent_rose
+    Accent.VIOLET -> R.string.accent_violet
+    Accent.GOLD -> R.string.accent_gold
+    Accent.CYAN -> R.string.accent_cyan
+    Accent.CHERRY -> R.string.accent_cherry
+    Accent.MINT -> R.string.accent_mint
+    Accent.SAPPHIRE -> R.string.accent_sapphire
+    Accent.LAVENDER -> R.string.accent_lavender
+    Accent.TANGERINE -> R.string.accent_tangerine
+    Accent.ONYX -> R.string.accent_onyx
 }
 
 private fun applyLanguage(mode: LanguageMode) {

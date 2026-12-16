@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.absoluteOffset
@@ -71,10 +72,12 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.motion.AnimatedStateIcon
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.TypingDots
+import com.aethergui.app.ui.motion.ambientPeriodScale
 import com.aethergui.app.ui.motion.livelyBurst
 import com.aethergui.app.ui.motion.livelyHeartbeat
 import com.aethergui.app.ui.motion.livelyRings
 import com.aethergui.app.ui.motion.livelyShake
+import com.aethergui.app.ui.motion.rememberDeviceTier
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberBreathing
 import com.aethergui.app.ui.motion.rememberReducedMotion
@@ -150,7 +153,11 @@ fun ConnectControl(
     }
 
     val heroShape = RoundedCornerShape(36.dp)
-    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    // v1.0.22: the wave track was outlineVariant - nearly invisible on the
+    // light theme (contrast ~1.4:1 on the paper card, the auditor's top
+    // complaint on the hero). Leaning 30% toward onSurface keeps it quiet but
+    // clearly THERE in both themes.
+    val trackColor = lerp(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.onSurface, 0.30f)
     val fillColor = if (state == ConnectionState.ERROR) errorColor else accent
 
     // Ambient motion: the wave rolls on its own clock; the breathing ring
@@ -158,11 +165,14 @@ fun ConnectControl(
     // when the person has animations off.
     // v1.0.16: one clock slower still (11s lap) so the line reads as a calm
     // swell instead of a nervous wiggle.
+    // v1.0.22: the lap stretches by the device tier - the same calm swell
+    // reads smoother when the phone cannot push many frames.
+    val tier = rememberDeviceTier()
     val ambient = rememberInfiniteTransition(label = "connect-ambient")
     val wavePhase by ambient.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 11_000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (11_000 * tier.ambientPeriodScale).toInt(), easing = LinearEasing)),
         label = "connect-wave-phase",
     )
     val shimmerX by ambient.animateFloat(

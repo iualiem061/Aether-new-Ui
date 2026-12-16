@@ -102,14 +102,17 @@
                 android:maxLines="1" />
         </LinearLayout>
 
-        <Space
-            android:layout_width="9dp"
-            android:layout_height="1dp" />
-
+        <!-- v1.0.22 crash fix: the spacer between the cells used to be an
+             android.widget.Space, which is NOT on the RemoteViews whitelist -
+             inflating it threw BadForegroundServiceNotificationException and
+             killed the whole app the moment the service went foreground.
+             RemoteViews-safe spacing: marginStart on the second cell instead,
+             which is plain layout params, no extra view, no inflate risk. -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_marginStart="9dp"
             android:orientation="vertical"
             android:gravity="center"
             android:background="@drawable/notif_cell"

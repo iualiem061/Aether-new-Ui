@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aethergui.app.ui.motion.DeviceTier
 import kotlinx.coroutines.delay
 
 /** The soft feel: settles in one move, never bounces twice. */
@@ -232,16 +233,19 @@ fun Modifier.softTurnOnChange(key: Any?, degrees: Float = 120f): Modifier {
 /**
  * A slow 0..1 breathing value for live states. Softer and slower than
  * [rememberBreathing]: the connect glow, active avatars, live dots.
+ * v1.0.22: the period stretches with the device tier, so the same breath
+ * reads calm - not stepped - on weaker phones.
  */
 @Composable
 fun rememberSoftBreathing(periodMillis: Int = 3200): Float {
     if (rememberReducedMotion()) return 0.5f
+    val tier = rememberDeviceTier()
     val transition = rememberInfiniteTransition(label = "softBreath")
     val value by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            tween(periodMillis / 2, easing = FastOutSlowInEasing),
+            tween(((periodMillis * tier.ambientPeriodScale).toInt()) / 2, easing = FastOutSlowInEasing),
             androidx.compose.animation.core.RepeatMode.Reverse,
         ),
         label = "softBreath",
@@ -252,16 +256,18 @@ fun rememberSoftBreathing(periodMillis: Int = 3200): Float {
 /**
  * A gentle vertical bob for empty states and hero shapes; the whole element
  * drifts ±[amplitude] forever. Falls back to static when animations are off.
+ * v1.0.22: the drift period scales with the device tier.
  */
 @Composable
 fun Modifier.softFloat(amplitude: Dp = 5.dp, periodMillis: Int = 3000): Modifier {
     val reduced = rememberReducedMotion()
+    val tier = rememberDeviceTier()
     val transition = rememberInfiniteTransition(label = "softFloat")
     val t by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            tween(periodMillis / 2, easing = FastOutSlowInEasing),
+            tween(((periodMillis * tier.ambientPeriodScale).toInt()) / 2, easing = FastOutSlowInEasing),
             androidx.compose.animation.core.RepeatMode.Reverse,
         ),
         label = "softFloatT",

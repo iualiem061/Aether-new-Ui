@@ -259,6 +259,13 @@
     <string name="accent_violet">بنفش</string>
     <string name="accent_gold">طلایی</string>
     <string name="accent_cyan">فیروزه‌ای</string>
+    <!-- v1.0.22: the six new ready-made palette combinations. -->
+    <string name="accent_cherry">گیلاسی</string>
+    <string name="accent_mint">نعنایی</string>
+    <string name="accent_sapphire">یاقوت</string>
+    <string name="accent_lavender">لافندر</string>
+    <string name="accent_tangerine">نارنجی</string>
+    <string name="accent_onyx">آبنوس</string>
 
     <string name="group_connection">اتصال</string>
     <string name="default_mode">حالت پیش‌فرض</string>
@@ -718,7 +725,7 @@
     <string name="quick_switcher_title">تعویض سریع</string>
     <string name="quick_switch_hold_hint">نگه‌داری = تست</string>
     <string name="quick_switcher_more">+%1$d</string>
-    <string name="quick_switch_untested">\u2014</string>
+    <string name="quick_switch_untested">تست‌نشده</string>
     <!-- v1.0.21: صفحه جزئیات اتصال -->
     <string name="details_title">جزئیات اتصال</string>
     <string name="details_core_aether">هسته aether نسخه %1$s</string>

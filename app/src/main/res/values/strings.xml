@@ -259,6 +259,13 @@
     <string name="accent_violet">Violet</string>
     <string name="accent_gold">Gold</string>
     <string name="accent_cyan">Cyan</string>
+    <!-- v1.0.22: the six new ready-made palette combinations. -->
+    <string name="accent_cherry">Cherry</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_sapphire">Sapphire</string>
+    <string name="accent_lavender">Lavender</string>
+    <string name="accent_tangerine">Tangerine</string>
+    <string name="accent_onyx">Onyx</string>
 
     <string name="group_connection">Connection</string>
     <string name="default_mode">Default mode</string>
@@ -718,7 +725,7 @@
     <string name="quick_switcher_title">Quick switch</string>
     <string name="quick_switch_hold_hint">HOLD TO TEST</string>
     <string name="quick_switcher_more">+%1$d</string>
-    <string name="quick_switch_untested">\u2014</string>
+    <string name="quick_switch_untested">Untested</string>
     <!-- v1.0.21: connection details sheet -->
     <string name="details_title">Connection details</string>
     <string name="details_core_aether">aether core %1$s</string>
