@@ -68,6 +68,9 @@ enum class SplitMode { BLACKLIST, WHITELIST }
  *  still frame, or turned off entirely - the Appearance section owns the pick. */
 enum class AuroraMode { ANIMATED, STATIC, OFF }
 
+/** v1.0.19: how the config list is ordered on the Profiles tab. */
+enum class ProfileSort { NEWEST, NAME }
+
 /** Honest link verdict for the pre-flight check and the home status chip. */
 enum class LinkQuality { UNKNOWN, OFFLINE, ONLINE }
 

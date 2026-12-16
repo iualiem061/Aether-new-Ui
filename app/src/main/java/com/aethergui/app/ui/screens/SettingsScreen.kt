@@ -40,7 +40,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +68,7 @@ import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.components.DropdownOption
+import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.GithubIcon
 import com.aethergui.app.ui.components.GroupedAccordionSection
 import com.aethergui.app.ui.components.GroupedRow
@@ -163,9 +163,8 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 32.dp),
             ) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall) },
-                )
+                // v1.0.19: the round floating title bar, like the bottom one.
+                FloatingTitleBar(title = stringResource(R.string.settings_title))
 
                 // General -----------------------------------------------------------
                 // v1.0.15: the everyday switches that are neither look nor
@@ -175,11 +174,20 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 GroupedAccordionSection(stringResource(R.string.group_general), initiallyExpanded = true) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
-                            label = stringResource(R.string.general_notif_stats),
-                            hint = stringResource(R.string.general_notif_stats_hint),
-                            checked = settings.notifStats,
+                            label = stringResource(R.string.general_notif_speed),
+                            hint = stringResource(R.string.general_notif_speed_hint),
+                            checked = settings.notifSpeed,
                         ) { checked ->
-                            ConnectionManager.settings.update { it.copy(notifStats = checked) }
+                            ConnectionManager.settings.update { it.copy(notifSpeed = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_confirm_delete),
+                            hint = stringResource(R.string.general_confirm_delete_hint),
+                            checked = settings.confirmDelete,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(confirmDelete = checked) }
                         }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
@@ -392,6 +400,17 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             checked = settings.hapticFeedback,
                         ) { checked ->
                             ConnectionManager.settings.update { it.copy(hapticFeedback = checked) }
+                        }
+                    }
+                    // v1.0.19: the two-column config list, on request - more
+                    // content per screen for people with long config lists.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_two_column),
+                            hint = stringResource(R.string.appearance_two_column_hint),
+                            checked = settings.twoColumnProfiles,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(twoColumnProfiles = checked) }
                         }
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {

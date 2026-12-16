@@ -142,18 +142,21 @@ object ConnectionManager {
             AetherProcess.h2FallbackTried = false
             AetherProcess.peerFallbackTried = false
             setActiveProfile(profile.id)
-            // v1.0.18: an honest stop when the profile carries an exit country
-            // its method can never reach - a pre-v1.0.18 pick, or a restored
-            // backup. The core would loop on the unsatisfiable policy; the
-            // editor now only offers reachable countries, so this mostly
-            // explains old saved configs instead of burning battery on them.
+            // v1.0.19: an honest stop only when EVERY positive pick is a
+            // country the method can never reach - a pre-v1.0.18 pick or a
+            // restored backup, the kind of allow-list the core would loop on
+            // forever. The picker now lists all countries (badged with the
+            // protocol that reaches them), so a mixed list such as "DE,FR"
+            // stays legal: --exit-loc tries each country until one answers,
+            // and it settles on the reachable one.
             val rawLoc = profile.exitLoc.trim()
             if (rawLoc.isNotEmpty() && !rawLoc.startsWith("!") && profile.method.routeFamily) {
                 val allowed = Countries.exitChoices(profile.method)
-                val unreachable = rawLoc.split(',')
+                val positives = rawLoc.split(',')
                     .map { it.trim().uppercase(java.util.Locale.US) }
-                    .filter { it.length == 2 && it != "IR" && it !in allowed }
-                if (unreachable.isNotEmpty()) {
+                    .filter { it.length == 2 }
+                val anyReachable = positives.any { it == "IR" || it in allowed }
+                if (positives.isNotEmpty() && !anyReachable) {
                     val hintRes = if (profile.method == Method.GOOL) {
                         com.aethergui.app.R.string.hint_exit_unsupported_gool
                     } else {
@@ -397,7 +400,7 @@ object ConnectionManager {
                 delay(interval * 1000L)
                 if (_state.value != ConnectionState.CONNECTED) break
                 val t0 = SystemClock.elapsedRealtime()
-                val info = runCatching { IpInfoFetcher.fetch(port, timeoutMs = 8_000) }.getOrNull()
+                val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
                 if (info != null && info.ip.isNotBlank()) {
                     misses = 0
                     _tunnelAlive.value = true
@@ -508,8 +511,11 @@ object ConnectionManager {
     }
 
     private fun appendReconnectLog() {
-        // The log buffer lives in AetherProcess; a marker helps the user see retries.
-        AetherProcess.clearLog()
+        // The log buffer lives in AetherProcess; a marker helps the user see
+        // retries. v1.0.19: this used to call clearLog(), so every reconnect
+        // WIPED the whole core history right when a person would want to read
+        // it - the marker the comment promised is what actually happens now.
+        AetherProcess.append("[-] watchdog: relaunching the core (reconnect)")
     }
 
     // Network switch recovery (AetherST's NetworkCallback pattern) ---------
@@ -553,7 +559,7 @@ object ConnectionManager {
             if (_state.value != ConnectionState.CONNECTED) return@launch
             if (!AetherProcess.isRunning) return@launch // watchdog already owns it
             val port = settings.settings.value.socksPort
-            val alive = runCatching { IpInfoFetcher.fetch(port, timeoutMs = 5_000) }.getOrNull()
+            val alive = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 5_000) }.getOrNull()
             if (alive != null && alive.ip.isNotBlank()) return@launch
             if (!settings.settings.value.autoReconnect || lastLaunchArgs == null) {
                 markError(appContext.getString(com.aethergui.app.R.string.error_network_switch))

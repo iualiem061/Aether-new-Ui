@@ -85,6 +85,13 @@
 
     <!-- Profiles -->
     <string name="profiles_title">المواقع</string>
+    <string name="profiles_search">ابحث في التهيئات</string>
+    <string name="profile_sort_cd">ترتيب التهيئات</string>
+    <string name="profile_sort_newest">الأحدث أولًا</string>
+    <string name="profile_sort_name">حسب الاسم</string>
+    <string name="profile_duplicate">نسخ التهيئة</string>
+    <string name="profile_duplicated">تم نسخ التهيئة</string>
+    <string name="profile_deleted_snackbar">حُذفت التهيئة</string>
     <string name="add_profile">تهيئة جديدة</string>
     <string name="edit_profile">تعديل التهيئة</string>
     <string name="profile_name">الاسم</string>
@@ -196,8 +203,10 @@
 
     <!-- v1.0.15: قسم الإعدادات العامة -->
     <string name="group_general">عام</string>
-    <string name="general_notif_stats">الإحصاءات في الإشعار</string>
-    <string name="general_notif_stats_hint">البنغ والسرعة والموقع أثناء الاتصال</string>
+    <string name="general_notif_speed">عرض السرعة</string>
+    <string name="general_notif_speed_hint">يعرض السرعات الحالية في الإشعار، ويشير إلى أيهما أكبر: حركة البروكسي أم المباشرة</string>
+    <string name="general_confirm_delete">تأكيد حذف التهيئة</string>
+    <string name="general_confirm_delete_hint">هل يتطلب حذف التهيئة تأكيدًا ثانيًا من المستخدم</string>
     <string name="general_link_alerts">تنبيهات الإنترنت</string>
     <string name="general_link_alerts_hint">يخبرك عندما يكون الإنترنت ضعيفًا أو مقطوعًا</string>
     <string name="general_confirm_disconnect">تأكيد قبل قطع الاتصال</string>
@@ -276,8 +285,6 @@
 
     <string name="battery_optim">تجاهل تحسينات البطارية</string>
     <string name="battery_optim_hint">يُبقي النفق حيًّا في وضع توفير الطاقة الشديد</string>
-    <string name="floating_stats">فقاعة السرعة العائمة</string>
-    <string name="floating_stats_hint">تعرض سرعة التنزيل والرفع فوق التطبيقات الأخرى</string>
     <string name="tasker_title">الأتمتة</string>
     <string name="tasker_hint">أرسل بثّ com.aethergui.app.action.CONNECT أو DISCONNECT أو TOGGLE</string>
     <string name="backup_export">نسخة احتياطية لكل الإعدادات</string>
@@ -324,13 +331,13 @@
     <string name="notif_action_disconnect">قطع الاتصال</string>
     <string name="notif_action_connect">اتصال</string>
 
-    <!-- v1.0.15: سطر الإحصاءات الحية في الإشعار (نص عادي، بدون رموز تعبيرية) -->
-    <string name="notif_stat_fmt">%1$s | %2$s | %3$s | %4$s</string>
-    <string name="notif_stat_ping">بنغ %1$dms</string>
-    <string name="notif_stat_ping_none">بنغ --</string>
+    <!-- v1.0.19: سطر السرعة في الإشعار (نص عادي، بدون رموز تعبيرية) -->
     <string name="notif_stat_down">تنزيل %1$s</string>
     <string name="notif_stat_up">رفع %1$s</string>
-    <string name="notif_stat_exit_unknown">الموقع غير معروف</string>
+    <string name="notif_speed_pair_fmt">%1$s | %2$s</string>
+    <string name="notif_speed_full_fmt">%1$s | %2$s</string>
+    <string name="notif_verdict_proxy">حركة البروكسي أكبر</string>
+    <string name="notif_verdict_direct">الحركة المباشرة أكبر</string>
     <string name="link_status_offline">الإنترنت مقطوع</string>
     <string name="link_status_weak">الإنترنت ضعيف</string>
     <string name="hint_no_internet">إنترنت الهاتف مقطوع. اتصل بالشبكة أولًا.</string>
@@ -535,8 +542,8 @@
     <string name="exit_loc_multi_hint">اختر بلدًا أو أكثر — يستخدم النفق أول بلد يجيب</string>
     <!-- v1.0.18: لا يعرض المُنتقي سوى البلدان التي يمكن للوضع الوصول إليها
          فعلًا (بحسب مستندات النواة). -->
-    <string name="exit_loc_hint_masque">الخروج الأجنبي في MASQUE/MiM يتم عبر مساعد المصافحة في ألمانيا؛ لذا DE أو «أجنبي» أو «تلقائي» هي الخيارات التي تتصل فعلًا</string>
-    <string name="exit_loc_hint_gool">الخروج الأجنبي في gool يتم عبر خوادم NAT64 العامة: هولندا أو بريطانيا أو فنلندا أو أمريكا</string>
+    <string name="exit_loc_hint_masque">جميع البلدان قابلة للاختيار. تخبرك شارة كل بلد بالبروتوكول الذي يصل إليه فعلًا؛ MASQUE وMiM يصلان إلى ألمانيا (DE) عبر مساعد المصافحة. وإذا لم يكن أي اختيار في المتناول فسيُرفض الاتصال برسالة واضحة.</string>
+    <string name="exit_loc_hint_gool">جميع البلدان قابلة للاختيار. يصل gool إلى بلدانه المُوشّحة (هولندا وبريطانيا وفنلندا وأمريكا) عبر خوادم NAT64 العامة. وإذا لم يكن أي اختيار في المتناول فسيُرفض الاتصال برسالة واضحة.</string>
     <string name="error_exit_unsupported">لا يمكن الوصول إلى هذا البلد في هذا الوضع</string>
     <string name="hint_exit_unsupported_masque">في MASQUE وMiM لا يأتي الخروج الأجنبي إلا عبر مساعد المصافحة في ألمانيا (DE). اختر DE أو «أجنبي» أو «تلقائي».</string>
     <string name="hint_exit_unsupported_gool">في gool لا يأتي الخروج الأجنبي إلا عبر خوادم NAT64 العامة: هولندا أو بريطانيا أو فنلندا أو أمريكا. اختر أحدها أو «أجنبي» أو «تلقائي».</string>
@@ -618,6 +625,8 @@
     <string name="aurora_mode_off">معطل</string>
     <string name="appearance_haptics">اللمس الاهتزازي</string>
     <string name="appearance_haptics_hint">سكّت اهتزاز كل الأزرار مرة واحدة</string>
+    <string name="appearance_two_column">العرض بعمودين</string>
+    <string name="appearance_two_column_hint">تُعرض قائمة التهيئات في عمودين ليظهر محتوى أكثر على الشاشة</string>
     <string name="accent_violet">بنفسجي</string>
     <string name="accent_gold">ذهبي</string>
     <string name="accent_cyan">سماوي</string>

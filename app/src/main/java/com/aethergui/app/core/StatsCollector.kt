@@ -50,6 +50,16 @@ class StatsCollector(private val context: Context) {
     private val _session = MutableStateFlow(SessionUsage())
     val session: StateFlow<SessionUsage> = _session.asStateFlow()
 
+    /**
+     * v1.0.19: the part of the device traffic that BYPASSED the tunnel in the
+     * last second (split-tunnel apps, direct rules), measured as whole-device
+     * deltas minus the tunnel's own deltas. Null while not in VPN mode or
+     * while the platform hides the device counters - the notification then
+     * honestly omits the proxy-vs-direct verdict instead of guessing.
+     */
+    private val _direct = MutableStateFlow<SpeedSample?>(null)
+    val directSpeeds: StateFlow<SpeedSample?> = _direct.asStateFlow()
+
     private val _days = MutableStateFlow<List<DayUsage>>(emptyList())
     val days: StateFlow<List<DayUsage>> = _days.asStateFlow()
 
@@ -61,6 +71,8 @@ class StatsCollector(private val context: Context) {
 
     private var lastRx: Long = -1
     private var lastTx: Long = -1
+    private var lastDevRx: Long = -1
+    private var lastDevTx: Long = -1
     private var baseline: Map<Int, Pair<Long, Long>> = emptyMap()
     private var job: Job? = null
     private var pendingSave = false
@@ -69,6 +81,9 @@ class StatsCollector(private val context: Context) {
         stop()
         lastRx = -1
         lastTx = -1
+        lastDevRx = -1
+        lastDevTx = -1
+        _direct.value = null
         today = todayKey()
         _session.value = SessionUsage(startedAt = SystemClock.elapsedRealtime())
         baseline = if (vpnActive) readUidSnapshot() else emptyMap()
@@ -127,7 +142,35 @@ class StatsCollector(private val context: Context) {
             )
         }
         accumulateToday(drx, dtx)
+        sampleDirect(vpnActive, drx, dtx)
         if (vpnActive && baseline.isNotEmpty()) sampleApps()
+    }
+
+    /** Whole-device deltas minus the tunnel's own, clamped at zero. */
+    private fun sampleDirect(vpnActive: Boolean, tunnelDrx: Long, tunnelDtx: Long) {
+        if (!vpnActive) {
+            _direct.value = null
+            return
+        }
+        val devRx = TrafficStats.getTotalRxBytes()
+        val devTx = TrafficStats.getTotalTxBytes()
+        if (devRx < 0 || devTx < 0) {
+            _direct.value = null
+            return
+        }
+        val prevRx = lastDevRx
+        val prevTx = lastDevTx
+        lastDevRx = devRx
+        lastDevTx = devTx
+        if (prevRx < 0 || devRx < prevRx) {
+            // First tick of a session or a counter reset: no honest delta yet.
+            _direct.value = null
+            return
+        }
+        _direct.value = SpeedSample(
+            rxPerSec = ((devRx - prevRx) - tunnelDrx).coerceAtLeast(0).toDouble(),
+            txPerSec = ((devTx - prevTx) - tunnelDtx).coerceAtLeast(0).toDouble(),
+        )
     }
 
     private fun tunnelPair(vpnActive: Boolean, statsPort: Int): Pair<Long, Long>? {

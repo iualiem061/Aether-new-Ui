@@ -85,6 +85,13 @@
 
     <!-- Profiles -->
     <string name="profiles_title">Locations</string>
+    <string name="profiles_search">Search configs</string>
+    <string name="profile_sort_cd">Sort configs</string>
+    <string name="profile_sort_newest">Newest first</string>
+    <string name="profile_sort_name">Name (A–Z)</string>
+    <string name="profile_duplicate">Duplicate</string>
+    <string name="profile_duplicated">Config duplicated</string>
+    <string name="profile_deleted_snackbar">Config deleted</string>
     <string name="add_profile">New profile</string>
     <string name="edit_profile">Edit profile</string>
     <string name="profile_name">Name</string>
@@ -196,8 +203,10 @@
 
     <!-- v1.0.15: General settings group -->
     <string name="group_general">General</string>
-    <string name="general_notif_stats">Stats in the notification</string>
-    <string name="general_notif_stats_hint">Ping, speed and exit location while connected</string>
+    <string name="general_notif_speed">Speed display</string>
+    <string name="general_notif_speed_hint">Shows the current speeds in the notification; the badge says whether proxy traffic or direct traffic is greater</string>
+    <string name="general_confirm_delete">Confirm config deletion</string>
+    <string name="general_confirm_delete_hint">Whether deleting a config needs a second confirmation by the user</string>
     <string name="general_link_alerts">Internet alerts</string>
     <string name="general_link_alerts_hint">Tells you when the internet is weak or off</string>
     <string name="general_confirm_disconnect">Confirm before disconnect</string>
@@ -245,6 +254,8 @@
     <string name="aurora_mode_off">Off</string>
     <string name="appearance_haptics">Touch feedback</string>
     <string name="appearance_haptics_hint">Every soft touch answer can be silenced at once</string>
+    <string name="appearance_two_column">Two-column list</string>
+    <string name="appearance_two_column_hint">The config list is shown in two columns so more content fits on screen</string>
     <string name="accent_violet">Violet</string>
     <string name="accent_gold">Gold</string>
     <string name="accent_cyan">Cyan</string>
@@ -293,8 +304,6 @@
 
     <string name="battery_optim">Ignore battery optimizations</string>
     <string name="battery_optim_hint">Keeps the tunnel alive under heavy power saving</string>
-    <string name="floating_stats">Floating speed bubble</string>
-    <string name="floating_stats_hint">Shows download and upload speed over other apps</string>
     <string name="tasker_title">Automation</string>
     <string name="tasker_hint">Send broadcasts: com.aethergui.app.action.CONNECT, DISCONNECT or TOGGLE</string>
     <string name="backup_export">Backup all profiles</string>
@@ -341,13 +350,13 @@
     <string name="notif_action_disconnect">Disconnect</string>
     <string name="notif_action_connect">Connect</string>
 
-    <!-- v1.0.15: live stats line in the status notification (plain text, no emoji) -->
-    <string name="notif_stat_fmt">%1$s | %2$s | %3$s | %4$s</string>
-    <string name="notif_stat_ping">Ping %1$dms</string>
-    <string name="notif_stat_ping_none">Ping --</string>
+    <!-- v1.0.19: the speed line in the status notification (plain text, no emoji) -->
     <string name="notif_stat_down">Down %1$s</string>
     <string name="notif_stat_up">Up %1$s</string>
-    <string name="notif_stat_exit_unknown">Exit unknown</string>
+    <string name="notif_speed_pair_fmt">%1$s | %2$s</string>
+    <string name="notif_speed_full_fmt">%1$s | %2$s</string>
+    <string name="notif_verdict_proxy">Proxy traffic is higher</string>
+    <string name="notif_verdict_direct">Direct traffic is higher</string>
     <string name="link_status_offline">Internet is offline</string>
     <string name="link_status_weak">Internet is weak</string>
     <string name="hint_no_internet">Your internet is offline. Connect to a network first.</string>
@@ -552,8 +561,8 @@
     <string name="exit_loc_multi_hint">Pick one or more countries — the tunnel uses the first that answers</string>
     <!-- v1.0.18: the picker only offers countries the method can actually
          reach (per the core docs); these say so, per family. -->
-    <string name="exit_loc_hint_masque">A foreign exit in MASQUE/MiM rides the handshake helper in Germany, so DE, Foreign or Automatic are the picks that actually connect</string>
-    <string name="exit_loc_hint_gool">A foreign exit in gool rides public NAT64 servers: Netherlands, Britain, Finland or the United States</string>
+    <string name="exit_loc_hint_masque">Every country is selectable. The badge names the protocol that actually reaches that country; MASQUE and MiM reach DE through the handshake helper. A pick nothing can reach is refused at connect.</string>
+    <string name="exit_loc_hint_gool">Every country is selectable. gool reaches its badged countries (Netherlands, Britain, Finland, United States) through public NAT64 servers. A pick nothing can reach is refused at connect.</string>
     <string name="error_exit_unsupported">This country cannot be reached in this mode</string>
     <string name="hint_exit_unsupported_masque">In MASQUE and MiM a foreign exit only comes from the handshake helper in Germany (DE). Pick DE, Foreign, or Automatic.</string>
     <string name="hint_exit_unsupported_gool">In gool a foreign exit only comes from the public NAT64 servers: Netherlands, Britain, Finland or the United States. Pick one of those, Foreign, or Automatic.</string>

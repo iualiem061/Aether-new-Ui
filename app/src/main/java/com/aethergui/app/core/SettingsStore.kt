@@ -47,8 +47,13 @@ data class Settings(
     /** On a UDP-blocked line, retry MASQUE once over HTTP/2 before failing. */
     val autoH2Fallback: Boolean = true,
     // -- v1.0.15 general settings --------------------------------------------
-    /** Live ping/speed/exit line in the status notification (plain text, no emoji). */
-    val notifStats: Boolean = true,
+    /** v1.0.19: live download/upload speeds in the status notification, plus
+     *  the proxy-vs-direct verdict line. Replaces the v1.0.15 stats line
+     *  (ping/speed/exit) on request - the notification now speaks about
+     *  speed only, and the exit address stays on the home card. */
+    val notifSpeed: Boolean = true,
+    /** v1.0.19: ask for a second confirmation before a config is deleted. */
+    val confirmDelete: Boolean = true,
     /** Warn on the home card when the internet is offline or the line is weak. */
     val linkAlerts: Boolean = true,
     /** Ask before a manual disconnect. */
@@ -67,6 +72,10 @@ data class Settings(
     val auroraMode: AuroraMode = AuroraMode.ANIMATED,
     /** v1.0.16: silence every soft touch answer at once. */
     val hapticFeedback: Boolean = true,
+    /** v1.0.19: the config list in two columns, so more content fits on screen. */
+    val twoColumnProfiles: Boolean = false,
+    /** v1.0.19: how the config list is ordered. */
+    val profileSort: ProfileSort = ProfileSort.NEWEST,
     // -- v1.0.15 smart Iranian bypass ----------------------------------------
     /** Re-detect installed Iranian apps at connect and keep them out of the tunnel. */
     val smartIranianBypass: Boolean = false,
@@ -116,7 +125,12 @@ class SettingsStore(context: Context) {
             val mode = if (prefs.getBoolean("aurora_background", true)) "ANIMATED" else "OFF"
             editor.putString("aurora_mode", mode).remove("aurora_background")
         }
-        editor.remove("floating_stats").apply()
+        // v1.0.19: the retired notification-stats switch folds into the new
+        // speed switch, and the floating bubble's flag stays cleared forever.
+        if (!prefs.contains("notif_speed")) {
+            editor.putBoolean("notif_speed", prefs.getBoolean("notif_stats", true))
+        }
+        editor.remove("notif_stats").remove("floating_stats").apply()
     }
 
     private fun read(): Settings = Settings(
@@ -143,7 +157,8 @@ class SettingsStore(context: Context) {
         strictDataCheck = prefs.getBoolean("strict_data_check", true),
         healthCheckSecs = prefs.getInt("health_check_secs", 30),
         autoH2Fallback = prefs.getBoolean("auto_h2_fallback", true),
-        notifStats = prefs.getBoolean("notif_stats", true),
+        notifSpeed = prefs.getBoolean("notif_speed", true),
+        confirmDelete = prefs.getBoolean("confirm_delete", true),
         linkAlerts = prefs.getBoolean("link_alerts", true),
         confirmDisconnect = prefs.getBoolean("confirm_disconnect", false),
         autoConnectOpen = prefs.getBoolean("auto_connect_open", false),
@@ -152,6 +167,8 @@ class SettingsStore(context: Context) {
         keepScreenOn = prefs.getBoolean("keep_screen_on", false),
         auroraMode = enumOr("aurora_mode", AuroraMode.ANIMATED),
         hapticFeedback = prefs.getBoolean("haptic_feedback", true),
+        twoColumnProfiles = prefs.getBoolean("two_column_profiles", false),
+        profileSort = enumOr("profile_sort", ProfileSort.NEWEST),
         smartIranianBypass = prefs.getBoolean("smart_iranian_bypass", false),
     )
 
@@ -184,7 +201,8 @@ class SettingsStore(context: Context) {
             putBoolean("strict_data_check", next.strictDataCheck)
             putInt("health_check_secs", next.healthCheckSecs)
             putBoolean("auto_h2_fallback", next.autoH2Fallback)
-            putBoolean("notif_stats", next.notifStats)
+            putBoolean("notif_speed", next.notifSpeed)
+            putBoolean("confirm_delete", next.confirmDelete)
             putBoolean("link_alerts", next.linkAlerts)
             putBoolean("confirm_disconnect", next.confirmDisconnect)
             putBoolean("auto_connect_open", next.autoConnectOpen)
@@ -193,6 +211,8 @@ class SettingsStore(context: Context) {
             putBoolean("keep_screen_on", next.keepScreenOn)
             putString("aurora_mode", next.auroraMode.name)
             putBoolean("haptic_feedback", next.hapticFeedback)
+            putBoolean("two_column_profiles", next.twoColumnProfiles)
+            putString("profile_sort", next.profileSort.name)
             putBoolean("smart_iranian_bypass", next.smartIranianBypass)
             apply()
         }

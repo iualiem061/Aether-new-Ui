@@ -29,7 +29,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +46,7 @@ import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.DayUsage
 import com.aethergui.app.core.SessionUsage
+import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.components.SpeedChart
@@ -90,9 +90,7 @@ fun StatsScreen(snackbar: SnackbarHostState) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.headlineSmall) },
-        )
+        FloatingTitleBar(title = stringResource(R.string.stats_title))
 
         // 1. Live hero ---------------------------------------------------------------
         Surface(

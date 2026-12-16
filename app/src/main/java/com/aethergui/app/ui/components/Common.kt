@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +65,7 @@ import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.softPulse
 import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
+import com.aethergui.app.ui.theme.auroraCard
 
 /** Mono eyebrow above sections and groups, per the kit's content voice. */
 @Composable
@@ -198,6 +200,45 @@ fun GroupedRow(
 }
 
 enum class RowPosition { TOP, MIDDLE, BOTTOM, SOLO }
+
+/**
+ * The v1.0.19 round title bar, on request ("I want it round like before -
+ * even the top bar that carries the page title"). One floating rounded
+ * slab per page, in the same shape language as the floating bottom bar, so
+ * the top and the bottom of every page finally speak the same design:
+ * the aurora tonal surface with its hairline top rim, an optional leading
+ * seat (the back arrow on sub-screens), the title in the expressive
+ * headline, and the page's actions parked at the far end.
+ */
+@Composable
+fun FloatingTitleBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .softAppear(rise = 6.dp)
+            .auroraCard(corner = 28)
+            .padding(start = 4.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading?.invoke()
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (leading != null) 0.dp else 12.dp, end = 4.dp),
+        )
+        actions?.invoke()
+    }
+}
 
 /** One number plus a label, screen pattern "stats": 2-4 tiles, one strong tone max. The number pops softly whenever its value changes. */
 @Composable

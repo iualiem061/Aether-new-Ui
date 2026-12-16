@@ -36,7 +36,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +58,7 @@ import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.SmartBypass
 import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.motion.SoftIconButton
@@ -114,9 +114,10 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.split_title), style = MaterialTheme.typography.headlineSmall) },
-            navigationIcon = {
+        // v1.0.19: the round floating title bar, like every other page.
+        FloatingTitleBar(
+            title = stringResource(R.string.split_title),
+            leading = {
                 SoftIconButton(
                     onClick = onBack,
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -435,9 +436,10 @@ fun HotspotScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .padding(bottom = 24.dp),
     ) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.group_hotspot), style = MaterialTheme.typography.headlineSmall) },
-            navigationIcon = {
+        // v1.0.19: the round floating title bar, like every other page.
+        FloatingTitleBar(
+            title = stringResource(R.string.group_hotspot),
+            leading = {
                 SoftIconButton(
                     onClick = onBack,
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -577,9 +579,10 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
     val parsed = remember(text) { com.aethergui.app.core.AetherArgs.splitQuoted(text) }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.args_editor), style = MaterialTheme.typography.headlineSmall) },
-            navigationIcon = {
+        // v1.0.19: the round floating title bar, like every other page.
+        FloatingTitleBar(
+            title = stringResource(R.string.args_editor),
+            leading = {
                 SoftIconButton(
                     onClick = onBack,
                     icon = Icons.AutoMirrored.Filled.ArrowBack,

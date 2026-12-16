@@ -73,6 +73,7 @@ import com.aethergui.app.core.Ech
 import com.aethergui.app.core.IpScanner
 import com.aethergui.app.core.IpVersion
 import com.aethergui.app.core.Method
+import com.aethergui.app.core.methodLabel
 import com.aethergui.app.core.Noize
 import com.aethergui.app.core.Opener
 import com.aethergui.app.core.Profile
@@ -178,8 +179,10 @@ fun ProfileEditorSheet(
             if (exitLoc.isNotBlank()) exitLoc = ""
             if (handshakeVia.isNotBlank()) handshakeVia = ""
         } else {
-            // v1.0.18: a country the new method cannot reach cannot ride
-            // along either (DE belongs to masque/mim, NL/GB/FI/US to gool).
+            // v1.0.19: the exit picks ride along on a method switch, verbatim:
+            // the picker lists every country (badged with the protocol that
+            // reaches it) and the connect-time guard refuses only a list
+            // nothing can satisfy, so the editor never rewrites a choice.
             val sanitized = Countries.sanitizeExitLoc(method, exitLoc)
             if (sanitized != exitLoc.trim().uppercase(Locale.US)) exitLoc = sanitized
         }
@@ -1074,11 +1077,19 @@ private fun CountryPane(
         else current.split(',').map { it.trim().uppercase(Locale.US) }
             .filter { it.length == 2 }.toSet()
     }
-    val choices = Countries.exitChoices(method)
+    // v1.0.19: the picker lists EVERY ISO country, sorted so the ones this
+    // method can actually reach sit at the top with their protocol badge;
+    // the rest stay selectable (allow-list semantics - the core tries each
+    // pick until one answers, and a fully unreachable list is refused at
+    // connect time with an honest error instead of silently vanishing).
     val list = remember(query, method) {
+        val reachableFirst = Countries.CODES.sortedWith(
+            compareByDescending<String> { Countries.exitProtocols(it).isNotEmpty() }
+                .thenBy { Countries.displayName(it, locale) },
+        )
         val q = query.trim().lowercase(locale)
-        if (q.isEmpty()) choices
-        else choices.filter { code ->
+        if (q.isEmpty()) reachableFirst
+        else reachableFirst.filter { code ->
             code.lowercase(locale).contains(q) || Countries.displayName(code, locale).lowercase(locale).contains(q)
         }
     }
@@ -1199,6 +1210,7 @@ private fun CountryPane(
                 CountryRow(
                     code = code,
                     title = Countries.displayName(code, locale),
+                    protocols = Countries.exitProtocols(code),
                     selected = isOn,
                     onClick = { emit(false, if (isOn) selected - code else selected + code) },
                 )
@@ -1208,8 +1220,35 @@ private fun CountryPane(
     }
 }
 
+/**
+ * v1.0.19: the protocol badge - the tunnel(s) that actually reach this
+ * country, printed on the row ("mark the protocol that connects to this
+ * location"). A country without a badge is still selectable; the hint above
+ * the list explains what happens then.
+ */
 @Composable
-private fun CountryRow(code: String, title: String, selected: Boolean, onClick: () -> Unit) {
+private fun MethodBadge(label: String) {
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Text(
+            text = label,
+            style = AetherTextStyles.dataSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun CountryRow(
+    code: String,
+    title: String,
+    protocols: List<Method>,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
@@ -1222,11 +1261,17 @@ private fun CountryRow(code: String, title: String, selected: Boolean, onClick: 
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Flag(code, Modifier.size(26.dp, 18.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.bodyLarge)
+                if (protocols.isNotEmpty()) {
+                    Row(
+                        Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        protocols.forEach { m -> MethodBadge(m.methodLabel) }
+                    }
+                }
+            }
             if (code.isNotBlank()) {
                 Text(
                     text = code,

@@ -50,7 +50,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +69,7 @@ import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.NetworkAdvisor
 import com.aethergui.app.ui.components.Flag
+import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.motion.SoftIconButton
@@ -118,9 +118,10 @@ fun AdvisorScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.tab_advisor), style = MaterialTheme.typography.headlineSmall) },
-            navigationIcon = {
+        // v1.0.19: the round floating title bar.
+        FloatingTitleBar(
+            title = stringResource(R.string.tab_advisor),
+            leading = {
                 if (onBack != null) {
                     SoftIconButton(
                         onClick = onBack,

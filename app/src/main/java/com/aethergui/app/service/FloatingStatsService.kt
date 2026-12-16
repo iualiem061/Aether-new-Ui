@@ -13,7 +13,6 @@ import android.view.WindowManager
 import android.widget.TextView
 import com.aethergui.app.MainActivity
 import com.aethergui.app.core.ConnectionManager
-import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.StatsCollector
 import com.aethergui.app.util.Format
 import kotlinx.coroutines.CoroutineScope
@@ -75,7 +74,7 @@ class FloatingStatsService : android.app.Service() {
         attachDrag(text, params, wm)
 
         ticker = scope.launch {
-            while (isActive && ConnectionManager.state.value == ConnectionState.CONNECTED) {
+            while (isActive && ConnectionManager.state.value.name == "CONNECTED") {
                 val list = ConnectionManager.stats.speeds.value
                 val last = list.lastOrNull()
                 text.text = if (last != null) {
@@ -85,7 +84,7 @@ class FloatingStatsService : android.app.Service() {
                 }
                 delay(1000)
             }
-            if (!isActive || ConnectionManager.state.value != ConnectionState.CONNECTED) stopSelfSafely()
+            if (!isActive || ConnectionManager.state.value.name != "CONNECTED") stopSelfSafely()
         }
     }
 
@@ -153,11 +152,9 @@ class FloatingStatsService : android.app.Service() {
         }
 
         fun stop(context: Context) {
-            // stopService() instead of a stop intent: a startService() call is
-            // refused (and throws on some ROMs) once the app is backgrounded -
-            // exactly when a quick-tile disconnect happens - while stopping a
-            // service never needs the background-start exception.
-            runCatching { context.stopService(Intent(context, FloatingStatsService::class.java)) }
+            context.startService(
+                Intent(context, FloatingStatsService::class.java).setAction(ACTION_STOP),
+            )
         }
     }
 }

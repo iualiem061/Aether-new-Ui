@@ -60,20 +60,37 @@ object Countries {
     }
 
     /**
-     * Drops the positive country picks [method] can never reach, so the core
-     * never receives an --exit-loc it would loop on. The "!XX" block-list
-     * form survives everywhere (any exit except the named country), and a
-     * positive "IR" survives everywhere too: the client's own country is
-     * always reachable on the plain WARP egress, pinning the session at home.
+     * v1.0.19: the protocols that can positively land a session in [code],
+     * used by the exit picker to badge every country with the tunnel that
+     * actually reaches it. MASQUE/MiM ride the German handshake helper,
+     * gool rides its public NAT64 list.
+     */
+    fun exitProtocols(code: String): List<Method> {
+        val c = code.trim().uppercase(Locale.US)
+        return when (c) {
+            "DE" -> listOf(Method.MASQUE, Method.MIM)
+            "NL", "GB", "FI", "US" -> listOf(Method.GOOL)
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * v1.0.19: format hygiene only. The picker now lists every ISO country
+     * (badged with the protocol that reaches it), so the store must keep the
+     * person's picks verbatim: silently dropping a country they chose rewrote
+     * their config. The allow-list semantics of --exit-loc ("try each until
+     * one answers") mean a mixed pick still settles on a reachable country;
+     * a FULLY unreachable pick is refused honestly at connect time instead
+     * (ConnectionManager). "!XX" block-lists and positive "IR" survive.
      */
     fun sanitizeExitLoc(method: Method, exitLoc: String): String {
         val t = exitLoc.trim().uppercase(Locale.US)
         if (t.isEmpty()) return ""
         if (t.startsWith("!")) return t
-        val allowed = exitChoices(method)
-        val kept = t.split(',').map { it.trim() }
-            .filter { c -> c.length == 2 && (c == "IR" || allowed.contains(c)) }
-        return kept.distinct().joinToString(",")
+        return t.split(',').map { it.trim() }
+            .filter { c -> c.length == 2 && c[0] in 'A'..'Z' && c[1] in 'A'..'Z' }
+            .distinct()
+            .joinToString(",")
     }
 
     /**

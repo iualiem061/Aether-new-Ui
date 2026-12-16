@@ -58,7 +58,7 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = NotificationCompat.Builder(context, CHANNEL_STATUS)
-            .setSmallIcon(R.drawable.ic_tile_shield)
+            .setSmallIcon(R.drawable.ic_tile_logo)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(open)
@@ -90,7 +90,7 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_RESULTS)
-            .setSmallIcon(R.drawable.ic_tile_shield)
+            .setSmallIcon(R.drawable.ic_tile_logo)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

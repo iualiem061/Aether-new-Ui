@@ -78,6 +78,8 @@ import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
 import com.aethergui.app.ui.theme.auroraBackdrop
+import com.aethergui.app.ui.theme.auroraCard
+import com.aethergui.app.ui.motion.livelyGlowPulse
 
 /**
  * The five top-level destinations: home, the connection diagnosis, configs,
@@ -203,6 +205,7 @@ fun AppRoot() {
             )
             FloatingNav(
                 current = tab,
+                connected = state == ConnectionState.CONNECTED,
                 onSelect = {
                     haptic(ExpressiveHaptic.Tap)
                     tab = it
@@ -260,21 +263,20 @@ fun AppRoot() {
 }
 
 /**
- * The navigation, v1.0.16 edition - the rectangle is gone.
- *
- * The old bar drew one full-width slab behind all five destinations plus a
- * rider pill whose position was raw-pixel math; in Persian that math pushed
- * the pill off the wrong edge, so picking Settings lit up Home's slot.
- * The new bar has NO container and NO cross-item arithmetic: each destination
- * owns its own small squircle that springs up behind it when it becomes
- * active and melts away when it does not. Five independent springs cannot
- * misalign in any layout direction, there is nothing left to slide, and the
- * bottom of the screen reads as five quiet items floating over the aurora
- * instead of a slab with icons in it.
+ * The navigation, v1.0.19 edition - the ROUND container is back on request
+ * ("I want it round like before, like the previous state"). The v1.0.16
+ * bar dropped the container entirely, which read as a step back to the
+ * first flat design, so the floating slab returns: one aurora-tonal,
+ * softly-rimmed rounded surface behind all five destinations, and while
+ * the tunnel is up it wears the breathing accent border. Inside, the
+ * per-item squircles stay (each destination owns its own small pill that
+ * springs up behind it): five independent springs cannot misalign in RTL,
+ * so the old slab's raw-pixel rider pill bug cannot come back with it.
  */
 @Composable
 private fun FloatingNav(
     current: Tab,
+    connected: Boolean,
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -282,7 +284,12 @@ private fun FloatingNav(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(NAV_BAR_HEIGHT),
+            .height(NAV_BAR_HEIGHT)
+            // The round slab: the aurora tonal surface with its hairline rim,
+            // and a live accent border while the tunnel is carrying traffic.
+            .auroraCard(corner = 32)
+            .livelyGlowPulse(active = connected)
+            .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {

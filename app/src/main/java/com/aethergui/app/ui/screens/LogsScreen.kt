@@ -32,7 +32,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +51,7 @@ import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.CrashGuard
 import com.aethergui.app.ui.components.EmptyState
+import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -104,9 +104,11 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.logs_title), style = MaterialTheme.typography.headlineSmall) },
-            navigationIcon = {
+        // v1.0.19: the round floating title bar - same slab language as the
+        // bottom bar, with the log's actions parked at its end.
+        FloatingTitleBar(
+            title = stringResource(R.string.logs_title),
+            leading = {
                 if (onBack != null) {
                     SoftIconButton(
                         onClick = onBack,
@@ -116,28 +118,30 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 }
             },
             actions = {
-                SoftIconButton(
-                    onClick = {
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n")))
-                    },
-                    icon = Icons.Filled.ContentCopy,
-                    contentDescription = stringResource(R.string.copy_logs),
-                )
-                SoftIconButton(
-                    onClick = {
-                        val send = Intent(Intent.ACTION_SEND)
-                            .putExtra(Intent.EXTRA_TEXT, visible.joinToString("\n"))
-                            .setType("text/plain")
-                        context.startActivity(Intent.createChooser(send, null))
-                    },
-                    icon = Icons.Filled.Share,
-                    contentDescription = stringResource(R.string.share_logs),
-                )
-                SoftIconButton(
-                    onClick = { AetherProcess.clearLog() },
-                    icon = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.clear_logs),
-                )
+                Row {
+                    SoftIconButton(
+                        onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n")))
+                        },
+                        icon = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.copy_logs),
+                    )
+                    SoftIconButton(
+                        onClick = {
+                            val send = Intent(Intent.ACTION_SEND)
+                                .putExtra(Intent.EXTRA_TEXT, visible.joinToString("\n"))
+                                .setType("text/plain")
+                            context.startActivity(Intent.createChooser(send, null))
+                        },
+                        icon = Icons.Filled.Share,
+                        contentDescription = stringResource(R.string.share_logs),
+                    )
+                    SoftIconButton(
+                        onClick = { AetherProcess.clearLog() },
+                        icon = Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.clear_logs),
+                    )
+                }
             },
         )
 

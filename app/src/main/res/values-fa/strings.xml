@@ -85,6 +85,13 @@
 
     <!-- Profiles -->
     <string name="profiles_title">مکان‌ها</string>
+    <string name="profiles_search">جستجوی کانفیگ‌ها</string>
+    <string name="profile_sort_cd">ترتیب کانفیگ‌ها</string>
+    <string name="profile_sort_newest">جدیدترین اول</string>
+    <string name="profile_sort_name">بر اساس نام</string>
+    <string name="profile_duplicate">کپی کانفیگ</string>
+    <string name="profile_duplicated">کانفیگ کپی شد</string>
+    <string name="profile_deleted_snackbar">کانفیگ حذف شد</string>
     <string name="add_profile">کانفیگ جدید</string>
     <string name="edit_profile">ویرایش کانفیگ</string>
     <string name="profile_name">نام</string>
@@ -196,8 +203,10 @@
 
     <!-- v1.0.15: بخش تنظیمات عمومی -->
     <string name="group_general">عمومی</string>
-    <string name="general_notif_stats">آمار در نوتیفیکیشن</string>
-    <string name="general_notif_stats_hint">پینگ، سرعت و لوکیشن خروج را نشان می‌دهد</string>
+    <string name="general_notif_speed">نمایش سرعت</string>
+    <string name="general_notif_speed_hint">سرعت‌های فعلی را در اعلان نشان می‌دهد؛ نشان می‌گوید ترافیک پروکسی بیشتر است یا ترافیک مستقیم</string>
+    <string name="general_confirm_delete">تأیید حذف کانفیگ</string>
+    <string name="general_confirm_delete_hint">برای حذف کانفیگ، تأیید دوم از کاربر گرفته شود یا نه</string>
     <string name="general_link_alerts">هشدار اینترنت</string>
     <string name="general_link_alerts_hint">اگر اینترنت ضعیف یا قطع بود خبر می‌دهد</string>
     <string name="general_confirm_disconnect">تأیید قبل از قطع</string>
@@ -245,6 +254,8 @@
     <string name="aurora_mode_off">خاموش</string>
     <string name="appearance_haptics">لرزش لمسی</string>
     <string name="appearance_haptics_hint">پاسخ لرزشی همه دکمه‌ها یک‌جا خاموش می‌شود</string>
+    <string name="appearance_two_column">نمایش دو ستونی</string>
+    <string name="appearance_two_column_hint">فهرست کانفیگ‌ها دو ستونی نمایش داده می‌شود تا محتوای بیشتری در صفحه دیده شود</string>
     <string name="accent_violet">بنفش</string>
     <string name="accent_gold">طلایی</string>
     <string name="accent_cyan">فیروزه‌ای</string>
@@ -293,8 +304,6 @@
 
     <string name="battery_optim">نادیده گرفتن بهینه‌سازی باتری</string>
     <string name="battery_optim_hint">تونل را در حالت صرفه‌جویی شدید باتری زنده نگه می‌دارد</string>
-    <string name="floating_stats">حباب شناور سرعت</string>
-    <string name="floating_stats_hint">سرعت دانلود و آپلود را روی اپ‌های دیگر نشان می‌دهد</string>
     <string name="tasker_title">اتوماسیون</string>
     <string name="tasker_hint">برودکست بفرستید: com.aethergui.app.action.CONNECT، DISCONNECT یا TOGGLE</string>
     <string name="backup_export">پشتیبان‌گیری از همه کانفیگ‌ها</string>
@@ -341,13 +350,13 @@
     <string name="notif_action_disconnect">قطع اتصال</string>
     <string name="notif_action_connect">اتصال</string>
 
-    <!-- v1.0.15: خط آمار زنده در نوتیف (متن ساده، بدون ایموجی) -->
-    <string name="notif_stat_fmt">%1$s | %2$s | %3$s | %4$s</string>
-    <string name="notif_stat_ping">پینگ %1$dms</string>
-    <string name="notif_stat_ping_none">پینگ --</string>
+    <!-- v1.0.19: خط سرعت در اعلان (متن ساده، بدون ایموجی) -->
     <string name="notif_stat_down">دانلود %1$s</string>
     <string name="notif_stat_up">آپلود %1$s</string>
-    <string name="notif_stat_exit_unknown">لوکیشن نامشخص</string>
+    <string name="notif_speed_pair_fmt">%1$s | %2$s</string>
+    <string name="notif_speed_full_fmt">%1$s | %2$s</string>
+    <string name="notif_verdict_proxy">ترافیک پروکسی بیشتر است</string>
+    <string name="notif_verdict_direct">ترافیک مستقیم بیشتر است</string>
     <string name="link_status_offline">اینترنت قطع است</string>
     <string name="link_status_weak">اینترنت ضعیف است</string>
     <string name="hint_no_internet">اینترنت گوشی قطع است؛ اول شبکه را وصل کنید.</string>
@@ -552,8 +561,8 @@
     <string name="exit_loc_multi_hint">یک یا چند کشور را انتخاب کنید — تونل از اولین کشور جواب‌دهنده استفاده می‌کند</string>
     <!-- v1.0.18: انتخابگر فقط کشورهایی را نشان می‌دهد که آن حالت واقعاً
          می‌تواند به آن‌ها برسد (طبق مستندات هسته). -->
-    <string name="exit_loc_hint_masque">خروجی خارجی در MASQUE/MiM از طریق دستیار handshake در آلمان ساخته می‌شود؛ DE، «خروجی خارجی» یا «خودکار» گزینه‌هایی هستند که واقعاً وصل می‌شوند</string>
-    <string name="exit_loc_hint_gool">خروجی خارجی در gool از طریق NAT64های عمومی ممکن است: هلند، بریتانیا، فنلاند یا آمریکا</string>
+    <string name="exit_loc_hint_masque">همه کشورها قابل انتخاب‌اند. نشانِ روی هر کشور می‌گوید کدام پروتکل واقعاً به آن وصل می‌شود؛ MASQUE و MiM از طریق دستیار handshake به آلمان (DE) می‌رسند. اگر هیچ انتخابی در دسترس نباشد، موقع اتصال با پیام روشن رد می‌شود.</string>
+    <string name="exit_loc_hint_gool">همه کشورها قابل انتخاب‌اند. gool از طریق NAT64های عمومی به کشورهای نشان‌دار می‌رسد: هلند، بریتانیا، فنلاند یا آمریکا. اگر هیچ انتخابی در دسترس نباشد، موقع اتصال با پیام روشن رد می‌شود.</string>
     <string name="error_exit_unsupported">این کشور در این حالت قابل دریافت نیست</string>
     <string name="hint_exit_unsupported_masque">در MASQUE و MiM خروجی خارجی فقط از طریق دستیار handshake در آلمان (DE) ممکن است. DE، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
     <string name="hint_exit_unsupported_gool">در gool خروجی خارجی فقط از طریق NAT64های عمومی ممکن است: هلند، بریتانیا، فنلاند یا آمریکا. یکی از این‌ها، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
