@@ -147,14 +147,19 @@ fun Modifier.auroraBackdrop(animated: Boolean = true): Modifier {
  * vertical sheen that is strongest along the top edge, and a single hairline
  * rim that catches the light on the upper border only. Use for the home
  * modules; grouped settings rows keep their own shape language.
+ *
+ * v1.0.21: [percent] (1..100) switches the corner language from fixed dp to
+ * the Compose percentage scale - the roundness the user asked for on the
+ * navigation slabs ("70 or 75 percent"), which approaches a stadium on a
+ * short-wide bar. [corner] keeps every existing call site unchanged.
  */
 @Composable
-fun Modifier.auroraCard(corner: Int = 28): Modifier {
+fun Modifier.auroraCard(corner: Int = 28, percent: Int = 0): Modifier {
     val scheme = MaterialTheme.colorScheme
     val base = scheme.surfaceContainerLow
     val sheen = scheme.primary
     val rim = scheme.onSurface
-    val shape = RoundedCornerShape(corner.dp)
+    val shape = if (percent > 0) RoundedCornerShape(percent) else RoundedCornerShape(corner.dp)
     return this
         .clip(shape)
         .background(

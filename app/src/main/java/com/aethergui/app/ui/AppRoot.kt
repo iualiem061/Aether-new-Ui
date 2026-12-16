@@ -287,7 +287,10 @@ private fun FloatingNav(
             .height(NAV_BAR_HEIGHT)
             // The round slab: the aurora tonal surface with its hairline rim,
             // and a live accent border while the tunnel is carrying traffic.
-            .auroraCard(corner = 32)
+            // v1.0.21: the roundness moves to the percentage scale - 70% on a
+            // short-wide slab reads as a near-stadium, the shape the user
+            // asked for on both navigation bars.
+            .auroraCard(percent = 70)
             .livelyGlowPulse(active = connected)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -351,10 +354,12 @@ private fun NavItem(
         else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "navFg",
     )
+    // v1.0.21: the per-item pill follows the bar's 70% roundness.
+    val itemShape = RoundedCornerShape(percent = 70)
     Box(
         modifier = modifier
             .height(NAV_BAR_HEIGHT)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(itemShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -369,7 +374,7 @@ private fun NavItem(
             Modifier
                 .fillMaxWidth()
                 .height(NAV_BAR_HEIGHT)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(itemShape)
                 .graphicsLayer {
                     scaleX = pillScale
                     scaleY = pillScale
@@ -469,7 +474,8 @@ private fun RailButton(
                 scaleX = pillScale
                 scaleY = pillScale
             }
-            .clip(RoundedCornerShape(20.dp))
+            // v1.0.21: same 70% roundness on the wide-format rail.
+            .clip(RoundedCornerShape(percent = 70))
             .background(bg)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),

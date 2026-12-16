@@ -1,6 +1,7 @@
 package com.aethergui.app.service
 
 import android.content.Context
+import android.os.SystemClock
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
@@ -19,15 +20,16 @@ import com.aethergui.app.util.Format
  *  - [phaseLine] follows the core's own phases while CONNECTING, so the
  *    notification is an honest progress readout, plain text, no emoji;
  *  - the connected state carries the current download/upload speed and the
- *    proxy-vs-direct verdict in both modes (v1.0.19: the old ping/exit line
- *    is gone on request - the exit address lives on the home card, and the
- *    notification speaks about speed only).
+ *    proxy-vs-direct verdict in both modes.
  *
- * v1.0.20: the shade no longer gets one squeezed contentText line. The
- * notification now renders a real custom view (see notification_status.xml),
- * so [content] hands over the pieces separately - the status word for the
- * chip, the phase/body line, the big monospaced down/up row and the small
- * verdict - and NotificationHelper puts them in their own rows.
+ * v1.0.20: the shade no longer gets one squeezed contentText line - the
+ * pieces land in their own rows of the custom view (see
+ * notification_status.xml).
+ *
+ * v1.0.21: the layout follows the reference client the user pointed at -
+ * down and up each own a rounded cell with a big value, and the session
+ * duration rides the meta row beside the verdict, measured from the same
+ * elapsedRealtime anchor the home clock uses, so both always agree.
  */
 object NotificationStats {
 
@@ -37,9 +39,13 @@ object NotificationStats {
         val chip: String,
         /** The line under the title: the core phase, or an honest fallback. */
         val body: String,
-        /** The big "down / up" row; null hides it. */
-        val speedRow: String?,
-        /** The small proxy-vs-direct verdict under the speed; null hides it. */
+        /** The big download cell; null hides the whole speed row. */
+        val speedDown: String?,
+        /** The big upload cell; shown only with [speedDown]. */
+        val speedUp: String?,
+        /** The session clock "HH:MM:SS"; null hides it on the meta row. */
+        val duration: String?,
+        /** The small proxy-vs-direct verdict; null hides it. */
         val verdict: String?,
     )
 
@@ -56,16 +62,14 @@ object NotificationStats {
     }
 
     /**
-     * The live down/up row. Speeds come from the 1 Hz sampler; the row is
-     * LTR-safe because the numbers live in one monospaced string.
+     * The session clock. The sampler's anchor is an elapsedRealtime stamp,
+     * exactly like the home screen's - subtracting two real-time stamps is
+     * timezone-safe and monotonic.
      */
-    fun speedRow(context: Context): String {
-        val last = ConnectionManager.stats.speeds.value.lastOrNull()
-        return context.getString(
-            R.string.notif_speed_row_fmt,
-            Format.speed(last?.rxPerSec ?: 0.0),
-            Format.speed(last?.txPerSec ?: 0.0),
-        )
+    fun durationRow(): String? {
+        val startedAt = ConnectionManager.stats.session.value.startedAt
+        if (startedAt <= 0) return null
+        return Format.duration(SystemClock.elapsedRealtime() - startedAt)
     }
 
     /**
@@ -87,10 +91,10 @@ object NotificationStats {
 
     /**
      * One tick of the content for a service in [state]: while connecting it
-     * follows the core phases; once up it carries the live numbers (or the
-     * honest "internet is offline" line when the link drops mid-session and
-     * alerts are on); with the speed display switched off it stays on the
-     * plain "connected" line.
+     * follows the core phases; once up it carries the live numbers plus the
+     * session clock (or the honest "internet is offline" line when the link
+     * drops mid-session and alerts are on); with the speed display switched
+     * off it keeps the duration - that costs nothing and stays useful.
      */
     fun content(context: Context, state: Int): Content {
         val s = ConnectionManager.settings.settings.value
@@ -102,14 +106,23 @@ object NotificationStats {
             },
         )
         if (state != NotificationHelper.STATE_CONNECTED) {
-            return Content(chip = chip, body = phaseLine(context), speedRow = null, verdict = null)
+            return Content(chip = chip, body = phaseLine(context), speedDown = null, speedUp = null, duration = null, verdict = null)
         }
+        val duration = durationRow()
         if (!s.notifSpeed) {
-            return Content(chip, context.getString(R.string.notif_connected), null, null)
+            return Content(chip, context.getString(R.string.notif_connected), null, null, duration, null)
         }
         if (s.linkAlerts && !LinkMonitor.isOnline(context)) {
-            return Content(chip, context.getString(R.string.link_status_offline), null, null)
+            return Content(chip, context.getString(R.string.link_status_offline), null, null, duration, null)
         }
-        return Content(chip = chip, body = "", speedRow = speedRow(context), verdict = verdict(context))
+        val last = ConnectionManager.stats.speeds.value.lastOrNull()
+        return Content(
+            chip = chip,
+            body = "",
+            speedDown = Format.speed(last?.rxPerSec ?: 0.0),
+            speedUp = Format.speed(last?.txPerSec ?: 0.0),
+            duration = duration,
+            verdict = verdict(context),
+        )
     }
 }

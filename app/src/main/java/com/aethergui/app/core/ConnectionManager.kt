@@ -38,6 +38,10 @@ object ConnectionManager {
     lateinit var stats: StatsCollector
         private set
 
+    /** v1.0.21, Feature A: the subscription list, same lifecycle as profiles. */
+    lateinit var subscriptions: Subscriptions.SubscriptionStore
+        private set
+
     private lateinit var scope: CoroutineScope
     private lateinit var appContext: Context
 
@@ -80,6 +84,10 @@ object ConnectionManager {
     private var reconnectAttempts = 0
     private var lastLaunchArgs: Pair<TrafficMode, Profile>? = null
 
+    /** v1.0.21: debounce guard of the quick switcher - two fast taps must
+     *  never build two core restarts. */
+    private var lastSwitchAt = 0L
+
     /** Foreign-exit guard attempts this session (AetherST's MIM guard). */
     private var foreignGuardAttempts = 0
 
@@ -94,6 +102,10 @@ object ConnectionManager {
         settings = SettingsStore(appContext)
         profiles = ProfileStore(appContext)
         stats = StatsCollector(appContext)
+        subscriptions = Subscriptions.SubscriptionStore(appContext)
+        // v1.0.21: restore the batch tester's last verdicts before any list
+        // that badges them renders.
+        ProfileTester.init(appContext)
         // After a sudden exit (crash, swipe-away, vendor kill) an orphaned
         // core may still hold the SOCKS port and the identity files; clear it
         // before the first connect ever runs.
@@ -244,6 +256,81 @@ object ConnectionManager {
         else -> connect(context)
     }
 
+    /** How long a mid-session switch may wait for the new core before the
+     *  honest timeout error lands (longer than the connect deadline guard on
+     *  the aether scan path; the watchdog keeps owning retries). */
+    private const val SWITCH_DEBOUNCE_MS = 900L
+    private const val SWITCH_READY_TIMEOUT_MS = 150_000L
+
+    /**
+     * v1.0.21, Feature B: the quick switcher's engine. Disconnected, it only
+     * selects the profile - connecting stays the user's explicit move. In a
+     * live session it swaps the core mid-flight through the SAME relaunch
+     * mechanics the watchdog and the peer fallback use (Engines.stop +
+     * Engines.relaunch): Engines.start picks the right core from the new
+     * profile's method family, so a VLESS -> MASQUE switch is as legal as a
+     * VLESS -> VLESS one. Stats, the session clock and the notification keep
+     * running - the SOCKS port and the tun do not move; only the core behind
+     * them changes, and the ready-watch below re-arms the health monitor the
+     * moment the new core answers.
+     */
+    fun switchProfile(context: Context, id: String): Boolean = runCatching {
+        val profile = profiles.byId(id) ?: return@runCatching false
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastSwitchAt < SWITCH_DEBOUNCE_MS) return@runCatching false
+        lastSwitchAt = now
+        if (_state.value == ConnectionState.CONNECTED ||
+            _state.value == ConnectionState.CONNECTING
+        ) {
+            val mode = activeMode ?: settings.settings.value.defaultMode
+            setActiveProfile(id)
+            _error.value = null
+            _errorHint.value = null
+            AetherProcess.h2FallbackTried = false
+            AetherProcess.peerFallbackTried = false
+            foreignGuardAttempts = 0
+            _ip.value = null
+            _ipProtected.value = null
+            _latency.value = null
+            _state.value = ConnectionState.CONNECTING
+            lastLaunchArgs = mode to profile
+            // The old core's monitor must not judge the new core's warm-up
+            // as a dead tunnel while the switch is in flight.
+            healthJob?.cancel()
+            healthJob = null
+            scope.launch(Dispatchers.IO) {
+                Engines.stop()
+                if (Engines.relaunch(appContext, profile)) {
+                    appendReconnectLog()
+                    // The same ready gate the services use: the SOCKS port
+                    // really answering, not just a process that spawned.
+                    val port = settings.settings.value.socksPort
+                    val deadline = System.currentTimeMillis() + SWITCH_READY_TIMEOUT_MS
+                    while (System.currentTimeMillis() < deadline) {
+                        if (_state.value != ConnectionState.CONNECTING) {
+                            // A disconnect landed mid-switch; stop watching.
+                            return@launch
+                        }
+                        if (SocksProbe.answers(port) && Engines.phase() == CorePhase.READY) {
+                            _state.value = ConnectionState.CONNECTED
+                            _tunnelAlive.value = true
+                            startHealthMonitor(port)
+                            return@launch
+                        }
+                        delay(1000)
+                    }
+                    markError(appContext.getString(com.aethergui.app.R.string.error_connect_timeout))
+                } else {
+                    markError(appContext.getString(com.aethergui.app.R.string.error_process_start))
+                }
+            }
+        } else {
+            // DISCONNECTED/ERROR: selection only, no surprise connect.
+            setActiveProfile(id)
+        }
+        true
+    }.getOrDefault(false)
+
     // Called by services --------------------------------------------------------------
 
     /** Starts the core for the active profile. Returns false when spawn fails.
@@ -308,6 +395,9 @@ object ConnectionManager {
         if (_state.value == ConnectionState.CONNECTED) return
         _state.value = ConnectionState.CONNECTED
         _tunnelAlive.value = true
+        // v1.0.21: a fresh session opens a fresh latency page - the previous
+        // session's samples stay readable until this moment (Details sheet).
+        com.aethergui.app.core.LatencyHistory.onSessionStart()
         val mode = activeMode ?: settings.settings.value.defaultMode
         stats.start(scope, vpnActive = mode == TrafficMode.VPN, statsPort = port)
         startHealthMonitor(port)
@@ -406,6 +496,9 @@ object ConnectionManager {
                     misses = 0
                     _tunnelAlive.value = true
                     _latency.value = SystemClock.elapsedRealtime() - t0
+                    // v1.0.21: every real measurement lands in the ring
+                    // buffer the Details sheet draws.
+                    com.aethergui.app.core.LatencyHistory.record(_latency.value ?: 0L)
                     // Keep the exit card honest: handshake-via can move the
                     // exit mid-session and the trace tells where we ride now.
                     if (info.loc.isNotBlank()) _ip.value = info

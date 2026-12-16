@@ -709,4 +709,57 @@
     <!-- v1.0.20 (PattNG): TLS cipher suites -->
     <string name="xray_cipher_suites">Cipher suites</string>
     <string name="xray_cipher_suites_hint">TLS cipher list, comma separated (PattNG\u2019s cipherSuites); empty keeps the Xray default</string>
+    <!-- v1.0.21: notification layout (two speed cells + duration) -->
+    <string name="notif_down_label">Download</string>
+    <string name="notif_up_label">Upload</string>
+    <!-- v1.0.21: home telemetry strip -->
+    <string name="telemetry_min_fmt">min %1$dms</string>
+    <!-- v1.0.21: quick switcher -->
+    <string name="quick_switcher_title">Quick switch</string>
+    <string name="quick_switch_hold_hint">HOLD TO TEST</string>
+    <string name="quick_switcher_more">+%1$d</string>
+    <string name="quick_switch_untested">\u2014</string>
+    <!-- v1.0.21: connection details sheet -->
+    <string name="details_title">Connection details</string>
+    <string name="details_core_aether">aether core %1$s</string>
+    <string name="details_core_xray">Xray core %1$s</string>
+    <string name="details_idle">Not connected - connect to see the live details.</string>
+    <string name="details_chain_device">Device</string>
+    <string name="details_chain_exit_auto">Any exit</string>
+    <string name="details_row_session">Session</string>
+    <string name="details_row_endpoint">Endpoint</string>
+    <string name="details_row_sni">SNI</string>
+    <string name="details_row_tls">TLS fingerprint</string>
+    <string name="details_row_exit_ip">Exit IP</string>
+    <string name="details_tls_pq">PQ</string>
+    <string name="details_latency_min_fmt">min %1$dms</string>
+    <string name="details_latency_empty">Not enough real measurements yet - the health monitor fills this in.</string>
+    <string name="details_routing_title">Routing summary</string>
+    <string name="details_routing_direct_apps">Direct apps</string>
+    <string name="details_routing_direct_domains">Direct domains</string>
+    <string name="details_routing_block_rules">Block rules</string>
+    <string name="details_action_copy_all">Copy all details</string>
+    <string name="details_action_save">Save report</string>
+    <!-- v1.0.21: subscriptions -->
+    <string name="sub_import_title">Subscription</string>
+    <string name="sub_import_hint">v2ray subscription URL or share links</string>
+    <string name="sub_import_placeholder">https://...  or  vless://...</string>
+    <string name="sub_import_action">Import</string>
+    <string name="sub_import_done">%1$d added \u00b7 %2$d updated \u00b7 %3$d removed</string>
+    <string name="sub_import_invalid">No usable link found in that body</string>
+    <string name="sub_import_failed">The subscription could not be fetched</string>
+    <string name="sub_group_title">Subscriptions</string>
+    <string name="sub_group_refresh">Refresh</string>
+    <string name="sub_group_remove">Remove subscription</string>
+    <string name="sub_removed">Subscription removed</string>
+    <!-- v1.0.21: batch test -->
+    <string name="batch_title">Batch test \u00b7 TCP</string>
+    <string name="batch_run">Test all</string>
+    <string name="batch_cancel">Stop</string>
+    <string name="batch_progress_fmt">%1$d of %2$d \u00b7 %3$d healthy</string>
+    <string name="batch_idle_hint">%1$d configs \u00b7 thresholds 150/300 ms</string>
+    <string name="batch_dead">Unreachable</string>
+    <string name="batch_unknown">Endpoint found at connect</string>
+    <!-- v1.0.21: latency sort -->
+    <string name="profile_sort_latency">Latency</string>
 </resources>

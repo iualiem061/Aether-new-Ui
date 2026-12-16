@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v1.0.20: the real speed row in the shade. The old notification squeezed
-     the whole status into one contentText line, which OEM skins (MIUI among
-     them) collapse or truncate; this custom view gives the status its own
-     line and the live down/up speeds a big monospaced line of their own.
-     Only RemoteViews-supported widgets are used. Text colours are fixed light
-     because DecoratedCustomViewStyle paints the dark decorated backdrop. -->
+<!-- v1.0.21: the shade layout inspired by the reference client the user
+     pointed at (Homa VPN): the live down/up speeds stop sharing one squeezed
+     line - each owns a rounded cell with a big monospaced value and a small
+     localized caption - and the session duration joins them on the meta row
+     beside the proxy-vs-direct verdict. Only RemoteViews-supported widgets
+     are used. Text colours are fixed light because DecoratedCustomViewStyle
+     paints the dark decorated backdrop. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -59,24 +60,115 @@
         android:maxLines="2"
         android:ellipsize="end" />
 
-    <TextView
-        android:id="@+id/notif_speed"
+    <!-- v1.0.21: the two speed cells - download on one side, upload on the
+         other, each with its own caption. Values stay LTR so the mono
+         numbers never flip inside the RTL locale. -->
+    <LinearLayout
+        android:id="@+id/notif_speed_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/notif_cell"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:id="@+id/notif_speed_down"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFFFF"
+                android:textSize="20sp"
+                android:fontFamily="sans-serif-monospace"
+                android:textDirection="ltr"
+                android:maxLines="1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="@string/notif_down_label"
+                android:textColor="#FFB7BEEE"
+                android:textSize="11sp"
+                android:maxLines="1" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="9dp"
+            android:layout_height="1dp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/notif_cell"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:id="@+id/notif_speed_up"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFFFF"
+                android:textSize="20sp"
+                android:fontFamily="sans-serif-monospace"
+                android:textDirection="ltr"
+                android:maxLines="1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="@string/notif_up_label"
+                android:textColor="#FFB7BEEE"
+                android:textSize="11sp"
+                android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Meta row: the session clock on one edge, the proxy-vs-direct verdict
+         on the other. Either side hides itself when it has nothing to say. -->
+    <LinearLayout
+        android:id="@+id/notif_meta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="7dp"
-        android:textColor="#FFFFFFFF"
-        android:textSize="21sp"
-        android:fontFamily="sans-serif-monospace"
-        android:textDirection="ltr"
-        android:maxLines="1" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
-    <TextView
-        android:id="@+id/notif_verdict"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="#FFB7BEEE"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end" />
+        <TextView
+            android:id="@+id/notif_duration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFC9CFF6"
+            android:textSize="12sp"
+            android:fontFamily="sans-serif-monospace"
+            android:textDirection="ltr"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/notif_verdict"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:gravity="end"
+            android:textColor="#FFB7BEEE"
+            android:textSize="12sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
 </LinearLayout>

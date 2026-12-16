@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -50,13 +56,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.BuildConfig
 import com.aethergui.app.R
@@ -90,6 +101,8 @@ import com.aethergui.app.ui.motion.livelyBounceIn
 import com.aethergui.app.ui.motion.livelyGlowPulse
 import com.aethergui.app.core.LinkMonitor
 import com.aethergui.app.core.LinkQuality
+import com.aethergui.app.core.Profile
+import com.aethergui.app.core.ProfileTester
 import com.aethergui.app.util.Format
 import kotlinx.coroutines.launch
 
@@ -118,6 +131,12 @@ fun HomeScreen(
     val phase by AetherProcess.phase.collectAsStateWithLifecycle()
     val session by ConnectionManager.stats.session.collectAsStateWithLifecycle()
     val speeds by ConnectionManager.stats.speeds.collectAsStateWithLifecycle()
+
+    // v1.0.21, Feature B: the quick switcher's data - every profile, the
+    // active pick, and the tester's verdicts for the latency badges.
+    val allProfiles by ConnectionManager.profiles.profiles.collectAsStateWithLifecycle()
+    val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
+    var showDetails by remember { mutableStateOf(false) }
 
     val activeProfile = ConnectionManager.activeProfile()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
@@ -328,6 +347,48 @@ fun HomeScreen(
             )
         }
 
+        // v1.0.21: the telemetry strip - the session's one-glance line right
+        // under the hero: latency with its floor, the last minute as a soft
+        // area, and the two speeds in mono. Only when the tunnel answers.
+        if (state == ConnectionState.CONNECTED) {
+            TelemetryStrip(
+                latencyMs = latency,
+                last = speeds.lastOrNull(),
+                history = speeds,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth(),
+            )
+        }
+
+        // v1.0.21, Feature B: the quick switcher - one horizontal row of the
+        // profiles, tap = instant switch (even mid-session), hold = single
+        // TCP test. Hidden while there is nothing to switch between.
+        if (allProfiles.size >= 2) {
+            QuickProfileSwitcher(
+                profiles = allProfiles,
+                activeId = settings.activeProfileId,
+                connected = state == ConnectionState.CONNECTED,
+                connecting = state == ConnectionState.CONNECTING,
+                liveLatencyMs = latency,
+                healthMap = healthMap,
+                onSwitch = { id ->
+                    haptic(ExpressiveHaptic.Confirm)
+                    ConnectionManager.switchProfile(context, id)
+                },
+                onTestOne = { profile ->
+                    haptic(ExpressiveHaptic.Tap)
+                    ProfileTester.testSingle(
+                        scope,
+                        profile,
+                        isLiveActive = profile.id == settings.activeProfileId && latency != null,
+                        liveLatencyMs = latency,
+                    )
+                },
+                onOpenProfiles = onOpenProfiles,
+            )
+        }
+
         // Mode switch: VPN vs plain SOCKS. The two buttons and the hint below
         // them already say what this is; the old "Default mode" eyebrow only
         // added a question mark.
@@ -457,7 +518,9 @@ fun HomeScreen(
         }
 
         // Active profile row: the avatar breathes while the tunnel runs and the
-        // whole card yields softly under the finger.
+        // whole card yields softly under the finger. v1.0.21: the tap opens
+        // the connection DETAILS sheet - the full session readout; the configs
+        // tab stays one nav-bar tap away.
         activeProfile?.let { profile ->
             val cardInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Surface(
@@ -469,7 +532,7 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .softPressed(cardInteraction, pressedScale = 0.97f)
                     .softAppear(delayMillis = 80, rise = 8.dp),
-                onClick = onOpenProfiles,
+                onClick = { showDetails = true },
             ) {
                 Row(
                     Modifier.padding(16.dp),
@@ -490,6 +553,17 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    // v1.0.21, Feature D: the connection details sheet.
+    if (showDetails) {
+        ConnectionDetailsSheet(
+            onDismiss = { showDetails = false },
+            onCopied = {
+                haptic(ExpressiveHaptic.Confirm)
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
+            },
+        )
     }
 }
 
@@ -922,3 +996,323 @@ private fun phaseLabel(phase: CorePhase): String = stringResource(
 
 private fun elapsedFrom(startedElapsed: Long): Long =
     if (startedElapsed <= 0) 0L else (android.os.SystemClock.elapsedRealtime() - startedElapsed)
+
+/**
+ * v1.0.21: the telemetry strip under the hero. One quiet line: the measured
+ * round trip in the display face with its floor as a pill, the last minute
+ * of real traffic as a 26dp soft area, and the two live speeds in mono.
+ * Everything in it is a real measurement - the strip renders nothing when
+ * there is nothing measured yet.
+ */
+@Composable
+private fun TelemetryStrip(
+    latencyMs: Long?,
+    last: com.aethergui.app.core.SpeedSample?,
+    history: List<com.aethergui.app.core.SpeedSample>,
+    modifier: Modifier = Modifier,
+) {
+    val positive = Aether.extended.positive
+    val positiveContainer = Aether.extended.positiveContainer
+    val onPositiveContainer = Aether.extended.onPositiveContainer
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(vertical = 10.dp, horizontal = 14.dp),
+    ) {
+        // The upper separator the spec calls for.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // The round trip, honest and display-sized; "-" until measured.
+            Text(
+                text = latencyMs?.let { "${it}ms" } ?: "-",
+                style = AetherTextStyles.numeralSmall.copy(fontSize = 19.sp),
+                color = if (latencyMs != null) positive else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            latencyMs?.let {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.telemetry_min_fmt, latencyFloorMs()),
+                    style = AetherTextStyles.dataSmall,
+                    color = onPositiveContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(positiveContainer)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            MiniSparkline(
+                history = history,
+                modifier = Modifier.weight(1f),
+                color = positive,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowDownward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = Format.speed(last?.rxPerSec ?: 0.0),
+                        style = AetherTextStyles.dataSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowUpward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = Format.speed(last?.txPerSec ?: 0.0),
+                        style = AetherTextStyles.dataSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The lowest real round trip of this session, 0 before the first one. */
+private fun latencyFloorMs(): Long =
+    com.aethergui.app.core.LatencyHistory.min() ?: 0L
+
+/** The 26dp sparkline of the strip: one minute of traffic, area + line. */
+@Composable
+private fun MiniSparkline(
+    history: List<com.aethergui.app.core.SpeedSample>,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    val samples = remember(history) { history.takeLast(60) }
+    androidx.compose.foundation.Canvas(modifier.height(26.dp)) {
+        if (samples.isEmpty()) return@Canvas
+        val w = size.width
+        val h = size.height
+        val maxVal = maxOf(samples.maxOf { maxOf(it.rxPerSec, it.txPerSec) }, 64.0 * 1024.0)
+        fun y(v: Double): Float = (h - (v / maxVal * h * 0.9).toFloat()).coerceIn(0f, h)
+        val path = Path()
+        val step = if (samples.size == 1) w else w / (samples.size - 1)
+        samples.forEachIndexed { i, s ->
+            val x = i * step
+            if (i == 0) path.moveTo(x, y(s.rxPerSec)) else path.lineTo(x, y(s.rxPerSec))
+        }
+        val area = Path().apply {
+            addPath(path)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(area, color.copy(alpha = 0.10f))
+        drawPath(path, color, style = Stroke(width = 2f))
+    }
+}
+
+/**
+ * v1.0.21, Feature B: the quick switcher. Favourites first, then the rest,
+ * then a "+N" chip into the configs tab. Tap switches (a live session swaps
+ * its core mid-flight), hold tests just that profile over TCP. Under two
+ * profiles the whole module stays hidden - nothing to switch to.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun QuickProfileSwitcher(
+    profiles: List<Profile>,
+    activeId: String?,
+    connected: Boolean,
+    connecting: Boolean,
+    liveLatencyMs: Long?,
+    healthMap: Map<String, ProfileTester.ProfileHealth>,
+    onSwitch: (String) -> Unit,
+    onTestOne: (Profile) -> Unit,
+    onOpenProfiles: () -> Unit,
+) {
+    val ordered = remember(profiles) {
+        profiles.sortedWith(
+            compareByDescending<Profile> { it.favorite }.thenBy { it.name.lowercase() },
+        )
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.quick_switcher_title),
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.quick_switch_hold_hint),
+                style = AetherTextStyles.dataSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyRow(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(ordered, key = { it.id }) { profile ->
+                val selected = profile.id == activeId
+                val health = healthMap[profile.id]
+                val badgeText = when {
+                    selected && connected -> liveLatencyMs?.let { "${it}ms" }
+                    health == null -> null
+                    health.healthState == ProfileTester.HealthState.DEAD ->
+                        stringResource(R.string.batch_dead)
+                    health.healthState == ProfileTester.HealthState.UNKNOWN -> "-"
+                    else -> health.latencyMs?.let { "${it}ms" }
+                }
+                SwitcherChip(
+                    profile = profile,
+                    selected = selected,
+                    busy = connecting && selected,
+                    badgeText = badgeText,
+                    badgeColor = when {
+                        selected && connected && liveLatencyMs != null ->
+                            when (ProfileTester.bucket(liveLatencyMs)) {
+                                ProfileTester.HealthState.OK -> Aether.extended.positive
+                                ProfileTester.HealthState.SLOW -> Aether.extended.highlight
+                                else -> MaterialTheme.colorScheme.error
+                            }
+                        health?.healthState == ProfileTester.HealthState.SLOW -> Aether.extended.highlight
+                        health?.healthState == ProfileTester.HealthState.DEAD -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    onSwitch = { onSwitch(profile.id) },
+                    onTest = { onTestOne(profile) },
+                )
+            }
+            item(key = "+more") {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+                Box(
+                    Modifier
+                        .height(64.dp)
+                        .combinedClickable(onClick = onOpenProfiles)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .drawDashedBorder(dash, MaterialTheme.colorScheme.outlineVariant)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.quick_switcher_more, profiles.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Dashed hairline border for the "+N" chip (drawn behind, cheap). */
+private fun Modifier.drawDashedBorder(effect: PathEffect, color: androidx.compose.ui.graphics.Color): Modifier =
+    drawBehind {
+        val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = effect)
+        val path = Path().apply {
+            addOutline(RoundedCornerShape(18.dp).createOutline(size, layoutDirection, this@drawBehind))
+        }
+        drawPath(path, color = color, style = stroke)
+    }
+
+/** One switcher chip: brand avatar + name + latency badge, selected state. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SwitcherChip(
+    profile: Profile,
+    selected: Boolean,
+    busy: Boolean,
+    badgeText: String?,
+    badgeColor: androidx.compose.ui.graphics.Color,
+    onSwitch: () -> Unit,
+    onTest: () -> Unit,
+) {
+    val seat = com.aethergui.app.ui.theme.methodSeat(profile.method)
+    val bg = if (selected) {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.surfaceContainerLow,
+                MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        )
+    }
+    Column(
+        Modifier
+            .width(108.dp)
+            .combinedClickable(onClick = onSwitch, onLongClick = onTest)
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        1.5.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        RoundedCornerShape(18.dp),
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(seat.bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = profile.methodLabel.take(2),
+                style = AetherTextStyles.dataSmall.copy(fontSize = 8.5.sp),
+                color = seat.fg,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = profile.name,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+        // The latency badge: real numbers or an honest placeholder.
+        Text(
+            text = badgeText ?: stringResource(R.string.quick_switch_untested),
+            style = AetherTextStyles.dataSmall.copy(fontSize = 9.sp),
+            color = badgeColor,
+            maxLines = 1,
+        )
+        if (busy) {
+            Spacer(Modifier.height(3.dp))
+            Box(
+                Modifier
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
+}

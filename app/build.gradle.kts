@@ -27,8 +27,8 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.0.20"
+        versionCode = 22
+        versionName = "1.0.21"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
@@ -150,4 +150,9 @@ dependencies {
     // Persistence
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    // v1.0.21: the pure-logic unit tests (subscription parsing, health
+    // thresholds, latency ring buffer) - plain JVM, no Robolectric.
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.5.0")
+    testImplementation("junit:junit:4.13.2")
 }

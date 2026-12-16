@@ -708,4 +708,57 @@
     <!-- v1.0.20 (PattNG): مجموعات تشفير TLS -->
     <string name="xray_cipher_suites">مجموعات التشفير</string>
     <string name="xray_cipher_suites_hint">قائمة تشفير TLS مفصولة بفواصل (cipherSuites من PattNG)؛ الفارغ يبقي الافتراضي</string>
+    <!-- v1.0.21: تخطيط الإشعار (خليتا سرعة + مدة الجلسة) -->
+    <string name="notif_down_label">تنزيل</string>
+    <string name="notif_up_label">تحميل</string>
+    <!-- v1.0.21: شريط الإحصاء في الرئيسية -->
+    <string name="telemetry_min_fmt">الأدنى %1$dms</string>
+    <!-- v1.0.21: التبديل السريع -->
+    <string name="quick_switcher_title">تبديل سريع</string>
+    <string name="quick_switch_hold_hint">اضغط مطولاً = اختبار</string>
+    <string name="quick_switcher_more">+%1$d</string>
+    <string name="quick_switch_untested">\u2014</string>
+    <!-- v1.0.21: صفحة تفاصيل الاتصال -->
+    <string name="details_title">تفاصيل الاتصال</string>
+    <string name="details_core_aether">نواة aether %1$s</string>
+    <string name="details_core_xray">نواة Xray %1$s</string>
+    <string name="details_idle">غير متصل — اتصل لرؤية التفاصيل الحية.</string>
+    <string name="details_chain_device">الجهاز</string>
+    <string name="details_chain_exit_auto">مخرج حر</string>
+    <string name="details_row_session">مدة الجلسة</string>
+    <string name="details_row_endpoint">نقطة الاتصال</string>
+    <string name="details_row_sni">SNI</string>
+    <string name="details_row_tls">بصمة TLS</string>
+    <string name="details_row_exit_ip">IP الخروج</string>
+    <string name="details_tls_pq">ما بعد الكم</string>
+    <string name="details_latency_min_fmt">الأدنى %1$dms</string>
+    <string name="details_latency_empty">لا قياسات حقيقية كافية بعد — ستملأها مراقبة الصحة.</string>
+    <string name="details_routing_title">ملخص التوجيه</string>
+    <string name="details_routing_direct_apps">التطبيقات المباشرة</string>
+    <string name="details_routing_direct_domains">النطاقات المباشرة</string>
+    <string name="details_routing_block_rules">قواعد الحجب</string>
+    <string name="details_action_copy_all">نسخ كل التفاصيل</string>
+    <string name="details_action_save">حفظ التقرير</string>
+    <!-- v1.0.21: الاشتراكات -->
+    <string name="sub_import_title">الاشتراك</string>
+    <string name="sub_import_hint">رابط اشتراك v2ray أو روابط مشاركة</string>
+    <string name="sub_import_placeholder">https://...  أو  vless://...</string>
+    <string name="sub_import_action">استيراد</string>
+    <string name="sub_import_done">أُضيف %1$d · حُدّث %2$d · حُذف %3$d</string>
+    <string name="sub_import_invalid">لم يُعثر على رابط صالح في هذا النص</string>
+    <string name="sub_import_failed">تعذر جلب الاشتراك</string>
+    <string name="sub_group_title">الاشتراكات</string>
+    <string name="sub_group_refresh">تحديث</string>
+    <string name="sub_group_remove">إزالة الاشتراك</string>
+    <string name="sub_removed">أُزيل الاشتراك</string>
+    <!-- v1.0.21: الاختبار الدفعي -->
+    <string name="batch_title">اختبار دفعة · TCP</string>
+    <string name="batch_run">اختبار الكل</string>
+    <string name="batch_cancel">إيقاف</string>
+    <string name="batch_progress_fmt">%1$d من %2$d · %3$d سليم</string>
+    <string name="batch_idle_hint">%1$d إعداد · العتبة 150/300 ms</string>
+    <string name="batch_dead">لا يستجيب</string>
+    <string name="batch_unknown">تُوجد نقطة النهاية عند الاتصال</string>
+    <!-- v1.0.21: الترتيب حسب الاستجابة -->
+    <string name="profile_sort_latency">حسب الاستجابة</string>
 </resources>

@@ -709,4 +709,57 @@
     <!-- v1.0.20 (پت‌ان‌جی): مجموعه سایفرهای TLS -->
     <string name="xray_cipher_suites">مجموعه سایفرها</string>
     <string name="xray_cipher_suites_hint">فهرست سایفرهای TLS با کاما (cipherSuites پت‌ان‌جی)؛ خالی یعنی پیش‌فرض Xray</string>
+    <!-- v1.0.21: چیدمان نوتیفیکیشن (دو خانه سرعت + طول جلسه) -->
+    <string name="notif_down_label">دانلود</string>
+    <string name="notif_up_label">آپلود</string>
+    <!-- v1.0.21: نوار آمار خانه -->
+    <string name="telemetry_min_fmt">کمینه %1$dms</string>
+    <!-- v1.0.21: تعویض سریع -->
+    <string name="quick_switcher_title">تعویض سریع</string>
+    <string name="quick_switch_hold_hint">نگه‌داری = تست</string>
+    <string name="quick_switcher_more">+%1$d</string>
+    <string name="quick_switch_untested">\u2014</string>
+    <!-- v1.0.21: صفحه جزئیات اتصال -->
+    <string name="details_title">جزئیات اتصال</string>
+    <string name="details_core_aether">هسته aether نسخه %1$s</string>
+    <string name="details_core_xray">هسته Xray نسخه %1$s</string>
+    <string name="details_idle">متصل نیستی — برای دیدن جزئیات زنده وصل شو.</string>
+    <string name="details_chain_device">دستگاه</string>
+    <string name="details_chain_exit_auto">خروج آزاد</string>
+    <string name="details_row_session">طول جلسه</string>
+    <string name="details_row_endpoint">نقطه اتصال</string>
+    <string name="details_row_sni">SNI</string>
+    <string name="details_row_tls">اثرانگشت TLS</string>
+    <string name="details_row_exit_ip">IP خروجی</string>
+    <string name="details_tls_pq">کوانتومی</string>
+    <string name="details_latency_min_fmt">کمینه %1$dms</string>
+    <string name="details_latency_empty">هنوز اندازه‌گیری واقعی کافی نیست — مانیتور سلامت آن را پر می‌کند.</string>
+    <string name="details_routing_title">خلاصه مسیریابی</string>
+    <string name="details_routing_direct_apps">اپ‌های مستقیم</string>
+    <string name="details_routing_direct_domains">دامنه‌های مستقیم</string>
+    <string name="details_routing_block_rules">قوانین مسدودی</string>
+    <string name="details_action_copy_all">کپی همه جزئیات</string>
+    <string name="details_action_save">ذخیره گزارش</string>
+    <!-- v1.0.21: اشتراک‌ها -->
+    <string name="sub_import_title">اشتراک</string>
+    <string name="sub_import_hint">لینک اشتراک v2ray یا لینک‌های اشتراک</string>
+    <string name="sub_import_placeholder">https://...  یا  vless://...</string>
+    <string name="sub_import_action">درون‌ریزی</string>
+    <string name="sub_import_done">%1$d اضافه شد · %2$d به‌روزرسانی · %3$d حذف شد</string>
+    <string name="sub_import_invalid">لینک قابل استفاده‌ای در این متن پیدا نشد</string>
+    <string name="sub_import_failed">اشتراک دریافت نشد</string>
+    <string name="sub_group_title">اشتراک‌ها</string>
+    <string name="sub_group_refresh">به‌روزرسانی</string>
+    <string name="sub_group_remove">حذف اشتراک</string>
+    <string name="sub_removed">اشتراک حذف شد</string>
+    <!-- v1.0.21: تست دسته‌ای -->
+    <string name="batch_title">تست دسته‌ای · TCP</string>
+    <string name="batch_run">تست همه</string>
+    <string name="batch_cancel">توقف</string>
+    <string name="batch_progress_fmt">%1$d از %2$d · %3$d سالم</string>
+    <string name="batch_idle_hint">%1$d کانفیگ · آستانه ۱۵۰/۳۰۰ میلی‌ثانیه</string>
+    <string name="batch_dead">دستنیافتنی</string>
+    <string name="batch_unknown">نقطه پایانی هنگام اتصال پیدا می‌شود</string>
+    <!-- v1.0.21: مرتب‌سازی با تأخیر -->
+    <string name="profile_sort_latency">ترتیب با تأخیر</string>
 </resources>

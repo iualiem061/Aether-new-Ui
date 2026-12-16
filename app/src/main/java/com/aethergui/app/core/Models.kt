@@ -106,8 +106,9 @@ enum class SplitMode { BLACKLIST, WHITELIST }
  *  still frame, or turned off entirely - the Appearance section owns the pick. */
 enum class AuroraMode { ANIMATED, STATIC, OFF }
 
-/** v1.0.19: how the config list is ordered on the Profiles tab. */
-enum class ProfileSort { NEWEST, NAME }
+/** v1.0.19: how the config list is ordered on the Profiles tab. v1.0.21 adds
+ *  the latency order - the batch test's verdicts, unknowns last. */
+enum class ProfileSort { NEWEST, NAME, LATENCY }
 
 /** Honest link verdict for the pre-flight check and the home status chip. */
 enum class LinkQuality { UNKNOWN, OFFLINE, ONLINE }
@@ -259,6 +260,10 @@ data class Profile(
     val xrayInsecure: Boolean = false,
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    /** v1.0.21: the subscription that produced this profile; empty = manual.
+     *  A defaulted field, so the v1.0.20 profiles.json documents decode
+     *  unchanged and the upgrade loses nothing. */
+    val subscriptionId: String = "",
 ) {
     /** Short label used on the home screen method chip; delegates to [methodLabel]. */
     val methodLabel: String

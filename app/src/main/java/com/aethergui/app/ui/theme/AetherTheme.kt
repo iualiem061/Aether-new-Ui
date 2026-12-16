@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aethergui.app.R
 import com.aethergui.app.core.Accent
+import com.aethergui.app.core.Method
 import com.aethergui.app.core.ThemeMode
 
 /**
@@ -178,6 +179,34 @@ data class ExtendedColors(
     val positiveContainer: Color,
     val onPositiveContainer: Color,
 )
+
+/**
+ * v1.0.21: the method avatar's brand seat (bg / foreground). The map follows
+ * the spec's colour families - VLESS navy, Trojan plum, MASQUE teal, VMess
+ * violet, gool moss - and the rest of the methods continue the same hue
+ * language. Composable code reads it through [methodSeat] and only on the
+ * dark theme; the light theme keeps Material's container pair.
+ */
+@Immutable
+data class MethodSeatColors(val bg: Color, val fg: Color)
+
+private val DarkMethodSeats = mapOf(
+    Method.MASQUE to MethodSeatColors(Color(0xFF1D4E4C), Color(0xFF97D1CE)),
+    Method.WG to MethodSeatColors(Color(0xFF2C4A5C), Color(0xFFA8D5F1)),
+    Method.GOOL to MethodSeatColors(Color(0xFF3D5A2C), Color(0xFFB8E39B)),
+    Method.GOOL_CLASSIC to MethodSeatColors(Color(0xFF4C5A2C), Color(0xFFD4E39B)),
+    Method.MIM to MethodSeatColors(Color(0xFF5C4A2C), Color(0xFFF1DCA3)),
+    Method.TOR to MethodSeatColors(Color(0xFF4A3457), Color(0xFFD9BDF0)),
+    Method.PSIPHON to MethodSeatColors(Color(0xFF57322E), Color(0xFFF2C0B6)),
+    Method.PSIPHON_ONLY to MethodSeatColors(Color(0xFF5C2C33), Color(0xFFF3B6C4)),
+    Method.VLESS to MethodSeatColors(Color(0xFF243D7A), Color(0xFFB7C4FF)),
+    Method.TROJAN to MethodSeatColors(Color(0xFF6D3A5C), Color(0xFFF3B6D9)),
+    Method.VMESS to MethodSeatColors(Color(0xFF5B3A6C), Color(0xFFE3B6FB)),
+)
+
+/** The seat pair for [method]; falls back to the MASQUE teal family. */
+fun methodSeat(method: Method): MethodSeatColors =
+    DarkMethodSeats[method] ?: DarkMethodSeats.getValue(Method.MASQUE)
 
 private val LightExtended = ExtendedColors(
     highlight = Color(0xFFFC9500),

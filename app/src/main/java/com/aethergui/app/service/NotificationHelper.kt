@@ -85,6 +85,10 @@ object NotificationHelper {
      * the dark decorated backdrop around it and keeps the Disconnect action
      * below, so the speed is a first-class citizen of the shade on every
      * skin that shows notifications at all.
+     *
+     * v1.0.21: the down/up row became two rounded cells with captions, and
+     * the session duration joined the meta row beside the verdict - the
+     * layout the user asked to borrow from the reference client.
      */
     fun build(context: Context, state: Int, serviceClass: Class<*>): Notification {
         val content = NotificationStats.content(context, state)
@@ -97,11 +101,20 @@ object NotificationHelper {
                 setViewVisibility(R.id.notif_body, View.VISIBLE)
                 setTextViewText(R.id.notif_body, content.body)
             }
-            if (content.speedRow == null) {
-                setViewVisibility(R.id.notif_speed, View.GONE)
+            if (content.speedDown == null) {
+                setViewVisibility(R.id.notif_speed_row, View.GONE)
             } else {
-                setViewVisibility(R.id.notif_speed, View.VISIBLE)
-                setTextViewText(R.id.notif_speed, content.speedRow)
+                setViewVisibility(R.id.notif_speed_row, View.VISIBLE)
+                setTextViewText(R.id.notif_speed_down, "\u2193 ${content.speedDown}")
+                setTextViewText(R.id.notif_speed_up, "\u2191 ${content.speedUp ?: "0 B/s"}")
+            }
+            val metaVisible = content.duration != null || content.verdict != null
+            setViewVisibility(R.id.notif_meta, if (metaVisible) View.VISIBLE else View.GONE)
+            if (content.duration == null) {
+                setViewVisibility(R.id.notif_duration, View.GONE)
+            } else {
+                setViewVisibility(R.id.notif_duration, View.VISIBLE)
+                setTextViewText(R.id.notif_duration, content.duration)
             }
             if (content.verdict == null) {
                 setViewVisibility(R.id.notif_verdict, View.GONE)

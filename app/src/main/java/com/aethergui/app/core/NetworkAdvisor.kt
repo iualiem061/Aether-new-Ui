@@ -493,8 +493,12 @@ object NetworkAdvisor {
         }
     }.getOrDefault("")
 
-    /** TCP connect samples in ms; empty when the host does not answer. */
-    private fun tcpLatencyMs(host: String, port: Int, samples: Int): List<Long> {
+    /**
+     * TCP connect samples in ms; empty when the host does not answer.
+     * v1.0.21: made visible for the batch tester (Feature C) - the honest
+     * "TCP handshake" probe is exactly this measurement, no rewriting.
+     */
+    fun tcpLatencyMs(host: String, port: Int, samples: Int): List<Long> {
         val out = mutableListOf<Long>()
         repeat(samples) {
             val t0 = System.nanoTime()

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.0.21: the soft rounded backdrop of one notification speed cell -
+     a quiet translucent fill that reads as its own tile on the decorated
+     dark backdrop, no border needed at this size. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#22FFFFFF" />
+    <corners android:radius="14dp" />
+</shape>

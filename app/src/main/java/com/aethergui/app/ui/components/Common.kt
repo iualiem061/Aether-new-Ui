@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +67,7 @@ import com.aethergui.app.ui.motion.softPulse
 import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.theme.auroraCard
+import com.aethergui.app.ui.theme.methodSeat
 
 /** Mono eyebrow above sections and groups, per the kit's content voice. */
 @Composable
@@ -222,7 +224,9 @@ fun FloatingTitleBar(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .softAppear(rise = 6.dp)
-            .auroraCard(corner = 28)
+            // v1.0.21: the top slab matches the bottom bar's 70% roundness -
+            // one shape language from the first row to the last.
+            .auroraCard(percent = 70)
             .padding(start = 4.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -412,6 +416,11 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
 fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active: Boolean = false) {
     val breath = if (active) rememberSoftBreathing() else 0f
     val ring = MaterialTheme.colorScheme.primary
+    // v1.0.21: on the dark theme each protocol wears its own brand seat -
+    // the colour map from the spec; the light theme keeps the container pair.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val seatBg = if (dark) methodSeat(method).bg else MaterialTheme.colorScheme.secondaryContainer
+    val seatFg = if (dark) methodSeat(method).fg else MaterialTheme.colorScheme.onSecondaryContainer
     Box(
         modifier = modifier
             .softPopOnChange(key = active)
@@ -422,7 +431,7 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
             }
             .size(size)
             .clip(method.shapeFor())
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .background(seatBg)
             .then(
                 if (active) {
                     Modifier.border(
@@ -439,7 +448,7 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
         Text(
             text = method.methodLabel.take(2),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = seatFg,
         )
     }
 }
