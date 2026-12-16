@@ -630,4 +630,83 @@
     <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
     <string name="editor_handshake_h2">هلپر خارجی فقط روی HTTP/3 کار می‌کند — برای استفاده، H2 را خاموش کن.</string>
     <string name="editor_handshake_v6">هلپر خارجی درگاه IPv4 می‌خواهد — نسخه IP را عوض کن.</string>
+    <!-- v1.0.20: هسته Xray (تزریق‌شده از PattNG) -->
+    <string name="method_vless">VLESS</string>
+    <string name="method_vless_hint">سرور واقعی (هسته Xray): لینک را بچسبان یا فیلدها را پر کن</string>
+    <string name="method_trojan">Trojan</string>
+    <string name="method_trojan_hint">سرور واقعی (هسته Xray): رمز + TLS، کلاسیک و پایدار</string>
+    <string name="method_vmess">VMess</string>
+    <string name="method_vmess_hint">سرور واقعی (هسته Xray): همان V2Ray کلاسیک، شناسه + رمزنگاری</string>
+    <string name="group_editor_xray">سرور</string>
+    <string name="xray_server">آدرس سرور</string>
+    <string name="xray_server_hint">دامنه یا IP که تونل به آن وصل می‌شود، مثل cdn.example.com</string>
+    <string name="xray_port">پورت سرور</string>
+    <string name="xray_id">شناسه کاربر (UUID)</string>
+    <string name="xray_password">رمز</string>
+    <string name="xray_id_hint">از لینکی که ارائه‌دهنده به تو داده</string>
+    <string name="xray_flow">Flow</string>
+    <string name="xray_flow_hint">معمولاً خالی؛ روی سرورهای vision مقدار xtls-rprx-vision</string>
+    <string name="xray_cipher">رمزنگاری</string>
+    <string name="xray_cipher_hint">اگر ارائه‌دهنده نگفته، روی auto بماند</string>
+    <string name="xray_security">امنیت جریان</string>
+    <string name="xray_sec_auto">خودکار</string>
+    <string name="xray_sec_auto_hint">اگر نام سرور یا کلید باشد TLS، وگرنه بدون رمز</string>
+    <string name="xray_sec_tls">TLS</string>
+    <string name="xray_sec_tls_hint">دست‌دهی رمزنگاری‌شده استاندارد</string>
+    <string name="xray_sec_reality">REALITY</string>
+    <string name="xray_sec_reality_hint">دست‌دهی یک سایت واقعی را قرض می‌گیرد؛ کلید عمومی سرور لازم دارد</string>
+    <string name="xray_sec_none">هیچ (بدون رمز)</string>
+    <string name="xray_sec_none_hint">بدون رمزنگاری: فقط برای آدرس‌های عمومی، مثل کانفیگ‌های ساده PattNG</string>
+    <string name="xray_transport">ترنسپورت</string>
+    <string name="xray_trans_tcp">TCP</string>
+    <string name="xray_trans_tcp_hint">مستقیم، بدون پوشش</string>
+    <string name="xray_trans_ws">WebSocket</string>
+    <string name="xray_trans_ws_hint">روی یک مسیر وب می‌رود، پشت CDN هم کار می‌کند</string>
+    <string name="xray_trans_grpc">gRPC</string>
+    <string name="xray_trans_grpc_hint">جریان سرویس چندگانه</string>
+    <string name="xray_sni">نام سرور (SNI)</string>
+    <string name="xray_host">هاست (Host)</string>
+    <string name="xray_host_hint">بازنویسی هاست WebSocket؛ خالی بماند همان SNI می‌رود</string>
+    <string name="xray_path">مسیر / سرویس</string>
+    <string name="xray_path_hint">مسیر WS (/path?ed=2560) یا serviceName برای gRPC</string>
+    <string name="xray_fp">اثر انگشت TLS</string>
+    <string name="xray_fp_none">هیچ (Go ساده)</string>
+    <string name="xray_fp_none_hint">همان حالت \u201cناامن\u201d در تنظیمات PattNG</string>
+    <string name="xray_fp_random">تصادفی</string>
+    <string name="xray_fp_randomized">تصادفی‌شده</string>
+    <string name="xray_alpn">ALPN</string>
+    <string name="xray_alpn_hint">لیست با کاما، مثل h2,http/1.1 — خالی یعنی پیش‌فرض</string>
+    <string name="xray_insecure">قبول هر گواهی</string>
+    <string name="xray_insecure_hint">فقط برای سرورهای با گواهی شخصی؛ در غیر این صورت خاموش بماند</string>
+    <string name="xray_pbk">کلید عمومی REALITY</string>
+    <string name="xray_sid">شناسه کوتاه REALITY</string>
+    <string name="xray_spx">spiderX واقعی</string>
+    <string name="import_links_done">%1$d کانفیگ از لینک‌های اشتراک اضافه شد</string>
+    <!-- v1.0.20: حکم پروتکل‌ها -->
+    <string name="advisor_verdicts_title">پروتکل‌هایی که روی همین خط وصل می‌شوند</string>
+    <string name="advisor_verdict_connects">%1$s وصل می‌شود</string>
+    <string name="advisor_verdict_no">%1$s وصل نشد</string>
+    <string name="advisor_verdict_testing">%1$s در حال تست…</string>
+    <string name="advisor_verdicts_hint">هر برچسب بالا یک تونل واقعی است که همین خط حملش کرده، نه حدس.</string>
+    <string name="advisor_loc_psiphon">خروج Psiphon در %1$s</string>
+    <!-- v1.0.20: اجازه نوتیفیکیشن -->
+    <string name="general_notif_blocked_title">اعلان‌های برنامه خاموش است</string>
+    <string name="general_notif_blocked_hint">سیستم همه اعلان‌های برنامه را پنهان می‌کند — از جمله خط سرعت زنده در نوتیفیکیشن. برای اجازه بزن.</string>
+    <!-- v1.0.20: خط سرعت حالا یک نمای واقعی در نوتیفیکیشن دارد -->
+    <string name="notif_speed_row_fmt">\u2193 %1$s   \u2191 %2$s</string>
+    <string name="general_notif_blocked_action">اجازه اعلان‌ها</string>
+    <!-- v1.0.20: صداقت کشور خروجی -->
+    <string name="exit_mismatch_fmt">خواسته %1$s \u00b7 خروجی %2$s</string>
+    <string name="exit_mismatch_hint">کلادفلر از این خط همیشه کشور خواسته‌شده را نمی‌دهد؛ انتخاب خودکار وصل می‌ماند.</string>
+    <!-- v1.0.20: پیشنهاد اندازه‌گیری‌شده -->
+    <string name="suggest_title">تنظیمی که روی این شبکه واقعاً جواب داد</string>
+    <string name="suggest_apply">اعمال</string>
+    <string name="suggest_body_fmt">%1$s \u00b7 خروجی %2$s \u00b7 %3$s</string>
+    <!-- v1.0.20: نشان‌های reachable -->
+    <string name="reach_ok">وصل می‌شود</string>
+    <string name="reach_fail">وصل نمی‌شود</string>
+    <string name="reach_unknown">تست نشده</string>
+    <!-- v1.0.20 (پت‌ان‌جی): مجموعه سایفرهای TLS -->
+    <string name="xray_cipher_suites">مجموعه سایفرها</string>
+    <string name="xray_cipher_suites_hint">فهرست سایفرهای TLS با کاما (cipherSuites پت‌ان‌جی)؛ خالی یعنی پیش‌فرض Xray</string>
 </resources>

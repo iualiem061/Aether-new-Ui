@@ -77,6 +77,10 @@ object AetherArgs {
             // exit that free WARP can never hand out from Iran.
             Method.PSIPHON -> { args += "--masque"; args += "--psiphon" }
             Method.PSIPHON_ONLY -> args += "--psiphon-only"
+            // v1.0.20: the Xray family never reaches the aether binary -
+            // Engines routes it to XrayProcess. Kept explicit so a routing
+            // mistake can never silently build an aether argv for it.
+            Method.VLESS, Method.TROJAN, Method.VMESS -> {}
         }
 
         // v1.0.15, from PattNG's AetherKeys: a custom registration API
@@ -298,8 +302,6 @@ object AetherArgs {
         args += splitQuoted(profile.extraArgs)
         return args
     }
-
-    /** Splits a flag string on whitespace, honouring double quotes. */
 
     /** Key-share group orders for the TLS fingerprint preset (v1.0.11). The
      *  core's own default mimics Chrome; PQ leads with the post-quantum

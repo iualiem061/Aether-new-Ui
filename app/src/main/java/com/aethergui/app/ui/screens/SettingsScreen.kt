@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -179,6 +180,42 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             checked = settings.notifSpeed,
                         ) { checked ->
                             ConnectionManager.settings.update { it.copy(notifSpeed = checked) }
+                        }
+                    }
+                    // v1.0.20: the honest catch for "the speed never shows in
+                    // the shade" - when the system notification permission is
+                    // off, EVERY notification (the live-speed one included) is
+                    // hidden no matter what the switches say. One tappable row
+                    // deep-links into the system's notification page.
+                    val context = LocalContext.current
+                    val notifOn = remember { com.aethergui.app.service.NotificationHelper.areEnabled(context) }
+                    if (!notifOn) {
+                        GroupedRow(position = RowPosition.MIDDLE) {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        runCatching {
+                                            context.startActivity(
+                                                android.content.Intent(
+                                                    android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                                ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                            )
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.general_notif_blocked_title),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Text(
+                                    text = stringResource(R.string.general_notif_blocked_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {

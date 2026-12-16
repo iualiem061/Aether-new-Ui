@@ -21,10 +21,10 @@ A native Android app (Kotlin + Compose, Material 3 Expressive) for the **[aether
 - **Split tunneling:** blacklist / whitelist over installed apps
 - **Phone-to-phone hotspot sharing:** serve SOCKS5 on the local network with address display, QR and connection guides for Android/iOS/desktop
 - **Logs:** core log buffer with filtering, auto-follow, copy and share
-- **Look & feel:** the Aurora design (v1.0.11): solid tonal cards over a slowly breathing accent-glow backdrop, a rolling sine-wave connect slider with a glowing power knob, spring-animated navigation — Liquid Glass is gone — on top of Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, five accent colors, Vazirmatn font
+- **Look & feel:** the Aurora design (v1.0.11): solid tonal cards over a slowly breathing accent-glow backdrop, a rolling sine-wave connect slider with a glowing power knob, spring-animated navigation — Liquid Glass is gone — on top of Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, eight accent palettes, Vazirmatn font
 - **Language:** Persian, Arabic, English and system-follow, with full RTL
 - **Automation:** Quick Settings tile, connect on boot, watchdog auto-reconnect with backoff, Tasker broadcasts
-- **More:** biometric app lock, floating speed bubble, full backup/restore, core update check, WARP registration reset
+- **More:** full backup/restore, core update check, WARP registration reset
 
 ## Build requirements
 

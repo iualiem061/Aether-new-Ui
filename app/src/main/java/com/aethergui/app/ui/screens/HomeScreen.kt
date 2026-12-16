@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -48,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +68,7 @@ import com.aethergui.app.core.Countries
 import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.components.ConnectControl
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SelectedCheck
@@ -201,6 +205,45 @@ fun HomeScreen(
             }
         }
 
+        // v1.0.20: when the system hides the app's notifications (the Android
+        // 13+ runtime permission or an OEM toggle), the whole foreground
+        // notification - the live speed row included - is invisible while the
+        // tunnel still runs. One soft banner on home says why and jumps
+        // straight to the exact setting instead of the user hunting for it.
+        if (!com.aethergui.app.service.NotificationHelper.areEnabled(context)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .softAppear(delayMillis = 30, rise = 8.dp),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.general_notif_blocked_title),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    Text(
+                        text = stringResource(R.string.general_notif_blocked_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                            )
+                        }
+                    }) {
+                        Text(stringResource(R.string.general_notif_blocked_action))
+                    }
+                }
+            }
+        }
+
         // v1.0.15: honest link chip - the app tells the person when the
         // internet itself is off (no wifi/data) or the line is crawling,
         // instead of letting every failure look the same.
@@ -326,6 +369,7 @@ fun HomeScreen(
             state = state,
             startedAt = session.startedAt,
             last = speeds.lastOrNull(),
+            history = speeds,
             session = session,
             latencyMs = latency,
             modifier = Modifier
@@ -334,11 +378,70 @@ fun HomeScreen(
                 .statePulse(key = state),
         )
 
+        // v1.0.20: the measured suggestion. When the advisor has already
+        // proven a route on THIS network, one tap applies it to the active
+        // profile - a real measurement, not a guess, exactly what the user
+        // asked for after the exit-location surprises.
+        if (state == ConnectionState.DISCONNECTED) {
+            val measured by com.aethergui.app.core.Availability.routes.collectAsStateWithLifecycle()
+            val best = measured.values.filter { it.ok && it.ms > 0 }.minByOrNull { it.ms }
+            best?.let { entry ->
+                val m = runCatching { Method.valueOf(entry.method) }.getOrNull()
+                if (m != null) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .softAppear(delayMillis = 60, rise = 8.dp),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                text = stringResource(R.string.suggest_title),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.suggest_body_fmt,
+                                    m.methodLabel,
+                                    entry.exitCountry.ifBlank { entry.exit.ifBlank { "-" } },
+                                    String.format(java.util.Locale.US, "%.1fs", entry.ms / 1000.0),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            TextButton(onClick = {
+                                haptic(ExpressiveHaptic.Confirm)
+                                val p = activeProfile
+                                val exit = entry.exit
+                                if (p != null) {
+                                    val updated = when (m) {
+                                        Method.GOOL -> p.copy(method = m, nat64 = exit, exitLoc = exit)
+                                        Method.MIM -> p.copy(method = m, handshakeVia = exit, exitLoc = "")
+                                        Method.MASQUE -> p.copy(method = m, exitLoc = "")
+                                        Method.PSIPHON, Method.PSIPHON_ONLY ->
+                                            p.copy(method = m, psiphonRegion = exit, exitLoc = "")
+                                        else -> p.copy(method = m)
+                                    }
+                                    ConnectionManager.profiles.upsert(updated)
+                                }
+                            }) {
+                                Text(stringResource(R.string.suggest_apply))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Exit info card.
         if (state == ConnectionState.CONNECTED) {
             ExitCard(
                 ip = ip,
                 ipProtected = ipProtected,
+                requestedExit = activeProfile?.exitLoc ?: "",
                 showTorProxy = activeProfile?.method == Method.TOR,
                 showPsiphonProxy = activeProfile?.method == Method.PSIPHON,
                 socksPort = if (settings.defaultMode == TrafficMode.SOCKS) settings.socksPort else null,
@@ -439,6 +542,7 @@ private fun StatsModule(
     state: ConnectionState,
     startedAt: Long,
     last: com.aethergui.app.core.SpeedSample?,
+    history: List<com.aethergui.app.core.SpeedSample>,
     session: com.aethergui.app.core.SessionUsage,
     latencyMs: Long?,
     modifier: Modifier = Modifier,
@@ -487,6 +591,13 @@ private fun StatsModule(
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f),
                 )
+            }
+            // v1.0.20: the live speed sparkline - the last minute of real
+            // traffic drawn as two soft areas. Zero traffic reads as a flat
+            // calm line, bursts read as hills; no numbers duplicated here,
+            // the row above owns them.
+            if (state == ConnectionState.CONNECTED) {
+                SpeedSparkline(history = history, modifier = Modifier.fillMaxWidth())
             }
             androidx.compose.material3.HorizontalDivider(
                 modifier = Modifier.padding(vertical = 12.dp, horizontal = 18.dp),
@@ -548,6 +659,68 @@ private fun ExitCell(label: String, value: String, modifier: Modifier = Modifier
 }
 
 /**
+ * v1.0.20: the live speed sparkline - one minute of real traffic as two soft
+ * gradient areas (download over upload). Drawn with a plain Canvas so the
+ * 1 Hz sampler drives it directly; no chart library, no state, no jank.
+ */
+@Composable
+private fun SpeedSparkline(
+    history: List<com.aethergui.app.core.SpeedSample>,
+    modifier: Modifier = Modifier,
+) {
+    val lineColor = MaterialTheme.colorScheme.tertiary
+    val fillRx = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)
+    val fillTx = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)
+    // The sampler keeps a bounded history; show the last 60 samples (~1 min).
+    val samples = remember(history) { history.takeLast(60) }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = samples.isNotEmpty(),
+        enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+        modifier = modifier,
+    ) {
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .height(44.dp),
+        ) {
+            if (samples.isEmpty()) return@Canvas
+            val w = size.width
+            val h = size.height
+            val maxVal = maxOf(
+                samples.maxOf { maxOf(it.rxPerSec, it.txPerSec) },
+                64.0 * 1024.0, // a calm floor so idle lines stay visible
+            )
+            fun y(value: Double): Float =
+                (h - (value / maxVal * h * 0.86).toFloat()).coerceIn(0f, h)
+            fun path(values: List<Double>, close: Boolean, area: Boolean): Path {
+                val p = Path()
+                if (values.isEmpty()) return p
+                val step = if (values.size == 1) w else w / (values.size - 1)
+                values.forEachIndexed { i, v ->
+                    val x = i * step
+                    if (i == 0) p.moveTo(x, y(v)) else p.lineTo(x, y(v))
+                }
+                if (area) {
+                    p.lineTo(w, h)
+                    p.lineTo(0f, h)
+                    p.close()
+                }
+                return p
+            }
+            val rx = samples.map { it.rxPerSec }
+            val tx = samples.map { it.txPerSec }
+            // Fill first (upload behind download), then the two crisp lines.
+            drawPath(path(tx, close = false, area = true), fillTx)
+            drawPath(path(rx, close = false, area = true), fillRx)
+            drawPath(path(tx, close = false, area = false), lineColor.copy(alpha = 0.65f), style = Stroke(width = 2f))
+            drawPath(path(rx, close = false, area = false), lineColor, style = Stroke(width = 2.5f))
+        }
+    }
+}
+
+/**
  * Exit info card, v1.0.12: the exit address as the hero with a one-tap copy,
  * the localized location name with its country code, the warp state beside
  * it, the SOCKS endpoint ready to copy when the session runs in proxy mode,
@@ -557,6 +730,7 @@ private fun ExitCell(label: String, value: String, modifier: Modifier = Modifier
 private fun ExitCard(
     ip: com.aethergui.app.core.IpInfo?,
     ipProtected: Boolean?,
+    requestedExit: String,
     showTorProxy: Boolean,
     showPsiphonProxy: Boolean,
     socksPort: Int?,
@@ -638,6 +812,30 @@ private fun ExitCard(
                     // screens. WarpStatusBadge renders the Latin word as its
                     // own token and always has room on a dedicated line.
                     WarpStatusBadge(active = ip.warpOn)
+                    // v1.0.20: exit honesty - when the profile asks for a
+                    // positive country and the measured egress landed
+                    // elsewhere, say so instead of pretending the pick held.
+                    val asked = requestedExit.split(',')
+                        .map { it.trim().uppercase() }
+                        .filter { it.length == 2 }
+                    if (asked.isNotEmpty() && ip.loc.isNotBlank() &&
+                        ip.loc.uppercase() !in asked
+                    ) {
+                        StatusBadge(
+                            text = stringResource(
+                                R.string.exit_mismatch_fmt,
+                                asked.joinToString(","),
+                                ip.loc.uppercase(),
+                            ),
+                            color = Aether.extended.highlight,
+                        )
+                        Text(
+                            text = stringResource(R.string.exit_mismatch_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
                     // Proxy mode: the local SOCKS5 endpoint, ready to paste
                     // into any app that needs it; the pill gives softly on press.
                     socksPort?.let { port ->

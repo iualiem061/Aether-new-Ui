@@ -24,6 +24,9 @@ object AetherProcess {
      * and reap exactly those orphans before they wedge the SOCKS port.
      */
     private const val OWNER_ENV = "AETHERGUI_OWNER"
+
+    /** v1.0.20: exposed for XrayProcess - both cores carry the same mark. */
+    val ownerEnv: String get() = OWNER_ENV
     private val logLines = ArrayDeque<String>(LOG_CAPACITY)
 
     private val _phase = MutableStateFlow(CorePhase.STARTING)
@@ -93,9 +96,10 @@ object AetherProcess {
      * Runs bounded (a few dozen ms), swallows every failure - /proc access
      * varies per vendor - and is safe to call from any lifecycle path.
      */
-    fun reapStale(context: Context): Int {
+    fun reapStale(context: Context, alsoBinary: String? = null): Int {
         val killed = runCatching {
             val myBinary = corePath(context)
+            val extraBinary = alsoBinary?.takeIf { it != myBinary }
             val myPid = android.os.Process.myPid()
             val pids = mutableListOf<Int>()
             File("/proc").listFiles { f -> f.name.toIntOrNull() != null }
@@ -106,7 +110,10 @@ object AetherProcess {
                     val cmdline = runCatching {
                         File(entry, "cmdline").readBytes().toString(Charsets.ISO_8859_1)
                     }.getOrNull() ?: return@forEach
-                    if (!cmdline.contains(myBinary)) return@forEach
+                    // v1.0.20: matches either bundled core (aether or xray).
+                    val ours = cmdline.contains(myBinary) ||
+                        (extraBinary != null && cmdline.contains(extraBinary))
+                    if (!ours) return@forEach
                     val owner = readOwnerPid(entry)
                     // Unmarked or foreign-owner cores belong to older versions
                     // or dead processes: orphan either way.

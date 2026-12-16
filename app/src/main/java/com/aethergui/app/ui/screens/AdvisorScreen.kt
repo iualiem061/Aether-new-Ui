@@ -1,6 +1,7 @@
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
 )
 
 package com.aethergui.app.ui.screens
@@ -33,9 +34,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material3.Button
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -68,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.NetworkAdvisor
+import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.components.Flag
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
@@ -332,6 +336,70 @@ fun AdvisorScreen(
                             rank = index + 1,
                             result = result,
                             isBest = state.recommendation?.combo?.id == result.combo.id,
+                        )
+                    }
+                }
+            }
+
+            // v1.0.20: the direct answer to "which protocols can actually
+            // reach a foreign IP on THIS line" - one badge per protocol that
+            // was really spawned and really answered, plus the exit it landed.
+            // Protocols never tested show as untested instead of being hidden.
+            val testedMethods = state.comboResults.map { it.combo.method }.distinct()
+            if (testedMethods.size >= 2) {
+                AdvisorSection(stringResource(R.string.advisor_verdicts_title)) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        testedMethods.forEach { m ->
+                            val rows = state.comboResults.filter { it.combo.method == m }
+                            val ok = rows.filter { it.status == NetworkAdvisor.ProbeStatus.OK }
+                            val running = rows.any { it.status == NetworkAdvisor.ProbeStatus.RUNNING }
+                            val best = ok.minByOrNull { it.handshakeMs }
+                            AssistChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        text = when {
+                                            running -> stringResource(R.string.advisor_verdict_testing, m.methodLabel)
+                                            best != null -> stringResource(
+                                                R.string.advisor_verdict_connects,
+                                                m.methodLabel,
+                                            )
+                                            else -> stringResource(R.string.advisor_verdict_no, m.methodLabel)
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = when {
+                                            running -> Icons.Rounded.Refresh
+                                            best != null -> Icons.Rounded.CheckCircle
+                                            else -> Icons.Rounded.Cancel
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = when {
+                                            running -> MaterialTheme.colorScheme.tertiary
+                                            best != null -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.error
+                                        },
+                                    )
+                                },
+                            )
+                            best?.exitCountry?.takeIf { it.isNotBlank() }?.let { exit ->
+                                Flag(exit, Modifier.size(24.dp, 16.dp).align(Alignment.CenterVertically))
+                            }
+                        }
+                    }
+                    if (testedMethods.any { m -> state.comboResults.filter { it.combo.method == m }.none { it.status == NetworkAdvisor.ProbeStatus.OK } }) {
+                        Text(
+                            text = stringResource(R.string.advisor_verdicts_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -621,12 +689,15 @@ private fun LocationLadderSection(
 }
 
 @Composable
-private fun locationRouteLabel(probe: NetworkAdvisor.LocationProbe): String =
-    if (probe.method == com.aethergui.app.core.Method.MASQUE) {
+private fun locationRouteLabel(probe: NetworkAdvisor.LocationProbe): String = when {
+    probe.method == com.aethergui.app.core.Method.MASQUE ||
+        probe.method == com.aethergui.app.core.Method.MIM ->
         stringResource(R.string.advisor_loc_hv, probe.handshakeVia)
-    } else {
+    probe.method == com.aethergui.app.core.Method.PSIPHON_ONLY ->
+        stringResource(R.string.advisor_loc_psiphon, probe.region)
+    else ->
         stringResource(R.string.advisor_loc_nat64, probe.nat64)
-    }
+}
 
 /** One ladder row: route, live status, and the exit it really reached. */
 @Composable

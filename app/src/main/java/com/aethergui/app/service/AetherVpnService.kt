@@ -10,6 +10,7 @@ import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.Engines
 import com.aethergui.app.core.LinkMonitor
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.Method
@@ -152,7 +153,7 @@ class AetherVpnService : VpnService() {
             while (isActive && System.currentTimeMillis() < deadline) {
                 val now = System.currentTimeMillis()
                 if (stopping || !started) return@launch
-                if (!AetherProcess.isRunning) {
+                if (!Engines.running()) {
                     // The watchdog restarts the core, but if it keeps dying
                     // (bad manual endpoint) tell the user instead of spinning
                     // in "Connecting" forever. v1.0.18: first give the core's
@@ -177,7 +178,7 @@ class AetherVpnService : VpnService() {
                 // One honest retry first: on a UDP-blocked line the HTTP/3 scan
                 // finds no gateway at all, while the same tunnel over HTTP/2
                 // (TCP) still connects - so retry once with h2 before failing.
-                when (AetherProcess.fatal.value) {
+                when (Engines.fatal()) {
                     AetherProcess.CoreFatal.PSIPHON -> {
                         // The psiphon companion itself failed; the h2 retry is a
                         // masque move and would only burn time here.
@@ -255,12 +256,9 @@ class AetherVpnService : VpnService() {
                     stopEverything()
                     return@launch
                 }
-                if (proxyOpen(socksPort) && AetherProcess.phase.value == CorePhase.READY) {
+                if (proxyOpen(socksPort) && Engines.phase() == CorePhase.READY) {
                     ConnectionManager.markConnected(socksPort)
-                    updateNotification(
-                        getString(R.string.notif_connected),
-                        NotificationHelper.STATE_CONNECTED,
-                    )
+                    updateNotification(NotificationHelper.STATE_CONNECTED)
                     startLiveNotification()
                     return@launch
                 }
@@ -295,12 +293,17 @@ class AetherVpnService : VpnService() {
         liveNotifJob = serviceScope.launch(Dispatchers.IO) {
             while (isActive && started && !stopping) {
                 val connected = ConnectionManager.state.value == ConnectionState.CONNECTED
-                val text = NotificationStats.connectedText(this@AetherVpnService, connected)
+                // v1.0.20: the state alone decides - NotificationStats.content
+                // composes the chip, phase, speed row and verdict for the
+                // custom notification view.
                 updateNotification(
-                    text,
                     if (connected) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
                 )
-                delay(3_000)
+                // v1.0.20: while connected the line ticks EVERY second - the
+                // user asked for a real live speed readout outside the app,
+                // and one notify() per second on an existing notification is
+                // exactly what the system expects a metering service to do.
+                if (connected) delay(1_000) else delay(3_000)
             }
         }
     }
@@ -380,7 +383,6 @@ class AetherVpnService : VpnService() {
         val notification = NotificationHelper.build(
             this,
             NotificationHelper.STATE_CONNECTING,
-            getString(R.string.notif_connecting),
             AetherVpnService::class.java,
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -394,8 +396,8 @@ class AetherVpnService : VpnService() {
         }
     }
 
-    private fun updateNotification(text: String, state: Int) {
-        val notification = NotificationHelper.build(this, state, text, AetherVpnService::class.java)
+    private fun updateNotification(state: Int) {
+        val notification = NotificationHelper.build(this, state, AetherVpnService::class.java)
         val nm = getSystemService(android.app.NotificationManager::class.java)
         runCatching { nm.notify(NotificationHelper.NOTIF_ID, notification) }
     }

@@ -398,6 +398,8 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
     Method.TOR -> MaterialShapes.Puffy.toShape()
     Method.PSIPHON -> MaterialShapes.Clover4Leaf.toShape()
     Method.PSIPHON_ONLY -> MaterialShapes.Sunny.toShape()
+    // v1.0.20: real servers get the classic shield seat.
+    Method.VLESS, Method.TROJAN, Method.VMESS -> MaterialShapes.Pill.toShape()
 }
 
 /**

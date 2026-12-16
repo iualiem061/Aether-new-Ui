@@ -27,14 +27,18 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 20
-        versionName = "1.0.19"
+        versionCode = 21
+        versionName = "1.0.20"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
         buildConfigField("String", "AETHER_CORE_VERSION", "\"v2.5.0\"")
         buildConfigField("String", "AETHER_RELEASES_URL", "\"https://github.com/CluvexStudio/Aether/releases\"")
         buildConfigField("String", "AETHER_REPO_URL", "\"https://github.com/CluvexStudio/Aether\"")
+        // v1.0.20: the Xray engine (injected from PattNG) rides libxray.so;
+        // official Xray-core publishes arm64 + x86_64 Android builds only, so
+        // 32-bit devices fall back to the aether family with an honest error.
+        buildConfigField("String", "XRAY_CORE_VERSION", "\"v26.11.9\"")
     }
 
     // Signed release builds when keystore secrets are present in the environment.

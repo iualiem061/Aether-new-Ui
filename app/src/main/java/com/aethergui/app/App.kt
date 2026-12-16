@@ -24,6 +24,9 @@ class App : Application(), coil.ImageLoaderFactory {
         // phone leaves a readable stack trace in the Logs tab.
         runCatching { CrashGuard.install(this) }
         ConnectionManager.init(this, appScope)
+        // v1.0.20: restore the measured route verdicts (advisor sweeps, TCP
+        // reachability) before any screen that badges them renders.
+        com.aethergui.app.core.Availability.init(this)
         NotificationHelper.ensureChannels(this)
         // Restore the saved language before any activity renders.
         when (ConnectionManager.settings.settings.value.language) {

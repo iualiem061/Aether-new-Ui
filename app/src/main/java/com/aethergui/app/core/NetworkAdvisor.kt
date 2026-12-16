@@ -237,6 +237,10 @@ object NetworkAdvisor {
                         progressPercent = 100,
                     )
                 }
+                // v1.0.20: the measured verdicts are published app-wide (the
+                // availability store), so the country badges, the profile list
+                // and the home suggestion all speak the same truth.
+                Availability.saveComboResults(results.toList())
                 // v1.0.12: the analysis posts its verdict as a notification,
                 // so the person can leave the app and still get the answer.
                 if (rec != null) {
@@ -329,6 +333,9 @@ object NetworkAdvisor {
             // probes if a saved profile ever feeds one in.
             Method.PSIPHON -> { args += "--psiphon-only" }
             Method.PSIPHON_ONLY -> { args += "--psiphon-only" }
+            // v1.0.20: the Xray family cannot be probed without a real
+            // server config; a saved profile feeds its own endpoint below.
+            Method.VLESS, Method.TROJAN, Method.VMESS -> {}
         }
         args += listOf("--bind", "127.0.0.1:$PROBE_PORT")
         // Fresh scan per combo so every candidate is measured from zero.
@@ -700,7 +707,14 @@ object NetworkAdvisor {
         val handshakeVia: String = "",
         /** NAT64 country for the gool route ("" = none). */
         val nat64: String = "",
+        /** v1.0.20: psiphon exit region (--psiphon-region) for the psiphon routes. */
+        val region: String = "",
         val method: Method = Method.MASQUE,
+        /** Psiphon is its own transport family and can take minutes; the
+         *  QUIC/WireGuard routes answer within the shared budget. */
+        val startupSecs: Int = LOC_STARTUP_SECS,
+        /** v1.0.20: UDP-independent routes (psiphon) still run on UDP-dead lines. */
+        val needsUdp: Boolean = true,
     )
 
     data class LocationResult(
@@ -726,20 +740,31 @@ object NetworkAdvisor {
     /**
      * The "which exit location actually connects best" ladder - real
      * measurements, not guesses. Each candidate is a probe core spawned with
-     * the route pinned (a handshake helper in DE, or gool through one NAT64
-     * country), pushed a real trace, and ranked by its answer: only routes
-     * whose exit really landed abroad count, then by time to first byte.
+     * the route pinned (a handshake helper in DE, gool through one NAT64
+     * country, or psiphon anchored in a region), pushed a real trace, and
+     * ranked by its answer: only routes whose exit really landed abroad
+     * count, then by time to first byte.
      *
-     * The list mirrors what the core docs vouch for from Iranian lines:
-     * `--handshake-via DE` ("from Iran, which lands on FRA, DE does") and the
-     * four public NAT64 countries gool dials through (NL, GB, FI, US).
+     * v1.0.20 "check ALL locations": the ladder no longer guesses - it now
+     * walks EVERY route the core can positively steer: the German handshake
+     * helper for masque AND mim, all four public NAT64 countries of gool,
+     * and a psiphon sweep across the regions psiphon reliably hands out
+     * from Iranian lines. UDP-dead lines skip only the routes that truly
+     * need UDP; psiphon keeps running (its TCP transports survive).
      */
     private val LOCATION_LADDER = listOf(
         LocationProbe(id = "hv_de", method = Method.MASQUE, handshakeVia = "DE"),
+        LocationProbe(id = "mim_de", method = Method.MIM, handshakeVia = "DE"),
         LocationProbe(id = "nat64_nl", method = Method.GOOL, nat64 = "NL"),
         LocationProbe(id = "nat64_gb", method = Method.GOOL, nat64 = "GB"),
         LocationProbe(id = "nat64_fi", method = Method.GOOL, nat64 = "FI"),
         LocationProbe(id = "nat64_us", method = Method.GOOL, nat64 = "US"),
+        LocationProbe(id = "psi_nl", method = Method.PSIPHON_ONLY, region = "NL", startupSecs = 200, needsUdp = false),
+        LocationProbe(id = "psi_de", method = Method.PSIPHON_ONLY, region = "DE", startupSecs = 200, needsUdp = false),
+        LocationProbe(id = "psi_gb", method = Method.PSIPHON_ONLY, region = "GB", startupSecs = 200, needsUdp = false),
+        LocationProbe(id = "psi_us", method = Method.PSIPHON_ONLY, region = "US", startupSecs = 200, needsUdp = false),
+        LocationProbe(id = "psi_tr", method = Method.PSIPHON_ONLY, region = "TR", startupSecs = 200, needsUdp = false),
+        LocationProbe(id = "psi_ae", method = Method.PSIPHON_ONLY, region = "AE", startupSecs = 200, needsUdp = false),
     )
 
     /** Starts the exit-location ladder, v1.0.12: the network is fingerprinted
@@ -765,23 +790,32 @@ object NetworkAdvisor {
                 _state.update { it.copy(fingerprint = fp) }
                 val results = mutableListOf<LocationResult>()
                 if (!fp.udp) {
+                    // v1.0.20: only the routes that truly need UDP are
+                    // skipped; psiphon's TCP transports keep running, so a
+                    // UDP-dead line still gets honest location verdicts.
                     _state.update { s ->
                         s.copy(
                             locationResults = LOCATION_LADDER.map {
-                                LocationResult(it, status = ProbeStatus.SKIPPED, skipRes = R.string.advisor_skip_udp)
+                                if (it.needsUdp) {
+                                    LocationResult(it, status = ProbeStatus.SKIPPED, skipRes = R.string.advisor_skip_udp)
+                                } else {
+                                    LocationResult(it, status = ProbeStatus.RUNNING)
+                                }
                             },
-                            locationRunning = false,
                         )
                     }
-                    notifyAdvisor(
-                        appContext,
-                        title = appContext.getString(R.string.advisor_notif_none_title),
-                        body = appContext.getString(R.string.advisor_notif_skip_udp_body),
-                    )
-                    return@launch
                 }
                 LOCATION_LADDER.forEachIndexed { i, probe ->
                     ensureActive()
+                    if (!fp.udp && probe.needsUdp) {
+                        results.add(
+                            LocationResult(probe, status = ProbeStatus.SKIPPED, skipRes = R.string.advisor_skip_udp),
+                        )
+                        _state.update { s ->
+                            s.copy(locationResults = results.toList() + LOCATION_LADDER.drop(results.size).map { LocationResult(it) })
+                        }
+                        return@forEachIndexed
+                    }
                     _state.update { s ->
                         s.copy(
                             locationResults = results + LocationResult(probe, ProbeStatus.RUNNING) +
@@ -808,6 +842,9 @@ object NetworkAdvisor {
                     )
                     .firstOrNull()
                 _state.update { it.copy(locationBest = best, locationRunning = false) }
+                // v1.0.20: every ladder verdict lands in the availability
+                // store - "which locations really connect" outlives the screen.
+                Availability.saveLocationResults(results.toList())
                 if (best != null) {
                     notifyAdvisor(
                         appContext,
@@ -838,12 +875,14 @@ object NetworkAdvisor {
 
     /** Localized one-line label of a ladder route, shared by the screen and
      *  the completion notification. */
-    fun probeLabel(context: Context, probe: LocationProbe): String =
-        if (probe.method == Method.MASQUE) {
+    fun probeLabel(context: Context, probe: LocationProbe): String = when {
+        probe.method == Method.MASQUE || probe.method == Method.MIM ->
             context.getString(R.string.advisor_loc_hv, probe.handshakeVia)
-        } else {
+        probe.method == Method.PSIPHON_ONLY ->
+            context.getString(R.string.advisor_loc_psiphon, probe.region)
+        else ->
             context.getString(R.string.advisor_loc_nat64, probe.nat64)
-        }
+    }
 
     /** Quiet completion notification; creative, brief, and tappable. */
     private fun notifyAdvisor(context: Context, title: String, body: String) {
@@ -864,11 +903,21 @@ object NetworkAdvisor {
                 // handshake-via is HTTP/3-only and IPv4-only; the probe is both.
                 args += listOf("--handshake-via", probe.handshakeVia)
             }
+            Method.MIM -> {
+                args += "--mim"
+                args += listOf("--handshake-via", probe.handshakeVia)
+            }
             Method.GOOL -> {
                 args += "--gool"
                 // A named NAT64 is honoured exclusively: when its NAT64s do
                 // not answer the probe fails - which is exactly the signal.
                 args += listOf("--nat64", probe.nat64)
+            }
+            Method.PSIPHON_ONLY -> {
+                // v1.0.20: psiphon anchored to one region; a region psiphon
+                // cannot reach fails the probe - exactly the verdict asked for.
+                args += "--psiphon-only"
+                args += listOf("--psiphon-region", probe.region)
             }
             else -> {}
         }
@@ -876,7 +925,7 @@ object NetworkAdvisor {
         args += listOf("--scan", "balanced")
         args += listOf("--no-quick-reconnect")
         args += listOf("--noize", "off")
-        args += listOf("--startup-secs", LOC_STARTUP_SECS.toString())
+        args += listOf("--startup-secs", probe.startupSecs.toString())
         return args
     }
 
@@ -917,7 +966,7 @@ object NetworkAdvisor {
                 drain.isDaemon = true
                 drain.start()
 
-                val deadline = startedAt + LOC_STARTUP_SECS * 1000L + LOC_GRACE_MS
+                val deadline = startedAt + probe.startupSecs * 1000L + LOC_GRACE_MS
                 var info: IpInfo? = null
                 while (isActive && System.currentTimeMillis() < deadline) {
                     if (fatal.get() != null) break
@@ -997,11 +1046,21 @@ object NetworkAdvisor {
                 // sets --exit-loc to the region); do not stack a second rule.
                 exitLoc = "",
             )
+            Method.MIM -> profile.copy(
+                method = Method.MIM,
+                handshakeVia = p.handshakeVia,
+                nat64 = "",
+                exitLoc = "",
+            )
             Method.GOOL -> profile.copy(
                 method = Method.GOOL,
                 nat64 = p.nat64,
                 handshakeVia = "",
                 exitLoc = "",
+            )
+            Method.PSIPHON_ONLY -> profile.copy(
+                method = Method.PSIPHON_ONLY,
+                psiphonRegion = p.region,
             )
             else -> profile
         }

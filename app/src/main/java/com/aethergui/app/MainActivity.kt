@@ -43,6 +43,33 @@ class MainActivity : AppCompatActivity() {
             if (result.resultCode == RESULT_OK) onReady?.invoke()
         }
 
+    /**
+     * v1.0.20 fix: the speed line in the shade never showed for anyone on
+     * Android 13+ who (or whose ROM) had quietly refused POST_NOTIFICATIONS -
+     * the system hides the whole app's notifications, service one included,
+     * while the tunnel itself keeps working. Ask ONCE per install, politely,
+     * at startup; the settings screen keeps a permanent deep-link row after
+     * that (channels cannot be re-promoted programmatically).
+     */
+    private val notifPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private fun maybeAskForNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        if (prefs.getBoolean("notif_prompted", false)) return
+        if (com.aethergui.app.service.NotificationHelper.areEnabled(this)) {
+            // Granted (or a pre-13 ROM): never ask, but remember it so an
+            // OEM revocation later still gets the settings row, not a popup.
+            prefs.edit().putBoolean("notif_prompted", true).apply()
+            return
+        }
+        prefs.edit().putBoolean("notif_prompted", true).apply()
+        runCatching {
+            notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     /** Runs [onReady] once VPN consent is in place. */
     private val vpnGate: VpnGate = { onReady ->
         val prepare = VpnService.prepare(this)
@@ -100,6 +127,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         maybeAutoConnect(intent)
+        maybeAskForNotifications()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -80,10 +80,14 @@ import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.SniPresets
 import com.aethergui.app.core.TorBridges
+import com.aethergui.app.core.XrayFingerprint
+import com.aethergui.app.core.XraySecurity
+import com.aethergui.app.core.XrayTransport
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.masqueFamily
 import com.aethergui.app.core.routeFamily
 import com.aethergui.app.core.wgFamily
+import com.aethergui.app.core.xrayFamily
 import com.aethergui.app.ui.components.DropdownGroupHeader
 import com.aethergui.app.ui.components.DropdownOption
 import com.aethergui.app.ui.components.Flag
@@ -152,6 +156,24 @@ fun ProfileEditorSheet(
     // v1.0.17: the core's in-tunnel routing lists (--route-block/--route-direct).
     var routeBlock by remember { mutableStateOf(initial?.routeBlock ?: "") }
     var routeDirect by remember { mutableStateOf(initial?.routeDirect ?: "") }
+    // v1.0.20, injected from PattNG: the Xray engine fields (VLESS/Trojan/VMess).
+    var xrayAddress by remember { mutableStateOf(initial?.xrayAddress ?: "") }
+    var xrayPort by remember { mutableStateOf(if ((initial?.xrayPort ?: 0) > 0) (initial?.xrayPort ?: 0).toString() else "") }
+    var xrayId by remember { mutableStateOf(initial?.xrayId ?: "") }
+    var xrayFlow by remember { mutableStateOf(initial?.xrayFlow ?: "") }
+    var xrayCipher by remember { mutableStateOf(initial?.xrayCipher ?: "auto") }
+    var xraySecurity by remember { mutableStateOf(initial?.xraySecurity ?: XraySecurity.AUTO) }
+    var xrayTransport by remember { mutableStateOf(initial?.xrayTransport ?: XrayTransport.TCP) }
+    var xraySni by remember { mutableStateOf(initial?.xraySni ?: "") }
+    var xrayHost by remember { mutableStateOf(initial?.xrayHost ?: "") }
+    var xrayPath by remember { mutableStateOf(initial?.xrayPath ?: "") }
+    var xrayFp by remember { mutableStateOf(initial?.xrayFp ?: XrayFingerprint.CHROME) }
+    var xrayAlpn by remember { mutableStateOf(initial?.xrayAlpn ?: "") }
+    var xrayCipherSuites by remember { mutableStateOf(initial?.xrayCipherSuites ?: "") }
+    var xrayPbk by remember { mutableStateOf(initial?.xrayPbk ?: "") }
+    var xraySid by remember { mutableStateOf(initial?.xraySid ?: "") }
+    var xraySpx by remember { mutableStateOf(initial?.xraySpx ?: "") }
+    var xrayInsecure by remember { mutableStateOf(initial?.xrayInsecure ?: false) }
 
     // ---------------------------------------------------------- compatibility --
     // v1.0.11: the editor never shows a flag the chosen method cannot carry.
@@ -163,11 +185,20 @@ fun ProfileEditorSheet(
     val routeFamily = method.routeFamily
     val h2Allowed = carrier
     val handshakeAllowed = routeFamily && !h2 && ipVersion != IpVersion.V6
+    val xray = method.xrayFamily
 
     // Switching methods resets whatever the old method was carrying that the
     // new one cannot (or folds it onto its recommended default), so a stale
     // value can never silently ride along in the saved profile.
     LaunchedEffect(method) {
+        // v1.0.20: the Xray family has no endpoint scan, no exit policy and
+        // no WARP handshake - clear the aether-only picks on entry.
+        if (xray) {
+            if (peer.isNotBlank()) peer = ""
+            if (exitLoc.isNotBlank()) exitLoc = ""
+            if (handshakeVia.isNotBlank()) handshakeVia = ""
+            if (sni.isNotBlank()) sni = ""
+        }
         if (!method.masqueCarrier) {
             if (h2) h2 = false
             if (fragment) fragment = false
@@ -216,6 +247,8 @@ fun ProfileEditorSheet(
 
     val nameError = name.isBlank()
     val peerError = peer.isNotBlank() && !Regex("^\\S+:\\d+$").matches(peer.trim())
+    val xrayPortValue = xrayPort.toIntOrNull() ?: 0
+    val xrayPortError = xray && xrayPort.isNotBlank() && (xrayPortValue < 1 || xrayPortValue > 65535)
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         AnimatedContent(
@@ -296,32 +329,236 @@ fun ProfileEditorSheet(
                                 stringResource(R.string.method_psiphon_only),
                                 stringResource(R.string.method_psiphon_only_hint),
                             ),
+                            DropdownOption(
+                                Method.VLESS.name,
+                                stringResource(R.string.method_vless),
+                                stringResource(R.string.method_vless_hint),
+                            ),
+                            DropdownOption(
+                                Method.TROJAN.name,
+                                stringResource(R.string.method_trojan),
+                                stringResource(R.string.method_trojan_hint),
+                            ),
+                            DropdownOption(
+                                Method.VMESS.name,
+                                stringResource(R.string.method_vmess),
+                                stringResource(R.string.method_vmess_hint),
+                            ),
                         ),
                         onSelect = { key -> method = Method.valueOf(key) },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    OutlinedTextField(
-                        value = peer,
-                        onValueChange = { peer = it },
-                        label = { Text(stringResource(R.string.profile_peer)) },
-                        supportingText = { Text(stringResource(R.string.profile_peer_hint)) },
-                        singleLine = true,
-                        isError = peerError,
-                        trailingIcon = {
-                            IconButton(onClick = { pane = EditorPane.SCANNER }) {
-                                Icon(
-                                    Icons.Rounded.Radar,
-                                    contentDescription = stringResource(R.string.scanner_title),
+                    // -- v1.0.20, the Xray server section (PattNG injection) ------
+                    if (xray) {
+                        SectionEyebrow(stringResource(R.string.group_editor_xray))
+                        OutlinedTextField(
+                            value = xrayAddress,
+                            onValueChange = { xrayAddress = it },
+                            label = { Text(stringResource(R.string.xray_server)) },
+                            supportingText = { Text(stringResource(R.string.xray_server_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = xrayPort,
+                            onValueChange = { xrayPort = it.filter(Char::isDigit).take(5) },
+                            label = { Text(stringResource(R.string.xray_port)) },
+                            singleLine = true,
+                            isError = xrayPortError,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = xrayId,
+                            onValueChange = { xrayId = it },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (method == Method.TROJAN) R.string.xray_password else R.string.xray_id,
+                                    ),
                                 )
+                            },
+                            supportingText = { Text(stringResource(R.string.xray_id_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (method == Method.VLESS) {
+                            OutlinedTextField(
+                                value = xrayFlow,
+                                onValueChange = { xrayFlow = it },
+                                label = { Text(stringResource(R.string.xray_flow)) },
+                                supportingText = { Text(stringResource(R.string.xray_flow_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (method == Method.VMESS) {
+                            SelectionField(
+                                label = stringResource(R.string.xray_cipher),
+                                selectedKey = xrayCipher,
+                                options = listOf(
+                                    DropdownOption("auto", "auto", stringResource(R.string.xray_cipher_hint)),
+                                    DropdownOption("none", "none", stringResource(R.string.xray_cipher_hint)),
+                                    DropdownOption("zero", "zero", stringResource(R.string.xray_cipher_hint)),
+                                    DropdownOption("aes-128-gcm", "aes-128-gcm", stringResource(R.string.xray_cipher_hint)),
+                                    DropdownOption("chacha20-poly1305", "chacha20-poly1305", stringResource(R.string.xray_cipher_hint)),
+                                ),
+                                onSelect = { xrayCipher = it },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        SelectionField(
+                            label = stringResource(R.string.xray_security),
+                            selectedKey = xraySecurity.name,
+                            options = listOf(
+                                DropdownOption(XraySecurity.AUTO.name, stringResource(R.string.xray_sec_auto), stringResource(R.string.xray_sec_auto_hint)),
+                                DropdownOption(XraySecurity.TLS.name, stringResource(R.string.xray_sec_tls), stringResource(R.string.xray_sec_tls_hint)),
+                                DropdownOption(XraySecurity.REALITY.name, stringResource(R.string.xray_sec_reality), stringResource(R.string.xray_sec_reality_hint)),
+                                DropdownOption(XraySecurity.NONE.name, stringResource(R.string.xray_sec_none), stringResource(R.string.xray_sec_none_hint)),
+                            ),
+                            onSelect = { xraySecurity = XraySecurity.valueOf(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        SelectionField(
+                            label = stringResource(R.string.xray_transport),
+                            selectedKey = xrayTransport.name,
+                            options = listOf(
+                                DropdownOption(XrayTransport.TCP.name, stringResource(R.string.xray_trans_tcp), stringResource(R.string.xray_trans_tcp_hint)),
+                                DropdownOption(XrayTransport.WS.name, stringResource(R.string.xray_trans_ws), stringResource(R.string.xray_trans_ws_hint)),
+                                DropdownOption(XrayTransport.GRPC.name, stringResource(R.string.xray_trans_grpc), stringResource(R.string.xray_trans_grpc_hint)),
+                            ),
+                            onSelect = { xrayTransport = XrayTransport.valueOf(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = xraySni,
+                            onValueChange = { xraySni = it },
+                            label = { Text(stringResource(R.string.xray_sni)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (xrayTransport == XrayTransport.WS) {
+                            OutlinedTextField(
+                                value = xrayHost,
+                                onValueChange = { xrayHost = it },
+                                label = { Text(stringResource(R.string.xray_host)) },
+                                supportingText = { Text(stringResource(R.string.xray_host_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (xrayTransport != XrayTransport.TCP) {
+                            OutlinedTextField(
+                                value = xrayPath,
+                                onValueChange = { xrayPath = it },
+                                label = { Text(stringResource(R.string.xray_path)) },
+                                supportingText = { Text(stringResource(R.string.xray_path_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (xraySecurity == XraySecurity.TLS || xraySecurity == XraySecurity.REALITY || xraySecurity == XraySecurity.AUTO) {
+                            SelectionField(
+                                label = stringResource(R.string.xray_fp),
+                                selectedKey = xrayFp.name,
+                                options = listOf(
+                                    DropdownOption(XrayFingerprint.NONE.name, stringResource(R.string.xray_fp_none), stringResource(R.string.xray_fp_none_hint)),
+                                    DropdownOption(XrayFingerprint.CHROME.name, "Chrome", ""),
+                                    DropdownOption(XrayFingerprint.FIREFOX.name, "Firefox", ""),
+                                    DropdownOption(XrayFingerprint.SAFARI.name, "Safari", ""),
+                                    DropdownOption(XrayFingerprint.IOS.name, "iOS", ""),
+                                    DropdownOption(XrayFingerprint.ANDROID.name, "Android", ""),
+                                    DropdownOption(XrayFingerprint.EDGE.name, "Edge", ""),
+                                    DropdownOption(XrayFingerprint.RANDOM.name, stringResource(R.string.xray_fp_random), ""),
+                                    DropdownOption(XrayFingerprint.RANDOMIZED.name, stringResource(R.string.xray_fp_randomized), ""),
+                                ),
+                                onSelect = { xrayFp = XrayFingerprint.valueOf(it) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (xraySecurity == XraySecurity.TLS || (xraySecurity == XraySecurity.AUTO && xrayPbk.isBlank())) {
+                            OutlinedTextField(
+                                value = xrayAlpn,
+                                onValueChange = { xrayAlpn = it },
+                                label = { Text(stringResource(R.string.xray_alpn)) },
+                                supportingText = { Text(stringResource(R.string.xray_alpn_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            // v1.0.20 (PattNG): the TLS cipher suite list.
+                            OutlinedTextField(
+                                value = xrayCipherSuites,
+                                onValueChange = { xrayCipherSuites = it },
+                                label = { Text(stringResource(R.string.xray_cipher_suites)) },
+                                supportingText = { Text(stringResource(R.string.xray_cipher_suites_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.xray_insecure), style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        stringResource(R.string.xray_insecure_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(checked = xrayInsecure, onCheckedChange = { xrayInsecure = it })
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                        }
+                        if (xraySecurity == XraySecurity.REALITY || (xraySecurity == XraySecurity.AUTO && xrayPbk.isNotBlank())) {
+                            OutlinedTextField(
+                                value = xrayPbk,
+                                onValueChange = { xrayPbk = it },
+                                label = { Text(stringResource(R.string.xray_pbk)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = xraySid,
+                                onValueChange = { xraySid = it },
+                                label = { Text(stringResource(R.string.xray_sid)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = xraySpx,
+                                onValueChange = { xraySpx = it },
+                                label = { Text(stringResource(R.string.xray_spx)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
 
                     // Psiphon-only picks its own endpoint; a peer and a scan
-                    // mode have nothing to say to it.
-                    if (method != Method.PSIPHON_ONLY) {
+                    // mode have nothing to say to it. Same for the Xray family:
+                    // the server IS the endpoint (v1.0.20).
+                    if (method != Method.PSIPHON_ONLY && !xray) {
+                        OutlinedTextField(
+                            value = peer,
+                            onValueChange = { peer = it },
+                            label = { Text(stringResource(R.string.profile_peer)) },
+                            supportingText = { Text(stringResource(R.string.profile_peer_hint)) },
+                            singleLine = true,
+                            isError = peerError,
+                            trailingIcon = {
+                                IconButton(onClick = { pane = EditorPane.SCANNER }) {
+                                    Icon(
+                                        Icons.Rounded.Radar,
+                                        contentDescription = stringResource(R.string.scanner_title),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         SelectionField(
                             label = stringResource(R.string.profile_scan_mode),
                             selectedKey = scanMode.name,
@@ -399,6 +636,8 @@ fun ProfileEditorSheet(
                         onSelect = { key -> ipVersion = IpVersion.valueOf(key) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    // v1.0.20: the field above is aether-only (it steers the
+                    // core's --ip scan); the Xray family dials a fixed server.
 
                     // -- Identity & SNI ---------------------------------------------
                     if (carrier) {
@@ -659,21 +898,23 @@ fun ProfileEditorSheet(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    OutlinedTextField(
-                        value = upstreamProxy,
-                        onValueChange = { upstreamProxy = it },
-                        label = { Text(stringResource(R.string.editor_upstream)) },
-                        supportingText = { Text(stringResource(R.string.editor_upstream_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (!xray) {
+                        OutlinedTextField(
+                            value = upstreamProxy,
+                            onValueChange = { upstreamProxy = it },
+                            label = { Text(stringResource(R.string.editor_upstream)) },
+                            supportingText = { Text(stringResource(R.string.editor_upstream_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
                     // v1.0.15, from PattNG's AetherKeys: the registration API
                     // can be pointed at a custom frontend - address, SNI and
                     // Host - the standard trick when the stock enroll endpoint
                     // is blocked on the local line. Only the tunnel-registering
                     // methods need it (psiphon-only drops WARP entirely).
-                    if (method != Method.PSIPHON_ONLY) {
+                    if (method != Method.PSIPHON_ONLY && !xray) {
                         SectionEyebrow(stringResource(R.string.editor_api_section))
                         OutlinedTextField(
                             value = apiAddress,
@@ -716,25 +957,27 @@ fun ProfileEditorSheet(
                     // out of the REAL interface - what banking apps, LAN
                     // services and domestic sites that reject foreign IPs need.
                     // Works for every method: the lists live inside the tunnel.
-                    SectionEyebrow(stringResource(R.string.editor_routes_section))
-                    OutlinedTextField(
-                        value = routeBlock,
-                        onValueChange = { routeBlock = it },
-                        label = { Text(stringResource(R.string.editor_route_block)) },
-                        supportingText = { Text(stringResource(R.string.editor_route_block_hint)) },
-                        minLines = 1,
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = routeDirect,
-                        onValueChange = { routeDirect = it },
-                        label = { Text(stringResource(R.string.editor_route_direct)) },
-                        supportingText = { Text(stringResource(R.string.editor_route_direct_hint)) },
-                        minLines = 1,
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (!xray) {
+                        SectionEyebrow(stringResource(R.string.editor_routes_section))
+                        OutlinedTextField(
+                            value = routeBlock,
+                            onValueChange = { routeBlock = it },
+                            label = { Text(stringResource(R.string.editor_route_block)) },
+                            supportingText = { Text(stringResource(R.string.editor_route_block_hint)) },
+                            minLines = 1,
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = routeDirect,
+                            onValueChange = { routeDirect = it },
+                            label = { Text(stringResource(R.string.editor_route_direct)) },
+                            supportingText = { Text(stringResource(R.string.editor_route_direct_hint)) },
+                            minLines = 1,
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Keepalive belongs to the WireGuard family only.
                         if (wgFamily) {
@@ -889,6 +1132,26 @@ fun ProfileEditorSheet(
                                             routeDirect = routeDirect.trim(),
                                             torBridges = torBridges,
                                             extraArgs = extraArgs.trim(),
+                                            // v1.0.20: the Xray engine fields. Cleared
+                                            // for non-xray methods so a method switch
+                                            // never drags a stale server along.
+                                            xrayAddress = if (xray) xrayAddress.trim() else "",
+                                            xrayPort = if (xray) xrayPortValue else 0,
+                                            xrayId = if (xray) xrayId.trim() else "",
+                                            xrayFlow = if (xray && method == Method.VLESS) xrayFlow.trim() else "",
+                                            xrayCipher = if (xray && method == Method.VMESS) xrayCipher else "auto",
+                                            xraySecurity = if (xray) xraySecurity else XraySecurity.AUTO,
+                                            xrayTransport = if (xray) xrayTransport else XrayTransport.TCP,
+                                            xraySni = if (xray) xraySni.trim() else "",
+                                            xrayHost = if (xray) xrayHost.trim() else "",
+                                            xrayPath = if (xray) xrayPath.trim() else "",
+                                            xrayFp = if (xray) xrayFp else XrayFingerprint.CHROME,
+                                            xrayAlpn = if (xray) xrayAlpn.trim() else "",
+                                            xrayCipherSuites = if (xray) xrayCipherSuites.trim() else "",
+                                            xrayPbk = if (xray) xrayPbk.trim() else "",
+                                            xraySid = if (xray) xraySid.trim() else "",
+                                            xraySpx = if (xray) xraySpx.trim() else "",
+                                            xrayInsecure = xray && xrayInsecure,
                                         ),
                                 )
                             },

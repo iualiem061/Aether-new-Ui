@@ -18,12 +18,30 @@ import com.aethergui.app.util.Format
  *
  *  - [phaseLine] follows the core's own phases while CONNECTING, so the
  *    notification is an honest progress readout, plain text, no emoji;
- *  - [speedLine] carries the current download/upload speed and the
- *    proxy-vs-direct verdict once CONNECTED, in both modes (v1.0.19: the
- *    old ping/exit line is gone on request - the exit address lives on the
- *    home card, and the notification speaks about speed only).
+ *  - the connected state carries the current download/upload speed and the
+ *    proxy-vs-direct verdict in both modes (v1.0.19: the old ping/exit line
+ *    is gone on request - the exit address lives on the home card, and the
+ *    notification speaks about speed only).
+ *
+ * v1.0.20: the shade no longer gets one squeezed contentText line. The
+ * notification now renders a real custom view (see notification_status.xml),
+ * so [content] hands over the pieces separately - the status word for the
+ * chip, the phase/body line, the big monospaced down/up row and the small
+ * verdict - and NotificationHelper puts them in their own rows.
  */
 object NotificationStats {
+
+    /** One tick of the notification content, split for the custom view. */
+    data class Content(
+        /** The status word on the title row's right edge. */
+        val chip: String,
+        /** The line under the title: the core phase, or an honest fallback. */
+        val body: String,
+        /** The big "down / up" row; null hides it. */
+        val speedRow: String?,
+        /** The small proxy-vs-direct verdict under the speed; null hides it. */
+        val verdict: String?,
+    )
 
     /** Localized one-line phase of the warming core. */
     fun phaseLine(context: Context): String {
@@ -38,48 +56,60 @@ object NotificationStats {
     }
 
     /**
-     * v1.0.19: the live line while connected. Down | Up, then the verdict:
-     * whether the last second carried more tunneled (proxy) traffic or more
-     * direct traffic - measured from the tunnel counters against the
-     * whole-device counters, and omitted honestly (plain pair only) in
-     * plain SOCKS mode where the split cannot be measured.
+     * The live down/up row. Speeds come from the 1 Hz sampler; the row is
+     * LTR-safe because the numbers live in one monospaced string.
      */
-    fun speedLine(context: Context): String {
+    fun speedRow(context: Context): String {
         val last = ConnectionManager.stats.speeds.value.lastOrNull()
-        val down = context.getString(
-            R.string.notif_stat_down,
+        return context.getString(
+            R.string.notif_speed_row_fmt,
             Format.speed(last?.rxPerSec ?: 0.0),
-        )
-        val up = context.getString(
-            R.string.notif_stat_up,
             Format.speed(last?.txPerSec ?: 0.0),
         )
-        val pair = context.getString(R.string.notif_speed_pair_fmt, down, up)
-        val direct = ConnectionManager.stats.directSpeeds.value
-        val tunnel = (last?.rxPerSec ?: 0.0) + (last?.txPerSec ?: 0.0)
-        val verdictRes = when {
-            direct == null -> null
-            tunnel >= direct.rxPerSec + direct.txPerSec -> R.string.notif_verdict_proxy
-            else -> R.string.notif_verdict_direct
-        }
-        return verdictRes?.let {
-            context.getString(R.string.notif_speed_full_fmt, pair, context.getString(it))
-        } ?: pair
     }
 
     /**
-     * One tick of the status text for a service in state [connected]:
-     * when the speed display is off it stays on the plain "connected" line;
-     * when the real link just dropped and alerts are on it says so honestly.
+     * Whether the last second carried more tunneled (proxy) traffic or more
+     * direct traffic - measured from the tunnel counters against the
+     * whole-device counters, and omitted honestly in plain SOCKS mode where
+     * the split cannot be measured.
      */
-    fun connectedText(context: Context, connected: Boolean): String {
-        if (!connected) return phaseLine(context)
-        val s = ConnectionManager.settings.settings.value
-        if (!s.notifSpeed) return context.getString(R.string.notif_connected)
-        return if (s.linkAlerts && !LinkMonitor.isOnline(context)) {
-            context.getString(R.string.link_status_offline)
-        } else {
-            speedLine(context)
+    fun verdict(context: Context): String? {
+        val last = ConnectionManager.stats.speeds.value.lastOrNull()
+        val direct = ConnectionManager.stats.directSpeeds.value
+        val tunnel = (last?.rxPerSec ?: 0.0) + (last?.txPerSec ?: 0.0)
+        return when {
+            direct == null -> null
+            tunnel >= direct.rxPerSec + direct.txPerSec -> context.getString(R.string.notif_verdict_proxy)
+            else -> context.getString(R.string.notif_verdict_direct)
         }
+    }
+
+    /**
+     * One tick of the content for a service in [state]: while connecting it
+     * follows the core phases; once up it carries the live numbers (or the
+     * honest "internet is offline" line when the link drops mid-session and
+     * alerts are on); with the speed display switched off it stays on the
+     * plain "connected" line.
+     */
+    fun content(context: Context, state: Int): Content {
+        val s = ConnectionManager.settings.settings.value
+        val chip = context.getString(
+            when (state) {
+                NotificationHelper.STATE_CONNECTED -> R.string.status_connected
+                NotificationHelper.STATE_CONNECTING -> R.string.status_connecting
+                else -> R.string.status_disconnected
+            },
+        )
+        if (state != NotificationHelper.STATE_CONNECTED) {
+            return Content(chip = chip, body = phaseLine(context), speedRow = null, verdict = null)
+        }
+        if (!s.notifSpeed) {
+            return Content(chip, context.getString(R.string.notif_connected), null, null)
+        }
+        if (s.linkAlerts && !LinkMonitor.isOnline(context)) {
+            return Content(chip, context.getString(R.string.link_status_offline), null, null)
+        }
+        return Content(chip = chip, body = "", speedRow = speedRow(context), verdict = verdict(context))
     }
 }

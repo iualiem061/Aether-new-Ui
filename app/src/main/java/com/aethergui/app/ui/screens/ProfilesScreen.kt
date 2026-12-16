@@ -72,6 +72,7 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.motion.livelyOrbit
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ProfileSort
+import com.aethergui.app.core.xrayFamily
 import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.MethodAvatar
@@ -159,6 +160,27 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
     fun importPayload(text: String?) {
         if (text.isNullOrBlank()) return
+        // v1.0.20, injected from PattNG: vless:// / trojan:// / vmess:// share
+        // links land as ready-to-connect configs; a line can carry SEVERAL
+        // links (subscriptions pasted as text) - import them all.
+        val links = text.split('\n')
+            .map { it.trim() }
+            .filter { com.aethergui.app.core.XrayConfig.isXrayLink(it) }
+        if (links.isNotEmpty()) {
+            val profiles = links.mapNotNull { com.aethergui.app.core.XrayConfig.parseLink(it) }
+            if (profiles.isNotEmpty()) {
+                profiles.forEach { ConnectionManager.profiles.upsert(it) }
+                scope.launch {
+                    snackbar.showSnackbar(
+                        context.getString(
+                            R.string.import_links_done,
+                            profiles.size,
+                        ),
+                    )
+                }
+                return
+            }
+        }
         val added = ConnectionManager.profiles.importJson(text)
         scope.launch {
             snackbar.showSnackbar(
@@ -503,7 +525,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
     qrProfile?.let { profile ->
         QrDialog(
-            text = com.aethergui.app.core.ProfileStore.encodePayload(profile),
+            // v1.0.20: Xray profiles share as REAL links (PattNG-compatible,
+            // importable anywhere); the aether family keeps its own payload.
+            text = if (profile.method.xrayFamily) {
+                com.aethergui.app.core.XrayConfig.shareLink(profile)
+                    .ifBlank { com.aethergui.app.core.ProfileStore.encodePayload(profile) }
+            } else {
+                com.aethergui.app.core.ProfileStore.encodePayload(profile)
+            },
             title = profile.name,
             onDismiss = { qrProfile = null },
         )
@@ -603,6 +632,15 @@ private fun ProfileRow(
     // v1.0.15: the active profile's globe spins while the handshake runs.
     val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
     val negotiating = active && tunnelState == ConnectionState.CONNECTING
+    // v1.0.20: Xray servers get a real TCP reachability verdict - the probe
+    // is memoised in the availability store, so the badge is there the moment
+    // the list opens if this server was checked before.
+    val tcpVerdicts by com.aethergui.app.core.Availability.tcp.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(profile.id, profile.xrayAddress, profile.xrayPort) {
+        if (profile.method.xrayFamily && profile.xrayPort > 0 && profile.xrayAddress.isNotBlank()) {
+            com.aethergui.app.core.Availability.probeTcp(profile.xrayAddress, profile.xrayPort)
+        }
+    }
     SwipeToRevealRow(
         onDelete = onDelete,
         action = {
@@ -650,6 +688,22 @@ private fun ProfileRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // v1.0.20: the "does this protocol really reach the outside"
+                    // badge - measured, not promised.
+                    if (profile.method.xrayFamily && profile.xrayPort > 0 && profile.xrayAddress.isNotBlank()) {
+                        val t = tcpVerdicts["${profile.xrayAddress}:${profile.xrayPort}"]
+                        val (verdictText, verdictColor) = when {
+                            t == null -> stringResource(R.string.reach_unknown) to MaterialTheme.colorScheme.onSurfaceVariant
+                            t.ok -> stringResource(R.string.reach_ok) to MaterialTheme.colorScheme.primary
+                            else -> stringResource(R.string.reach_fail) to MaterialTheme.colorScheme.error
+                        }
+                        Text(
+                            text = verdictText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = verdictColor,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
                 Box {
                     IconButton(onClick = onMenuToggle) {

@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.aethergui.app.MainActivity
 import com.aethergui.app.R
@@ -25,11 +27,16 @@ object NotificationHelper {
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        // v1.0.20: the channel used to be IMPORTANCE_LOW, and on OEM skins
+        // that grade it straight into the silent drawer the notification the
+        // user is actively watching for (the live speed) disappeared from the
+        // shade entirely. DEFAULT keeps it in the shade list everywhere; the
+        // notification itself stays silent, so nothing ever pings.
         val channel = NotificationChannel(
             CHANNEL_STATUS,
             context.getString(R.string.notif_channel_vpn),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             } else {
                 NotificationManager.IMPORTANCE_DEFAULT
             },
@@ -50,27 +57,82 @@ object NotificationHelper {
         manager.createNotificationChannel(results)
     }
 
-    /** Builds the status notification; [serviceClass] receives the stop action. */
-    fun build(context: Context, state: Int, text: String, serviceClass: Class<*>): Notification {
+    /**
+     * The system hides EVERY notification of the app on Android 13+ until
+     * POST_NOTIFICATIONS is granted - the foreground service notification
+     * that carries the live speed included. This readout drives the home
+     * banner, the one-time startup prompt and the settings warning row.
+     */
+    fun areEnabled(context: Context): Boolean = runCatching {
+        androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }.getOrDefault(true)
+
+    /** The stop action each foreground service actually listens for.
+     *  v1.0.20 fix: the action used to be hardcoded to the VPN service's
+     *  string even in SOCKS mode, so the Disconnect button quietly did
+     *  nothing there (the intent matched no branch and the service stayed). */
+    private fun stopActionFor(serviceClass: Class<*>): String = when (serviceClass) {
+        AetherSocksService::class.java -> AetherSocksService.ACTION_STOP
+        else -> AetherVpnService.ACTION_STOP
+    }
+
+    /**
+     * Builds the status notification; [serviceClass] receives the stop action.
+     *
+     * v1.0.20: a real custom view instead of one squeezed contentText line -
+     * title + status chip, the phase line, then the big monospaced down/up
+     * row with the proxy-vs-direct verdict. DecoratedCustomViewStyle paints
+     * the dark decorated backdrop around it and keeps the Disconnect action
+     * below, so the speed is a first-class citizen of the shade on every
+     * skin that shows notifications at all.
+     */
+    fun build(context: Context, state: Int, serviceClass: Class<*>): Notification {
+        val content = NotificationStats.content(context, state)
+        val views = RemoteViews(context.packageName, R.layout.notification_status).apply {
+            setTextViewText(R.id.notif_title, context.getString(R.string.app_name))
+            setTextViewText(R.id.notif_chip, content.chip)
+            if (content.body.isBlank()) {
+                setViewVisibility(R.id.notif_body, View.GONE)
+            } else {
+                setViewVisibility(R.id.notif_body, View.VISIBLE)
+                setTextViewText(R.id.notif_body, content.body)
+            }
+            if (content.speedRow == null) {
+                setViewVisibility(R.id.notif_speed, View.GONE)
+            } else {
+                setViewVisibility(R.id.notif_speed, View.VISIBLE)
+                setTextViewText(R.id.notif_speed, content.speedRow)
+            }
+            if (content.verdict == null) {
+                setViewVisibility(R.id.notif_verdict, View.GONE)
+            } else {
+                setViewVisibility(R.id.notif_verdict, View.VISIBLE)
+                setTextViewText(R.id.notif_verdict, content.verdict)
+            }
+        }
+
         val open = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = NotificationCompat.Builder(context, CHANNEL_STATUS)
-            .setSmallIcon(R.drawable.ic_tile_logo)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(text)
+            // The small icon must be pure alpha - the system throws colour
+            // away - so the crisp monochrome glyph replaces the old PNG.
+            .setSmallIcon(R.drawable.ic_aether_glyph)
+            .setCustomContentView(views)
+            .setCustomBigContentView(views)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 
         if (state == STATE_CONNECTING || state == STATE_CONNECTED) {
             val stop = PendingIntent.getService(
                 context, 1,
-                Intent(context, serviceClass).setAction(AetherVpnService.ACTION_STOP),
+                Intent(context, serviceClass).setAction(stopActionFor(serviceClass)),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             builder.addAction(0, context.getString(R.string.notif_action_disconnect), stop)
@@ -90,7 +152,7 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_RESULTS)
-            .setSmallIcon(R.drawable.ic_tile_logo)
+            .setSmallIcon(R.drawable.ic_aether_glyph)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

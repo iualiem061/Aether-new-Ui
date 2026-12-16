@@ -630,4 +630,83 @@
     <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
     <string name="editor_handshake_h2">The foreign helper works on HTTP/3 only — turn H2 off to use it.</string>
     <string name="editor_handshake_v6">The foreign helper needs an IPv4 gateway — switch the IP version to use it.</string>
+    <!-- v1.0.20: the Xray engine (injected from PattNG) -->
+    <string name="method_vless">VLESS</string>
+    <string name="method_vless_hint">Real server (Xray core): paste the share link or fill the fields</string>
+    <string name="method_trojan">Trojan</string>
+    <string name="method_trojan_hint">Real server (Xray core): password + TLS, classic and steady</string>
+    <string name="method_vmess">VMess</string>
+    <string name="method_vmess_hint">Real server (Xray core): the V2Ray classic, id + cipher</string>
+    <string name="group_editor_xray">Server</string>
+    <string name="xray_server">Server address</string>
+    <string name="xray_server_hint">Domain or IP the tunnel dials, e.g. cdn.example.com</string>
+    <string name="xray_port">Server port</string>
+    <string name="xray_id">User ID (UUID)</string>
+    <string name="xray_password">Password</string>
+    <string name="xray_id_hint">From the share link your provider gave you</string>
+    <string name="xray_flow">Flow</string>
+    <string name="xray_flow_hint">Usually empty; xtls-rprx-vision on vision servers</string>
+    <string name="xray_cipher">Encryption</string>
+    <string name="xray_cipher_hint">Keep auto unless the provider says otherwise</string>
+    <string name="xray_security">Stream security</string>
+    <string name="xray_sec_auto">Automatic</string>
+    <string name="xray_sec_auto_hint">TLS when a server name or key is set, plain otherwise</string>
+    <string name="xray_sec_tls">TLS</string>
+    <string name="xray_sec_tls_hint">Standard encrypted handshake</string>
+    <string name="xray_sec_reality">REALITY</string>
+    <string name="xray_sec_reality_hint">Steals a real site\u2019s handshake; needs the server\u2019s public key</string>
+    <string name="xray_sec_none">None (plain)</string>
+    <string name="xray_sec_none_hint">Unencrypted: only for public addresses, like PattNG\u2019s plain configs</string>
+    <string name="xray_transport">Transport</string>
+    <string name="xray_trans_tcp">TCP</string>
+    <string name="xray_trans_tcp_hint">Direct, no wrapping</string>
+    <string name="xray_trans_ws">WebSocket</string>
+    <string name="xray_trans_ws_hint">Rides a web path, works behind CDNs</string>
+    <string name="xray_trans_grpc">gRPC</string>
+    <string name="xray_trans_grpc_hint">Multiplexed service stream</string>
+    <string name="xray_sni">Server name (SNI)</string>
+    <string name="xray_host">Host header</string>
+    <string name="xray_host_hint">WebSocket host override; empty keeps the SNI</string>
+    <string name="xray_path">Path / service</string>
+    <string name="xray_path_hint">WS path (/path?ed=2560) or gRPC serviceName</string>
+    <string name="xray_fp">TLS fingerprint</string>
+    <string name="xray_fp_none">None (plain Go)</string>
+    <string name="xray_fp_none_hint">The \u201cunsafe\u201d mode from PattNG\u2019s settings</string>
+    <string name="xray_fp_random">Random</string>
+    <string name="xray_fp_randomized">Randomized</string>
+    <string name="xray_alpn">ALPN</string>
+    <string name="xray_alpn_hint">Comma list, e.g. h2,http/1.1 — empty keeps the default</string>
+    <string name="xray_insecure">Trust any certificate</string>
+    <string name="xray_insecure_hint">Only for self-signed servers; keep it off otherwise</string>
+    <string name="xray_pbk">REALITY public key</string>
+    <string name="xray_sid">REALITY short ID</string>
+    <string name="xray_spx">REALITY spiderX</string>
+    <string name="import_links_done">%1$d configs added from share links</string>
+    <!-- v1.0.20: protocol verdicts -->
+    <string name="advisor_verdicts_title">Protocols that connect here</string>
+    <string name="advisor_verdict_connects">%1$s connects</string>
+    <string name="advisor_verdict_no">%1$s did not</string>
+    <string name="advisor_verdict_testing">%1$s testing…</string>
+    <string name="advisor_verdicts_hint">Every badge above is a real tunnel this line carried, not a guess.</string>
+    <string name="advisor_loc_psiphon">Psiphon exit %1$s</string>
+    <!-- v1.0.20: notification permission -->
+    <string name="general_notif_blocked_title">Notifications are turned off for the app</string>
+    <string name="general_notif_blocked_hint">The system hides the whole app\u2019s notifications — the live speed line in the shade included. Tap to allow them.</string>
+    <!-- v1.0.20: the speed row is a real custom view in the shade now -->
+    <string name="notif_speed_row_fmt">\u2193 %1$s   \u2191 %2$s</string>
+    <string name="general_notif_blocked_action">Allow notifications</string>
+    <!-- v1.0.20: exit-country honesty -->
+    <string name="exit_mismatch_fmt">Requested %1$s \u00b7 exit %2$s</string>
+    <string name="exit_mismatch_hint">Cloudflare does not always honour the requested country on this line; Auto stays connected.</string>
+    <!-- v1.0.20: the measured suggestion -->
+    <string name="suggest_title">The setup that really answered on this network</string>
+    <string name="suggest_apply">Apply</string>
+    <string name="suggest_body_fmt">%1$s \u00b7 exit %2$s \u00b7 %3$s</string>
+    <!-- v1.0.20: reachability badges -->
+    <string name="reach_ok">Reachable</string>
+    <string name="reach_fail">No connection</string>
+    <string name="reach_unknown">Untested</string>
+    <!-- v1.0.20 (PattNG): TLS cipher suites -->
+    <string name="xray_cipher_suites">Cipher suites</string>
+    <string name="xray_cipher_suites_hint">TLS cipher list, comma separated (PattNG\u2019s cipherSuites); empty keeps the Xray default</string>
 </resources>

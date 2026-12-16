@@ -207,6 +207,7 @@ object ConnectionManager {
                 // too - a stop intent that never got delivered would otherwise
                 // leave a live VPN interface routing into a dead tunnel.
                 AetherProcess.stop()
+                Engines.stop()
                 runCatching { context.stopService(Intent(context, AetherVpnService::class.java)) }
                 runCatching { context.stopService(Intent(context, AetherSocksService::class.java)) }
                 activeMode = null
@@ -258,13 +259,14 @@ object ConnectionManager {
         // logged hint, not a verdict: the core dies on bind, the watchdog
         // relaunches it with backoff until the port frees, and the user never
         // sees a false error from a fast off-then-on tap.
-        AetherProcess.reapStale(context)
+        AetherProcess.reapStale(context, alsoBinary = XrayProcess.corePath(context))
         if (!AetherProcess.portFree(s.socksPort)) {
             AetherProcess.append("[-] SOCKS port ${s.socksPort} busy; previous core may still be closing")
         }
-        val args = AetherArgs.build(profile, s, context.filesDir)
         lastLaunchArgs = mode to profile
-        val started = AetherProcess.start(context, args, AetherArgs.envFor(s))
+        // v1.0.20: the engine pick lives in Engines - Xray family or aether -
+        // so both services and the watchdog stay core-agnostic.
+        val started = Engines.start(context, mode, profile)
         if (!started) {
             _error.value = appContext.getString(com.aethergui.app.R.string.error_process_start)
             _state.value = ConnectionState.ERROR
@@ -343,11 +345,10 @@ object ConnectionManager {
                     _state.value = ConnectionState.CONNECTING
                     val relaunch = lastLaunchArgs
                     scope.launch(Dispatchers.IO) {
-                        AetherProcess.stop()
+                        Engines.stop()
                         val relaunchArgs = relaunch ?: return@launch
                         AetherArgs.clearLastConn(appContext.filesDir, relaunchArgs.second.id)
-                        val args = AetherArgs.build(relaunchArgs.second, settings.settings.value, appContext.filesDir)
-                        if (AetherProcess.start(appContext, args, AetherArgs.envFor(settings.settings.value))) {
+                        if (Engines.relaunch(appContext, relaunchArgs.second)) {
                             ConnectionManager.appendReconnectLog()
                         }
                     }
@@ -473,7 +474,7 @@ object ConnectionManager {
      */
     fun afterEngineTeardown() {
         scope.launch(Dispatchers.IO) {
-            AetherProcess.stop()
+            Engines.stop()
         }
     }
 
@@ -487,7 +488,7 @@ object ConnectionManager {
                 delay(2000)
                 val current = _state.value
                 if (current != ConnectionState.CONNECTING && current != ConnectionState.CONNECTED) continue
-                val running = AetherProcess.isRunning
+                val running = Engines.running()
                 if (!running) {
                     if (!s.autoReconnect || lastLaunchArgs == null) {
                         markError(appContext.getString(com.aethergui.app.R.string.error_generic))
@@ -497,14 +498,13 @@ object ConnectionManager {
                     val backoff = (1000L shl (reconnectAttempts - 1).coerceAtMost(6)).coerceAtMost(60_000L)
                     delay(backoff)
                     val (mode, profile) = lastLaunchArgs ?: continue
-                    val args = AetherArgs.build(profile, settings.settings.value, appContext.filesDir)
-                    if (AetherProcess.start(appContext, args, AetherArgs.envFor(settings.settings.value))) {
+                    if (Engines.relaunch(appContext, profile)) {
                         _state.value = ConnectionState.CONNECTING
                         appendReconnectLog()
                     }
                 } else if (reconnectAttempts > 0) {
                     // Give a stable run a clean slate again.
-                    if (AetherProcess.phase.value == CorePhase.READY) reconnectAttempts = 0
+                    if (Engines.phase() == CorePhase.READY) reconnectAttempts = 0
                 }
             }
         }
@@ -557,7 +557,7 @@ object ConnectionManager {
             // Settle: the system needs a moment to validate the new network.
             delay(2_500)
             if (_state.value != ConnectionState.CONNECTED) return@launch
-            if (!AetherProcess.isRunning) return@launch // watchdog already owns it
+            if (!Engines.running()) return@launch // watchdog already owns it
             val port = settings.settings.value.socksPort
             val alive = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 5_000) }.getOrNull()
             if (alive != null && alive.ip.isNotBlank()) return@launch
@@ -566,7 +566,7 @@ object ConnectionManager {
                 return@launch
             }
             AetherProcess.append("[-] network changed and the tunnel stopped answering; restarting the core")
-            AetherProcess.stop()
+            Engines.stop()
             _state.value = ConnectionState.CONNECTING
             // The watchdog sees isRunning == false and relaunches with backoff.
         }

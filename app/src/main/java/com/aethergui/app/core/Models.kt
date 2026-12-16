@@ -13,6 +13,44 @@ enum class Method {
     @SerialName("tor") TOR,
     @SerialName("psiphon") PSIPHON,
     @SerialName("psiphon_only") PSIPHON_ONLY,
+    // v1.0.20, injected from PattNG: the Xray engine (VLESS/Trojan/VMess)
+    // runs as a second bundled core and speaks the protocols every Iranian
+    // provider hands out as share links. Same SOCKS port, same tun2socks
+    // engine, same everything downstream - only the core binary differs.
+    @SerialName("vless") VLESS,
+    @SerialName("trojan") TROJAN,
+    @SerialName("vmess") VMESS,
+}
+
+/** v1.0.20: stream security of an Xray outbound (PattNG's options). */
+enum class XraySecurity {
+    /** Let the link decide: TLS when sni/pbk present, else none. */
+    @SerialName("auto") AUTO,
+    @SerialName("tls") TLS,
+    @SerialName("reality") REALITY,
+    /** Unencrypted: PattNG's plain configs for public addresses. */
+    @SerialName("none") NONE,
+}
+
+/** v1.0.20: transport of an Xray outbound. */
+enum class XrayTransport {
+    @SerialName("tcp") TCP,
+    @SerialName("ws") WS,
+    @SerialName("grpc") GRPC,
+}
+
+/** v1.0.20: uTLS fingerprint of an Xray stream (PattNG's fingerprint list). */
+enum class XrayFingerprint {
+    /** No uTLS: the Go TLS stack's own hello - PattNG's "unsafe" mode. */
+    @SerialName("none") NONE,
+    @SerialName("chrome") CHROME,
+    @SerialName("firefox") FIREFOX,
+    @SerialName("safari") SAFARI,
+    @SerialName("ios") IOS,
+    @SerialName("android") ANDROID,
+    @SerialName("edge") EDGE,
+    @SerialName("random") RANDOM,
+    @SerialName("randomized") RANDOMIZED,
 }
 
 /** Endpoint scan strategies supported by --scan. */
@@ -84,6 +122,11 @@ enum class TlsFingerprint { DEFAULT, CHROME, PQ }
 /** Which exit-route options a method can carry, per the core docs (v2.5.0). */
 val Method.routeFamily: Boolean
     get() = this == Method.MASQUE || this == Method.GOOL || this == Method.MIM
+
+/** v1.0.20: Xray servers sit abroad by design - no exit steering exists and
+ *  none is needed; the picker hides the exit section for this family. */
+val Method.picksOwnExit: Boolean
+    get() = this == Method.TOR || this == Method.PSIPHON || this == Method.PSIPHON_ONLY || this.xrayFamily
 
 /** True when the method carries a TLS-based MASQUE hop the SNI/opener/ECH
  *  flags apply to (everything in [masqueFamily] except psiphon-only, whose
@@ -175,6 +218,45 @@ data class Profile(
     /** --route-direct: destinations that go out of the real interface, comma list. */
     val routeDirect: String = "",
     val extraArgs: String = "",
+    // -- v1.0.20, the Xray engine (PattNG injection): VLESS/Trojan/VMess live
+    // on a real server instead of the WARP family, so these fields describe
+    // the outbound the core dials. Everything downstream (tun2socks, stats,
+    // health monitor, split tunneling) is shared with the aether methods.
+    /** Server host the outbound dials (vless/trojan/vmess). */
+    val xrayAddress: String = "",
+    /** Server port; 0 = not set yet (blocked at connect with a clear error). */
+    val xrayPort: Int = 0,
+    /** VLESS/VMess user id (UUID) or Trojan password - one field per PattNG's share links. */
+    val xrayId: String = "",
+    /** VLESS flow, e.g. xtls-rprx-vision; empty = no flow. */
+    val xrayFlow: String = "",
+    /** VMess cipher (auto/none/zero/aes-128-gcm/chacha20-poly1305); VMess only. */
+    val xrayCipher: String = "auto",
+    /** Stream security: auto decides from sni/pbk, none = plain. */
+    val xraySecurity: XraySecurity = XraySecurity.AUTO,
+    /** Wire transport. */
+    val xrayTransport: XrayTransport = XrayTransport.TCP,
+    /** TLS/REALITY server name; also the WS Host when host is blank. */
+    val xraySni: String = "",
+    /** WS Host header / gRPC authority override; empty keeps SNI. */
+    val xrayHost: String = "",
+    /** WS path (with ?query allowed) or gRPC serviceName. */
+    val xrayPath: String = "",
+    /** uTLS fingerprint; NONE sends the Go default hello. */
+    val xrayFp: XrayFingerprint = XrayFingerprint.CHROME,
+    /** ALPN comma list for TLS/REALITY; empty keeps the core default. */
+    val xrayAlpn: String = "",
+    /** v1.0.20 (PattNG): TLS cipher suites, comma separated; empty keeps the
+     *  Xray default. PattNG exposes this in its settings and share links. */
+    val xrayCipherSuites: String = "",
+    /** REALITY public key. */
+    val xrayPbk: String = "",
+    /** REALITY short id. */
+    val xraySid: String = "",
+    /** REALITY spiderX. */
+    val xraySpx: String = "",
+    /** Trust any server certificate (PattNG's unsafe toggle for self-signed servers). */
+    val xrayInsecure: Boolean = false,
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 ) {
@@ -194,7 +276,14 @@ val Method.methodLabel: String
         Method.TOR -> "Tor"
         Method.PSIPHON -> "Psiphon"
         Method.PSIPHON_ONLY -> "Psiphon"
+        Method.VLESS -> "VLESS"
+        Method.TROJAN -> "Trojan"
+        Method.VMESS -> "VMess"
     }
+
+/** v1.0.20: true when the method runs on the bundled Xray core. */
+val Method.xrayFamily: Boolean
+    get() = this == Method.VLESS || this == Method.TROJAN || this == Method.VMESS
 
 /** True when the method carries a WARP/MASQUE outer tunnel that the
  *  MASQUE-family flags (SNI, opener, ECH, handshake-via) apply to. Gool's

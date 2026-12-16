@@ -1,21 +1,41 @@
 package com.aethergui.app.service
 
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.TileService
 import com.aethergui.app.MainActivity
+import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-/** Quick settings tile: connect or disconnect with one tap. */
+/**
+ * Quick settings tile: connect or disconnect with one tap.
+ *
+ * v1.0.20: the tile finally carries its own icon - the crisp monochrome
+ * Aether glyph replaces the full-colour launcher PNG the shade cannot render
+ * (it only reads alpha), and the tile now WATCHES the connection state while
+ * the shade is open, so flipping the tunnel inside the app flips the tile
+ * immediately instead of waiting for the next onStartListening.
+ */
 class VpnTileService : TileService() {
+
+    private val tileScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var observerJob: Job? = null
 
     override fun onClick() {
         super.onClick()
         val state = ConnectionManager.state.value
         if (state == ConnectionState.CONNECTED || state == ConnectionState.CONNECTING) {
             ConnectionManager.disconnect(applicationContext)
+            refresh()
             return
         }
         if (!ConnectionManager.vpnPrepared(applicationContext)) {
@@ -34,21 +54,39 @@ class VpnTileService : TileService() {
             return
         }
         ConnectionManager.connect(applicationContext)
+        refresh()
     }
 
     override fun onStartListening() {
         super.onStartListening()
         refresh()
+        // Live updates: the shade stays subscribed until it closes.
+        observerJob?.cancel()
+        observerJob = tileScope.launch {
+            ConnectionManager.state.collect { refresh() }
+        }
+    }
+
+    override fun onStopListening() {
+        super.onStopListening()
+        observerJob?.cancel()
+        observerJob = null
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        tileScope.cancel()
     }
 
     private fun refresh() {
         val tile = qsTile ?: return
         val state = ConnectionManager.state.value
-        tile.label = getString(com.aethergui.app.R.string.app_name)
+        tile.icon = Icon.createWithResource(this, R.drawable.ic_aether_glyph)
+        tile.label = getString(R.string.app_name)
         tile.subtitle = when (state) {
-            ConnectionState.CONNECTED -> getString(com.aethergui.app.R.string.status_connected)
-            ConnectionState.CONNECTING -> getString(com.aethergui.app.R.string.status_connecting)
-            else -> getString(com.aethergui.app.R.string.status_disconnected)
+            ConnectionState.CONNECTED -> getString(R.string.status_connected)
+            ConnectionState.CONNECTING -> getString(R.string.status_connecting)
+            else -> getString(R.string.status_disconnected)
         }
         tile.state = when (state) {
             ConnectionState.CONNECTED, ConnectionState.CONNECTING ->

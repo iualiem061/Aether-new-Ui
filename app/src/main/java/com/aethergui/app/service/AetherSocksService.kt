@@ -9,6 +9,7 @@ import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.Engines
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.SocksProbe
@@ -83,7 +84,7 @@ class AetherSocksService : LifecycleService() {
                 // Same honest retry as the VPN path: a UDP-blocked line kills
                 // every HTTP/3 candidate, so fall back to the TCP transport
                 // once before surfacing the core's reason.
-                when (AetherProcess.fatal.value) {
+                when (Engines.fatal()) {
                     AetherProcess.CoreFatal.PSIPHON -> {
                         ConnectionManager.markError(getString(R.string.error_psiphon))
                         stopEverything()
@@ -152,7 +153,7 @@ class AetherSocksService : LifecycleService() {
                     stopEverything()
                     return@launch
                 }
-                if (!AetherProcess.isRunning) {
+                if (!Engines.running()) {
                     // v1.0.18: a pinned endpoint that keeps killing the core
                     // gets one automatic scan retry, then the honest error at
                     // the deadline (the VPN path shows it at 45 s).
@@ -167,12 +168,9 @@ class AetherSocksService : LifecycleService() {
                 } else {
                     deadMillis = 0
                 }
-                if (proxyOpen(socksPort) && AetherProcess.phase.value == CorePhase.READY) {
+                if (proxyOpen(socksPort) && Engines.phase() == CorePhase.READY) {
                     ConnectionManager.markConnected(socksPort)
-                    updateNotification(
-                        getString(R.string.notif_connected),
-                        NotificationHelper.STATE_CONNECTED,
-                    )
+                    updateNotification(NotificationHelper.STATE_CONNECTED)
                     break
                 }
                 delay(1000)
@@ -180,8 +178,8 @@ class AetherSocksService : LifecycleService() {
         }
     }
 
-    private fun updateNotification(text: String, state: Int) {
-        val notification = NotificationHelper.build(this, state, text, AetherSocksService::class.java)
+    private fun updateNotification(state: Int) {
+        val notification = NotificationHelper.build(this, state, AetherSocksService::class.java)
         val nm = getSystemService(android.app.NotificationManager::class.java)
         runCatching { nm.notify(NotificationHelper.NOTIF_ID, notification) }
     }
@@ -195,12 +193,13 @@ class AetherSocksService : LifecycleService() {
         liveNotifJob = serviceScope.launch(Dispatchers.IO) {
             while (isActive && started && !stopping) {
                 val connected = ConnectionManager.state.value == com.aethergui.app.core.ConnectionState.CONNECTED
-                val text = NotificationStats.connectedText(this@AetherSocksService, connected)
+                // v1.0.20: the state alone decides - NotificationStats.content
+                // composes the chip, phase, speed row and verdict for the
+                // custom notification view.
                 updateNotification(
-                    text,
                     if (connected) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
                 )
-                kotlinx.coroutines.delay(3_000)
+                kotlinx.coroutines.delay(if (connected) 1_000 else 3_000)
             }
         }
     }
@@ -210,8 +209,7 @@ class AetherSocksService : LifecycleService() {
 
     private fun startForegroundCompat() {
         val notification = NotificationHelper.build(
-            this, NotificationHelper.STATE_CONNECTING,
-            getString(R.string.notif_connecting), AetherSocksService::class.java,
+            this, NotificationHelper.STATE_CONNECTING, AetherSocksService::class.java,
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NotificationHelper.NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)

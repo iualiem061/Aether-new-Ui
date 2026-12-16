@@ -630,5 +630,82 @@
     <string name="accent_violet">بنفسجي</string>
     <string name="accent_gold">ذهبي</string>
     <string name="accent_cyan">سماوي</string>
+    <!-- v1.0.20: نواة Xray (من PattNG) -->
+    <string name="method_vless">VLESS</string>
+    <string name="method_vless_hint">خادم حقيقي (نواة Xray): ألصق الرابط أو عبّئ الحقول</string>
+    <string name="method_trojan">Trojan</string>
+    <string name="method_trojan_hint">خادم حقيقي (نواة Xray): كلمة سر + TLS، كلاسيكي وثابت</string>
+    <string name="method_vmess">VMess</string>
+    <string name="method_vmess_hint">خادم حقيقي (نواة Xray): V2Ray الكلاسيكي، معرّف + تشفير</string>
+    <string name="group_editor_xray">الخادم</string>
+    <string name="xray_server">عنوان الخادم</string>
+    <string name="xray_server_hint">النطاق أو IP الذي يتصل به النفق، مثل cdn.example.com</string>
+    <string name="xray_port">منفذ الخادم</string>
+    <string name="xray_id">معرّف المستخدم (UUID)</string>
+    <string name="xray_password">كلمة السر</string>
+    <string name="xray_id_hint">من الرابط الذي أعطاك إياه المزوّد</string>
+    <string name="xray_flow">Flow</string>
+    <string name="xray_flow_hint">غالباً فارغ؛ xtls-rprx-vision على خوادم vision</string>
+    <string name="xray_cipher">التشفير</string>
+    <string name="xray_cipher_hint">أبقِه على auto إن لم يذكر المزوّد خلاف ذلك</string>
+    <string name="xray_security">أمان الجريان</string>
+    <string name="xray_sec_auto">تلقائي</string>
+    <string name="xray_sec_auto_hint">TLS عند وجود اسم خادم أو مفتاح، وإلا بدون تشفير</string>
+    <string name="xray_sec_tls">TLS</string>
+    <string name="xray_sec_tls_hint">مصافحة مشفّرة قياسية</string>
+    <string name="xray_sec_reality">REALITY</string>
+    <string name="xray_sec_reality_hint">يستعير مصافحة موقع حقيقي؛ يحتاج المفتاح العام للخادم</string>
+    <string name="xray_sec_none">بلا تشفير</string>
+    <string name="xray_sec_none_hint">بدون تشفير: للعناوين العامة فقط، مثل إعدادات PattNG السهلة</string>
+    <string name="xray_transport">النقل</string>
+    <string name="xray_trans_tcp">TCP</string>
+    <string name="xray_trans_tcp_hint">مباشر بلا غلاف</string>
+    <string name="xray_trans_ws">WebSocket</string>
+    <string name="xray_trans_ws_hint">يمر عبر مسار ويب، يعمل خلف CDN</string>
+    <string name="xray_trans_grpc">gRPC</string>
+    <string name="xray_trans_grpc_hint">جريان خدمة مُتعدّد</string>
+    <string name="xray_sni">اسم الخادم (SNI)</string>
+    <string name="xray_host">ترويسة Host</string>
+    <string name="xray_host_hint">بديل هاست WebSocket؛ فارغاً يُرسل SNI</string>
+    <string name="xray_path">المسار / الخدمة</string>
+    <string name="xray_path_hint">مسار WS (/path?ed=2560) أو serviceName لـ gRPC</string>
+    <string name="xray_fp">بصمة TLS</string>
+    <string name="xray_fp_none">بلا (Go السادة)</string>
+    <string name="xray_fp_none_hint">وضع \u201cغير الآمن\u201d من إعدادات PattNG</string>
+    <string name="xray_fp_random">عشوائي</string>
+    <string name="xray_fp_randomized">عشوائي مُوزّع</string>
+    <string name="xray_alpn">ALPN</string>
+    <string name="xray_alpn_hint">قائمة بفواصل، مثل h2,http/1.1 — فارغاً يبقى الافتراضي</string>
+    <string name="xray_insecure">قبول أي شهادة</string>
+    <string name="xray_insecure_hint">للخوادم بشهادة موقّعة ذاتياً فقط؛ أبقِه مطفأ غير ذلك</string>
+    <string name="xray_pbk">المفتاح العام REALITY</string>
+    <string name="xray_sid">المعرّف القصير REALITY</string>
+    <string name="xray_spx">spiderX</string>
+    <string name="import_links_done">أُضيفت %1$d إعدادات من روابط المشاركة</string>
+    <string name="advisor_verdicts_title">البروتوكولات التي تتصل على هذا الخط</string>
+    <string name="advisor_verdict_connects">%1$s يتصل</string>
+    <string name="advisor_verdict_no">%1$s لم يتصل</string>
+    <string name="advisor_verdict_testing">%1$s قيد الاختبار…</string>
+    <string name="advisor_verdicts_hint">كل شارة أعلاه نفق حقيقي حملهه هذا الخط، ليس تخميناً.</string>
+    <string name="advisor_loc_psiphon">خروج Psiphon في %1$s</string>
+    <string name="general_notif_blocked_title">إشعارات التطبيق مطفأة</string>
+    <string name="general_notif_blocked_hint">النظام يخفي كل إشعارات التطبيق — بما فيها خط السرعة الحية في الإشعار. اضغط للسماح.</string>
 
+    <!-- v1.0.20: صف السرعة أصبح عرضاً مخصصاً في الإشعار -->
+    <string name="notif_speed_row_fmt">\u2193 %1$s   \u2191 %2$s</string>
+    <string name="general_notif_blocked_action">السماح بالإشعارات</string>
+    <!-- v1.0.20: صدق بلد الخروج -->
+    <string name="exit_mismatch_fmt">المطلوب %1$s \u00b7 الخروج %2$s</string>
+    <string name="exit_mismatch_hint">لا يمنح كلودفلر البلد المطلوب دائماً على هذا الخط؛ الوضع التلقائي يبقى متصلاً.</string>
+    <!-- v1.0.20: الاقتراح المقاس -->
+    <string name="suggest_title">الإعداد الذي استجاب فعلاً على هذه الشبكة</string>
+    <string name="suggest_apply">تطبيق</string>
+    <string name="suggest_body_fmt">%1$s \u00b7 الخروج %2$s \u00b7 %3$s</string>
+    <!-- v1.0.20: شارات الاتصال -->
+    <string name="reach_ok">يمكن الاتصال</string>
+    <string name="reach_fail">لا اتصال</string>
+    <string name="reach_unknown">غير مُختبَر</string>
+    <!-- v1.0.20 (PattNG): مجموعات تشفير TLS -->
+    <string name="xray_cipher_suites">مجموعات التشفير</string>
+    <string name="xray_cipher_suites_hint">قائمة تشفير TLS مفصولة بفواصل (cipherSuites من PattNG)؛ الفارغ يبقي الافتراضي</string>
 </resources>
