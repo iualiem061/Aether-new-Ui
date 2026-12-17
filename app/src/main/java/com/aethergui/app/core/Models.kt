@@ -117,6 +117,9 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class Accent {
     AETHER, OCEAN, FOREST, SUNSET, ROSE, VIOLET, GOLD, CYAN,
     CHERRY, MINT, SAPPHIRE, LAVENDER, TANGERINE, ONYX,
+    // v1.0.26: the ZedSecure signature palette - neon lime on the deep
+    // violet-black ground, with cyan and violet as the wing colours.
+    ZED,
 }
 enum class LanguageMode { SYSTEM, FA, EN, AR }
 enum class SplitMode { BLACKLIST, WHITELIST }

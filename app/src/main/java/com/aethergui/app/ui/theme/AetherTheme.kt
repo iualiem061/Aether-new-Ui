@@ -273,6 +273,9 @@ private fun schemes(accent: Accent): Pair<ColorScheme, ColorScheme> = when (acce
     Accent.LAVENDER -> LavenderSchemes
     Accent.TANGERINE -> TangerineSchemes
     Accent.ONYX -> OnyxSchemes
+    // v1.0.26: the ZedSecure-ported palette (its BrandDark/BrandLight
+    // pairs, mapped onto Material roles).
+    Accent.ZED -> ZedSchemes
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -313,8 +316,13 @@ fun AetherTheme(
             motionScheme = motionScheme,
             shapes = ExpressiveShapes,
             typography = expressiveTypography(),
-            content = content,
-        )
+        ) {
+            // v1.0.26: the scheme-matched Liquid Glass tones under every
+            // glassChrome/glassModule surface (nav island, status pill).
+            ProvideGlassTones {
+                content()
+            }
+        }
     }
 }
 
@@ -1332,6 +1340,85 @@ private val OnyxSchemes = Pair(
         surfaceContainerHighest = Color(0xFF333539),
         background = Color(0xFF121316),
         onBackground = Color(0xFFE3E1E6),
+        scrim = Color(0x8F000000),
+    ),
+)
+
+// ---------------------------------------------------------------------------------------
+// v1.0.26: ZedSchemes - the ZedSecure v3.3.0 signature palette, its hand-tuned
+// BrandDark/BrandLight pairs mapped onto Material roles so the whole app can
+// wear the reference client's look (neon lime C7F24E as the connect colour on
+// the deep violet-black ground 0B0A10, cyan 37E0D8 and violet 7A5CFF as the
+// wings, the stage violet 2A1361 in the containers). The light pair keeps the
+// lime legible through a leaf-olive primary with the same violet containers.
+// ---------------------------------------------------------------------------------------
+private val ZedSchemes = Pair(
+    lightColorScheme(
+        primary = Color(0xFF4A5A16),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFCDF08C),
+        onPrimaryContainer = Color(0xFF151F00),
+        inversePrimary = Color(0xFFC7F24E),
+        secondary = Color(0xFF006A63),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFF9CF2EA),
+        onSecondaryContainer = Color(0xFF00201E),
+        tertiary = Color(0xFF6D46C8),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFE3DBFF),
+        onTertiaryContainer = Color(0xFF36268A),
+        surface = Color(0xFFF6F6F0),
+        onSurface = Color(0xFF16161C),
+        onSurfaceVariant = Color(0xFF55555F),
+        inverseSurface = Color(0xFFEEEAF6),
+        inverseOnSurface = Color(0xFF1C1A24),
+        error = Color(0xFFB3261E),
+        onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF410002),
+        outline = Color(0xFF757580),
+        outlineVariant = Color(0xFFC5C5BA),
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = Color(0xFFFCFCF6),
+        surfaceContainer = Color(0xFFEAEAE2),
+        surfaceContainerHigh = Color(0xFFDCDCD2),
+        surfaceContainerHighest = Color(0xFFC5C5BA),
+        background = Color(0xFFF6F6F0),
+        onBackground = Color(0xFF16161C),
+        scrim = Color(0x66140C2B),
+    ),
+    darkColorScheme(
+        primary = Color(0xFFC7F24E),
+        onPrimary = Color(0xFF1A2200),
+        primaryContainer = Color(0xFF311B6B),
+        onPrimaryContainer = Color(0xFFEFE8FF),
+        inversePrimary = Color(0xFF4A5A16),
+        secondary = Color(0xFF37E0D8),
+        onSecondary = Color(0xFF003734),
+        secondaryContainer = Color(0xFF00504A),
+        onSecondaryContainer = Color(0xFFB3F1EC),
+        tertiary = Color(0xFF7A5CFF),
+        onTertiary = Color(0xFF15004B),
+        tertiaryContainer = Color(0xFF2A2352),
+        onTertiaryContainer = Color(0xFFDDD5FF),
+        surface = Color(0xFF18161F),
+        onSurface = Color(0xFFEEEAF6),
+        onSurfaceVariant = Color(0xFFA6A0B8),
+        inverseSurface = Color(0xFFEEEAF6),
+        inverseOnSurface = Color(0xFF1C1A24),
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6),
+        outline = Color(0xFF5C5866),
+        outlineVariant = Color(0xFF3A3646),
+        surfaceContainerLowest = Color(0xFF0B0A10),
+        surfaceContainerLow = Color(0xFF141219),
+        surfaceContainer = Color(0xFF1D1B26),
+        surfaceContainerHigh = Color(0xFF24212D),
+        surfaceContainerHighest = Color(0xFF2F2B3A),
+        background = Color(0xFF0B0A10),
+        onBackground = Color(0xFFEEEAF6),
         scrim = Color(0x8F000000),
     ),
 )

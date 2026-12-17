@@ -371,6 +371,11 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     .clip(RoundedCornerShape(24.dp))
                                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                                     .padding(vertical = 12.dp),
+                                // v1.0.26: the bar is wrap-content now (it
+                                // computes its own size from its pills), so
+                                // the preview centers it instead of parking it
+                                // at the start edge.
+                                contentAlignment = Alignment.Center,
                             ) {
                                 AetherNavBar(
                                     style = settings.navStyle,

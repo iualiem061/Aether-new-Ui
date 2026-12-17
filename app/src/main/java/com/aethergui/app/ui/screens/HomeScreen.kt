@@ -88,6 +88,7 @@ import com.aethergui.app.core.Method
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.components.ConnectControl
+import com.aethergui.app.ui.components.SpeedTestCard
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SelectedCheck
 import com.aethergui.app.ui.components.StatusBadge
@@ -502,6 +503,20 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .statePulse(key = state),
+        )
+
+        // v1.0.26: the REAL speed test card (the user's ask) - Cloudflare
+        // measured through the active path (the tunnel in VPN mode, the
+        // local proxy in SOCKS mode), the ticked 270-degree dial and the
+        // rolling live numeral. It rides under the live readouts so both
+        // meters live on the same screen.
+        SpeedTestCard(
+            mode = settings.defaultMode,
+            socksPort = settings.socksPort,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .softAppear(delayMillis = 90, rise = 10.dp),
         )
 
         // v1.0.20: the measured suggestion. When the advisor has already

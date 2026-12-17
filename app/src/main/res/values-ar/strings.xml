@@ -628,6 +628,15 @@
     <string name="nav_style_underline">خط سفلي</string>
     <string name="nav_style_minimal">بسيط</string>
     <string name="nav_style_preview_hint">اضغط على التبويبات للمعاينة</string>
+    <!-- v1.0.26: اختبار السرعة الحقيقي (Cloudflare، عبر النفق النشط). -->
+    <string name="speed_test_title">اختبار السرعة الحقيقي</string>
+    <string name="speed_test_hint">قياس حقيقي للتنزيل والرفع عبر النفق الحالي</string>
+    <string name="speed_test_start">بدء الاختبار</string>
+    <string name="speed_test_stop">إيقاف الاختبار</string>
+    <string name="speed_test_phase_ping">البينغ</string>
+    <string name="speed_test_phase_down">التنزيل</string>
+    <string name="speed_test_phase_up">الرفع</string>
+    <string name="speed_test_failed">لم يتمكن الاختبار من الوصول إلى خادم القياس</string>
     <string name="aurora_mode_animated">متحرك</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">معطل</string>

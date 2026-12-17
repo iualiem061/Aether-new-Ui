@@ -72,10 +72,13 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.motion.AnimatedStateIcon
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.TypingDots
+import com.aethergui.app.ui.motion.TrafficEqualizer
 import com.aethergui.app.ui.motion.ambientPeriodScale
+import com.aethergui.app.ui.motion.livelyBorderGlow
 import com.aethergui.app.ui.motion.livelyBurst
 import com.aethergui.app.ui.motion.livelyHeartbeat
 import com.aethergui.app.ui.motion.livelyRings
+import com.aethergui.app.ui.motion.livelySheen
 import com.aethergui.app.ui.motion.livelyShake
 import com.aethergui.app.ui.motion.rememberDeviceTier
 import com.aethergui.app.ui.motion.rememberHaptics
@@ -207,6 +210,15 @@ fun ConnectControl(
                         Modifier.auroraCard(36)
                     },
                 )
+                // v1.0.26, the creative layer the user asked for: while the
+                // tunnel is up the hero card becomes a lit glass object -
+                // a soft light band drifting across the surface (the sheen)
+                // and a slow orbiting glow riding the rim (the border
+                // light), the ZedSecure GlassZ hero's two signature moves,
+                // drawn only while connected and frozen under reduced
+                // motion, all inside the 36dp clip.
+                .livelySheen(active = connected && !reduced)
+                .livelyBorderGlow(active = connected && !reduced, cornerRadius = 36.dp)
                 .statePulse(key = state)
                 // v1.0.15: a refused connect gives the card one short "no"
                 // wobble - motion as feedback, not decoration.
@@ -246,7 +258,20 @@ fun ConnectControl(
                             color = onCard,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        // v1.0.26: the live equalizer at the header's trailing
+                        // edge - five slim bars riding the REAL download
+                        // speed, the glass speed card's mini bars. Flat and
+                        // calm at zero traffic, waving with real transfers.
+                        if (connected) {
+                            Spacer(Modifier.weight(1f, fill = false))
+                            TrafficEqualizer(
+                                bps = speedBps,
+                                modifier = Modifier
+                                    .size(width = 34.dp, height = 16.dp),
+                            )
+                        }
                     }
                     // v1.0.17: while the tunnel negotiates, the phase line gets
                     // living dots that breathe WITH the text - the loading
@@ -541,7 +566,23 @@ fun ConnectControl(
                                 .size(knobSize)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.onSurface)
-                                .border(2.dp, accent.copy(alpha = if (connected) 0.55f else 0.25f), CircleShape),
+                                // v1.0.26: the knob's ring answers the DRAG
+                                // itself now - the accent border brightens as
+                                // the handle is pulled toward connect (and
+                                // dims as it is dragged home), so the knob
+                                // tells the person how close they are to
+                                // crossing the threshold before the haptic
+                                // confirms it.
+                                .border(
+                                    2.dp,
+                                    accent.copy(
+                                        alpha = when {
+                                            connected -> 0.55f
+                                            else -> (0.25f + 0.45f * progress).coerceIn(0.25f, 0.70f)
+                                        },
+                                    ),
+                                    CircleShape,
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             // v1.0.15: the power glyph quarter-turns and

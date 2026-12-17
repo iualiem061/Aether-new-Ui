@@ -95,6 +95,14 @@ object NotificationHelper {
      * was unreadable in a light shade. The night mode decides between two
      * full ink sets - values, captions, body, clock, verdict and the cell
      * backdrops - applied per view with RemoteViews' own color APIs.
+     *
+     * v1.0.26, the user's "dynamic island - the same notification, live"
+     * ask: on Android 16+ the connected notification REQUESTS the promoted
+     * ongoing seat, so the system may surface it as a live-update chip on
+     * the lock screen and in the shade's continuous rendition - the honest
+     * Android answer to the iOS island, riding the exact same live speeds.
+     * Older systems simply ignore the request. The compact v1.0.26 layout
+     * (15sp values in tight 11dp chips) is what the island shows.
      */
     fun build(context: Context, state: Int, serviceClass: Class<*>): Notification {
         val darkShade = isSystemDark(context)
@@ -161,6 +169,13 @@ object NotificationHelper {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             builder.addAction(0, context.getString(R.string.notif_action_disconnect), stop)
+        }
+        // v1.0.26: the live-island request - Android 16's promoted ongoing
+        // seat. Only the connected state asks for it (a handshake that is
+        // still negotiating has nothing live to promote), and every platform
+        // below 36 ignores the flag entirely.
+        runCatching {
+            builder.setRequestPromotedOngoing(state == STATE_CONNECTED)
         }
         return builder.build()
     }

@@ -3,6 +3,7 @@ package com.aethergui.app.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -11,14 +12,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.shadow
@@ -26,14 +28,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 
 /**
- * Liquid Glass design language, ported from the reference client's glass kit:
- * a soft gradient wallpaper with two accent glows, translucent modules over
- * it, a bright rim along the top edge fading out to the sides, and a hairline
- * highlight under the top border. Everything derives from the active colour
- * scheme, so each accent keeps its own atmosphere.
+ * Liquid Glass design language, ported from ZedSecure v3.3.0's Glass kit
+ * (the iOS-26 reference the user pointed at) and tuned to the exact iOS
+ * structural values its GlassTheme carries:
+ *
+ *  - dark module fill 0xDB28282C, dark chrome 0xDB242426 (the tinted
+ *    transparencies Cupertino paints over a wallpaper);
+ *  - light module 0xD6FFFFFF, light chrome 0xCCFFFFFF;
+ *  - the 5-stop rim gradient (bright top edge, quiet sides, low glow at the
+ *    foot), the 1dp specular sliver just under the top border, and the soft
+ *    long shadow. Aether keeps deriving the hue family from its own scheme:
+ *    the tones below tint toward the active accent so every palette keeps
+ *    its own atmosphere, exactly like ZedSecure's generative palettes do.
  */
 object GlassShapes {
     val module = RoundedCornerShape(28.dp)
@@ -53,15 +61,58 @@ data class GlassTones(
     val shadow: Color,
 )
 
+/** The dark set - iOS tinted values, hue-washed toward the active accent. */
+@Composable
+fun darkGlassTones(): GlassTones {
+    val accent = MaterialTheme.colorScheme.primary
+    val base = Color(0xFF28282C)
+    return GlassTones(
+        fill = lerp(Color(0xDB28282C), accent, 0.10f),
+        chrome = lerp(Color(0xDB242426), accent, 0.12f),
+        rimHi = Color(0x94FFFFFF),
+        rimMid = Color(0x12FFFFFF),
+        rimLo = Color(0x42FFFFFF),
+        highlight = Color(0x38FFFFFF),
+        shadow = Color(0x80000000),
+    )
+}
+
+/** The light set - iOS clear-chrome values washed toward the accent. */
+@Composable
+fun lightGlassTones(): GlassTones {
+    val accent = MaterialTheme.colorScheme.primary
+    return GlassTones(
+        fill = lerp(Color(0xD6FFFFFF), accent, 0.05f),
+        chrome = lerp(Color(0xCCFFFFFF), accent, 0.06f),
+        rimHi = Color(0xFFFFFFFF),
+        rimMid = Color(0x47FFFFFF),
+        rimLo = Color(0xCCFFFFFF),
+        highlight = Color(0xF2FFFFFF),
+        shadow = Color(0x1F000000),
+    )
+}
+
 val LocalGlassTones = staticCompositionLocalOf {
     GlassTones(
-        fill = Color(0x661E2230),
-        chrome = Color(0x8C16181F),
-        rimHi = Color(0x80FFFFFF),
-        rimMid = Color(0x14FFFFFF),
-        rimLo = Color(0x38FFFFFF),
-        highlight = Color(0x2EFFFFFF),
-        shadow = Color(0x66000000),
+        fill = Color(0xDB28282C),
+        chrome = Color(0xDB242426),
+        rimHi = Color(0x94FFFFFF),
+        rimMid = Color(0x12FFFFFF),
+        rimLo = Color(0x42FFFFFF),
+        highlight = Color(0x38FFFFFF),
+        shadow = Color(0x80000000),
+    )
+}
+
+/** Provides the scheme-matched glass tones under [LocalGlassTones]. */
+@Composable
+fun ProvideGlassTones(content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
+    val tones = if (dark) darkGlassTones() else lightGlassTones()
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalGlassTones provides tones,
+        content = content,
     )
 }
 
@@ -110,24 +161,40 @@ fun Modifier.glassModule(shape: Shape = GlassShapes.module): Modifier {
 }
 
 /**
- * Glass chrome for floating surfaces (the navigation bar): a denser fill than
- * the modules plus the same highlight and rim, with an optional shadow.
+ * Glass chrome for floating surfaces (the navigation island, the live
+ * status pill): a denser fill than the modules plus the same highlight and
+ * rim, with an optional long shadow.
+ *
+ * v1.0.26: [fallbackColor] - ZedSecure's reduced-transparency ladder. The
+ * glass fill needs something worth showing through it; on true-black AMOLED
+ * or wherever translucency would read as a grey veil, the chrome falls back
+ * to this solid ink and keeps every other glass cue (rim, highlight,
+ * shadow), exactly the fallback GlassKit.kt paints when the backdrop is
+ * missing.
  */
 @Composable
 fun Modifier.glassChrome(
     shape: Shape = GlassShapes.capsule,
     elevated: Boolean = false,
+    fallbackColor: Color? = null,
 ): Modifier {
     val t = LocalGlassTones.current
+    val scheme = MaterialTheme.colorScheme
+    // Solid fallback: AMOLED true black keeps a confident opaque island
+    // (ZedSecure's reduced-transparency ladder); every other theme gets
+    // the real translucent chrome - dark frost on dark, white frost on
+    // light, exactly the iOS tab bar language.
+    val amoled = scheme.background.luminance() < 0.02f
+    val fill = if (amoled && fallbackColor != null) fallbackColor else t.chrome
     val shadowPart = if (elevated) {
-        Modifier.shadow(12.dp, shape, ambientColor = t.shadow, spotColor = t.shadow)
+        Modifier.shadow(14.dp, shape, ambientColor = t.shadow, spotColor = t.shadow)
     } else {
         Modifier
     }
     return this
         .then(shadowPart)
         .clip(shape)
-        .background(t.chrome)
+        .background(fill)
         .glassHighlight(shape, t.highlight)
         .border(1.dp, glassRimBrush(t), shape)
 }
@@ -155,8 +222,9 @@ private fun DrawScope.ellipseGlow(cx: Float, cy: Float, rx: Float, ry: Float, co
 /**
  * The app wallpaper: a vertical gradient of the page colour with two accent
  * glow ellipses (primary top-right, tertiary bottom-left) and a faint third
- * bloom. Placed behind the content in AppRoot so every translucent surface
- * has something worth showing through it.
+ * bloom - ZedSecure's Glass wallpapers are exactly this shape (a vertical
+ * gradient plus two soft radial glows), so every translucent surface has
+ * something worth showing through it.
  */
 @Composable
 fun GlassWallpaper(modifier: Modifier = Modifier) {

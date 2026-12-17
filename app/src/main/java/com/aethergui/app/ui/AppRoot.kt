@@ -1,15 +1,21 @@
 package com.aethergui.app.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +61,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
@@ -65,6 +72,7 @@ import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.components.AetherNavBar
+import com.aethergui.app.ui.components.DynamicIsland
 import com.aethergui.app.ui.components.barHeight
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.rememberHaptics
@@ -102,10 +110,11 @@ typealias VpnGate = (onReady: () -> Unit) -> Unit
 val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { { it() } }
 
 /** Total footprint of the floating bar: height plus its bottom margins.
- *  v1.0.25: the height is per-STYLE now (see [NavStyle.barHeight]) - the
- *  Expressive capsule, the floating docks, the full Material bars and the
- *  minimal row each own their size, and the content padding follows the
- *  person's chosen style instead of one fixed 68dp. */
+ *  v1.0.26: the footprint is no longer a per-style constant - the bar
+ *  REPORTS its measured height (wrap-content styles recompute it whenever
+ *  the pills, the labels or the font scale change, moment by moment), the
+ *  root keeps the last real number and the content padding follows it
+ *  through one soft spring, so the page always clears the bar exactly. */
 private val NAV_BAR_MARGIN = 12.dp
 
 @Composable
@@ -120,12 +129,29 @@ fun AppRoot() {
     val compact = LocalConfiguration.current.screenWidthDp < 840
     val reduced = rememberReducedMotion()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
-    // v1.0.25: the chosen navigation style owns the bar's height, so the
-    // content padding follows the person's pick (ZedSecure-ported styles).
-    val navBarFootprint = settings.navStyle.barHeight() + NAV_BAR_MARGIN * 2 + 8.dp
+
+    // v1.0.26: the bar's REAL height, reported by its own onSizeChanged -
+    // 0 until the first frame, then whatever the chosen style actually
+    // occupies (a wrapping capsule, a fixed Material bar, anything).
+    var measuredBarPx by remember { mutableStateOf(0) }
+    val measuredBarHeight = if (measuredBarPx > 0) {
+        with(density) { measuredBarPx.toDp() }
+    } else {
+        // The per-style estimate fills in only until that first frame.
+        settings.navStyle.barHeight()
+    }
+    val navBarFootprint by animateDpAsState(
+        targetValue = measuredBarHeight + NAV_BAR_MARGIN * 2 + 8.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "nav-footprint",
+    )
 
     // v1.0.15 "connect on app open": one attempt right after the tree is up,
     // through the same consent gate as every other connect. Runs once per
@@ -229,6 +255,58 @@ fun AppRoot() {
                     .align(Alignment.BottomCenter)
                     .padding(bottom = navBarFootprint),
             )
+            // v1.0.26: the Dynamic Island - the live session pill that
+            // floats just above the bar whenever the tunnel is up but the
+            // person is somewhere other than Home, so the speeds never
+            // leave the screen (the ZedSecure NoirStatusPill pattern). One
+            // soft spring arrival, a gentle scale-settle on exit, and the
+            // same measured footprint keeps it clearing the bar exactly.
+            AnimatedVisibility(
+                visible = state == ConnectionState.CONNECTED && tab != Tab.HOME && !advisorOpen,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = navBarFootprint),
+                enter = if (reduced) {
+                    fadeIn(tween(150))
+                } else {
+                    fadeIn(tween(220)) +
+                        scaleIn(
+                            initialScale = 0.86f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy * 0.85f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) +
+                        slideInVertically(
+                            initialOffsetY = { it / 2 },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        )
+                },
+                exit = if (reduced) {
+                    fadeOut(tween(120))
+                } else {
+                    fadeOut(tween(180)) +
+                        scaleOut(
+                            targetScale = 0.86f,
+                            animationSpec = tween(220),
+                        ) +
+                        slideOutVertically(
+                            targetOffsetY = { it / 2 },
+                            animationSpec = tween(220),
+                        )
+                },
+            ) {
+                DynamicIsland(
+                    onOpenHome = {
+                        haptic(ExpressiveHaptic.Tap)
+                        tab = Tab.HOME
+                    },
+                )
+            }
             AetherNavBar(
                 style = settings.navStyle,
                 tabs = Tab.entries.map { it.icon to it.labelRes },
@@ -238,6 +316,7 @@ fun AppRoot() {
                     haptic(ExpressiveHaptic.Tap)
                     tab = Tab.entries[index]
                 },
+                onBarHeightPx = { measuredBarPx = it },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()

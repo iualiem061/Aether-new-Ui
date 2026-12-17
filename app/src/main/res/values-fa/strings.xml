@@ -258,6 +258,15 @@
     <string name="nav_style_underline">زیرخط</string>
     <string name="nav_style_minimal">مینیمال</string>
     <string name="nav_style_preview_hint">برای پیش‌نمایش روی تب‌ها بزنید</string>
+    <!-- v1.0.26: تست سرعت واقعی (کلادفلر، از طریق تونل فعال). -->
+    <string name="speed_test_title">تست سرعت واقعی</string>
+    <string name="speed_test_hint">اندازه‌گیری واقعی دانلود و آپلود از طریق تونل فعلی</string>
+    <string name="speed_test_start">شروع تست</string>
+    <string name="speed_test_stop">توقف تست</string>
+    <string name="speed_test_phase_ping">پینگ</string>
+    <string name="speed_test_phase_down">دانلود</string>
+    <string name="speed_test_phase_up">آپلود</string>
+    <string name="speed_test_failed">تست نتوانست به سرور اندازه‌گیری دسترسی پیدا کند</string>
     <string name="aurora_mode_animated">متحرک</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">خاموش</string>

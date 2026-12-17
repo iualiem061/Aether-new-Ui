@@ -258,6 +258,15 @@
     <string name="nav_style_underline">Underline</string>
     <string name="nav_style_minimal">Minimal</string>
     <string name="nav_style_preview_hint">Tap the tabs to preview each style</string>
+    <!-- v1.0.26: the real speed test (Cloudflare, through the active tunnel). -->
+    <string name="speed_test_title">Real speed test</string>
+    <string name="speed_test_hint">A live download/upload measurement through the current tunnel</string>
+    <string name="speed_test_start">Start test</string>
+    <string name="speed_test_stop">Stop test</string>
+    <string name="speed_test_phase_ping">Ping</string>
+    <string name="speed_test_phase_down">Download</string>
+    <string name="speed_test_phase_up">Upload</string>
+    <string name="speed_test_failed">The test could not reach the measuring server</string>
     <string name="aurora_mode_animated">Animated</string>
     <string name="aurora_mode_static">Static</string>
     <string name="aurora_mode_off">Off</string>

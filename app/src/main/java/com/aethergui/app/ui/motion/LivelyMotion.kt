@@ -587,3 +587,183 @@ fun MarqueeText(
         Text(text = text, style = style, color = color, maxLines = 1)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// v1.0.26 - the Liquid Glass trio, the user's "more smooth animations +
+// a more creative connection card" ask. All three freeze under reduced
+// motion and stretch their periods by the device tier like every other
+// primitive here.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * 16. Sheen: a slow diagonal light band sweeping across the whole surface
+ * while [active] - the glass-card "specular sweep" the ZedSecure GlassZ
+ * hero carries (its shine band, slowed to a calm 7s lap). The band is a
+ * wide transparent-white gradient so it reads as light on the glass, never
+ * as a progress bar; the surface under it stays fully legible.
+ */
+@Composable
+fun Modifier.livelySheen(active: Boolean, bandAlpha: Float = 0.07f): Modifier {
+    val reduced = rememberReducedMotion()
+    val ambient = rememberAmbientScale()
+    val transition = rememberInfiniteTransition(label = "lively-sheen")
+    val fraction by transition.animateFloat(
+        initialValue = -0.7f,
+        targetValue = 1.7f,
+        animationSpec = infiniteRepeatable(
+            tween(if (reduced || !active) 600_000 else (7_000 * ambient).toInt(), easing = FastOutLinearInEasing),
+        ),
+        label = "lively-sheen-x",
+    )
+    if (!active || reduced) return this
+    val sheen = MaterialTheme.colorScheme.onSurface
+    return drawWithContent {
+        drawContent()
+        val bandWidth = size.width * 0.55f
+        val startX = size.width * fraction
+        drawRect(
+            brush = Brush.linearGradient(
+                0f to Color.Transparent,
+                0.5f to sheen.copy(alpha = bandAlpha),
+                1f to Color.Transparent,
+                start = Offset(startX, 0f),
+                end = Offset(startX + bandWidth, size.height),
+            ),
+        )
+    }
+}
+
+/**
+ * 17. Border glow: a soft rotating outline while [active] - the "lit rim"
+ * of the ZedSecure GlassZ logo, drawn as a stroke whose gradient angle
+ * drifts around the shape once every 8 seconds. Placed on a container
+ * AFTER its clip so the glow hugs the card's own silhouette; the caller
+ * passes the corner radius it was clipped with.
+ */
+@Composable
+fun Modifier.livelyBorderGlow(active: Boolean, cornerRadius: androidx.compose.ui.unit.Dp): Modifier {
+    val reduced = rememberReducedMotion()
+    val ambient = rememberAmbientScale()
+    val transition = rememberInfiniteTransition(label = "lively-border")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            tween(if (reduced || !active) 600_000 else (8_000 * ambient).toInt(), easing = LinearEasing),
+        ),
+        label = "lively-border-a",
+    )
+    if (!active) return this
+    val glow = MaterialTheme.colorScheme.primary
+    val second = MaterialTheme.colorScheme.tertiary
+    return drawWithContent {
+        drawContent()
+        // A bright spot orbiting the rounded-rect outline: two radial
+        // blooms whose centers ride the perimeter, plus the same pair at
+        // the far side, so the rim always has a living light on it.
+        val strokePx = 2.dp.toPx()
+        val r = cornerRadius.toPx()
+        val w = size.width
+        val h = size.height
+        val rad = kotlin.math.PI.toFloat()
+        val t = (angle / 360f) * 2f * rad
+        fun pointOnPerimeter(p: Float): Offset {
+            // Parametrize the rounded-rect perimeter 0..1 (a plain rect
+            // walk is close enough at these alphas; the corner radius only
+            // nudges the corners).
+            val per = 2f * (w + h)
+            var d = p * per
+            d = ((d % per) + per) % per
+            return when {
+                d < w -> Offset(d, 0f)
+                d < w + h -> Offset(w, d - w)
+                d < 2f * w + h -> Offset(w - (d - w - h), h)
+                else -> Offset(0f, per - d)
+            }
+        }
+        val spotA = pointOnPerimeter(t / (2f * rad))
+        val spotB = pointOnPerimeter(t / (2f * rad) + 0.5f)
+        listOf(
+            spotA to glow,
+            spotB to second,
+        ).forEach { (spot, color) ->
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to color.copy(alpha = 0.30f),
+                    0.55f to color.copy(alpha = 0.10f),
+                    1f to Color.Transparent,
+                    center = spot,
+                    radius = (w + h) * 0.12f,
+                ),
+                radius = (w + h) * 0.12f,
+                center = spot,
+            )
+        }
+        // Keep the whole rim faintly alive underneath the orbiting spots.
+        drawRoundRect(
+            color = glow.copy(alpha = 0.08f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(strokePx),
+        )
+    }
+}
+
+/**
+ * 18. Traffic equalizer: the glass speed card's mini bars (the ZedSecure
+ * Glass speed module carries exactly these). Five slim bars whose heights
+ * follow the REAL speed on a log curve, each with its own little phase
+ * offset so the group reads as a wave, not as one rectangle breathing.
+ * Zero traffic flattens to a calm baseline; reduced motion pins them.
+ */
+@Composable
+fun TrafficEqualizer(
+    bps: Double,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    second: Color = MaterialTheme.colorScheme.tertiary,
+) {
+    val reduced = rememberReducedMotion()
+    val ambient = rememberAmbientScale()
+    val transition = rememberInfiniteTransition(label = "traffic-eq")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * Math.PI.toFloat()),
+        animationSpec = infiniteRepeatable(
+            tween(if (reduced) 600_000 else (1_900 * ambient).toInt(), easing = LinearEasing),
+        ),
+        label = "traffic-eq-p",
+    )
+    val traffic = if (bps <= 0.0) {
+        0f
+    } else {
+        (kotlin.math.log10(1.0 + bps) / kotlin.math.log10(1.0 + 1_000_000.0))
+            .toFloat().coerceIn(0f, 1f)
+    }
+    Canvas(modifier) {
+        val bars = 5
+        val gap = 2.5.dp.toPx()
+        val barW = (size.width - gap * (bars - 1)) / bars
+        val baseH = size.height * 0.16f
+        repeat(bars) { i ->
+            val wobble = if (reduced) {
+                0f
+            } else {
+                kotlin.math.sin(phase + i * 1.25f) * 0.5f + 0.5f
+            }
+            val h = baseH + (size.height - baseH - gap) * traffic * (0.35f + 0.65f * wobble)
+            val x = i * (barW + gap)
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(
+                        second.copy(alpha = 0.45f + 0.4f * traffic),
+                        color.copy(alpha = 0.9f),
+                    ),
+                ),
+                topLeft = Offset(x, size.height - h),
+                size = androidx.compose.ui.geometry.Size(barW, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2f, barW / 2f),
+            )
+        }
+    }
+}
+
