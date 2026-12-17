@@ -37,11 +37,11 @@
     <string name="method_wg">WireGuard</string>
     <string name="method_wg_hint">WireGuard over WARP</string>
     <string name="method_gool">gool</string>
-    <string name="method_gool_hint">WARP-in-WARP with NAT64</string>
+    <string name="method_gool_hint">Standard combination: MASQUE + WireGuard, with NAT64</string>
     <string name="method_gool_classic">WiW</string>
-    <string name="method_gool_classic_hint">The older gool</string>
+    <string name="method_gool_classic_hint">Standard combination: WireGuard inside WireGuard (older gool)</string>
     <string name="method_mim">MiM</string>
-    <string name="method_mim_hint">MASQUE inside MASQUE</string>
+    <string name="method_mim_hint">Standard combination: MASQUE inside MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor inside the tunnel + proxy 1820</string>
     <string name="tor_bridges">Tor bridges</string>
@@ -643,8 +643,20 @@
     <string name="method_trojan">Trojan</string>
     <string name="method_trojan_hint">Real server (Xray core): password + TLS, classic and steady</string>
     <string name="method_vmess">VMess</string>
+    <string name="method_ss">Shadowsocks</string>
+    <string name="method_hysteria2">Hysteria2</string>
+    <string name="ss_method_label">Encryption method</string>
+    <string name="hy2_obfs_note">Kept from the link: obfs %1$s. The bundled core does not speak salamander yet - the server must allow plain Hysteria2.</string>
+    <string name="auto_test_on_import">Auto-test new configs</string>
     <string name="method_vmess_hint">Real server (Xray core): the V2Ray classic, id + cipher</string>
     <string name="group_editor_xray">Server</string>
+    <!-- v1.0.22, the protocol-combination option (the standard way): a
+         TCP-stream config can dial through another saved config via the
+         documented Xray proxySettings chaining. -->
+    <string name="editor_chain_label">Protocol combination (chain)</string>
+    <string name="editor_chain_none">Direct — no chain</string>
+    <string name="editor_chain_none_hint">Connect straight to this server</string>
+    <string name="editor_chain_hint">Standard chaining: traffic first rides the chosen config, then reaches this server (Xray proxySettings). Only configs the chain can carry are listed.</string>
     <string name="xray_server">Server address</string>
     <string name="xray_server_hint">Domain or IP the tunnel dials, e.g. cdn.example.com</string>
     <string name="xray_port">Server port</string>
@@ -726,6 +738,18 @@
     <string name="quick_switch_hold_hint">HOLD TO TEST</string>
     <string name="quick_switcher_more">+%1$d</string>
     <string name="quick_switch_untested">Untested</string>
+    <string name="quick_switch_tap_hint">Tap to switch the active config</string>
+    <string name="quick_switch_hint">Pick a config to switch \u00b7 the speed icon tests it</string>
+    <string name="quick_switch_test_cd">Test this config</string>
+    <string name="method_ss_hint">Real server (Xray core): AEAD or 2022 cipher + password</string>
+    <string name="method_hysteria2_hint">Real server (Xray core): QUIC + TLS, password auth, fast on lossy lines</string>
+    <string name="ss_method_hint">Must match the server; 2022 ciphers need a base64 key as the password</string>
+    <string name="exit_loc_supported">Connects fine with %1$s</string>
+    <string name="exit_loc_others">Other countries</string>
+    <string name="psiphon_region_auto">Automatic (nearest server)</string>
+    <string name="aurora_intensity">Aurora intensity</string>
+    <string name="aurora_intensity_hint">Soft to loud, 60\u2013140% of the painted sky</string>
+    <string name="auto_test_on_import_hint">TCP-sweeps freshly imported configs so the badges are ready</string>
     <!-- v1.0.21: connection details sheet -->
     <string name="details_title">Connection details</string>
     <string name="details_core_aether">aether core %1$s</string>

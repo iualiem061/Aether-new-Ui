@@ -93,8 +93,12 @@ object NotificationHelper {
     fun build(context: Context, state: Int, serviceClass: Class<*>): Notification {
         val content = NotificationStats.content(context, state)
         val views = RemoteViews(context.packageName, R.layout.notification_status).apply {
-            setTextViewText(R.id.notif_title, context.getString(R.string.app_name))
-            setTextViewText(R.id.notif_chip, content.chip)
+            // v1.0.22 (the user's screenshot #1 verdict): the header row is
+            // GONE. The system header already says "Aether" - the old title
+            // row repeated the glyph, the app name and a "connected" chip
+            // under it, and the user asked for all three to be removed. The
+            // body now leads: the core's phase while connecting, then the
+            // live speed cells once the tunnel carries traffic.
             if (content.body.isBlank()) {
                 setViewVisibility(R.id.notif_body, View.GONE)
             } else {

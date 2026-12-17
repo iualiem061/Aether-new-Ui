@@ -202,6 +202,10 @@ private val DarkMethodSeats = mapOf(
     Method.VLESS to MethodSeatColors(Color(0xFF243D7A), Color(0xFFB7C4FF)),
     Method.TROJAN to MethodSeatColors(Color(0xFF6D3A5C), Color(0xFFF3B6D9)),
     Method.VMESS to MethodSeatColors(Color(0xFF5B3A6C), Color(0xFFE3B6FB)),
+    // v1.0.22: the two new Xray protocols keep the same hue language -
+    // Shadowsocks in a deep sky-slate, Hysteria2 in the teal-green family.
+    Method.SS to MethodSeatColors(Color(0xFF274A56), Color(0xFFA9D6E5)),
+    Method.HYSTERIA2 to MethodSeatColors(Color(0xFF1D5A50), Color(0xFF9FE3CF)),
 )
 
 /** The seat pair for [method]; falls back to the MASQUE teal family. */

@@ -93,9 +93,12 @@ private fun rememberAuroraPhases(animated: Boolean, fps: Int): Pair<Float, Float
 /**
  * The backdrop. Draw it ONCE behind the whole app (AppRoot); screens above
  * keep opaque surfaces, so the sky reads as atmosphere between the cards.
+ *
+ * v1.0.22: [boost] scales every glow alpha (the Appearance intensity dial,
+ * 0.6..1.4) - the same painted sky, softer or louder as the person likes.
  */
 @Composable
-fun Modifier.auroraBackdrop(animated: Boolean = true): Modifier {
+fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
     val tier = rememberDeviceTier()
@@ -109,12 +112,13 @@ fun Modifier.auroraBackdrop(animated: Boolean = true): Modifier {
     } else {
         lerp(scheme.background, Color.White, 0.26f)
     }
-    val glowMain = scheme.primary.copy(alpha = if (dark) 0.17f else 0.24f)
-    val glowSecond = scheme.tertiary.copy(alpha = if (dark) 0.12f else 0.17f)
-    val glowThird = scheme.secondary.copy(alpha = if (dark) 0.085f else 0.12f)
+    val intensity = boost.coerceIn(0.5f, 1.5f)
+    val glowMain = scheme.primary.copy(alpha = (if (dark) 0.17f else 0.24f) * intensity)
+    val glowSecond = scheme.tertiary.copy(alpha = (if (dark) 0.12f else 0.17f) * intensity)
+    val glowThird = scheme.secondary.copy(alpha = (if (dark) 0.085f else 0.12f) * intensity)
     val curtainA = scheme.primary
     val curtainB = scheme.tertiary
-    val curtainAlpha = if (dark) 0.085f else 0.13f
+    val curtainAlpha = (if (dark) 0.085f else 0.13f) * intensity
     val arcColor = scheme.primary
     val dotColor = scheme.onSurfaceVariant
 

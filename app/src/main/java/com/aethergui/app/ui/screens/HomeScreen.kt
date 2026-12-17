@@ -1,13 +1,14 @@
 package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,10 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,8 +33,14 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -51,16 +57,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -1127,12 +1133,16 @@ private fun MiniSparkline(
 }
 
 /**
- * v1.0.21, Feature B: the quick switcher. Favourites first, then the rest,
- * then a "+N" chip into the configs tab. Tap switches (a live session swaps
- * its core mid-flight), hold tests just that profile over TCP. Under two
- * profiles the whole module stays hidden - nothing to switch to.
+ * v1.0.22, the quick switcher as the user asked for it: a DROPDOWN
+ * ("کشویی") instead of the old horizontal card row - one compact field
+ * naming the active config, which unfolds into the pickable option list.
+ * Each option row carries the brand avatar, the name + protocol, and its
+ * latest verdict; the speed icon runs a one-off TCP test. No popup windows
+ * (the app-wide rule): the list expands INLINE, exactly like every other
+ * selection field, so RTL can never misplace it and it scrolls with the
+ * page. Under two profiles the whole module stays hidden.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun QuickProfileSwitcher(
     profiles: List<Profile>,
@@ -1150,182 +1160,215 @@ private fun QuickProfileSwitcher(
             compareByDescending<Profile> { it.favorite }.thenBy { it.name.lowercase() },
         )
     }
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val active = ordered.firstOrNull { it.id == activeId }
+    val chevron by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(200),
+        label = "quickSwitchChevron",
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        // The collapsed field: the active config's own row. Tapping anywhere
+        // unfolds the options; the whole surface answers the finger.
+        val fieldInteraction = remember { MutableInteractionSource() }
+        Surface(
+            onClick = { expanded = !expanded },
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(fieldInteraction, pressedScale = 0.985f),
+            interactionSource = fieldInteraction,
         ) {
-            Text(
-                text = stringResource(R.string.quick_switcher_title),
-                style = MaterialTheme.typography.titleSmallEmphasized,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(R.string.quick_switch_hold_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        LazyRow(
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(ordered, key = { it.id }) { profile ->
-                val selected = profile.id == activeId
-                val health = healthMap[profile.id]
-                val badgeText = when {
-                    selected && connected -> liveLatencyMs?.let { "${it}ms" }
-                    health == null -> null
-                    health.healthState == ProfileTester.HealthState.DEAD ->
-                        stringResource(R.string.batch_dead)
-                    health.healthState == ProfileTester.HealthState.UNKNOWN -> "-"
-                    else -> health.latencyMs?.let { "${it}ms" }
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (active != null) {
+                    MethodAvatar(active.method, 38.dp, active = connected)
+                } else {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.Public,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
-                SwitcherChip(
-                    profile = profile,
-                    selected = selected,
-                    busy = connecting && selected,
-                    badgeText = badgeText,
-                    badgeColor = when {
-                        selected && connected && liveLatencyMs != null ->
-                            when (ProfileTester.bucket(liveLatencyMs)) {
-                                ProfileTester.HealthState.OK -> Aether.extended.positive
-                                ProfileTester.HealthState.SLOW -> Aether.extended.highlight
-                                else -> MaterialTheme.colorScheme.error
-                            }
-                        health?.healthState == ProfileTester.HealthState.SLOW -> Aether.extended.highlight
-                        health?.healthState == ProfileTester.HealthState.DEAD -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    onSwitch = { onSwitch(profile.id) },
-                    onTest = { onTestOne(profile) },
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = active?.name ?: stringResource(R.string.quick_switcher_title),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        maxLines = 1,
+                    )
+                    val hintRes = if (expanded) R.string.quick_switch_hint else R.string.quick_switch_tap_hint
+                    Text(
+                        text = stringResource(hintRes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
+                // The live verdict of the active config rides the field's end.
+                val liveBadge = when {
+                    active == null -> null
+                    connected && active.id == activeId -> liveLatencyMs?.let { "${it}ms" }
+                    healthMap[active.id]?.healthState == ProfileTester.HealthState.DEAD ->
+                        stringResource(R.string.batch_dead)
+                    else -> healthMap[active.id]?.latencyMs?.let { "${it}ms" }
+                }
+                if (liveBadge != null) {
+                    Text(
+                        text = liveBadge,
+                        style = AetherTextStyles.dataSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.graphicsLayer { rotationZ = chevron },
                 )
             }
-            item(key = "+more") {
-                val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
-                Box(
+        }
+        // The option list: inline, scrollable when long, one row per config.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            ) {
+                Column(
                     Modifier
-                        .height(64.dp)
-                        .combinedClickable(onClick = onOpenProfiles)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .drawDashedBorder(dash, MaterialTheme.colorScheme.outlineVariant)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
+                        .then(if (ordered.size > 6) Modifier.heightIn(max = 420.dp) else Modifier)
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    Text(
-                        text = stringResource(R.string.quick_switcher_more, profiles.size),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ordered.forEach { profile ->
+                        val selected = profile.id == activeId
+                        val health = healthMap[profile.id]
+                        val badgeText = when {
+                            selected && connected -> liveLatencyMs?.let { "${it}ms" }
+                            health == null -> null
+                            health.healthState == ProfileTester.HealthState.DEAD ->
+                                stringResource(R.string.batch_dead)
+                            health.healthState == ProfileTester.HealthState.UNKNOWN -> "-"
+                            else -> health.latencyMs?.let { "${it}ms" }
+                        }
+                        val badgeColor = when {
+                            selected && connected && liveLatencyMs != null ->
+                                when (ProfileTester.bucket(liveLatencyMs)) {
+                                    ProfileTester.HealthState.OK -> Aether.extended.positive
+                                    ProfileTester.HealthState.SLOW -> Aether.extended.highlight
+                                    else -> MaterialTheme.colorScheme.error
+                                }
+                            health?.healthState == ProfileTester.HealthState.OK -> Aether.extended.positive
+                            health?.healthState == ProfileTester.HealthState.SLOW -> Aether.extended.highlight
+                            health?.healthState == ProfileTester.HealthState.DEAD -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = profile.name,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = profile.methodLabel +
+                                                (badgeText?.let { " · $it" } ?: " · " + stringResource(R.string.quick_switch_untested)),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (badgeText != null) badgeColor
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            },
+                            leadingIcon = {
+                                MethodAvatar(profile.method, 32.dp, active = selected && connected)
+                            },
+                            trailingIcon = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    if (connecting && selected) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    // The one-off test: its own touch target inside
+                                    // the row, so a test never switches the config.
+                                    IconButton(
+                                        onClick = { onTestOne(profile) },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Speed,
+                                            contentDescription = stringResource(R.string.quick_switch_test_cd),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
+                                    if (selected) {
+                                        SelectedCheck()
+                                    }
+                                }
+                            },
+                            onClick = {
+                                expanded = false
+                                if (!selected) onSwitch(profile.id)
+                            },
+                        )
+                    }
+                    // The escape hatch into the full configs tab, as the list's
+                    // last option - the old "+N" chip's promise, kept.
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.quick_switcher_more, profiles.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            onOpenProfiles()
+                        },
                     )
                 }
             }
-        }
-    }
-}
-
-/** Dashed hairline border for the "+N" chip (drawn behind, cheap). */
-private fun Modifier.drawDashedBorder(effect: PathEffect, color: androidx.compose.ui.graphics.Color): Modifier =
-    drawBehind {
-        val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = effect)
-        val path = Path().apply {
-            addOutline(RoundedCornerShape(18.dp).createOutline(size, layoutDirection, this@drawBehind))
-        }
-        drawPath(path, color = color, style = stroke)
-    }
-
-/** One switcher chip: brand avatar + name + latency badge, selected state. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SwitcherChip(
-    profile: Profile,
-    selected: Boolean,
-    busy: Boolean,
-    badgeText: String?,
-    badgeColor: androidx.compose.ui.graphics.Color,
-    onSwitch: () -> Unit,
-    onTest: () -> Unit,
-) {
-    val seat = com.aethergui.app.ui.theme.methodSeat(profile.method)
-    // v1.0.22: the selected state leans harder on the accent - a stronger
-    // tint plus a 2dp ring, so the active chip stands out at a glance (the
-    // auditor read all three chips as near-identical).
-    val bg = if (selected) {
-        Brush.verticalGradient(
-            listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                MaterialTheme.colorScheme.surfaceContainerLow,
-                MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        )
-    }
-    Column(
-        Modifier
-            .width(112.dp)
-            .combinedClickable(onClick = onSwitch, onLongClick = onTest)
-            .clip(RoundedCornerShape(18.dp))
-            .background(bg)
-            .then(
-                if (selected) {
-                    Modifier.border(
-                        2.dp,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.70f),
-                        RoundedCornerShape(18.dp),
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            // v1.0.22: roomier chip - the avatar, the name and the badge each
-            // got more air so nothing sits glued to the rounded edge.
-            .padding(vertical = 12.dp, horizontal = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(seat.bg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = profile.methodLabel.take(2),
-                style = AetherTextStyles.dataSmall.copy(fontSize = 9.5.sp),
-                color = seat.fg,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = profile.name,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(1.dp))
-        // The latency badge: real numbers or the honest localized word -
-        // v1.0.22: the bare "\u2014" dash read as a broken glyph on the
-        // chips (three dashes in a row looked like rendering noise).
-        Text(
-            text = badgeText ?: stringResource(R.string.quick_switch_untested),
-            style = AetherTextStyles.dataSmall.copy(fontSize = 9.5.sp),
-            color = badgeColor,
-            maxLines = 1,
-        )
-        if (busy) {
-            Spacer(Modifier.height(4.dp))
-            Box(
-                Modifier
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
         }
     }
 }

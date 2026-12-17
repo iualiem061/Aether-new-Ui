@@ -34,8 +34,13 @@ object XrayProcess {
      * Starts Xray with the rendered config. Returns false (with the reason in
      * the shared log) when the binary is missing - 32-bit builds of the APK
      * carry no Xray, the official release only publishes arm64 + x86_64.
+     *
+     * v1.0.22, the protocol-combination option: [hop] is the profile the main
+     * outbound tunnels through (standard Xray proxySettings chaining). Null or
+     * an unusable hop connects direct; either way the log says which shape
+     * actually went out.
      */
-    fun start(context: Context, profile: Profile, port: Int, bindAll: Boolean): Boolean {
+    fun start(context: Context, profile: Profile, port: Int, bindAll: Boolean, hop: Profile? = null): Boolean {
         stop()
         AetherProcess.reapStale(context, alsoBinary = corePath(context))
         val binary = File(corePath(context))
@@ -47,8 +52,16 @@ object XrayProcess {
         if (!binary.canExecute() && !binary.setExecutable(true, false)) {
             AetherProcess.append("[-] xray core not executable: ${binary.absolutePath}")
         }
+        val usableHop = hop?.takeIf {
+            it.method.chainableTcp && it.xrayAddress.isNotBlank() && it.xrayPort > 0 && it.chainProfileId.isBlank()
+        }
+        if (profile.chainProfileId.isNotBlank() && usableHop == null) {
+            // Honest connect: the saved chain points nowhere dialable, so the
+            // session runs direct and says so instead of failing mid-handshake.
+            AetherProcess.append("[!] chain hop unusable - connecting direct (protocol combination off)")
+        }
         val file = File(context.cacheDir, "xray-config.json")
-        file.writeText(XrayConfig.configJson(profile, port, bindAll))
+        file.writeText(XrayConfig.configJson(profile, port, bindAll, usableHop))
         configPath = file.absolutePath
         return try {
             val pb = ProcessBuilder(listOf(binary.absolutePath, "run", "-c", file.absolutePath))
@@ -62,7 +75,8 @@ object XrayProcess {
                 isDaemon = true
                 start()
             }
-            AetherProcess.append("[+] xray started (${profile.method.methodLabel} -> ${profile.xrayAddress}:${profile.xrayPort})")
+            val chainNote = usableHop?.let { " via ${it.method.methodLabel} (${it.name})" } ?: ""
+            AetherProcess.append("[+] xray started (${profile.method.methodLabel} -> ${profile.xrayAddress}:${profile.xrayPort})$chainNote")
             true
         } catch (t: Throwable) {
             AetherProcess.append("[-] xray launch failed: ${t.message ?: t.javaClass.simpleName}")

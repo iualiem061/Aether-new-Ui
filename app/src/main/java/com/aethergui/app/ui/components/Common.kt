@@ -405,7 +405,9 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
     Method.PSIPHON -> MaterialShapes.Clover4Leaf.toShape()
     Method.PSIPHON_ONLY -> MaterialShapes.Sunny.toShape()
     // v1.0.20: real servers get the classic shield seat.
-    Method.VLESS, Method.TROJAN, Method.VMESS -> MaterialShapes.Pill.toShape()
+    // v1.0.22: the two new Xray protocols keep it.
+    Method.VLESS, Method.TROJAN, Method.VMESS, Method.SS, Method.HYSTERIA2 ->
+        MaterialShapes.Pill.toShape()
 }
 
 /**

@@ -473,12 +473,22 @@ object ConnectionManager {
     // Live health monitor (v1.0.11) ------------------------------------------
 
     /**
-     * "Connected" now means the tunnel answered a REAL request recently:
-     * every [Settings.healthCheckSecs] a Cloudflare trace is pushed through
-     * the SOCKS port and its round trip becomes the latency readout on the
-     * home screen. Two misses in a row mean the tunnel died while the process
-     * lived (the black-hole case): the core is restarted through the
-     * watchdog when auto-reconnect is on, or the failure is surfaced when not.
+     * "Connected" now means the tunnel answered a REAL request recently.
+     *
+     * v1.0.22, the "fix the ping display" pass: the latency readout is a true
+     * tunnel round trip - one SOCKS5 CONNECT to 1.1.1.1:80 through the local
+     * listener ([SocksProbe.connectRttMs]) - no DNS, no TLS, no HTTP body,
+     * the number every client calls a TCP ping. The old readout timed the
+     * full Cloudflare trace (DNS+TCP+TLS+HTTP) and read 1-4 seconds.
+     *
+     * The heavier trace still runs, but on its own slow cadence (every 4th
+     * healthy tick) because that is what keeps the EXIT CARD honest, not the
+     * latency; and it doubles as the safety net before a miss is counted - a
+     * network that blocks 1.1.1.1:80 at the exit would otherwise restart a
+     * perfectly healthy session. Two real misses in a row still mean the
+     * tunnel died while the process lived (the black-hole case): the core is
+     * restarted through the watchdog when auto-reconnect is on, or the
+     * failure is surfaced when not.
      */
     private fun startHealthMonitor(port: Int) {
         healthJob?.cancel()
@@ -487,34 +497,48 @@ object ConnectionManager {
         if (interval <= 0) return
         healthJob = scope.launch(Dispatchers.IO) {
             var misses = 0
+            var ticks = 0
             while (isActive && _state.value == ConnectionState.CONNECTED) {
                 delay(interval * 1000L)
                 if (_state.value != ConnectionState.CONNECTED) break
-                val t0 = SystemClock.elapsedRealtime()
-                val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
-                if (info != null && info.ip.isNotBlank()) {
+                ticks++
+                val rtt = runCatching { SocksProbe.connectRttMs(port) }.getOrNull()
+                if (rtt != null) {
                     misses = 0
                     _tunnelAlive.value = true
-                    _latency.value = SystemClock.elapsedRealtime() - t0
+                    _latency.value = rtt
                     // v1.0.21: every real measurement lands in the ring
                     // buffer the Details sheet draws.
-                    com.aethergui.app.core.LatencyHistory.record(_latency.value ?: 0L)
+                    com.aethergui.app.core.LatencyHistory.record(rtt)
                     // Keep the exit card honest: handshake-via can move the
                     // exit mid-session and the trace tells where we ride now.
-                    if (info.loc.isNotBlank()) _ip.value = info
+                    val ipStale = _ip.value == null || _ip.value?.loc.isNullOrBlank()
+                    if (ticks % 4 == 0 || ipStale) {
+                        val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                        if (info != null && info.ip.isNotBlank() && info.loc.isNotBlank()) _ip.value = info
+                    }
                 } else {
-                    misses++
-                    _tunnelAlive.value = false
-                    AetherProcess.append("[-] health check missed ($misses/2): no answer through the tunnel")
-                    if (misses >= 2) {
-                        if (settings.settings.value.autoReconnect && lastLaunchArgs != null) {
-                            AetherProcess.append("[-] tunnel stopped carrying traffic; restarting the core")
-                            AetherProcess.stop()
-                            _state.value = ConnectionState.CONNECTING
-                        } else {
-                            markError(appContext.getString(com.aethergui.app.R.string.error_tunnel_dead))
+                    // The cheap probe missed - the trace decides whether the
+                    // miss is real before anything is counted or restarted.
+                    val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                    if (info != null && info.ip.isNotBlank()) {
+                        misses = 0
+                        _tunnelAlive.value = true
+                        if (info.loc.isNotBlank()) _ip.value = info
+                    } else {
+                        misses++
+                        _tunnelAlive.value = false
+                        AetherProcess.append("[-] health check missed ($misses/2): no answer through the tunnel")
+                        if (misses >= 2) {
+                            if (settings.settings.value.autoReconnect && lastLaunchArgs != null) {
+                                AetherProcess.append("[-] tunnel stopped carrying traffic; restarting the core")
+                                AetherProcess.stop()
+                                _state.value = ConnectionState.CONNECTING
+                            } else {
+                                markError(appContext.getString(com.aethergui.app.R.string.error_tunnel_dead))
+                            }
+                            return@launch
                         }
-                        return@launch
                     }
                 }
             }

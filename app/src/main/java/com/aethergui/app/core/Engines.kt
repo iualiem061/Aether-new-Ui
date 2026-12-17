@@ -56,7 +56,11 @@ object Engines {
                 AetherProcess.append("[-] xray profile incomplete: fill server, port and id/password")
                 return false
             }
-            XrayProcess.start(context, profile, s.socksPort, s.socksBindAll)
+            // v1.0.22, the protocol-combination option: resolve the saved
+            // chain hop (standard proxySettings chaining) at connect time, so
+            // an edited/renamed/deleted hop is always the live truth.
+            val hop = ConnectionManager.profiles.byId(profile.chainProfileId)
+            XrayProcess.start(context, profile, s.socksPort, s.socksBindAll, hop)
         } else {
             active = Kind.AETHER
             val args = AetherArgs.build(profile, s, context.filesDir)
@@ -69,7 +73,10 @@ object Engines {
         val s = ConnectionManager.settings.settings.value
         return if (profile.method.xrayFamily) {
             active = Kind.XRAY
-            XrayProcess.start(context, profile, s.socksPort, s.socksBindAll)
+            // v1.0.22: same chain resolution as [start] - the watchdog must
+            // rebuild the exact same tunnel the user asked for.
+            val hop = ConnectionManager.profiles.byId(profile.chainProfileId)
+            XrayProcess.start(context, profile, s.socksPort, s.socksBindAll, hop)
         } else {
             active = Kind.AETHER
             val args = AetherArgs.build(profile, s, context.filesDir)

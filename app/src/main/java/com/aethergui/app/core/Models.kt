@@ -20,6 +20,14 @@ enum class Method {
     @SerialName("vless") VLESS,
     @SerialName("trojan") TROJAN,
     @SerialName("vmess") VMESS,
+    // v1.0.22, the "support every protocol" pass: the two families the
+    // providers hand out that the bundled Xray also speaks. Shadowsocks is a
+    // first-class Xray outbound (settings.servers, all AEAD + 2022 ciphers);
+    // Hysteria2 rides the QUIC "hysteria" transport the core implements
+    // (protocol "hysteria", hysteriaSettings version 2). Share links parse
+    // in XrayConfig and land here as ordinary profiles.
+    @SerialName("ss") SS,
+    @SerialName("hysteria2") HYSTERIA2,
 }
 
 /** v1.0.20: stream security of an Xray outbound (PattNG's options). */
@@ -269,6 +277,23 @@ data class Profile(
     val xraySpx: String = "",
     /** Trust any server certificate (PattNG's unsafe toggle for self-signed servers). */
     val xrayInsecure: Boolean = false,
+    // v1.0.22: Hysteria2-only, kept losslessly so a shared link round-trips.
+    // The bundled Xray speaks plain Hysteria2 (auth + TLS); salamander obfs
+    // is NOT part of its hysteriaSettings, so a config whose server demands
+    // obfs is reported honestly at connect instead of silently failing.
+    /** Hysteria2 obfs name from the share link ("salamander") when present. */
+    val xrayObfs: String = "",
+    /** Hysteria2 obfs password from the share link, if any. */
+    val xrayObfsPassword: String = "",
+    // -- v1.0.22, the protocol-combination option (the standard way):
+    // an Xray-family profile may dial THROUGH another saved Xray profile -
+    // the documented Xray chaining mechanism (the second outbound plus
+    // proxySettings on the main one). Empty string = direct, no chain.
+    // The id points at another [Profile]; resolution happens at connect and
+    // ignores a hop that is itself chained (single layer, like Xray's own
+    // dialerProxy semantics).
+    /** Profile id this config tunnels through before reaching its server. */
+    val chainProfileId: String = "",
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     /** v1.0.21: the subscription that produced this profile; empty = manual.
@@ -295,11 +320,38 @@ val Method.methodLabel: String
         Method.VLESS -> "VLESS"
         Method.TROJAN -> "Trojan"
         Method.VMESS -> "VMess"
+        Method.SS -> "Shadowsocks"
+        Method.HYSTERIA2 -> "Hysteria2"
     }
+
+/**
+ * v1.0.22, the protocol-combination option: the label shown where the raw
+ * method would appear when this profile tunnels through another one -
+ * "VLESS → Trojan". Null when no chain is set or the hop is gone (the UI
+ * then shows the plain method, and connect logs the honest direct line).
+ */
+fun Profile.chainLabel(hops: List<Profile>): String? {
+    if (chainProfileId.isBlank()) return null
+    val hop = hops.firstOrNull { it.id == chainProfileId } ?: return null
+    return "$methodLabel → ${hop.methodLabel}"
+}
 
 /** v1.0.20: true when the method runs on the bundled Xray core. */
 val Method.xrayFamily: Boolean
-    get() = this == Method.VLESS || this == Method.TROJAN || this == Method.VMESS
+    get() = this == Method.VLESS || this == Method.TROJAN || this == Method.VMESS ||
+        this == Method.SS || this == Method.HYSTERIA2
+
+/**
+ * v1.0.22, the protocol-combination option: true when the method dials its
+ * server over a TCP stream, which is exactly what a chain hop needs - the
+ * hop carries the main outbound's connection inside its own tunnel. The
+ * four TCP Xray protocols qualify (vless, trojan, vmess, shadowsocks);
+ * Hysteria2 speaks QUIC/UDP and cannot ride inside a TCP hop, so it only
+ * ever works as the final protocol, never as the hop or chained behind one.
+ */
+val Method.chainableTcp: Boolean
+    get() = this == Method.VLESS || this == Method.TROJAN || this == Method.VMESS ||
+        this == Method.SS
 
 /** True when the method carries a WARP/MASQUE outer tunnel that the
  *  MASQUE-family flags (SNI, opener, ECH, handshake-via) apply to. Gool's

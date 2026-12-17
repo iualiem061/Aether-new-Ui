@@ -37,11 +37,11 @@
     <string name="method_wg">WireGuard</string>
     <string name="method_wg_hint">وایرگارد روی WARP</string>
     <string name="method_gool">gool</string>
-    <string name="method_gool_hint">WARP درون WARP با NAT64</string>
+    <string name="method_gool_hint">ترکیب استاندارد: MASQUE + WireGuard، با NAT64</string>
     <string name="method_gool_classic">WiW</string>
-    <string name="method_gool_classic_hint">gool کلاسیک</string>
+    <string name="method_gool_classic_hint">ترکیب استاندارد: WireGuard درون WireGuard (gool قدیمی)</string>
     <string name="method_mim">MiM</string>
-    <string name="method_mim_hint">MASQUE درون MASQUE</string>
+    <string name="method_mim_hint">ترکیب استاندارد: MASQUE درون MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">تور داخل تونل + پروکسی ۱۸۲۰</string>
     <string name="tor_bridges">پل‌های Tor</string>
@@ -643,8 +643,18 @@
     <string name="method_trojan">Trojan</string>
     <string name="method_trojan_hint">سرور واقعی (هسته Xray): رمز + TLS، کلاسیک و پایدار</string>
     <string name="method_vmess">VMess</string>
+    <string name="method_ss">Shadowsocks</string>
+    <string name="method_hysteria2">Hysteria2</string>
+    <string name="ss_method_label">رمزنگاری</string>
+    <string name="hy2_obfs_note">از لینک نگه داشته شد: obfs %1$s. هسته همراه هنوز سالاماندر را صحبت نمی‌کند - سرور باید Hysteria2 ساده را بپذیرد.</string>
+    <string name="auto_test_on_import">تست خودکار کانفیگ‌های تازه</string>
     <string name="method_vmess_hint">سرور واقعی (هسته Xray): همان V2Ray کلاسیک، شناسه + رمزنگاری</string>
     <string name="group_editor_xray">سرور</string>
+    <!-- v1.0.22: گزینه ترکیب پروتکل‌ها به روش استاندارد -->
+    <string name="editor_chain_label">ترکیب پروتکل‌ها (زنجیره)</string>
+    <string name="editor_chain_none">مستقیم — بدون زنجیره</string>
+    <string name="editor_chain_none_hint">اتصال مستقیم به این سرور</string>
+    <string name="editor_chain_hint">زنجیره استاندارد: ترافیک ابتدا از کانفیگ انتخاب‌شده عبور می‌کند و بعد به سرور این کانفیگ می‌رسد (proxySettings استاندارد Xray). فقط کانفیگ‌هایی که زنجیره می‌تواند حمل کند فهرست می‌شوند.</string>
     <string name="xray_server">آدرس سرور</string>
     <string name="xray_server_hint">دامنه یا IP که تونل به آن وصل می‌شود، مثل cdn.example.com</string>
     <string name="xray_port">پورت سرور</string>
@@ -726,6 +736,18 @@
     <string name="quick_switch_hold_hint">نگه‌داری = تست</string>
     <string name="quick_switcher_more">+%1$d</string>
     <string name="quick_switch_untested">تست‌نشده</string>
+    <string name="quick_switch_tap_hint">برای تعویض کانفیگ فعال لمس کن</string>
+    <string name="quick_switch_hint">یک کانفیگ را برای تعویض انتخاب کن \u00b7 آیکون سرعت، همان را تست می‌کند</string>
+    <string name="quick_switch_test_cd">تست این کانفیگ</string>
+    <string name="method_ss_hint">سرور واقعی (هسته Xray): رمزنگاری AEAD یا 2022 + رمز</string>
+    <string name="method_hysteria2_hint">سرور واقعی (هسته Xray): QUIC + TLS، رمز، سریع روی خطوط پراختلال</string>
+    <string name="ss_method_hint">باید با سرور یکی باشد؛ رمزنگاری‌های ۲۰۲۲ کلید base64 می‌خواهند</string>
+    <string name="exit_loc_supported">با %1$s بی‌درنگ وصل می‌شود</string>
+    <string name="exit_loc_others">سایر کشورها</string>
+    <string name="psiphon_region_auto">خودکار (نزدیک‌ترین سرور)</string>
+    <string name="aurora_intensity">شدت شفق</string>
+    <string name="aurora_intensity_hint">از نرم تا پررنگ، ۶۰ تا ۱۴۰ درصد آسمان نقاشی‌شده</string>
+    <string name="auto_test_on_import_hint">کانفیگ‌های تازه‌وارد را با تست TCP جارو می‌کند تا نشان‌ها آماده باشند</string>
     <!-- v1.0.21: صفحه جزئیات اتصال -->
     <string name="details_title">جزئیات اتصال</string>
     <string name="details_core_aether">هسته aether نسخه %1$s</string>

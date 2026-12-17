@@ -335,7 +335,8 @@ object NetworkAdvisor {
             Method.PSIPHON_ONLY -> { args += "--psiphon-only" }
             // v1.0.20: the Xray family cannot be probed without a real
             // server config; a saved profile feeds its own endpoint below.
-            Method.VLESS, Method.TROJAN, Method.VMESS -> {}
+            // v1.0.22: ss/hysteria2 are the same story.
+            Method.VLESS, Method.TROJAN, Method.VMESS, Method.SS, Method.HYSTERIA2 -> {}
         }
         args += listOf("--bind", "127.0.0.1:$PROBE_PORT")
         // Fresh scan per combo so every candidate is measured from zero.

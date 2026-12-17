@@ -85,6 +85,7 @@ import com.aethergui.app.core.Subscriptions
 import com.aethergui.app.ui.motion.livelyOrbit
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ProfileSort
+import com.aethergui.app.core.chainLabel
 import com.aethergui.app.core.xrayFamily
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.components.EmptyState
@@ -201,6 +202,23 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
      * profile of that subscription, and the snackbar reports exactly what
      * happened - added, updated, removed. Nothing is left half-applied.
      */
+    /**
+     * v1.0.22: the new General option - sweep the fresh configs with the TCP
+     * tester right after they land (the batch owns its own scope, so a tab
+     * switch mid-run can never wedge the button).
+     */
+    fun maybeAutoTest() {
+        if (!settings.autoTestOnImport) return
+        val fresh = ConnectionManager.profiles.profiles.value
+        if (fresh.isEmpty()) return
+        ProfileTester.testAll(
+            scope,
+            fresh,
+            settings.activeProfileId,
+            ConnectionManager.latencyMs.value,
+        )
+    }
+
     fun importSubscription(urlRaw: String) {
         val url = urlRaw.trim()
         if (url.isBlank() || subBusy) return
@@ -208,6 +226,15 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         scope.launch {
             val outcome = runCatching {
                 val body = Subscriptions.fetchBody(url)
+                // v1.0.22 honesty fix: the subscription is SAVED only when its
+                // body actually parses. Until now an unusable body still left
+                // an empty subscription row behind, which read as a broken
+                // import on every later screen.
+                if (Subscriptions.parseSubscriptionBody(body).isEmpty()) {
+                    return@runCatching Subscriptions.RefreshResult(
+                        0, 0, 0, Subscriptions.countFailedLines(body), error = "no-valid-links",
+                    )
+                }
                 val name = runCatching { java.net.URI(url).host ?: "" }.getOrDefault("")
                     .ifBlank { "Subscription" }
                 val sub = ConnectionManager.subscriptions.add(name = name, url = url)
@@ -219,11 +246,17 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             subUrl = ""
             outcome.fold(
                 onSuccess = { res ->
-                    haptic(ExpressiveHaptic.Confirm)
-                    snackbar.showSnackbar(
-                        if (res.error != null) context.getString(R.string.sub_import_invalid)
-                        else context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
-                    )
+                    if (res.error != null) {
+                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
+                    } else {
+                        haptic(ExpressiveHaptic.Confirm)
+                        snackbar.showSnackbar(
+                            context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
+                        )
+                        // v1.0.22: the auto-test option - the fresh batch is
+                        // TCP-swept immediately, badges ready on the rows.
+                        maybeAutoTest()
+                    }
                 },
                 onFailure = {
                     snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
@@ -252,6 +285,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         snackbar.showSnackbar(
                             context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
                         )
+                        maybeAutoTest()
                     }
                 },
                 onFailure = {
@@ -303,6 +337,8 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         ),
                     )
                 }
+                // v1.0.22: freshly pasted share links ride the auto-test too.
+                maybeAutoTest()
                 return
             }
         }
@@ -766,6 +802,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     if (showEditor) {
         ProfileEditorSheet(
             initial = editorFor,
+            // v1.0.22, the protocol-combination option: the live list feeds the
+            // chain-hop picker and validates the pick at save time.
+            profiles = profiles,
             onDismiss = { showEditor = false },
             onSave = { profile ->
                 ConnectionManager.profiles.upsert(profile)
@@ -933,7 +972,9 @@ private fun ProfileRow(
                         }
                     }
                     Text(
-                        text = profile.methodLabel + " · " +
+                        // v1.0.22: the protocol-combination badge - "VLESS → Trojan"
+                        // when this config tunnels through another saved one.
+                        text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
                             profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + profile.scanMode.name.lowercase() },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1035,7 +1076,8 @@ private fun ProfileGridCell(
                 modifier = Modifier.padding(start = 2.dp),
             )
             Text(
-                text = profile.methodLabel + " · " +
+                // v1.0.22: the protocol-combination badge on the grid cell too.
+                text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
                     profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

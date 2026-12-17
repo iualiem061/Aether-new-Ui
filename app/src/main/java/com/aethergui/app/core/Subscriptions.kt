@@ -59,8 +59,8 @@ object Subscriptions {
      * Decodes a subscription body into profiles. Accepts base64 (standard or
      * URL-safe, padded or not), a raw multi-line list, or a mix - the same
      * forms every provider and PattNG hand out. Blank and `#` lines are
-     * skipped; anything that is not a vless/trojan/vmess link counts as a
-     * failed line. Never throws.
+     * skipped; anything that is not a vless/trojan/vmess/ss/hysteria2 link
+     * counts as a failed line. Never throws.
      */
     fun parseSubscriptionBody(text: String): List<Profile> {
         val body = decodeIfBase64(text.trim())
@@ -144,23 +144,51 @@ object Subscriptions {
      * other HTTP in the app: plain HttpURLConnection, no library, NO proxy -
      * the subscription list is downloaded outside the tunnel so a broken
      * config can never cut the refresh off from its own provider.
+     *
+     * v1.0.22, the "import says not found" fix: in Iran most provider domains
+     * are blocked on the DIRECT line, so the direct fetch dies and the user
+     * reads "could not be fetched" even though the app itself owns a working
+     * tunnel. When the direct attempt fails and the tunnel is live, the SAME
+     * fetch is retried through the local SOCKS port - the one path that is
+     * known to work on this network. Direct stays the first attempt, so a
+     * captive portal or a domestic provider never rides the tunnel first.
      */
     suspend fun fetchBody(url: String, timeoutConnectMs: Int = 10_000, timeoutReadMs: Int = 15_000): String =
         withContext(Dispatchers.IO) {
-            val conn = (java.net.URI(url).toURL().openConnection() as java.net.HttpURLConnection).apply {
-                connectTimeout = timeoutConnectMs
-                readTimeout = timeoutReadMs
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "AetherGUI/1.0.21")
-            }
             try {
-                val code = conn.responseCode
-                if (code !in 200..299) throw IllegalStateException("HTTP $code")
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
+                fetchOnce(url, null, timeoutConnectMs, timeoutReadMs)
+            } catch (first: Throwable) {
+                val throughTunnel = runCatching {
+                    val s = ConnectionManager.settings.settings.value
+                    ConnectionManager.state.value == ConnectionState.CONNECTED &&
+                        SocksProbe.answers(s.socksPort, 900)
+                }.getOrDefault(false)
+                if (!throughTunnel) throw first
+                // The tunnel is serving: the provider's domain almost certainly
+                // needs it on this line. Retry through 127.0.0.1:<socks>.
+                fetchOnce(url, ConnectionManager.settings.settings.value.socksPort, timeoutConnectMs, timeoutReadMs)
             }
         }
+
+    /** One HTTP GET, optionally through the app's own SOCKS listener. */
+    private fun fetchOnce(url: String, socksPort: Int?, timeoutConnectMs: Int, timeoutReadMs: Int): String {
+        val proxy = socksPort?.let {
+            java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", it))
+        }
+        val conn = (java.net.URI(url).toURL().openConnection(proxy) as java.net.HttpURLConnection).apply {
+            connectTimeout = timeoutConnectMs
+            readTimeout = timeoutReadMs
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "AetherGUI/1.0.22")
+        }
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     // -------------------------------------------------------------- refresh --
 
@@ -215,6 +243,11 @@ object Subscriptions {
                     xraySid = fresh.xraySid,
                     xraySpx = fresh.xraySpx,
                     xrayInsecure = fresh.xrayInsecure,
+                    // v1.0.22: the new protocol fields ride the refresh too -
+                    // otherwise a provider's new ss/hysteria2 endpoint kept
+                    // the old obfs/auth while claiming to be fresh.
+                    xrayObfs = fresh.xrayObfs,
+                    xrayObfsPassword = fresh.xrayObfsPassword,
                 )
                 store.replace(merged)
                 updated++

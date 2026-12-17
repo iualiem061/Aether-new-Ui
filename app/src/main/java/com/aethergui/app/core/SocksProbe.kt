@@ -58,4 +58,67 @@ object SocksProbe {
                 (reply[1].toInt() and 0xFF) == 0x00
         }
     }.getOrDefault(false)
+
+    /**
+     * v1.0.22, the "real ping" fix: the honest round trip of the TUNNEL
+     * itself - one SOCKS5 CONNECT to a fast IP-literal target through the
+     * local proxy, measured from the first byte of the greeting to the
+     * connect verdict. No DNS (the address is literal), no TLS, no HTTP
+     * body - the number is the proxy round trip plus the remote TCP
+     * handshake, the same thing every client calls a "TCP ping". The old
+     * readout timed a full Cloudflare trace (DNS + TCP + TLS + HTTP) and
+     * read 1-4 SECONDS, which is a page load, not a ping.
+     *
+     * Null when the proxy does not complete the CONNECT in [timeoutMs].
+     */
+    fun connectRttMs(port: Int, timeoutMs: Int = 4_000): Long? = runCatching {
+        Socket().use { s ->
+            s.tcpNoDelay = true
+            s.connect(InetSocketAddress("127.0.0.1", port), 1_500)
+            val local = s.localSocketAddress
+            val remote = s.remoteSocketAddress
+            if (local != null && remote != null && local == remote) return@runCatching null
+            s.soTimeout = timeoutMs
+            val out = s.getOutputStream()
+            val input: InputStream = s.getInputStream()
+            val t0 = System.nanoTime()
+            // Greeting: ver 5, one method, no auth.
+            out.write(byteArrayOf(0x05, 0x01, 0x00))
+            out.flush()
+            val greet = ByteArray(2)
+            if (!readFully(input, greet)) return@runCatching null
+            if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching null
+            // CONNECT 1.1.1.1:80 - an IP literal, so the proxy never resolves
+            // anything and the verdict is pure tunnel round trip.
+            out.write(byteArrayOf(0x05, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0, 80))
+            out.flush()
+            val head = ByteArray(4)
+            if (!readFully(input, head)) return@runCatching null
+            if (head[1] != 0x00.toByte()) return@runCatching null // succeeded?
+            // Drain the bound address: ATYP + addr + port.
+            when (head[3].toInt() and 0xFF) {
+                0x01 -> { if (!readFully(input, ByteArray(4 + 2))) return@runCatching null }
+                0x03 -> {
+                    val len = ByteArray(1)
+                    if (!readFully(input, len)) return@runCatching null
+                    val n = (len[0].toInt() and 0xFF) + 2
+                    if (!readFully(input, ByteArray(n))) return@runCatching null
+                }
+                0x04 -> { if (!readFully(input, ByteArray(16 + 2))) return@runCatching null }
+                else -> return@runCatching null
+            }
+            (System.nanoTime() - t0) / 1_000_000
+        }
+    }.getOrNull()
+
+    /** Blocking exact read; false when the stream ends or the timeout hits. */
+    private fun readFully(input: InputStream, into: ByteArray): Boolean {
+        var got = 0
+        while (got < into.size) {
+            val n = input.read(into, got, into.size - got)
+            if (n < 0) return false
+            got += n
+        }
+        return true
+    }
 }

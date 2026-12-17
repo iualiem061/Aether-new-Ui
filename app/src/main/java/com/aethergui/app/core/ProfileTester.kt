@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -68,6 +69,17 @@ object ProfileTester {
 
     private val json = Json { ignoreUnknownKeys = true }
     private const val FILE = "profile_health.json"
+
+    /**
+     * v1.0.22, the "test button stopped working" fix: the batch used to run
+     * on the CALLER's scope (the Profiles tab's rememberCoroutineScope), so
+     * switching the tab mid-run CANCELLED the job between the await and the
+     * line that clears `running` - the flag stayed true forever and the
+     * button silently ignored every later tap until the app restarted.
+     * The batch now owns a process-level scope nothing else can cancel, and
+     * a try/finally clears the flag no matter how the run ends.
+     */
+    private val ownScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _health = MutableStateFlow<Map<String, ProfileHealth>>(emptyMap())
     val health: StateFlow<Map<String, ProfileHealth>> = _health.asStateFlow()
@@ -153,52 +165,61 @@ object ProfileTester {
      * Tests every profile with real progress; [activeId] + [liveLatencyMs]
      * let the running profile ride its real health data instead of a dial.
      * A second call while one is running is ignored - the button stays busy.
+     * v1.0.22: runs on the tester's own scope, so leaving the tab can never
+     * strand the `running` flag again; the caller's scope is ignored.
      */
     fun testAll(scope: CoroutineScope, profiles: List<Profile>, activeId: String?, liveLatencyMs: Long?) {
         if (_progress.value.running) return
         job?.cancel()
-        job = scope.launch {
+        job = ownScope.launch {
             _progress.value = Progress(total = profiles.size, running = true)
-            val semaphore = Semaphore(PARALLELISM)
-            var done = 0
-            var ok = 0
-            val work = profiles.map { profile ->
-                async(Dispatchers.IO) {
-                    semaphore.withPermit {
-                        val verdict = runCatching {
-                            testOne(
-                                profile,
-                                isLiveActive = profile.id == activeId && liveLatencyMs != null,
-                                liveLatencyMs = liveLatencyMs,
-                            )
-                        }.getOrElse {
-                            ProfileHealth(profile.id, null, HealthState.DEAD.name, System.currentTimeMillis())
-                        }
-                        _health.update { it + (verdict.profileId to verdict) }
-                        synchronized(Unit) {
-                            done++
-                            if (verdict.healthState == HealthState.OK || verdict.healthState == HealthState.SLOW) ok++
-                            _progress.value = Progress(done = done, total = profiles.size, okCount = ok, running = true)
+            try {
+                val semaphore = Semaphore(PARALLELISM)
+                var done = 0
+                var ok = 0
+                val work = profiles.map { profile ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            val verdict = runCatching {
+                                testOne(
+                                    profile,
+                                    isLiveActive = profile.id == activeId && liveLatencyMs != null,
+                                    liveLatencyMs = liveLatencyMs,
+                                )
+                            }.getOrElse {
+                                ProfileHealth(profile.id, null, HealthState.DEAD.name, System.currentTimeMillis())
+                            }
+                            _health.update { it + (verdict.profileId to verdict) }
+                            synchronized(Unit) {
+                                done++
+                                if (verdict.healthState == HealthState.OK || verdict.healthState == HealthState.SLOW) ok++
+                                _progress.value = Progress(done = done, total = profiles.size, okCount = ok, running = true)
+                            }
                         }
                     }
                 }
+                work.awaitAll()
+            } finally {
+                persist()
+                _progress.value = _progress.value.copy(running = false)
             }
-            work.awaitAll()
-            persist()
-            _progress.value = _progress.value.copy(running = false)
         }
     }
 
-    /** Cancels a running batch; the verdicts already collected stay. */
+    /** Cancels a running batch; the verdicts already collected stay.
+     *  v1.0.22: also clears the running flag right here, so even a cancel
+     *  from outside can never leave the button wedged busy. */
     fun cancel() {
         job?.cancel()
         job = null
         _progress.value = _progress.value.copy(running = false)
     }
 
-    /** Test one profile now (the quick switcher's long-press). */
+    /** Test one profile now (the quick switcher's test action).
+     *  v1.0.22: same own-scope rule as the batch - a dismissed UI can never
+     *  cancel the dial that was already promised to the user. */
     fun testSingle(scope: CoroutineScope, profile: Profile, isLiveActive: Boolean, liveLatencyMs: Long?) {
-        scope.launch {
+        ownScope.launch {
             val verdict = runCatching {
                 testOne(profile, isLiveActive, liveLatencyMs)
             }.getOrElse {

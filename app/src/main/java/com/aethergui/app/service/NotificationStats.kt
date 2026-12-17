@@ -30,14 +30,18 @@ import com.aethergui.app.util.Format
  * down and up each own a rounded cell with a big value, and the session
  * duration rides the meta row beside the verdict, measured from the same
  * elapsedRealtime anchor the home clock uses, so both always agree.
+ *
+ * v1.0.22: no more title row - no glyph, no "Aether", no status chip (the
+ * system header already says the app name; the user asked for all three
+ * gone). The BODY is the notification's first line now: the core's live
+ * phase while connecting, and once connected just the localized state word
+ * when the speed cells are switched off - otherwise nothing but the cells.
  */
 object NotificationStats {
 
     /** One tick of the notification content, split for the custom view. */
     data class Content(
-        /** The status word on the title row's right edge. */
-        val chip: String,
-        /** The line under the title: the core phase, or an honest fallback. */
+        /** The line the shade leads with: the core phase, or an honest fallback. */
         val body: String,
         /** The big download cell; null hides the whole speed row. */
         val speedDown: String?,
@@ -94,30 +98,23 @@ object NotificationStats {
      * follows the core phases; once up it carries the live numbers plus the
      * session clock (or the honest "internet is offline" line when the link
      * drops mid-session and alerts are on); with the speed display switched
-     * off it keeps the duration - that costs nothing and stays useful.
+     * off it keeps the localized state word and the duration - the word is
+     * the only content left, so it stays.
      */
     fun content(context: Context, state: Int): Content {
         val s = ConnectionManager.settings.settings.value
-        val chip = context.getString(
-            when (state) {
-                NotificationHelper.STATE_CONNECTED -> R.string.status_connected
-                NotificationHelper.STATE_CONNECTING -> R.string.status_connecting
-                else -> R.string.status_disconnected
-            },
-        )
         if (state != NotificationHelper.STATE_CONNECTED) {
-            return Content(chip = chip, body = phaseLine(context), speedDown = null, speedUp = null, duration = null, verdict = null)
+            return Content(body = phaseLine(context), speedDown = null, speedUp = null, duration = null, verdict = null)
         }
         val duration = durationRow()
         if (!s.notifSpeed) {
-            return Content(chip, context.getString(R.string.notif_connected), null, null, duration, null)
+            return Content(context.getString(R.string.status_connected), null, null, duration, null)
         }
         if (s.linkAlerts && !LinkMonitor.isOnline(context)) {
-            return Content(chip, context.getString(R.string.link_status_offline), null, null, duration, null)
+            return Content(context.getString(R.string.link_status_offline), null, null, duration, null)
         }
         val last = ConnectionManager.stats.speeds.value.lastOrNull()
         return Content(
-            chip = chip,
             body = "",
             speedDown = Format.speed(last?.rxPerSec ?: 0.0),
             speedUp = Format.speed(last?.txPerSec ?: 0.0),

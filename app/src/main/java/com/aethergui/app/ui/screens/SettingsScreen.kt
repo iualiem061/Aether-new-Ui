@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.BuildConfig
 import com.aethergui.app.R
-import com.aethergui.app.core.Accent
 import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.ConnectionManager
@@ -257,6 +257,17 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { it.copy(autoConnectOpen = checked) }
                         }
                     }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        // v1.0.22: the new-option ask - fresh imports get
+                        // swept by the TCP tester automatically.
+                        SettingSwitch(
+                            label = stringResource(R.string.auto_test_on_import),
+                            hint = stringResource(R.string.auto_test_on_import_hint),
+                            checked = settings.autoTestOnImport,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(autoTestOnImport = checked) }
+                        }
+                    }
                     GroupedRow(position = RowPosition.BOTTOM) {
                         SoftTextButton(onClick = { confirmClearUsage = true }) {
                             Text(stringResource(R.string.general_clear_usage), color = MaterialTheme.colorScheme.error)
@@ -326,69 +337,48 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { it.copy(dynamicColor = checked) }
                         }
                     }
+                    // v1.0.22: the accent-color picker SECTION is GONE on the
+                    // user's request ("remove the accent section") - the
+                    // palette a person already chose keeps working (it rides
+                    // in settings), and dynamic colour stays the fast lane
+                    // for everyone else. Its seat now belongs to the aurora
+                    // intensity dial - the new option the user asked for.
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
-                            Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
-                            // v1.0.22: the picker became a wrapped grid of
-                            // COMBINATION chips - three signature hues plus the
-                            // localized name each - because fourteen single dots
-                            // cannot fit one row, and a lone dot never showed
-                            // what the palette actually combines.
-                            androidx.compose.foundation.layout.FlowRow(
-                                Modifier.padding(top = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            Text(stringResource(R.string.aurora_intensity), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = stringResource(R.string.aurora_intensity_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val intensity = settings.auroraIntensityPct
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Accent.entries.forEach { accent ->
-                                    val selected = settings.accent == accent
-                                    Surface(
-                                        onClick = {
-                                            haptic(ExpressiveHaptic.Tap)
-                                            ConnectionManager.settings.update { it.copy(accent = accent, dynamicColor = false) }
-                                        },
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh
-                                        },
-                                        border = if (selected) {
-                                            androidx.compose.foundation.BorderStroke(
-                                                2.dp,
-                                                MaterialTheme.colorScheme.primary,
-                                            )
-                                        } else {
-                                            null
-                                        },
-                                    ) {
-                                        Column(
-                                            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                accentCombo(accent).forEach { color ->
-                                                    Box(
-                                                        Modifier
-                                                            .size(12.dp)
-                                                            .clip(CircleShape)
-                                                            .background(color),
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                text = stringResource(accentLabelRes(accent)),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (selected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                maxLines = 1,
-                                                modifier = Modifier.padding(top = 6.dp),
-                                            )
+                                Slider(
+                                    value = intensity.toFloat(),
+                                    onValueChange = { raw ->
+                                        // Stepped in fives so the thumb lands
+                                        // on numbers that mean something.
+                                        val stepped = ((raw / 5f).toInt() * 5).coerceIn(60, 140)
+                                        ConnectionManager.settings.update {
+                                            it.copy(auroraIntensityPct = stepped)
                                         }
-                                    }
-                                }
+                                    },
+                                    valueRange = 60f..140f,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "$intensity%",
+                                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.width(48.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                )
                             }
                         }
                     }
@@ -1114,65 +1104,6 @@ private fun SettingLink(title: String, hint: String?, value: String) {
 private fun batteryIgnored(context: android.content.Context): Boolean {
     val pm = context.getSystemService(android.os.PowerManager::class.java) ?: return false
     return pm.isIgnoringBatteryOptimizations(context.packageName)
-}
-
-@Composable
-private fun accentPreviewColor(accent: Accent) = when (accent) {
-    Accent.AETHER -> MaterialTheme.colorScheme.primary
-    Accent.OCEAN -> androidx.compose.ui.graphics.Color(0xFF00696B)
-    Accent.FOREST -> androidx.compose.ui.graphics.Color(0xFF1B6B4A)
-    Accent.SUNSET -> androidx.compose.ui.graphics.Color(0xFF8A5000)
-    Accent.ROSE -> androidx.compose.ui.graphics.Color(0xFFAF295A)
-    Accent.VIOLET -> androidx.compose.ui.graphics.Color(0xFF6D31B0)
-    Accent.GOLD -> androidx.compose.ui.graphics.Color(0xFF8A6500)
-    Accent.CYAN -> androidx.compose.ui.graphics.Color(0xFF006590)
-    // v1.0.22: the six new ready-made combinations.
-    Accent.CHERRY -> androidx.compose.ui.graphics.Color(0xFFA31D3B)
-    Accent.MINT -> androidx.compose.ui.graphics.Color(0xFF00805C)
-    Accent.SAPPHIRE -> androidx.compose.ui.graphics.Color(0xFF1749CE)
-    Accent.LAVENDER -> androidx.compose.ui.graphics.Color(0xFF5B63A8)
-    Accent.TANGERINE -> androidx.compose.ui.graphics.Color(0xFFC43C00)
-    Accent.ONYX -> androidx.compose.ui.graphics.Color(0xFF39414D)
-}
-
-/**
- * v1.0.22: the combo preview - each palette chip shows its three signature
- * hues (primary, secondary, tertiary) so the person picks a COMBINATION,
- * not a single dot.
- */
-private fun accentCombo(accent: Accent): List<androidx.compose.ui.graphics.Color> = when (accent) {
-    Accent.AETHER -> listOf(0xFF3B54C4, 0xFF2C6765, 0xFF7A4E8F)
-    Accent.OCEAN -> listOf(0xFF00696B, 0xFF3B54C4, 0xFF7A4E8F)
-    Accent.FOREST -> listOf(0xFF1B6B4A, 0xFF2C6765, 0xFF7A4E8F)
-    Accent.SUNSET -> listOf(0xFF8A5000, 0xFF2C3A8F, 0xFF7A4E8F)
-    Accent.ROSE -> listOf(0xFFAF295A, 0xFF2C6765, 0xFF7A4E8F)
-    Accent.VIOLET -> listOf(0xFF6D31B0, 0xFF655A6F, 0xFF824D9C)
-    Accent.GOLD -> listOf(0xFF8A6500, 0xFF6E5D30, 0xFF4C6546)
-    Accent.CYAN -> listOf(0xFF006590, 0xFF4E616D, 0xFF605A7F)
-    Accent.CHERRY -> listOf(0xFFA31D3B, 0xFF7C5460, 0xFF8A6500)
-    Accent.MINT -> listOf(0xFF00805C, 0xFF4F616D, 0xFF605A7F)
-    Accent.SAPPHIRE -> listOf(0xFF1749CE, 0xFF8E4956, 0xFF00696B)
-    Accent.LAVENDER -> listOf(0xFF5B63A8, 0xFF984062, 0xFF006A6A)
-    Accent.TANGERINE -> listOf(0xFFC43C00, 0xFF00696B, 0xFF8F4A38)
-    Accent.ONYX -> listOf(0xFF39414D, 0xFF535F72, 0xFF6D5677)
-}.map { androidx.compose.ui.graphics.Color(it) }
-
-/** The localized palette name chip by chip. */
-private fun accentLabelRes(accent: Accent) = when (accent) {
-    Accent.AETHER -> R.string.accent_aether
-    Accent.OCEAN -> R.string.accent_ocean
-    Accent.FOREST -> R.string.accent_forest
-    Accent.SUNSET -> R.string.accent_sunset
-    Accent.ROSE -> R.string.accent_rose
-    Accent.VIOLET -> R.string.accent_violet
-    Accent.GOLD -> R.string.accent_gold
-    Accent.CYAN -> R.string.accent_cyan
-    Accent.CHERRY -> R.string.accent_cherry
-    Accent.MINT -> R.string.accent_mint
-    Accent.SAPPHIRE -> R.string.accent_sapphire
-    Accent.LAVENDER -> R.string.accent_lavender
-    Accent.TANGERINE -> R.string.accent_tangerine
-    Accent.ONYX -> R.string.accent_onyx
 }
 
 private fun applyLanguage(mode: LanguageMode) {

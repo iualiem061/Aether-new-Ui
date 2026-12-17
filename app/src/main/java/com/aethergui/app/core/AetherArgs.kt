@@ -80,7 +80,8 @@ object AetherArgs {
             // v1.0.20: the Xray family never reaches the aether binary -
             // Engines routes it to XrayProcess. Kept explicit so a routing
             // mistake can never silently build an aether argv for it.
-            Method.VLESS, Method.TROJAN, Method.VMESS -> {}
+            // v1.0.22: Shadowsocks and Hysteria2 ride the same engine.
+            Method.VLESS, Method.TROJAN, Method.VMESS, Method.SS, Method.HYSTERIA2 -> {}
         }
 
         // v1.0.15, from PattNG's AetherKeys: a custom registration API

@@ -19,12 +19,14 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,6 +85,7 @@ import com.aethergui.app.core.TorBridges
 import com.aethergui.app.core.XrayFingerprint
 import com.aethergui.app.core.XraySecurity
 import com.aethergui.app.core.XrayTransport
+import com.aethergui.app.core.chainableTcp
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.masqueFamily
 import com.aethergui.app.core.routeFamily
@@ -107,6 +110,9 @@ import java.util.UUID
 /** Which pane of the profile editor sheet is showing. */
 private enum class EditorPane { FORM, COUNTRY, SCANNER, SNI }
 
+/** v1.0.22: the "no chain / direct" key of the protocol-combination picker. */
+private const val CHAIN_NONE = "__direct__"
+
 /**
  * Bottom-sheet capture pattern, rebuilt around dropdowns: every multi-choice
  * option is a single tidy field, options are grouped into titled sections and
@@ -117,6 +123,10 @@ fun ProfileEditorSheet(
     initial: Profile?,
     onDismiss: () -> Unit,
     onSave: (Profile) -> Unit,
+    // v1.0.22, the protocol-combination option: the saved configs a chain
+    // hop can be picked from (the caller passes the live list; empty keeps
+    // the picker out when no other config exists).
+    profiles: List<Profile> = emptyList(),
 ) {
     var pane by remember { mutableStateOf(EditorPane.FORM) }
     var name by remember { mutableStateOf(initial?.name ?: "") }
@@ -174,6 +184,13 @@ fun ProfileEditorSheet(
     var xraySid by remember { mutableStateOf(initial?.xraySid ?: "") }
     var xraySpx by remember { mutableStateOf(initial?.xraySpx ?: "") }
     var xrayInsecure by remember { mutableStateOf(initial?.xrayInsecure ?: false) }
+    // v1.0.22: the Hysteria2 obfs pair rides along read-only (the bundled core
+    // does not speak salamander, but the share link stays lossless).
+    var xrayObfs by remember { mutableStateOf(initial?.xrayObfs ?: "") }
+    var xrayObfsPassword by remember { mutableStateOf(initial?.xrayObfsPassword ?: "") }
+    // v1.0.22, the protocol-combination option: the profile id this config
+    // tunnels through (standard Xray proxySettings chaining); "" = direct.
+    var chainPick by remember { mutableStateOf(initial?.chainProfileId ?: "") }
 
     // ---------------------------------------------------------- compatibility --
     // v1.0.11: the editor never shows a flag the chosen method cannot carry.
@@ -233,6 +250,9 @@ fun ProfileEditorSheet(
             if (mimOuter.isNotBlank()) mimOuter = ""
             if (mimInner.isNotBlank()) mimInner = ""
         }
+        // v1.0.22: a chain pick only rides a TCP-stream Xray method - switch
+        // to anything else (or to hysteria2) and the chain clears itself.
+        if (!method.chainableTcp && chainPick.isNotBlank()) chainPick = ""
         // Noise profiles are family-bound (core guide): firewall/gfw/off for
         // the MASQUE family, balanced/aggressive/light/off for WireGuard's.
         val allowedNoize = if (method.masqueFamily) {
@@ -344,6 +364,19 @@ fun ProfileEditorSheet(
                                 stringResource(R.string.method_vmess),
                                 stringResource(R.string.method_vmess_hint),
                             ),
+                            // v1.0.22: the "every protocol" pass - the Xray
+                            // family grows by the two the providers actually
+                            // hand out next.
+                            DropdownOption(
+                                Method.SS.name,
+                                stringResource(R.string.method_ss),
+                                stringResource(R.string.method_ss_hint),
+                            ),
+                            DropdownOption(
+                                Method.HYSTERIA2.name,
+                                stringResource(R.string.method_hysteria2),
+                                stringResource(R.string.method_hysteria2_hint),
+                            ),
                         ),
                         onSelect = { key -> method = Method.valueOf(key) },
                         modifier = Modifier.fillMaxWidth(),
@@ -377,7 +410,11 @@ fun ProfileEditorSheet(
                             label = {
                                 Text(
                                     stringResource(
-                                        if (method == Method.TROJAN) R.string.xray_password else R.string.xray_id,
+                                        if (method == Method.TROJAN || method == Method.SS || method == Method.HYSTERIA2) {
+                                            R.string.xray_password
+                                        } else {
+                                            R.string.xray_id
+                                        },
                                     ),
                                 )
                             },
@@ -410,90 +447,160 @@ fun ProfileEditorSheet(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        SelectionField(
-                            label = stringResource(R.string.xray_security),
-                            selectedKey = xraySecurity.name,
-                            options = listOf(
-                                DropdownOption(XraySecurity.AUTO.name, stringResource(R.string.xray_sec_auto), stringResource(R.string.xray_sec_auto_hint)),
-                                DropdownOption(XraySecurity.TLS.name, stringResource(R.string.xray_sec_tls), stringResource(R.string.xray_sec_tls_hint)),
-                                DropdownOption(XraySecurity.REALITY.name, stringResource(R.string.xray_sec_reality), stringResource(R.string.xray_sec_reality_hint)),
-                                DropdownOption(XraySecurity.NONE.name, stringResource(R.string.xray_sec_none), stringResource(R.string.xray_sec_none_hint)),
-                            ),
-                            onSelect = { xraySecurity = XraySecurity.valueOf(it) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        SelectionField(
-                            label = stringResource(R.string.xray_transport),
-                            selectedKey = xrayTransport.name,
-                            options = listOf(
-                                DropdownOption(XrayTransport.TCP.name, stringResource(R.string.xray_trans_tcp), stringResource(R.string.xray_trans_tcp_hint)),
-                                DropdownOption(XrayTransport.WS.name, stringResource(R.string.xray_trans_ws), stringResource(R.string.xray_trans_ws_hint)),
-                                DropdownOption(XrayTransport.GRPC.name, stringResource(R.string.xray_trans_grpc), stringResource(R.string.xray_trans_grpc_hint)),
-                            ),
-                            onSelect = { xrayTransport = XrayTransport.valueOf(it) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = xraySni,
-                            onValueChange = { xraySni = it },
-                            label = { Text(stringResource(R.string.xray_sni)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (xrayTransport == XrayTransport.WS) {
-                            OutlinedTextField(
-                                value = xrayHost,
-                                onValueChange = { xrayHost = it },
-                                label = { Text(stringResource(R.string.xray_host)) },
-                                supportingText = { Text(stringResource(R.string.xray_host_hint)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (xrayTransport != XrayTransport.TCP) {
-                            OutlinedTextField(
-                                value = xrayPath,
-                                onValueChange = { xrayPath = it },
-                                label = { Text(stringResource(R.string.xray_path)) },
-                                supportingText = { Text(stringResource(R.string.xray_path_hint)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (xraySecurity == XraySecurity.TLS || xraySecurity == XraySecurity.REALITY || xraySecurity == XraySecurity.AUTO) {
+                        // v1.0.22: Shadowsocks picks its AEAD/2022 cipher -
+                        // the same field the share link parser fills.
+                        if (method == Method.SS) {
                             SelectionField(
-                                label = stringResource(R.string.xray_fp),
-                                selectedKey = xrayFp.name,
+                                label = stringResource(R.string.ss_method_label),
+                                selectedKey = xrayCipher,
                                 options = listOf(
-                                    DropdownOption(XrayFingerprint.NONE.name, stringResource(R.string.xray_fp_none), stringResource(R.string.xray_fp_none_hint)),
-                                    DropdownOption(XrayFingerprint.CHROME.name, "Chrome", ""),
-                                    DropdownOption(XrayFingerprint.FIREFOX.name, "Firefox", ""),
-                                    DropdownOption(XrayFingerprint.SAFARI.name, "Safari", ""),
-                                    DropdownOption(XrayFingerprint.IOS.name, "iOS", ""),
-                                    DropdownOption(XrayFingerprint.ANDROID.name, "Android", ""),
-                                    DropdownOption(XrayFingerprint.EDGE.name, "Edge", ""),
-                                    DropdownOption(XrayFingerprint.RANDOM.name, stringResource(R.string.xray_fp_random), ""),
-                                    DropdownOption(XrayFingerprint.RANDOMIZED.name, stringResource(R.string.xray_fp_randomized), ""),
-                                ),
-                                onSelect = { xrayFp = XrayFingerprint.valueOf(it) },
+                                    "aes-256-gcm", "aes-128-gcm", "chacha20-ietf-poly1305",
+                                    "xchacha20-ietf-poly1305", "2022-blake3-aes-128-gcm",
+                                    "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305",
+                                ).map { m -> DropdownOption(m, m, stringResource(R.string.ss_method_hint)) },
+                                onSelect = { xrayCipher = it },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        if (xraySecurity == XraySecurity.TLS || (xraySecurity == XraySecurity.AUTO && xrayPbk.isBlank())) {
+                        // v1.0.22: the VLESS/Trojan/VMess stream stack -
+                        // Shadowsocks and Hysteria2 carry no security/
+                        // transport choices of their own.
+                        if (method == Method.VLESS || method == Method.TROJAN || method == Method.VMESS) {
+                            SelectionField(
+                                label = stringResource(R.string.xray_security),
+                                selectedKey = xraySecurity.name,
+                                options = listOf(
+                                    DropdownOption(XraySecurity.AUTO.name, stringResource(R.string.xray_sec_auto), stringResource(R.string.xray_sec_auto_hint)),
+                                    DropdownOption(XraySecurity.TLS.name, stringResource(R.string.xray_sec_tls), stringResource(R.string.xray_sec_tls_hint)),
+                                    DropdownOption(XraySecurity.REALITY.name, stringResource(R.string.xray_sec_reality), stringResource(R.string.xray_sec_reality_hint)),
+                                    DropdownOption(XraySecurity.NONE.name, stringResource(R.string.xray_sec_none), stringResource(R.string.xray_sec_none_hint)),
+                                ),
+                                onSelect = { xraySecurity = XraySecurity.valueOf(it) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            SelectionField(
+                                label = stringResource(R.string.xray_transport),
+                                selectedKey = xrayTransport.name,
+                                options = listOf(
+                                    DropdownOption(XrayTransport.TCP.name, stringResource(R.string.xray_trans_tcp), stringResource(R.string.xray_trans_tcp_hint)),
+                                    DropdownOption(XrayTransport.WS.name, stringResource(R.string.xray_trans_ws), stringResource(R.string.xray_trans_ws_hint)),
+                                    DropdownOption(XrayTransport.GRPC.name, stringResource(R.string.xray_trans_grpc), stringResource(R.string.xray_trans_grpc_hint)),
+                                ),
+                                onSelect = { xrayTransport = XrayTransport.valueOf(it) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                             OutlinedTextField(
-                                value = xrayAlpn,
-                                onValueChange = { xrayAlpn = it },
-                                label = { Text(stringResource(R.string.xray_alpn)) },
-                                supportingText = { Text(stringResource(R.string.xray_alpn_hint)) },
+                                value = xraySni,
+                                onValueChange = { xraySni = it },
+                                label = { Text(stringResource(R.string.xray_sni)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            // v1.0.20 (PattNG): the TLS cipher suite list.
+                            if (xrayTransport == XrayTransport.WS) {
+                                OutlinedTextField(
+                                    value = xrayHost,
+                                    onValueChange = { xrayHost = it },
+                                    label = { Text(stringResource(R.string.xray_host)) },
+                                    supportingText = { Text(stringResource(R.string.xray_host_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (xrayTransport != XrayTransport.TCP) {
+                                OutlinedTextField(
+                                    value = xrayPath,
+                                    onValueChange = { xrayPath = it },
+                                    label = { Text(stringResource(R.string.xray_path)) },
+                                    supportingText = { Text(stringResource(R.string.xray_path_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (xraySecurity == XraySecurity.TLS || xraySecurity == XraySecurity.REALITY || xraySecurity == XraySecurity.AUTO) {
+                                SelectionField(
+                                    label = stringResource(R.string.xray_fp),
+                                    selectedKey = xrayFp.name,
+                                    options = listOf(
+                                        DropdownOption(XrayFingerprint.NONE.name, stringResource(R.string.xray_fp_none), stringResource(R.string.xray_fp_none_hint)),
+                                        DropdownOption(XrayFingerprint.CHROME.name, "Chrome", ""),
+                                        DropdownOption(XrayFingerprint.FIREFOX.name, "Firefox", ""),
+                                        DropdownOption(XrayFingerprint.SAFARI.name, "Safari", ""),
+                                        DropdownOption(XrayFingerprint.IOS.name, "iOS", ""),
+                                        DropdownOption(XrayFingerprint.ANDROID.name, "Android", ""),
+                                        DropdownOption(XrayFingerprint.EDGE.name, "Edge", ""),
+                                        DropdownOption(XrayFingerprint.RANDOM.name, stringResource(R.string.xray_fp_random), ""),
+                                        DropdownOption(XrayFingerprint.RANDOMIZED.name, stringResource(R.string.xray_fp_randomized), ""),
+                                    ),
+                                    onSelect = { xrayFp = XrayFingerprint.valueOf(it) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (xraySecurity == XraySecurity.TLS || (xraySecurity == XraySecurity.AUTO && xrayPbk.isBlank())) {
+                                OutlinedTextField(
+                                    value = xrayAlpn,
+                                    onValueChange = { xrayAlpn = it },
+                                    label = { Text(stringResource(R.string.xray_alpn)) },
+                                    supportingText = { Text(stringResource(R.string.xray_alpn_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                // v1.0.20 (PattNG): the TLS cipher suite list.
+                                OutlinedTextField(
+                                    value = xrayCipherSuites,
+                                    onValueChange = { xrayCipherSuites = it },
+                                    label = { Text(stringResource(R.string.xray_cipher_suites)) },
+                                    supportingText = { Text(stringResource(R.string.xray_cipher_suites_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.xray_insecure), style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            stringResource(R.string.xray_insecure_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Switch(checked = xrayInsecure, onCheckedChange = { xrayInsecure = it })
+                                }
+                            }
+                            if (xraySecurity == XraySecurity.REALITY || (xraySecurity == XraySecurity.AUTO && xrayPbk.isNotBlank())) {
+                                OutlinedTextField(
+                                    value = xrayPbk,
+                                    onValueChange = { xrayPbk = it },
+                                    label = { Text(stringResource(R.string.xray_pbk)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = xraySid,
+                                    onValueChange = { xraySid = it },
+                                    label = { Text(stringResource(R.string.xray_sid)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = xraySpx,
+                                    onValueChange = { xraySpx = it },
+                                    label = { Text(stringResource(R.string.xray_spx)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        // v1.0.22: Hysteria2 = QUIC + TLS with password
+                        // auth; SNI and the trust-any switch are the only
+                        // knobs, exactly what the share link carries.
+                        if (method == Method.HYSTERIA2) {
                             OutlinedTextField(
-                                value = xrayCipherSuites,
-                                onValueChange = { xrayCipherSuites = it },
-                                label = { Text(stringResource(R.string.xray_cipher_suites)) },
-                                supportingText = { Text(stringResource(R.string.xray_cipher_suites_hint)) },
+                                value = xraySni,
+                                onValueChange = { xraySni = it },
+                                label = { Text(stringResource(R.string.xray_sni)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -512,28 +619,54 @@ fun ProfileEditorSheet(
                                 }
                                 Switch(checked = xrayInsecure, onCheckedChange = { xrayInsecure = it })
                             }
+                            if (xrayObfs.isNotBlank()) {
+                                Text(
+                                    text = stringResource(R.string.hy2_obfs_note, xrayObfs),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
                         }
-                        if (xraySecurity == XraySecurity.REALITY || (xraySecurity == XraySecurity.AUTO && xrayPbk.isNotBlank())) {
-                            OutlinedTextField(
-                                value = xrayPbk,
-                                onValueChange = { xrayPbk = it },
-                                label = { Text(stringResource(R.string.xray_pbk)) },
-                                singleLine = true,
+
+                        // v1.0.22, the protocol-combination option (the standard
+                        // way): any TCP-stream config (VLESS/Trojan/VMess/SS) may
+                        // dial THROUGH another saved config - the documented Xray
+                        // proxySettings chaining, no custom tricks. Hysteria2 stays
+                        // out (QUIC cannot ride a TCP hop) and a chained config is
+                        // never offered as a hop, one layer like Xray's dialerProxy.
+                        if (method.chainableTcp) {
+                            val chainCandidates = profiles.filter {
+                                it.id != (initial?.id ?: "") &&
+                                    it.method.chainableTcp &&
+                                    it.chainProfileId.isBlank() &&
+                                    it.xrayAddress.isNotBlank() && it.xrayPort > 0
+                            }
+                            SelectionField(
+                                label = stringResource(R.string.editor_chain_label),
+                                selectedKey = chainPick.takeIf { pick ->
+                                    chainCandidates.any { it.id == pick }
+                                } ?: CHAIN_NONE,
+                                options = listOf(
+                                    DropdownOption(
+                                        CHAIN_NONE,
+                                        stringResource(R.string.editor_chain_none),
+                                        stringResource(R.string.editor_chain_none_hint),
+                                    ),
+                                ) + chainCandidates.map { hp ->
+                                    DropdownOption(
+                                        hp.id,
+                                        "${hp.name} — ${hp.method.methodLabel}",
+                                        "${hp.xrayAddress}:${hp.xrayPort}",
+                                    )
+                                },
+                                onSelect = { key -> chainPick = if (key == CHAIN_NONE) "" else key },
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
-                                value = xraySid,
-                                onValueChange = { xraySid = it },
-                                label = { Text(stringResource(R.string.xray_sid)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            OutlinedTextField(
-                                value = xraySpx,
-                                onValueChange = { xraySpx = it },
-                                label = { Text(stringResource(R.string.xray_spx)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                            Text(
+                                text = stringResource(R.string.editor_chain_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -942,13 +1075,23 @@ fun ProfileEditorSheet(
                         )
                     }
                     // v1.0.15, from PattNG: Psiphon's preferred exit region.
+                    // v1.0.22: the free-text field became the honest PICK LIST -
+                    // Psiphon answers only its own published regions, so the
+                    // editor offers exactly those (plus automatic), and a typo
+                    // can never again quietly become "no region".
                     if (method == Method.PSIPHON || method == Method.PSIPHON_ONLY) {
-                        OutlinedTextField(
-                            value = psiphonRegion,
-                            onValueChange = { psiphonRegion = it.filter { c -> c.isLetter() || c == ',' }.uppercase().take(12) },
-                            label = { Text(stringResource(R.string.editor_psiphon_region)) },
-                            supportingText = { Text(stringResource(R.string.editor_psiphon_region_hint)) },
-                            singleLine = true,
+                        SelectionField(
+                            label = stringResource(R.string.editor_psiphon_region),
+                            selectedKey = psiphonRegion,
+                            options = (listOf("") + Countries.PSIPHON_REGIONS).map { c ->
+                                DropdownOption(
+                                    c,
+                                    if (c.isEmpty()) stringResource(R.string.psiphon_region_auto)
+                                    else Countries.displayName(c) + " \u00b7 " + c,
+                                )
+                            },
+                            onSelect = { psiphonRegion = it },
+                            supportingText = stringResource(R.string.editor_psiphon_region_hint),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -1139,7 +1282,11 @@ fun ProfileEditorSheet(
                                             xrayPort = if (xray) xrayPortValue else 0,
                                             xrayId = if (xray) xrayId.trim() else "",
                                             xrayFlow = if (xray && method == Method.VLESS) xrayFlow.trim() else "",
-                                            xrayCipher = if (xray && method == Method.VMESS) xrayCipher else "auto",
+                                            xrayCipher = if (xray && (method == Method.VMESS || method == Method.SS)) xrayCipher else "auto",
+                                            // v1.0.22: the Hysteria2 pair - saved for the
+                                            // family, blank for everyone else.
+                                            xrayObfs = if (method == Method.HYSTERIA2) xrayObfs.trim() else "",
+                                            xrayObfsPassword = if (method == Method.HYSTERIA2) xrayObfsPassword.trim() else "",
                                             xraySecurity = if (xray) xraySecurity else XraySecurity.AUTO,
                                             xrayTransport = if (xray) xrayTransport else XrayTransport.TCP,
                                             xraySni = if (xray) xraySni.trim() else "",
@@ -1152,6 +1299,20 @@ fun ProfileEditorSheet(
                                             xraySid = if (xray) xraySid.trim() else "",
                                             xraySpx = if (xray) xraySpx.trim() else "",
                                             xrayInsecure = xray && xrayInsecure,
+                                            // v1.0.22: the chain hop - saved only when
+                                            // the pick is still a live, eligible config;
+                                            // anything stale falls back to direct.
+                                            chainProfileId = if (method.chainableTcp &&
+                                                chainPick != (initial?.id ?: "") &&
+                                                profiles.any {
+                                                    it.id == chainPick && it.method.chainableTcp &&
+                                                        it.chainProfileId.isBlank()
+                                                }
+                                            ) {
+                                                chainPick
+                                            } else {
+                                                ""
+                                            },
                                         ),
                                 )
                             },
@@ -1340,22 +1501,31 @@ private fun CountryPane(
         else current.split(',').map { it.trim().uppercase(Locale.US) }
             .filter { it.length == 2 }.toSet()
     }
-    // v1.0.19: the picker lists EVERY ISO country, sorted so the ones this
-    // method can actually reach sit at the top with their protocol badge;
-    // the rest stay selectable (allow-list semantics - the core tries each
-    // pick until one answers, and a fully unreachable list is refused at
-    // connect time with an honest error instead of silently vanishing).
+    // v1.0.22, the user's protocol-location ask: the picker is METHOD-AWARE
+    // now. The countries THIS protocol can actually connect through sit at
+    // the top under a drawn divider that says they connect fine; everything
+    // else stays below a second divider, selectable (allow-list semantics -
+    // the core tries each pick until one answers, and a fully unreachable
+    // list is refused at connect time with an honest error).
+    val reachable = remember(method) { Countries.exitChoices(method).toSet() }
     val list = remember(query, method) {
-        val reachableFirst = Countries.CODES.sortedWith(
-            compareByDescending<String> { Countries.exitProtocols(it).isNotEmpty() }
-                .thenBy { Countries.displayName(it, locale) },
-        )
         val q = query.trim().lowercase(locale)
-        if (q.isEmpty()) reachableFirst
-        else reachableFirst.filter { code ->
-            code.lowercase(locale).contains(q) || Countries.displayName(code, locale).lowercase(locale).contains(q)
-        }
+        fun search(codes: List<String>) =
+            if (q.isEmpty()) codes
+            else codes.filter { code ->
+                code.lowercase(locale).contains(q) ||
+                    Countries.displayName(code, locale).lowercase(locale).contains(q)
+            }
+        val supported = search(
+            Countries.exitChoices(method).sortedBy { Countries.displayName(it, locale) },
+        )
+        val rest = search(
+            Countries.CODES.filter { it !in reachable }
+                .sortedBy { Countries.displayName(it, locale) },
+        )
+        supported to rest
     }
+    val (supported, rest) = list
     fun emit(newForeign: Boolean, codes: Set<String>) {
         onPick(
             when {
@@ -1468,12 +1638,41 @@ private fun CountryPane(
                     }
                 }
             }
-            items(list, key = { it }) { code ->
+            if (supported.isNotEmpty()) {
+                item(key = "__supported__") {
+                    // The user's line: one drawn rule that says these
+                    // locations connect fine with the chosen protocol.
+                    SectionDivider(
+                        label = stringResource(
+                            R.string.exit_loc_supported,
+                            method.methodLabel,
+                        ),
+                    )
+                }
+            }
+            items(supported, key = { "s" + it }) { code ->
                 val isOn = selected.contains(code)
                 CountryRow(
                     code = code,
                     title = Countries.displayName(code, locale),
                     protocols = Countries.exitProtocols(code),
+                    emphasize = method,
+                    selected = isOn,
+                    onClick = { emit(false, if (isOn) selected - code else selected + code) },
+                )
+            }
+            if (rest.isNotEmpty()) {
+                item(key = "__others__") {
+                    SectionDivider(label = stringResource(R.string.exit_loc_others))
+                }
+            }
+            items(rest, key = { "o" + it }) { code ->
+                val isOn = selected.contains(code)
+                CountryRow(
+                    code = code,
+                    title = Countries.displayName(code, locale),
+                    protocols = Countries.exitProtocols(code),
+                    emphasize = method,
                     selected = isOn,
                     onClick = { emit(false, if (isOn) selected - code else selected + code) },
                 )
@@ -1484,21 +1683,75 @@ private fun CountryPane(
 }
 
 /**
+ * v1.0.22: the section line the user drew in their ask - one small label and
+ * a hairline that stretches to the panel's edge, with a soft grow-in so the
+ * split reads as intentional, not as a stray border.
+ */
+@Composable
+private fun SectionDivider(label: String) {
+    val grow = remember { androidx.compose.animation.core.Animatable(0f) }
+    val reduced = com.aethergui.app.ui.motion.rememberReducedMotion()
+    LaunchedEffect(Unit) {
+        if (reduced) {
+            grow.snapTo(1f)
+        } else {
+            grow.animateTo(
+                1f,
+                androidx.compose.animation.core.tween(320),
+            )
+        }
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .graphicsLayer {
+                    val appear = grow.value
+                    scaleX = 0.25f + 0.75f * appear
+                    alpha = 0.5f + 0.5f * appear
+                }
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+        )
+    }
+}
+
+/**
  * v1.0.19: the protocol badge - the tunnel(s) that actually reach this
  * country, printed on the row ("mark the protocol that connects to this
  * location"). A country without a badge is still selectable; the hint above
  * the list explains what happens then.
  */
 @Composable
-private fun MethodBadge(label: String) {
+private fun MethodBadge(label: String, strong: Boolean = false) {
     Surface(
         shape = androidx.compose.foundation.shape.CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
+        color = if (strong) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
     ) {
         Text(
             text = label,
             style = AetherTextStyles.dataSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = if (strong) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            },
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
@@ -1510,6 +1763,9 @@ private fun CountryRow(
     title: String,
     protocols: List<Method>,
     selected: Boolean,
+    /** v1.0.22: the method being edited - its badge fills so "which
+     *  protocol connects here" reads at a glance. */
+    emphasize: Method? = null,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -1531,7 +1787,9 @@ private fun CountryRow(
                         Modifier.padding(top = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        protocols.forEach { m -> MethodBadge(m.methodLabel) }
+                        protocols.forEach { m ->
+                            MethodBadge(m.methodLabel, strong = m == emphasize)
+                        }
                     }
                 }
             }

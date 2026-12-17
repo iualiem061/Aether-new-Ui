@@ -56,9 +56,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -107,10 +109,12 @@ typealias VpnGate = (onReady: () -> Unit) -> Unit
 val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { { it() } }
 
 /** Total footprint of the floating bar: height plus its bottom margins.
- *  v1.0.22: the user asked for "more room for details" - the slab trims from
- *  64 to 60dp and its margins from 14 to 12dp, giving every page back 12dp of
- *  content height while the bar keeps its comfortable touch targets. */
-private val NAV_BAR_HEIGHT = 60.dp
+ *  v1.0.22 redesign (the user's second screenshot): the reference design is
+ *  a taller DARK CAPSULE - the selected item gets a coloured circle plus its
+ *  label, unselected items are quiet grey icons in faint circles - so the
+ *  bar grows back from 60 to 68dp; the pill needs the room, and every page
+ *  still keeps 12dp more content than the v1.0.21 stadium had. */
+private val NAV_BAR_HEIGHT = 68.dp
 private val NAV_BAR_MARGIN = 12.dp
 
 @Composable
@@ -198,8 +202,13 @@ fun AppRoot() {
                     .fillMaxSize()
                     .then(
                         when (settings.auroraMode) {
-                            AuroraMode.ANIMATED -> Modifier.auroraBackdrop()
-                            AuroraMode.STATIC -> Modifier.auroraBackdrop(animated = false)
+                            AuroraMode.ANIMATED -> Modifier.auroraBackdrop(
+                                boost = settings.auroraIntensityPct / 100f,
+                            )
+                            AuroraMode.STATIC -> Modifier.auroraBackdrop(
+                                animated = false,
+                                boost = settings.auroraIntensityPct / 100f,
+                            )
                             AuroraMode.OFF -> Modifier
                         }
                     )
@@ -232,8 +241,13 @@ fun AppRoot() {
                 .fillMaxSize()
                 .then(
                     when (settings.auroraMode) {
-                        AuroraMode.ANIMATED -> Modifier.auroraBackdrop()
-                        AuroraMode.STATIC -> Modifier.auroraBackdrop(animated = false)
+                        AuroraMode.ANIMATED -> Modifier.auroraBackdrop(
+                            boost = settings.auroraIntensityPct / 100f,
+                        )
+                        AuroraMode.STATIC -> Modifier.auroraBackdrop(
+                            animated = false,
+                            boost = settings.auroraIntensityPct / 100f,
+                        )
                         AuroraMode.OFF -> Modifier
                     }
                 ),
@@ -272,15 +286,19 @@ fun AppRoot() {
 }
 
 /**
- * The navigation, v1.0.19 edition - the ROUND container is back on request
- * ("I want it round like before, like the previous state"). The v1.0.16
- * bar dropped the container entirely, which read as a step back to the
- * first flat design, so the floating slab returns: one aurora-tonal,
- * softly-rimmed rounded surface behind all five destinations, and while
- * the tunnel is up it wears the breathing accent border. Inside, the
- * per-item squircles stay (each destination owns its own small pill that
- * springs up behind it): five independent springs cannot misalign in RTL,
- * so the old slab's raw-pixel rider pill bug cannot come back with it.
+ * The navigation, v1.0.22 redesign - built on the user's reference
+ * screenshot: one DARK CAPSULE bar that harmonizes with the app palette (a
+ * deep charcoal washed toward the active accent, on both themes), and one
+ * SLIDING highlight that follows the selected tab:
+ *
+ *  - the selected slot shows the app-primary CIRCLE around the icon plus the
+ *    localized label beside it, sitting in a slightly lighter pill - the
+ *    unmistakable "this is where you are" signal the user asked for;
+ *  - unselected slots are quiet grey icons in faint circles, no labels;
+ *  - the pill slides between slots with one fraction-based spring - pure
+ *    slot arithmetic mirrored for RTL, so the raw-pixel rider bug of the old
+ *    design can never come back;
+ *  - while the tunnel is up the capsule wears the breathing accent rim.
  */
 @Composable
 private fun FloatingNav(
@@ -289,185 +307,176 @@ private fun FloatingNav(
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val source = remember { MutableInteractionSource() }
-    Row(
-        modifier = modifier
+    val scheme = MaterialTheme.colorScheme
+    val tier = rememberDeviceTier()
+    val reduced = rememberReducedMotion()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptic = rememberHaptics()
+
+    // The capsule's ink: deep charcoal with a wash of the palette's primary,
+    // so the bar always reads as part of the app (dark theme keeps its night
+    // tone, the light theme gets the reference's dark-on-paper contrast).
+    val darkTheme = scheme.background.luminance() < 0.5f
+    val barInk = lerp(Color(0xFF0E1116), scheme.primary, if (darkTheme) 0.16f else 0.30f)
+    val pillInk = lerp(barInk, Color.White, 0.07f)
+    val quietIcon = Color.White.copy(alpha = 0.62f)
+    val quietSeat = Color.White.copy(alpha = 0.055f)
+    val barShape = RoundedCornerShape(percent = 50)
+
+    BoxWithConstraints(
+        modifier
             .fillMaxWidth()
             .height(NAV_BAR_HEIGHT)
-            // The round slab: the aurora tonal surface with its hairline rim,
-            // and a live accent border while the tunnel is carrying traffic.
-            // v1.0.22: the user's 60% roundness - clearly rounded, no longer
-            // the clamped stadium the v1.0.21 "70" rendered as on this
-            // Compose scale (see Aurora.kt for the scale mapping).
-            .auroraCard(percent = NAV_ROUNDNESS_COMPOSE)
-            .livelyGlowPulse(active = connected)
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(barShape)
+            .background(barInk)
+            .livelyGlowPulse(active = connected),
     ) {
-        Tab.entries.forEach { t ->
-            val selected = current == t
-            NavItem(
-                icon = t.icon,
-                label = stringResource(t.labelRes),
-                selected = selected,
-                onClick = { onSelect(t) },
-                interactionSource = if (selected) source else null,
-                modifier = Modifier.weight(1f),
-            )
+        val slot = maxWidth / Tab.entries.size
+        // The sliding pill: exactly one slot wide, so the arithmetic is pure
+        // fractions of the measured bar - mirrored for RTL by flipping from
+        // the far edge, never by raw-pixel math.
+        val targetX = if (rtl) maxWidth - slot * (current.ordinal + 1) else slot * current.ordinal
+        val pillX by animateDpAsState(
+            targetValue = targetX,
+            animationSpec = if (reduced) {
+                tween(160)
+            } else {
+                spring(
+                    dampingRatio = tier.settleDamping,
+                    stiffness = Spring.StiffnessMediumLow,
+                )
+            },
+            label = "navPillX",
+        )
+        // The highlight pill rides under the whole selected slot.
+        Box(
+            Modifier
+                .offset(x = pillX, y = (NAV_BAR_HEIGHT - 54.dp) / 2)
+                .padding(horizontal = 5.dp)
+                .width(slot - 10.dp)
+                .height(54.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(pillInk),
+        )
+        Row(Modifier.fillMaxSize()) {
+            Tab.entries.forEach { t ->
+                NavSlot(
+                    icon = t.icon,
+                    label = stringResource(t.labelRes),
+                    selected = current == t,
+                    reduced = reduced,
+                    tier = tier,
+                    circleColor = scheme.primary,
+                    onCircleColor = scheme.onPrimary,
+                    quietIconColor = quietIcon,
+                    quietSeatColor = quietSeat,
+                    labelColor = Color.White.copy(alpha = 0.94f),
+                    onClick = {
+                        haptic(ExpressiveHaptic.Tap)
+                        onSelect(t)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
+/**
+ * One slot of the reference-design bar: selected = primary circle + label,
+ * unselected = a grey icon in a faint circle. The label grows in with a soft
+ * width animation, so switching tabs reads as the pill sliding in and the
+ * name arriving - calm on weak phones (no bounce on LOW tier).
+ */
 @Composable
-private fun NavItem(
+private fun NavSlot(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    reduced: Boolean,
+    tier: com.aethergui.app.ui.motion.DeviceTier,
+    circleColor: Color,
+    onCircleColor: Color,
+    quietIconColor: Color,
+    quietSeatColor: Color,
+    labelColor: Color,
     onClick: () -> Unit,
-    interactionSource: MutableInteractionSource?,
     modifier: Modifier = Modifier,
 ) {
-    // v1.0.22: the spring adapts to the device - a touch of bounce on strong
-    // phones, a perfectly calm settle on weak ones, so the selection reads
-    // smooth everywhere (the user's "smoother based on processing power").
-    val tier = rememberDeviceTier()
-    // v1.0.16: the item's own squircle. It springs up from 80% with a soft
-    // overshoot the moment its tab activates - the whole selection signal,
-    // with no slab behind the bar and no sliding pill to misplace in RTL.
-    val pillScale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.80f,
-        animationSpec = spring(
-            dampingRatio = tier.settleDamping,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "navPillScale",
-    )
-    val pillAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(180),
-        label = "navPillAlpha",
-    )
-    // v1.0.22 "the indicator must be clearly visible": the old plain
-    // secondaryContainer pill read as a faint smudge, especially on the light
-    // theme. The selected seat now leans toward the primary hue and wears a
-    // hairline accent ring, so the active tab is unmistakable at a glance.
-    val pillColor by animateColorAsState(
-        if (selected) {
-            lerp(
-                MaterialTheme.colorScheme.secondaryContainer,
-                MaterialTheme.colorScheme.primary,
-                0.35f,
-            )
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f)
-        },
-        label = "navPillColor",
-    )
-    // The icon hops the moment its tab becomes active.
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.12f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "navIconScale",
-    )
-    val fg by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        label = "navFg",
-    )
-    // v1.0.22: the per-item pill follows the bar's 60% roundness.
-    val itemShape = RoundedCornerShape(percent = NAV_ROUNDNESS_COMPOSE)
     Box(
-        modifier = modifier
-            .height(NAV_BAR_HEIGHT)
-            .clip(itemShape)
+        modifier
+            .fillMaxSize()
             .clickable(
-                interactionSource = interactionSource,
+                interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
-            )
-            .padding(horizontal = 6.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        // The squircle grows from the middle of the item, never wider than
-        // its own slot, so neighbouring items never touch. The accent ring
-        // rides the same fade, so it is only ever there on the active tab.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(NAV_BAR_HEIGHT)
-                .clip(itemShape)
-                .graphicsLayer {
-                    scaleX = pillScale
-                    scaleY = pillScale
-                    alpha = pillAlpha
-                }
-                .background(pillColor)
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.50f),
-                    itemShape,
-                ),
-        )
-        Column(
-            Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = fg,
-                modifier = Modifier
-                    .size(24.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    },
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = fg,
-                maxLines = 1,
-            )
-            // The rider dot: v1.0.22 grows from 4dp to 6dp and gains a soft
-            // halo - the old bead was nearly invisible, exactly what the
-            // user reported. v1.0.17: it still springs in from zero instead of
-            // blinking into place, so the eye follows it onto the new tab.
-            val dotScale by animateFloatAsState(
-                targetValue = if (selected) 1f else 0f,
+        if (selected) {
+            // The icon hops a touch onto its circle, then settles.
+            val hop by animateFloatAsState(
+                targetValue = if (reduced) 1f else 1.08f,
                 animationSpec = spring(
                     dampingRatio = tier.settleDamping,
                     stiffness = Spring.StiffnessMedium,
                 ),
-                label = "navDotScale",
+                label = "navIconHop",
             )
-            // The halo colour is read in the composable scope - the draw
-            // lambda itself is not one.
-            val dotHalo = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            // The name arrives with a short fade, keyed to the selection -
+            // a growing-width measurement would relayout the Row on weak
+            // phones; a pure alpha ride is one draw pass.
+            val labelAlpha by animateFloatAsState(
+                targetValue = 1f,
+                animationSpec = tween(220),
+                label = "navLabelIn",
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .graphicsLayer {
+                            scaleX = hop
+                            scaleY = hop
+                        }
+                        .clip(CircleShape)
+                        .background(circleColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = onCircleColor,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = labelColor,
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer { alpha = labelAlpha },
+                )
+            }
+        } else {
             Box(
                 Modifier
-                    .padding(top = 2.dp)
-                    .size(6.dp)
-                    .graphicsLayer {
-                        scaleX = dotScale.coerceAtLeast(0.01f)
-                        scaleY = dotScale.coerceAtLeast(0.01f)
-                        alpha = dotScale
-                    }
-                    .drawBehind {
-                        drawCircle(
-                            dotHalo,
-                            radius = size.minDimension * 0.9f,
-                        )
-                    }
+                    .size(42.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
+                    .background(quietSeatColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = quietIconColor,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
         }
     }
 }

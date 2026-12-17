@@ -214,6 +214,11 @@ fun Modifier.livelyWobbleOnChange(key: Any?): Modifier {
  */
 @Composable
 fun Modifier.livelyGlowPulse(active: Boolean, color: Color? = null): Modifier {
+    // v1.0.22 lag pass: the transition used to be created (and run!) even
+    // when inactive - every card carrying this modifier kept a hidden
+    // infinite loop alive on low-tier phones for nothing. An inactive glow
+    // now returns BEFORE any animation exists.
+    if (!active) return this
     val reduced = rememberReducedMotion()
     val glowColor = color ?: MaterialTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "lively-glow")
@@ -227,7 +232,6 @@ fun Modifier.livelyGlowPulse(active: Boolean, color: Color? = null): Modifier {
         ),
         label = "lively-glow-b",
     )
-    if (!active) return this
     val alpha = if (reduced) 0.18f else 0.16f + 0.14f * breath
     return drawWithContent {
         drawContent()

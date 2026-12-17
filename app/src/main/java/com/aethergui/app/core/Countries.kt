@@ -42,36 +42,68 @@ object Countries {
     val NAT64_CHOICES: List<String> = listOf("NL", "GB", "FI", "US")
 
     /**
+     * v1.0.22: the regions Psiphon itself offers as egress picks
+     * (--psiphon-region). Straight from Psiphon's published region list; the
+     * core forwards the code verbatim and Psiphon picks the nearest server
+     * that can land there. A region outside this list is politely ignored by
+     * Psiphon, so the picker only offers real ones.
+     */
+    val PSIPHON_REGIONS: List<String> = listOf(
+        "AT", "AU", "BE", "BR", "CA", "CH", "DE", "DK", "ES", "FI", "FR",
+        "GB", "IN", "IT", "JP", "NL", "NO", "PL", "SE", "SG", "TR", "US",
+    )
+
+    /**
      * v1.0.18: the positive exit-country picks a method can actually reach,
      * straight from the core's own rules ("Leaving from another country" in
-     * the v2.5.0 docs):
+     * the v2.5.0 docs) - now per METHOD (the user's v1.0.22 ask: choosing a
+     * protocol must list exactly the locations it can connect through):
      *  - masque and mim steer the exit only through the handshake helper,
      *    and the docs vouch for DE alone from Iranian lines ("from Iran,
      *    DE does"); any other positive pick used to spin the core forever
      *    on an --exit-loc it could never satisfy;
      *  - gool steers it through its public NAT64 list: NL, GB, FI, US;
-     *  - everything else (wg, gool-classic, tor, psiphon) picks its own exit
-     *    and carries no exit country at all.
+     *  - psiphon / psiphon-only pick from Psiphon's own region list
+     *    (--psiphon-region, dozens of countries);
+     *  - everything else (wg, gool-classic, tor, the Xray family) picks its
+     *    own exit and carries no exit country at all.
      */
     fun exitChoices(method: Method): List<String> = when (method) {
         Method.MASQUE, Method.MIM -> listOf("DE")
         Method.GOOL -> NAT64_CHOICES
+        Method.PSIPHON, Method.PSIPHON_ONLY -> PSIPHON_REGIONS
         else -> emptyList()
+    }
+
+    /**
+     * v1.0.22: the method-aware reachability answer. The picker puts these
+     * FIRST with the "connects fine" divider; the connect-time gate refuses
+     * a positive pick outside the list honestly (unchanged v1.0.18 contract).
+     */
+    fun methodReaches(method: Method, code: String): Boolean {
+        val c = code.trim().uppercase(Locale.US)
+        return exitChoices(method).contains(c)
     }
 
     /**
      * v1.0.19: the protocols that can positively land a session in [code],
      * used by the exit picker to badge every country with the tunnel that
-     * actually reaches it. MASQUE/MiM ride the German handshake helper,
-     * gool rides its public NAT64 list.
+     * actually reaches it. MASQUE/MiM ride the German handshake helper, gool
+     * rides its public NAT64 list, and since v1.0.22 the Psiphon family rides
+     * its own region list.
      */
     fun exitProtocols(code: String): List<Method> {
         val c = code.trim().uppercase(Locale.US)
-        return when (c) {
-            "DE" -> listOf(Method.MASQUE, Method.MIM)
-            "NL", "GB", "FI", "US" -> listOf(Method.GOOL)
-            else -> emptyList()
-        }
+        return buildList {
+            when (c) {
+                "DE" -> {
+                    add(Method.MASQUE); add(Method.MIM)
+                }
+                "NL", "GB", "FI", "US" -> add(Method.GOOL)
+                else -> {}
+            }
+            if (PSIPHON_REGIONS.contains(c)) add(Method.PSIPHON)
+        }.distinct()
     }
 
     /**

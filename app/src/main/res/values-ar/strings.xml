@@ -37,11 +37,11 @@
     <string name="method_wg">WireGuard</string>
     <string name="method_wg_hint">WireGuard فوق WARP</string>
     <string name="method_gool">gool</string>
-    <string name="method_gool_hint">WARP داخل WARP مع NAT64</string>
+    <string name="method_gool_hint">دمج قياسي: MASQUE + WireGuard مع NAT64</string>
     <string name="method_gool_classic">WiW</string>
-    <string name="method_gool_classic_hint">gool الكلاسيكي</string>
+    <string name="method_gool_classic_hint">دمج قياسي: WireGuard داخل WireGuard (gool القديم)</string>
     <string name="method_mim">MiM</string>
-    <string name="method_mim_hint">MASQUE داخل MASQUE</string>
+    <string name="method_mim_hint">دمج قياسي: MASQUE داخل MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor داخل النفق + بروكسي 1820</string>
     <string name="tor_bridges">جسور Tor</string>
@@ -643,8 +643,18 @@
     <string name="method_trojan">Trojan</string>
     <string name="method_trojan_hint">خادم حقيقي (نواة Xray): كلمة سر + TLS، كلاسيكي وثابت</string>
     <string name="method_vmess">VMess</string>
+    <string name="method_ss">Shadowsocks</string>
+    <string name="method_hysteria2">Hysteria2</string>
+    <string name="ss_method_label">طريقة التشفير</string>
+    <string name="hy2_obfs_note">محفوظ من الرابط: تعتيم %1$s. النواة المرفقة لا تدعم salamander بعد - يجب أن يقبل الخادم Hysteria2 سادة.</string>
+    <string name="auto_test_on_import">اختبار تلقائي للإعدادات الجديدة</string>
     <string name="method_vmess_hint">خادم حقيقي (نواة Xray): V2Ray الكلاسيكي، معرّف + تشفير</string>
     <string name="group_editor_xray">الخادم</string>
+    <!-- v1.0.22: خيار دمج البروتوكولات بالطريقة القياسية -->
+    <string name="editor_chain_label">دمج البروتوكولات (سلسلة)</string>
+    <string name="editor_chain_none">مباشر — بلا سلسلة</string>
+    <string name="editor_chain_none_hint">اتصال مباشر إلى هذا الخادم</string>
+    <string name="editor_chain_hint">سلسلة قياسية: يمرّ الترافيق أولاً عبر الإعداد المختار ثم يصل إلى خادم هذا الإعداد (proxySettings القياسية في Xray). تُدرج الإعدادات التي تستطيع السلسلة حملها فقط.</string>
     <string name="xray_server">عنوان الخادم</string>
     <string name="xray_server_hint">النطاق أو IP الذي يتصل به النفق، مثل cdn.example.com</string>
     <string name="xray_port">منفذ الخادم</string>
@@ -725,6 +735,18 @@
     <string name="quick_switch_hold_hint">اضغط مطولاً = اختبار</string>
     <string name="quick_switcher_more">+%1$d</string>
     <string name="quick_switch_untested">غير مختبر</string>
+    <string name="quick_switch_tap_hint">المس لتبديل الإعداد النشط</string>
+    <string name="quick_switch_hint">اختر إعدادًا للتبديل \u00b7 أيقونة السرعة تختبره</string>
+    <string name="quick_switch_test_cd">اختبار هذا الإعداد</string>
+    <string name="method_ss_hint">خادم حقيقي (نواة Xray): تشفير AEAD أو 2022 + كلمة مرور</string>
+    <string name="method_hysteria2_hint">خادم حقيقي (نواة Xray): QUIC + TLS، مصادقة بكلمة مرور، سريع على الخطوط المزدحمة</string>
+    <string name="ss_method_hint">يجب أن يطابق الخادم؛ تشفيرات 2022 تتطلب مفتاح base64 ككلمة مرور</string>
+    <string name="exit_loc_supported">يتصل مباشرة مع %1$s</string>
+    <string name="exit_loc_others">بقية الدول</string>
+    <string name="psiphon_region_auto">تلقائي (أقرب خادم)</string>
+    <string name="aurora_intensity">شدة الشفق</string>
+    <string name="aurora_intensity_hint">من الناعم إلى القوي، ٦٠ إلى ١٤٠٪ من السماء المرسومة</string>
+    <string name="auto_test_on_import_hint">يمسح الإعدادات المستوردة حديثًا باختبار TCP لتجهيز الشارات</string>
     <!-- v1.0.21: صفحة تفاصيل الاتصال -->
     <string name="details_title">تفاصيل الاتصال</string>
     <string name="details_core_aether">نواة aether %1$s</string>

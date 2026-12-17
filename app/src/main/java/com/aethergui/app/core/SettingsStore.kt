@@ -79,6 +79,15 @@ data class Settings(
     // -- v1.0.15 smart Iranian bypass ----------------------------------------
     /** Re-detect installed Iranian apps at connect and keep them out of the tunnel. */
     val smartIranianBypass: Boolean = false,
+    // -- v1.0.22 new options (the user's "add new options") -------------------
+    /** How strong the aurora backdrop paints (60..140 percent of the design
+     *  alphas) - the soft/loud dial the Appearance section owns. 100 = the
+     *  v1.0.22 painted-sky default. */
+    val auroraIntensityPct: Int = 100,
+    /** After a subscription import/refresh or a link paste lands new configs,
+     *  sweep them with the TCP batch tester automatically - the badges are on
+     *  the rows before the person ever looks for the test button. */
+    val autoTestOnImport: Boolean = true,
 )
 
 /**
@@ -170,6 +179,8 @@ class SettingsStore(context: Context) {
         twoColumnProfiles = prefs.getBoolean("two_column_profiles", false),
         profileSort = enumOr("profile_sort", ProfileSort.NEWEST),
         smartIranianBypass = prefs.getBoolean("smart_iranian_bypass", false),
+        auroraIntensityPct = prefs.getInt("aurora_intensity_pct", 100).coerceIn(60, 140),
+        autoTestOnImport = prefs.getBoolean("auto_test_on_import", true),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -214,6 +225,8 @@ class SettingsStore(context: Context) {
             putBoolean("two_column_profiles", next.twoColumnProfiles)
             putString("profile_sort", next.profileSort.name)
             putBoolean("smart_iranian_bypass", next.smartIranianBypass)
+            putInt("aurora_intensity_pct", next.auroraIntensityPct.coerceIn(60, 140))
+            putBoolean("auto_test_on_import", next.autoTestOnImport)
             apply()
         }
         _settings.update { next }
