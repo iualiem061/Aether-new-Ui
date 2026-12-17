@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -71,9 +72,11 @@ import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CoreUpdater
 import com.aethergui.app.core.LanguageMode
+import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.components.AetherNavBar
 import com.aethergui.app.ui.components.DropdownOption
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.GithubIcon
@@ -343,6 +346,62 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            // v1.0.25: the navigation style, ported from the
+                            // ZedSecure reference - a live, tappable preview
+                            // over the style picker, so the person sees exactly
+                            // what each of the six bars feels like before
+                            // choosing it.
+                            var navPreviewTab by remember { mutableStateOf(0) }
+                            Text(
+                                text = stringResource(R.string.nav_style_label),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.nav_style_preview_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 4.dp)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .padding(vertical = 12.dp),
+                            ) {
+                                AetherNavBar(
+                                    style = settings.navStyle,
+                                    tabs = com.aethergui.app.ui.Tab.entries.map { it.icon to it.labelRes },
+                                    current = navPreviewTab,
+                                    connected = false,
+                                    onSelect = { navPreviewTab = it },
+                                )
+                            }
+                            SelectionField(
+                                label = stringResource(R.string.nav_style_label),
+                                selectedKey = settings.navStyle.name,
+                                options = listOf(
+                                    DropdownOption(NavStyle.EXPRESSIVE.name, stringResource(R.string.nav_style_expressive)),
+                                    DropdownOption(NavStyle.FLOATING.name, stringResource(R.string.nav_style_floating)),
+                                    DropdownOption(NavStyle.COMPACT.name, stringResource(R.string.nav_style_compact)),
+                                    DropdownOption(NavStyle.FULL.name, stringResource(R.string.nav_style_full)),
+                                    DropdownOption(NavStyle.UNDERLINE.name, stringResource(R.string.nav_style_underline)),
+                                    DropdownOption(NavStyle.MINIMAL.name, stringResource(R.string.nav_style_minimal)),
+                                ),
+                                onSelect = { key ->
+                                    haptic(ExpressiveHaptic.Tap)
+                                    ConnectionManager.settings.update {
+                                        it.copy(navStyle = NavStyle.valueOf(key))
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                            )
+                        }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {

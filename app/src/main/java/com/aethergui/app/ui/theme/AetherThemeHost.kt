@@ -52,29 +52,34 @@ fun AetherThemeHost(
         // components already answer touches with their own scale, chevron and
         // haptic feedback, so the touch stays answered - just clean.
         //
-        // v1.0.23, the user's ask: a light/dark/accent switch now ANIMATES -
-        // the whole tree cross-fades (plus a whisper of scale) into its new
-        // palette instead of snapping. Reduced motion keeps it a plain swap.
+        // v1.0.25, the user's ask for a real dark/light switch animation: the
+        // new palette now ARRIVES - the incoming tree fades up from 55% and
+        // settles from 96.5% on a soft spring while the old one dissolves, a
+        // deliberate "layer swap" the eye can follow. The animated key now
+        // also carries the RESOLVED dark state, so a system light/dark flip
+        // (themeMode = SYSTEM) animates exactly the same way; reduced motion
+        // keeps the plain near-instant swap.
         CompositionLocalProvider(LocalRippleConfiguration provides null) {
             val reduced = com.aethergui.app.ui.motion.rememberReducedMotion()
             androidx.compose.animation.AnimatedContent(
-                targetState = Triple(themeMode, accent, dynamicColor) to amoled,
+                targetState = Triple(themeMode, accent, dynamicColor) to Pair(amoled, dark),
                 transitionSpec = {
-                    // v1.0.24: a whisper of scale rides the cross-fade - the
-                    // new palette not only fades in, it SETTLES from 99% like
-                    // a card laid softly on the table. Reduced motion keeps
-                    // the plain swap.
                     if (reduced) {
                         androidx.compose.animation.fadeIn(tween(90)) togetherWith
                             androidx.compose.animation.fadeOut(tween(70))
                     } else {
                         (
-                            androidx.compose.animation.fadeIn(tween(240)) +
-                                androidx.compose.animation.scaleIn(
-                                    initialScale = 0.99f,
-                                    animationSpec = tween(240),
-                                )
-                            ) togetherWith androidx.compose.animation.fadeOut(tween(180))
+                            androidx.compose.animation.fadeIn(
+                                tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                initialAlpha = 0.55f,
+                            ) + androidx.compose.animation.scaleIn(
+                                initialScale = 0.965f,
+                                animationSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 0.90f,
+                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                                ),
+                            )
+                            ) togetherWith androidx.compose.animation.fadeOut(tween(200))
                     }
                 },
                 label = "themeSwap",

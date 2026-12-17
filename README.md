@@ -31,7 +31,7 @@ with standard protocol chaining on top and a Persian-first, fully-RTL interface.
 
 | | |
 | --- | --- |
-| Latest release | **v1.0.23** — [`Aether-v1.0.23-release.apk`](https://github.com/iualiem061/Aether/releases/download/v1.0.23/Aether-v1.0.23-release.apk) |
+| Latest release | **v1.0.25** — [`Aether-v1.0.25-release.apk`](https://github.com/iualiem061/Aether/releases/download/v1.0.25/Aether-v1.0.25-release.apk) |
 | All releases | [github.com/iualiem061/Aether/releases](https://github.com/iualiem061/Aether/releases) |
 | Minimum Android | 6.0 (API 24) |
 | Architectures | arm64-v8a · armeabi-v7a · x86_64 |
@@ -83,25 +83,27 @@ working whichever one you use — and switching configs mid-session relaunches t
 
 **The look**
 - Aurora design v2 (v1.0.22): solid tonal cards over a painted-sky backdrop — three glows and drifting curtains, visible on the light theme too — with a device-tier frame cap and an intensity dial (60–140%) so it stays smooth on 2-core phones
-- The dark-capsule bottom bar with its sliding pill highlight
+- The navigation rebuilt on the ZedSecure v3.3.0 reference (v1.0.25): six bar styles — the Expressive expanding pill (default), the Floating dock, the Compact dock, the Full Material bar, Underline and Minimal — each tappable-live in the Appearance picker, animating in place with built-in RTL mirroring so nothing can ever land on the wrong side, and the selected tab's name always shows in full
 - Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, curated palettes that ride in settings, full RTL with the Vazirmatn font
 - A notification redesigned to say only what matters: live down/up speed cells, the session clock and the proxy-vs-direct verdict — no repeated app name, no redundant "connected" chip
 
-## v1.0.23 highlights
+## v1.0.25 highlights
 
-The crash fix: the quick-switcher dropdown no longer throws `IllegalStateException` when a scrollable
-list met infinite height (measured inside the scrollable Home column) · the deep connect fix: a busy
-SOCKS port now gets a bounded grace wait and a proper process reap instead of dying on bind and
-restarting in a loop · Detect moved from the bottom bar into one sliding dropdown on Home · the
-duplicate latency readout is gone (the green minimum pill, only the honest ms stays) · notification
-speed cells now follow the system's dark/light shade with their own ink sets · the notification speed
-toggle asks the standard POST_NOTIFICATIONS dialog right in place · manual protocol combination: type
-a chain hop by hand (same standard Xray `proxySettings` chaining) · free serverless one-tap profiles
-(WARP, Tor, Psiphon — no config, no server) · a plain-language collapsible narrator on the Logs page
-that says what is happening and why, in the app's language · the connect knob presses inward cleanly
-instead of swelling · animated theme and accent switches · a battery saver that freezes ambient motion
-on low battery, plus the resume-when-internet-returns option · precise quoted step-by-step sharing
-guides for Android, iPhone/iPad and desktop.
+The navigation, rebuilt on the ZedSecure v3.3.0 reference at the user's direction · six bar styles ported
+whole — the Expressive expanding pill (the new default, the selected tab carries its full label and the
+rest yield the room), the Floating dock, the Compact dock, the Full Material bar, Underline and Minimal
+— with a live tappable preview over the picker in Appearance · every style animates its items in place
+so RTL and LTR render from the same code — the sliding-indicator bug class is gone · the routing
+summary in Connection details now speaks the truth in every state: real counts in both split modes, a
+Blacklist/Whitelist chip, and a plain sentence when no rules exist · the built-in trio is one clean
+dropdown exactly like the connection-method field — Psiphon / Tor / WARP quick picks plus a manual
+combination entry where a first and second method apply only the combinations the core genuinely
+supports, live · the dark/light theme switch now visibly arrives (a soft layer swap that also catches
+system theme flips) · the connect card's busy "dancing light" sweep removed on request — the
+negotiating phase lives in the header dots alone · new motion everywhere: cascading detail rows, a
+popping log counter, breathing corners and a sweeping scan line on the QR camera · fixes: a duplicate
+drawable that broke resource merging, and a strictly-increasing versionCode (26) so the APK installs
+cleanly over v1.0.24 with the same release key
 
 ## v1.0.22 highlights
 

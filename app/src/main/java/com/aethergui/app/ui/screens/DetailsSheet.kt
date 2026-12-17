@@ -61,6 +61,8 @@ import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.masqueFamily
 import com.aethergui.app.core.methodLabel
 import com.aethergui.app.core.xrayFamily
+import com.aethergui.app.ui.motion.softListItem
+import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.components.Flag
 import com.aethergui.app.ui.theme.Aether
 import com.aethergui.app.ui.theme.AetherTextStyles
@@ -219,7 +221,7 @@ fun ConnectionDetailsSheet(
                         .background(MaterialTheme.colorScheme.surfaceContainerLowest),
                 ) {
                     rows.forEachIndexed { index, row ->
-                        DetailRow(row) {
+                        DetailRow(row, index = index) {
                             clipboard.setText(AnnotatedString(row.value))
                             onCopied(row.value)
                         }
@@ -233,7 +235,8 @@ fun ConnectionDetailsSheet(
                 }
 
                 RoutingSummary(
-                    splitCount = if (settings.splitMode == SplitMode.WHITELIST) settings.splitPackages.size else null,
+                    mode = settings.splitMode,
+                    splitCount = settings.splitPackages.size,
                     directCount = profile.routeDirect.split(',').count { it.trim().isNotEmpty() },
                     blockCount = profile.routeBlock.split(',').count { it.trim().isNotEmpty() },
                 )
@@ -291,6 +294,9 @@ private fun ChainRow(profile: com.aethergui.app.core.Profile, ip: com.aethergui.
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        // v1.0.25: the whole chain pops softly when the profile behind it
+        // changes - a new route reads as a new chain, not a relabel.
+        modifier = Modifier.softPopOnChange(key = profile.id + profile.method.name),
     ) {
         ChainChip(
             text = stringResource(R.string.details_chain_device),
@@ -437,10 +443,13 @@ private fun LatencyCard(
 
 /** One fact row: icon + key on one edge, mono LTR value + copy on the other. */
 @Composable
-private fun DetailRow(row: DetailRowData, onCopy: () -> Unit) {
+private fun DetailRow(row: DetailRowData, index: Int = 0, onCopy: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            // v1.0.25: each fact row arrives a beat after the one above it -
+            // the sheet opens as a cascade instead of one hard block.
+            .softListItem(index)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -491,32 +500,86 @@ private fun DetailRow(row: DetailRowData, onCopy: () -> Unit) {
     }
 }
 
-/** Three counting boxes: how much of the traffic rules actually carry. */
+/** v1.0.25: the routing summary, honest in every state. The v1.0.24 bug the
+ *  user's screenshot caught: in the default BLACKLIST mode the first box
+ *  showed "-" (the count was only wired in WHITELIST mode) and the section
+ *  read as "shows nothing". Now every box carries its real number, the
+ *  first box is labelled by what the chosen split mode actually means, a
+ *  mode chip sits on the header, and when no rules exist at all one plain
+ *  sentence says so instead of three dead zeros. */
 @Composable
-private fun RoutingSummary(splitCount: Int?, directCount: Int, blockCount: Int) {
+private fun RoutingSummary(mode: SplitMode, splitCount: Int, directCount: Int, blockCount: Int) {
+    val everything = splitCount == 0 && directCount == 0 && blockCount == 0
     Column {
-        Text(
-            text = stringResource(R.string.details_routing_title),
-            style = MaterialTheme.typography.titleSmallEmphasized,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.details_routing_title),
+                style = MaterialTheme.typography.titleSmallEmphasized,
+            )
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (mode == SplitMode.WHITELIST) {
+                            R.string.details_routing_mode_whitelist
+                        } else {
+                            R.string.details_routing_mode_blacklist
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SummaryBox(
-                value = splitCount?.toString() ?: "-",
-                label = stringResource(R.string.details_routing_direct_apps),
-                modifier = Modifier.weight(1f),
+                value = splitCount.toString(),
+                label = stringResource(
+                    if (mode == SplitMode.WHITELIST) {
+                        R.string.details_routing_apps_in_tunnel
+                    } else {
+                        R.string.details_routing_direct_apps
+                    },
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .softListItem(0),
             )
             SummaryBox(
                 value = directCount.toString(),
                 label = stringResource(R.string.details_routing_direct_domains),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .softListItem(1),
             )
             SummaryBox(
                 value = blockCount.toString(),
                 label = stringResource(R.string.details_routing_block_rules),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .softListItem(2),
             )
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(
+                when {
+                    everything -> R.string.details_routing_all_through
+                    mode == SplitMode.WHITELIST -> R.string.details_routing_whitelist_note
+                    else -> R.string.details_routing_blacklist_note
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

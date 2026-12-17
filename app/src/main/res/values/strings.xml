@@ -249,6 +249,15 @@
     <string name="appearance_keep_screen_on_hint">The display stays awake until you disconnect</string>
     <string name="appearance_aurora">Aurora background</string>
     <string name="appearance_aurora_hint">The soft light behind the app</string>
+    <!-- v1.0.25: the navigation style picker (ZedSecure-ported six-set). -->
+    <string name="nav_style_label">Navigation bar</string>
+    <string name="nav_style_expressive">Expressive</string>
+    <string name="nav_style_floating">Floating</string>
+    <string name="nav_style_compact">Compact</string>
+    <string name="nav_style_full">Full</string>
+    <string name="nav_style_underline">Underline</string>
+    <string name="nav_style_minimal">Minimal</string>
+    <string name="nav_style_preview_hint">Tap the tabs to preview each style</string>
     <string name="aurora_mode_animated">Animated</string>
     <string name="aurora_mode_static">Static</string>
     <string name="aurora_mode_off">Off</string>
@@ -766,6 +775,12 @@
     <string name="details_latency_empty">Not enough real measurements yet - the health monitor fills this in.</string>
     <string name="details_routing_title">Routing summary</string>
     <string name="details_routing_direct_apps">Direct apps</string>
+    <string name="details_routing_all_through">No routing rules — everything goes through the tunnel</string>
+    <string name="details_routing_blacklist_note">Listed apps stay outside the tunnel; the rest go through it</string>
+    <string name="details_routing_whitelist_note">Only the listed apps use the tunnel</string>
+    <string name="details_routing_mode_blacklist">Blacklist</string>
+    <string name="details_routing_mode_whitelist">Whitelist</string>
+    <string name="details_routing_apps_in_tunnel">Apps in tunnel</string>
     <string name="details_routing_direct_domains">Direct domains</string>
     <string name="details_routing_block_rules">Block rules</string>
     <string name="details_action_copy_all">Copy all details</string>
@@ -815,16 +830,6 @@
     <string name="editor_chain_manual_sni">SNI (optional)</string>
     <string name="editor_chain_manual_name">Hop · %1$s</string>
     <string name="editor_chain_manual_apply">Create hop and apply</string>
-    <!-- Free serverless methods -->
-    <string name="free_methods_title">Ready-made free methods</string>
-    <string name="free_methods_hint">No server, no subscription; pick the exit location right here</string>
-    <string name="free_warp_name">WARP</string>
-    <string name="free_tor_name">Tor</string>
-    <string name="free_psiphon_name">Psiphon</string>
-    <string name="free_warp_sub">Cloudflare WARP</string>
-    <string name="free_tor_sub">Onion network</string>
-    <string name="free_psiphon_sub">Foreign exit</string>
-    <string name="free_method_added">“%1$s” is ready and active</string>
     <!-- New options -->
     <string name="battery_saver_motion">Save battery on animations</string>
     <string name="battery_saver_motion_hint">The ambient motion freezes automatically on a low battery or power saver</string>
@@ -864,4 +869,32 @@
     <string name="hotspot_steps_android">1. On the second phone open Settings and go to Wi-Fi\n2. Turn on this phone\'s hotspot and connect the second phone to it\n3. Tap this network\'s name once to open its details\n4. Open Advanced / View more and set Proxy to Manual\n5. Type the address above as Host and %1$d as Port, then save — that phone\'s traffic now rides this tunnel</string>
     <string name="hotspot_steps_ios">1. On the iPhone/iPad open Settings and tap Wi-Fi\n2. Join this phone\'s hotspot, then tap the (i) button beside its name\n3. Scroll down and set Configure Proxy to Manual\n4. Type the address above as Server and %1$d as Port, then Save\n5. Safari and the browsers now ride the tunnel; note that some apps ignore the system proxy</string>
     <string name="hotspot_steps_pc">1. Connect the computer to this phone\'s hotspot\n2. Firefox: open Settings → Network Settings → Manual proxy configuration\n3. Set SOCKS Host to the address above and Port to %1$d, choose SOCKS v5\n4. Tick “Proxy DNS when using SOCKS v5” and press OK — the whole browser rides the tunnel\n5. Other apps need a SOCKS tool (e.g. Proxifier) pointed at the same address and port\n6. System-wide: Windows/macOS Network settings → Proxies → enable SOCKS proxy with the same address and port</string>
+
+    <!-- v1.0.25: the built-in trio dropdown (manual combination included). -->
+    <string name="builtin_picker_label">Psiphon / Tor / WARP</string>
+    <string name="builtin_follow">Per the connection method</string>
+    <string name="builtin_follow_hint">Chosen in the method dropdown above</string>
+    <string name="builtin_warp_label">WARP</string>
+    <string name="builtin_warp_hint">Cloudflare WARP</string>
+    <string name="builtin_tor_label">Tor + WARP</string>
+    <string name="builtin_tor_hint">Tor over WARP</string>
+    <string name="builtin_psiphon_warp_label">Psiphon + WARP</string>
+    <string name="builtin_psiphon_warp_hint">Psiphon over WARP</string>
+    <string name="builtin_psiphon_label">Psiphon</string>
+    <string name="builtin_psiphon_hint">Without WARP</string>
+    <string name="builtin_manual_label">Manual combination</string>
+    <string name="builtin_manual_hint">Combine one method with another</string>
+    <string name="builtin_base_label">First method</string>
+    <string name="builtin_second_label">Second method</string>
+    <string name="builtin_layer_none">None</string>
+    <string name="builtin_layer_tor">Tor</string>
+    <string name="builtin_layer_psiphon">Psiphon</string>
+    <string name="builtin_layer_gool">gool</string>
+    <string name="builtin_layer_mim">MiM</string>
+    <string name="builtin_layer_wg">WireGuard</string>
+    <string name="builtin_result_label">Result:</string>
+    <string name="builtin_result_gool">gool + WARP</string>
+    <string name="builtin_result_mim">MiM + WARP</string>
+    <string name="builtin_result_wg">WireGuard (WARP)</string>
+    <string name="builtin_psiphon_alone">Psiphon works alone — no second layer</string>
 </resources>

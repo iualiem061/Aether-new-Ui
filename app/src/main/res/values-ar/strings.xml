@@ -619,6 +619,15 @@
     <string name="appearance_keep_screen_on_hint">تبقى الشاشة مضاءة حتى تقطع الاتصال</string>
     <string name="appearance_aurora">خلفية الشفق</string>
     <string name="appearance_aurora_hint">الضوء الناعم خلف التطبيق</string>
+    <!-- v1.0.25: منتقي نمط شريط التنقل (ستة أنماط منقولة من ZedSecure). -->
+    <string name="nav_style_label">شريط التنقل</string>
+    <string name="nav_style_expressive">تعبيري</string>
+    <string name="nav_style_floating">عائم</string>
+    <string name="nav_style_compact">مضغوط</string>
+    <string name="nav_style_full">كامل</string>
+    <string name="nav_style_underline">خط سفلي</string>
+    <string name="nav_style_minimal">بسيط</string>
+    <string name="nav_style_preview_hint">اضغط على التبويبات للمعاينة</string>
     <string name="aurora_mode_animated">متحرك</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">معطل</string>
@@ -763,6 +772,12 @@
     <string name="details_latency_empty">لا قياسات حقيقية كافية بعد — ستملأها مراقبة الصحة.</string>
     <string name="details_routing_title">ملخص التوجيه</string>
     <string name="details_routing_direct_apps">التطبيقات المباشرة</string>
+    <string name="details_routing_all_through">لا قواعد — كل الترافيك يمر عبر النفق</string>
+    <string name="details_routing_blacklist_note">التطبيقات المدرجة تبقى خارج النفق؛ والبقية تمر عبره</string>
+    <string name="details_routing_whitelist_note">التطبيقات المدرجة فقط تستخدم النفق</string>
+    <string name="details_routing_mode_blacklist">القائمة السوداء</string>
+    <string name="details_routing_mode_whitelist">القائمة البيضاء</string>
+    <string name="details_routing_apps_in_tunnel">تطبيقات داخل النفق</string>
     <string name="details_routing_direct_domains">النطاقات المباشرة</string>
     <string name="details_routing_block_rules">قواعد الحجب</string>
     <string name="details_action_copy_all">نسخ كل التفاصيل</string>
@@ -809,15 +824,6 @@
     <string name="editor_chain_manual_sni">SNI (اختياري)</string>
     <string name="editor_chain_manual_name">هاوِ · %1$s</string>
     <string name="editor_chain_manual_apply">إنشاء الهاوِ وتطبيقه</string>
-    <string name="free_methods_title">طرق جاهزة مجانية</string>
-    <string name="free_methods_hint">لا خادم ولا اشتراك؛ اختر موقعيت الخروج من هنا</string>
-    <string name="free_warp_name">WARP</string>
-    <string name="free_tor_name">Tor</string>
-    <string name="free_psiphon_name">Psiphon</string>
-    <string name="free_warp_sub">Cloudflare WARP</string>
-    <string name="free_tor_sub">شبكة البصل</string>
-    <string name="free_psiphon_sub">خروج أجنبي</string>
-    <string name="free_method_added">«%1$s» جاهز ومفعّل</string>
     <string name="battery_saver_motion">توفير البطارية في الحركات</string>
     <string name="battery_saver_motion_hint">تتجمد الحركات الخلفية تلقائيًا عند انخفاض البطارية أو وضع التوفير</string>
     <string name="resume_on_link">الاستئناف عند عودة الإنترنت</string>
@@ -854,4 +860,32 @@
     <string name="hotspot_steps_android">١. افتح الإعدادات في الهاتف الثاني واذهب إلى Wi-Fi\n٢. فعّل نقطة اتصال هذا الهاتف ووصّل الهاتف الثاني بها\n٣. انقر اسم هذه الشبكة مرة في الهاتف الثاني لفتح تفاصيلها\n٤. افتح Advanced / عرض المزيد واضبط Proxy على Manual\n٥. اكتب العنوان أعلاه في Host والرقم %1$d في Port ثم احفظ — بيانات ذلك الهاتف ستمر عبر النفق</string>
     <string name="hotspot_steps_ios">١. افتح الإعدادات في الآيفون/الآيباد واضغط Wi-Fi\n٢. اتصل بشبكة نقطة اتصال هذا الهاتف واضغط زر (i) بجانب اسمها\n٣. انزل إلى الأسفل واضبط Configure Proxy على Manual\n٤. اكتب العنوان أعلاه في Server والرقم %1$d في Port ثم احفظ\n٥. سفاري والمتصفحات ستمر عبر النفق؛ لاحظ أن بعض التطبيقات تتجاهل بروكسي النظام</string>
     <string name="hotspot_steps_pc">١. وصّل الحاسوب بنقطة اتصال هذا الهاتف\n٢. في فايرفوكس: Settings ← Network Settings ← Manual proxy configuration\n٣. ضع العنوان أعلاه في SOCKS Host والرقم %1$d في Port واختر SOCKS v5\n٤. فعّل «Proxy DNS when using SOCKS v5» واضغط OK — المتصفح كله سيمر عبر النفق\n٥. باقي التطبيقات تحتاج أداة SOCKS مثل Proxifier تشير إلى العنوان والمنفذ نفسيهما\n٦. على مستوى النظام: إعدادات الشبكة في ويندوز/ماك ← Proxies ← تفعيل SOCKS proxy بالعنوان والمنفذ نفسيهما</string>
+
+    <!-- v1.0.25: the built-in trio dropdown (manual combination included). -->
+    <string name="builtin_picker_label">Psiphon / Tor / WARP</string>
+    <string name="builtin_follow">حسب طريقة الاتصال</string>
+    <string name="builtin_follow_hint">يُضبط من قائمة الطريقة أعلاه</string>
+    <string name="builtin_warp_label">WARP</string>
+    <string name="builtin_warp_hint">Cloudflare WARP</string>
+    <string name="builtin_tor_label">Tor + WARP</string>
+    <string name="builtin_tor_hint">تور عبر WARP</string>
+    <string name="builtin_psiphon_warp_label">Psiphon + WARP</string>
+    <string name="builtin_psiphon_warp_hint">سايفون عبر WARP</string>
+    <string name="builtin_psiphon_label">Psiphon</string>
+    <string name="builtin_psiphon_hint">بدون WARP</string>
+    <string name="builtin_manual_label">تركيب يدوي</string>
+    <string name="builtin_manual_hint">ادمج طريقة مع طريقة أخرى</string>
+    <string name="builtin_base_label">الطريقة الأولى</string>
+    <string name="builtin_second_label">الطريقة الثانية</string>
+    <string name="builtin_layer_none">لا شيء</string>
+    <string name="builtin_layer_tor">Tor</string>
+    <string name="builtin_layer_psiphon">Psiphon</string>
+    <string name="builtin_layer_gool">gool</string>
+    <string name="builtin_layer_mim">MiM</string>
+    <string name="builtin_layer_wg">WireGuard</string>
+    <string name="builtin_result_label">النتيجة:</string>
+    <string name="builtin_result_gool">gool + WARP</string>
+    <string name="builtin_result_mim">MiM + WARP</string>
+    <string name="builtin_result_wg">WireGuard (WARP)</string>
+    <string name="builtin_psiphon_alone">يعمل سايفون وحده — دون طبقة ثانية</string>
 </resources>

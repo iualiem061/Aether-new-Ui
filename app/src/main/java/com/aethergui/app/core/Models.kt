@@ -125,6 +125,14 @@ enum class SplitMode { BLACKLIST, WHITELIST }
  *  still frame, or turned off entirely - the Appearance section owns the pick. */
 enum class AuroraMode { ANIMATED, STATIC, OFF }
 
+/**
+ * v1.0.25: the bottom navigation style, ported from the ZedSecure v3.3.0
+ * reference at the user's direction. EXPRESSIVE is the new default (expanding
+ * pill carrying the selected tab's full label); the picker in Appearance
+ * owns the person's own choice. Stored by name - old installs default.
+ */
+enum class NavStyle { EXPRESSIVE, FLOATING, COMPACT, FULL, UNDERLINE, MINIMAL }
+
 /** v1.0.19: how the config list is ordered on the Profiles tab. v1.0.21 adds
  *  the latency order - the batch test's verdicts, unknowns last. */
 enum class ProfileSort { NEWEST, NAME, LATENCY }

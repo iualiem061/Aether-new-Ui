@@ -261,6 +261,9 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                // v1.0.25: the count pops as fresh lines land - the buffer's
+                // heartbeat is visible even while scrolled away.
+                modifier = Modifier.softPopOnChange(key = visible.size, scale = 1.12f),
             )
         }
 

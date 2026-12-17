@@ -249,6 +249,15 @@
     <string name="appearance_keep_screen_on_hint">تا قطع اتصال، صفحه خاموش نمی‌شود</string>
     <string name="appearance_aurora">پس‌زمینه شفق</string>
     <string name="appearance_aurora_hint">نور ملایم پشت اپ</string>
+    <!-- v1.0.25: انتخابگر استایل نوار ناوبری (شش استایل برگرفته از ZedSecure). -->
+    <string name="nav_style_label">نوار ناوبری</string>
+    <string name="nav_style_expressive">اکسپرسیو</string>
+    <string name="nav_style_floating">شناور</string>
+    <string name="nav_style_compact">فشرده</string>
+    <string name="nav_style_full">کامل</string>
+    <string name="nav_style_underline">زیرخط</string>
+    <string name="nav_style_minimal">مینیمال</string>
+    <string name="nav_style_preview_hint">برای پیش‌نمایش روی تب‌ها بزنید</string>
     <string name="aurora_mode_animated">متحرک</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">خاموش</string>
@@ -764,6 +773,12 @@
     <string name="details_latency_empty">هنوز اندازه‌گیری واقعی کافی نیست — مانیتور سلامت آن را پر می‌کند.</string>
     <string name="details_routing_title">خلاصه مسیریابی</string>
     <string name="details_routing_direct_apps">اپ‌های مستقیم</string>
+    <string name="details_routing_all_through">قاعده‌ای تعریف نشده — همهٔ ترافیک از تانل می‌گذرد</string>
+    <string name="details_routing_blacklist_note">اپ‌های لیست‌شده بیرون از تانل می‌مانند؛ بقیه از تانل می‌گذرند</string>
+    <string name="details_routing_whitelist_note">فقط اپ‌های لیست‌شده از تانل استفاده می‌کنند</string>
+    <string name="details_routing_mode_blacklist">لیست سیاه</string>
+    <string name="details_routing_mode_whitelist">لیست سفید</string>
+    <string name="details_routing_apps_in_tunnel">اپ‌های داخل تانل</string>
     <string name="details_routing_direct_domains">دامنه‌های مستقیم</string>
     <string name="details_routing_block_rules">قوانین مسدودی</string>
     <string name="details_action_copy_all">کپی همه جزئیات</string>
@@ -813,16 +828,6 @@
     <string name="editor_chain_manual_sni">SNI (اختیاری)</string>
     <string name="editor_chain_manual_name">هاپ · %1$s</string>
     <string name="editor_chain_manual_apply">ساخت هاپ و اعمال</string>
-    <!-- روش‌های رایگان بدون سرور -->
-    <string name="free_methods_title">روش‌های آمادهٔ رایگان</string>
-    <string name="free_methods_hint">نه سرور، نه اشتراک؛ لوکیشن خروجی را همین‌جا انتخاب کنید</string>
-    <string name="free_warp_name">WARP</string>
-    <string name="free_tor_name">Tor</string>
-    <string name="free_psiphon_name">Psiphon</string>
-    <string name="free_warp_sub">کلاودفلر وارپ</string>
-    <string name="free_tor_sub">شبکهٔ پیازی</string>
-    <string name="free_psiphon_sub">خروج خارجی</string>
-    <string name="free_method_added">«%1$s» آماده و فعال شد</string>
     <!-- گزینه‌های تازه -->
     <string name="battery_saver_motion">صرفه‌جویی باتری در انیمیشن‌ها</string>
     <string name="battery_saver_motion_hint">انیمیشن محیطی روی باتری کم یا حالت ذخیره‌ی توان خودکار می‌ایستد</string>
@@ -862,4 +867,32 @@
     <string name="hotspot_steps_android">۱. در گوشی دوم Settings را باز کنید و به Wi-Fi بروید\n۲. هات‌اسپات این گوشی را روشن کنید و گوشی دوم را به آن وصل کنید\n۳. روی نام همین شبکه در گوشی دوم یک بار ضربه بزنید تا جزئیاتش باز شود\n۴. بخش Advanced / موارد بیشتر را باز کنید و Proxy را روی Manual بگذارید\n۵. در Host نشانی بالا و در Port عدد %1$d را بنویسید و ذخیره کنید — ترافیک گوشی دوم از تانل این گوشی می‌گذرد</string>
     <string name="hotspot_steps_ios">۱. در آیفون یا آیپد Settings را باز کنید و Wi-Fi را بزنید\n۲. به شبکه‌ی هات‌اسپات این گوشی وصل شوید و دکمه‌ی (i) کنار نامش را بزنید\n۳. به انتهای صفحه بروید و Configure Proxy را روی Manual بگذارید\n۴. در Server نشانی بالا و در Port عدد %1$d را بنویسید و Save کنید\n۵. سافاری و مرورگرها از تانل می‌گذرند؛ توجه کنید بعضی اپ‌ها تنظیم پراکسی سیستم را نادیده می‌گیرند</string>
     <string name="hotspot_steps_pc">۱. رایانه را به هات‌اسپات این گوشی وصل کنید\n۲. در فایرفاکس: Settings → Network Settings → Manual proxy configuration\n۳. در SOCKS Host نشانی بالا و در Port عدد %1$d را بنویسید و SOCKS v5 را انتخاب کنید\n۴. تیک «Proxy DNS when using SOCKS v5» را بزنید و OK کنید — کل مرورگر از تانل می‌گذرد\n۵. بقیه‌ی برنامه‌ها به ابزاری مثل Proxifier نیاز دارند که به همین نشانی و پورت اشاره شود\n۶. در سطح سیستم: تنظیمات شبکه‌ی ویندوز/مک → Proxies → روشن کردن SOCKS proxy با همین نشانی و پورت</string>
+
+    <!-- v1.0.25: the built-in trio dropdown (manual combination included). -->
+    <string name="builtin_picker_label">Psiphon / Tor / WARP</string>
+    <string name="builtin_follow">طبق روش اتصال</string>
+    <string name="builtin_follow_hint">با فیلد روش اتصال بالا تنظیم می‌شود</string>
+    <string name="builtin_warp_label">WARP</string>
+    <string name="builtin_warp_hint">Cloudflare WARP</string>
+    <string name="builtin_tor_label">Tor + WARP</string>
+    <string name="builtin_tor_hint">تور روی وارپ</string>
+    <string name="builtin_psiphon_warp_label">Psiphon + WARP</string>
+    <string name="builtin_psiphon_warp_hint">سایفون روی وارپ</string>
+    <string name="builtin_psiphon_label">Psiphon</string>
+    <string name="builtin_psiphon_hint">بدون WARP</string>
+    <string name="builtin_manual_label">ترکیب دستی</string>
+    <string name="builtin_manual_hint">یک روش را با روش دیگری ترکیب کنید</string>
+    <string name="builtin_base_label">روش اول</string>
+    <string name="builtin_second_label">روش دوم</string>
+    <string name="builtin_layer_none">هیچ‌کدام</string>
+    <string name="builtin_layer_tor">Tor</string>
+    <string name="builtin_layer_psiphon">Psiphon</string>
+    <string name="builtin_layer_gool">gool</string>
+    <string name="builtin_layer_mim">MiM</string>
+    <string name="builtin_layer_wg">WireGuard</string>
+    <string name="builtin_result_label">نتیجه:</string>
+    <string name="builtin_result_gool">gool + WARP</string>
+    <string name="builtin_result_mim">MiM + WARP</string>
+    <string name="builtin_result_wg">WireGuard (WARP)</string>
+    <string name="builtin_psiphon_alone">سایفون تنها کار می‌کند — لایهٔ دوم ندارد</string>
 </resources>

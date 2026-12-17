@@ -70,6 +70,8 @@ data class Settings(
     val keepScreenOn: Boolean = false,
     /** v1.0.16: the backdrop as a living glow, a still frame, or off. */
     val auroraMode: AuroraMode = AuroraMode.ANIMATED,
+    /** v1.0.25: the bottom navigation style (ZedSecure-ported six-set). */
+    val navStyle: NavStyle = NavStyle.EXPRESSIVE,
     /** v1.0.16: silence every soft touch answer at once. */
     val hapticFeedback: Boolean = true,
     /** v1.0.19: the config list in two columns, so more content fits on screen. */
@@ -183,6 +185,7 @@ class SettingsStore(context: Context) {
         reduceMotion = prefs.getBoolean("reduce_motion", false),
         keepScreenOn = prefs.getBoolean("keep_screen_on", false),
         auroraMode = enumOr("aurora_mode", AuroraMode.ANIMATED),
+        navStyle = enumOr("nav_style", NavStyle.EXPRESSIVE),
         hapticFeedback = prefs.getBoolean("haptic_feedback", true),
         twoColumnProfiles = prefs.getBoolean("two_column_profiles", false),
         profileSort = enumOr("profile_sort", ProfileSort.NEWEST),
@@ -231,6 +234,7 @@ class SettingsStore(context: Context) {
             putBoolean("reduce_motion", next.reduceMotion)
             putBoolean("keep_screen_on", next.keepScreenOn)
             putString("aurora_mode", next.auroraMode.name)
+            putString("nav_style", next.navStyle.name)
             putBoolean("haptic_feedback", next.hapticFeedback)
             putBoolean("two_column_profiles", next.twoColumnProfiles)
             putString("profile_sort", next.profileSort.name)

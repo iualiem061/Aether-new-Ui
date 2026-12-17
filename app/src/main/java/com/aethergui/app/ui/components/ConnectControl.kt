@@ -181,12 +181,11 @@ fun ConnectControl(
         animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 5_600, easing = LinearEasing)),
         label = "connect-shimmer",
     )
-    val indeterminateX by ambient.animateFloat(
-        initialValue = -0.3f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 3_200, easing = LinearEasing)),
-        label = "connect-wave-x",
-    )
+    // v1.0.25, the user's removal: the indeterminate sweep (the blurred
+    // white comet segment riding the wave and the slim bar dancing on the
+    // card's foot line while connecting) is GONE - its clock is gone too.
+    // The busy state keeps the living dots + the phase sentence in the
+    // header; the wave stays calm and honest.
     val breathe = rememberBreathing(2600)
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -395,57 +394,13 @@ fun ConnectControl(
                         }
                         drawPath(base, trackColor, style = waveStroke)
 
-                        if (busy) {
-                            // v1.0.16: the light riding the wave is now a pure
-                            // gradient sweep - the comet head bead and its halo
-                            // ("a ball of light", as the report said) are GONE.
-                            // The lit segment itself carries the whole message:
-                            // something is moving down the line, looking for a
-                            // gateway, and the wave keeps its calm shape.
-                            val segStart = (indeterminateX * width).coerceIn(-width * 0.3f, width)
-                            val seg = width * 0.22f
-                            val lit = Path().apply {
-                                moveTo(segStart, waveY(segStart))
-                                var x = segStart
-                                while (x <= segStart + seg) {
-                                    lineTo(x, waveY(x))
-                                    x += 2f
-                                }
-                            }
-                            drawPath(
-                                lit,
-                                brush = Brush.horizontalGradient(
-                                    0f to fillColor.copy(alpha = 0.06f),
-                                    0.6f to fillColor.copy(alpha = 0.55f),
-                                    1f to fillColor,
-                                    startX = segStart,
-                                    endX = segStart + seg,
-                                ),
-                                style = waveStroke,
-                            )
-                            // Echo: a second, fainter wake behind the head.
-                            if (!reduced) {
-                                val echoStart = segStart - seg * 0.55f
-                                val echo = Path().apply {
-                                    moveTo(echoStart, waveY(echoStart))
-                                    var x = echoStart
-                                    while (x <= echoStart + seg * 0.5f) {
-                                        lineTo(x, waveY(x))
-                                        x += 2f
-                                    }
-                                }
-                                drawPath(
-                                    echo,
-                                    brush = Brush.horizontalGradient(
-                                        0f to fillColor.copy(alpha = 0f),
-                                        1f to fillColor.copy(alpha = 0.25f),
-                                        startX = echoStart,
-                                        endX = echoStart + seg * 0.5f,
-                                    ),
-                                    style = Stroke(width = 4f, cap = StrokeCap.Round),
-                                )
-                            }
-                        } else if (progress > 0.001f) {
+                        // v1.0.25, removed per the user's report: the busy
+                        // "dancing light" (the blurred white segment
+                        // sweeping the wave back and forth) is gone. While the
+                        // tunnel negotiates the wave keeps its calm shape;
+                        // the TypingDots + the phase sentence in the header
+                        // carry the loading message alone.
+                        if (!busy && progress > 0.001f) {
                             // The fill follows the knob in an accent gradient
                             // (primary into tertiary), so a connected wave
                             // reads as something carrying traffic.
@@ -606,44 +561,11 @@ fun ConnectControl(
                     }
                 }
 
-                // v1.0.16: the negotiating phase now has ONE home - the
-                // sentence inside the card header - and this slim light
-                // sweeping the card's foot answers it in step, under the
-                // same roof. The old floating dots under the card (a
-                // second copy of the same sentence) are gone, so text and
-                // motion finally sit together.
-                if (busy) {
-                    Canvas(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 6.dp)
-                            .height(14.dp),
-                    ) {
-                        val y = size.height / 2f
-                        drawLine(
-                            trackColor,
-                            Offset(0f, y),
-                            Offset(size.width, y),
-                            strokeWidth = 3f,
-                            cap = StrokeCap.Round,
-                        )
-                        val seg = size.width * 0.26f
-                        val startX = (indeterminateX * (size.width + seg)) - seg
-                        drawLine(
-                            brush = Brush.horizontalGradient(
-                                0f to fillColor.copy(alpha = 0f),
-                                0.5f to fillColor,
-                                1f to fillColor.copy(alpha = 0f),
-                                startX = startX,
-                                endX = startX + seg,
-                            ),
-                            start = Offset(startX, y),
-                            end = Offset(startX + seg, y),
-                            strokeWidth = 3f,
-                            cap = StrokeCap.Round,
-                        )
-                    }
-                }
+                // v1.0.25, removed per the user's report: this slim light
+                // sweeping the card's foot while connecting (the white,
+                // blurred bar "dancing" back and forth on a line) is GONE.
+                // The negotiating phase lives in ONE place - the sentence +
+                // living dots in the card header - and nothing else moves.
             }
         }
     }

@@ -3,7 +3,6 @@ package com.aethergui.app.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -13,12 +12,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,8 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.absoluteOffset
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -54,19 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,11 +64,11 @@ import com.aethergui.app.R
 import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.ui.components.AetherNavBar
+import com.aethergui.app.ui.components.barHeight
 import com.aethergui.app.ui.motion.ExpressiveHaptic
-import com.aethergui.app.ui.motion.rememberDeviceTier
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberReducedMotion
-import com.aethergui.app.ui.motion.settleDamping
 import com.aethergui.app.ui.screens.AdvisorScreen
 import com.aethergui.app.ui.screens.HomeScreen
 import com.aethergui.app.ui.screens.LogsScreen
@@ -112,12 +102,10 @@ typealias VpnGate = (onReady: () -> Unit) -> Unit
 val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { { it() } }
 
 /** Total footprint of the floating bar: height plus its bottom margins.
- *  v1.0.22 redesign (the user's second screenshot): the reference design is
- *  a taller DARK CAPSULE - the selected item gets a coloured circle plus its
- *  label, unselected items are quiet grey icons in faint circles - so the
- *  bar grows back from 60 to 68dp; the pill needs the room, and every page
- *  still keeps 12dp more content than the v1.0.21 stadium had. */
-private val NAV_BAR_HEIGHT = 68.dp
+ *  v1.0.25: the height is per-STYLE now (see [NavStyle.barHeight]) - the
+ *  Expressive capsule, the floating docks, the full Material bars and the
+ *  minimal row each own their size, and the content padding follows the
+ *  person's chosen style instead of one fixed 68dp. */
 private val NAV_BAR_MARGIN = 12.dp
 
 @Composable
@@ -135,6 +123,9 @@ fun AppRoot() {
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
+    // v1.0.25: the chosen navigation style owns the bar's height, so the
+    // content padding follows the person's pick (ZedSecure-ported styles).
+    val navBarFootprint = settings.navStyle.barHeight() + NAV_BAR_MARGIN * 2 + 8.dp
 
     // v1.0.15 "connect on app open": one attempt right after the tree is up,
     // through the same consent gate as every other connect. Runs once per
@@ -230,24 +221,25 @@ fun AppRoot() {
                         }
                     )
                     .statusBarsPadding()
-                    .padding(bottom = NAV_BAR_HEIGHT + NAV_BAR_MARGIN * 2 + 8.dp),
+                    .padding(bottom = navBarFootprint),
             )
             SnackbarHost(
                 snackbar,
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = NAV_BAR_HEIGHT + NAV_BAR_MARGIN * 2 + 8.dp),
+                    .padding(bottom = navBarFootprint),
             )
-            FloatingNav(
-                current = tab,
+            AetherNavBar(
+                style = settings.navStyle,
+                tabs = Tab.entries.map { it.icon to it.labelRes },
+                current = Tab.entries.indexOf(tab),
                 connected = state == ConnectionState.CONNECTED,
-                onSelect = {
+                onSelect = { index ->
                     haptic(ExpressiveHaptic.Tap)
-                    tab = it
+                    tab = Tab.entries[index]
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = NAV_BAR_MARGIN)
                     .navigationBarsPadding()
                     .padding(bottom = NAV_BAR_MARGIN),
             )
@@ -303,260 +295,6 @@ fun AppRoot() {
                         SnackbarHost(snackbar, Modifier.padding(16.dp))
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * The navigation, v1.0.22 redesign - built on the user's reference
- * screenshot: one DARK CAPSULE bar that harmonizes with the app palette (a
- * deep charcoal washed toward the active accent, on both themes), and one
- * SLIDING highlight that follows the selected tab:
- *
- *  - the selected slot shows the app-primary CIRCLE around the icon plus the
- *    localized label beside it, sitting in a slightly lighter pill - the
- *    unmistakable "this is where you are" signal the user asked for;
- *  - unselected slots are quiet grey icons in faint circles, no labels;
- *  - the pill slides between slots with one fraction-based spring - pure
- *    slot arithmetic mirrored for RTL, so the raw-pixel rider bug of the old
- *    design can never come back;
- *  - while the tunnel is up the capsule wears the breathing accent rim.
- */
-@Composable
-private fun FloatingNav(
-    current: Tab,
-    connected: Boolean,
-    onSelect: (Tab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val tier = rememberDeviceTier()
-    val reduced = rememberReducedMotion()
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val haptic = rememberHaptics()
-
-    // The capsule's ink: deep charcoal with a wash of the palette's primary,
-    // so the bar always reads as part of the app (dark theme keeps its night
-    // tone, the light theme gets the reference's dark-on-paper contrast).
-    val darkTheme = scheme.background.luminance() < 0.5f
-    val barInk = lerp(Color(0xFF0E1116), scheme.primary, if (darkTheme) 0.16f else 0.30f)
-    val pillInk = lerp(barInk, Color.White, 0.07f)
-    val quietIcon = Color.White.copy(alpha = 0.62f)
-    val quietSeat = Color.White.copy(alpha = 0.055f)
-    val barShape = RoundedCornerShape(percent = 50)
-
-    BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .height(NAV_BAR_HEIGHT)
-            .clip(barShape)
-            .background(barInk)
-            .livelyGlowPulse(active = connected),
-    ) {
-        val slot = maxWidth / Tab.entries.size
-        // v1.0.24, the user's screenshot bug: the pill formula computed the
-        // slot position in LTR space, but Modifier.offset() then MIRRORED
-        // that x for RTL again - the highlight landed on the mirrored slot
-        // and the whole bar read shuffled in Persian/Arabic. absoluteOffset
-        // works in raw screen space, so the LTR-space slot arithmetic below
-        // is now correct in BOTH directions: in RTL the slots Row mirrors
-        // itself, the pill travels to the mirrored slot, nothing else moves.
-        val targetX = if (rtl) maxWidth - slot * (current.ordinal + 1) else slot * current.ordinal
-        val pillX by animateDpAsState(
-            targetValue = targetX,
-            animationSpec = if (reduced) {
-                tween(160)
-            } else {
-                spring(
-                    dampingRatio = tier.settleDamping,
-                    stiffness = Spring.StiffnessMediumLow,
-                )
-            },
-            label = "navPillX",
-        )
-        // The highlight pill rides under the whole selected slot.
-        // v1.0.24 animation: the pill re-lands with a soft pop on every tab
-        // change - the slide carries it there, the pop says "arrived".
-        val pillLand = remember { androidx.compose.animation.core.Animatable(1f) }
-        androidx.compose.runtime.LaunchedEffect(current.ordinal) {
-            if (reduced) {
-                pillLand.snapTo(1f)
-            } else {
-                pillLand.snapTo(0.92f)
-                pillLand.animateTo(
-                    1f,
-                    spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy * 0.85f,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                )
-            }
-        }
-        Box(
-            Modifier
-                .absoluteOffset(x = pillX, y = (NAV_BAR_HEIGHT - 54.dp) / 2)
-                .graphicsLayer {
-                    scaleX = pillLand.value
-                    scaleY = pillLand.value
-                }
-                .padding(horizontal = 5.dp)
-                .width(slot - 10.dp)
-                .height(54.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(pillInk),
-        )
-        Row(Modifier.fillMaxSize()) {
-            Tab.entries.forEach { t ->
-                NavSlot(
-                    icon = t.icon,
-                    label = stringResource(t.labelRes),
-                    selected = current == t,
-                    reduced = reduced,
-                    tier = tier,
-                    circleColor = scheme.primary,
-                    onCircleColor = scheme.onPrimary,
-                    quietIconColor = quietIcon,
-                    quietSeatColor = quietSeat,
-                    labelColor = Color.White.copy(alpha = 0.94f),
-                    slotWidth = slot,
-                    onClick = {
-                        haptic(ExpressiveHaptic.Tap)
-                        onSelect(t)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-/**
- * One slot of the reference-design bar: selected = primary circle + label,
- * unselected = a grey icon in a faint circle. The label grows in with a soft
- * width animation, so switching tabs reads as the pill sliding in and the
- * name arriving - calm on weak phones (no bounce on LOW tier).
- *
- * v1.0.24, the user's second nav complaint: on a narrow phone a long Persian
- * or Arabic label (تنظیمات / التكوينات) plus the 40dp circle overflowed the
- * slot and pushed into the neighbour - the "shuffled" look of the screenshots.
- * The content row now measures itself against its own slot and shrinks as a
- * WHOLE just enough to fit (icon circle included), so every language, every
- * screen width, both directions: one clean centered capsule, never a collision.
- */
-@Composable
-private fun NavSlot(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    reduced: Boolean,
-    tier: com.aethergui.app.ui.motion.DeviceTier,
-    circleColor: Color,
-    onCircleColor: Color,
-    quietIconColor: Color,
-    quietSeatColor: Color,
-    labelColor: Color,
-    slotWidth: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            // The icon hops a touch onto its circle, then settles.
-            val hop by animateFloatAsState(
-                targetValue = if (reduced) 1f else 1.08f,
-                animationSpec = spring(
-                    dampingRatio = tier.settleDamping,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                label = "navIconHop",
-            )
-            // The name arrives with a short fade, keyed to the selection -
-            // a growing-width measurement would relayout the Row on weak
-            // phones; a pure alpha ride is one draw pass.
-            val labelAlpha by animateFloatAsState(
-                targetValue = 1f,
-                animationSpec = tween(220),
-                label = "navLabelIn",
-            )
-            // v1.0.24 auto-fit: measured content vs. one slot. The scale is
-            // clamped so the pill content NEVER crosses the slot edge, and
-            // eases between sizes with a soft spring instead of jumping.
-            var contentWidthPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-            val availPx = with(androidx.compose.ui.platform.LocalDensity.current) { (slotWidth - 8.dp).toPx() }
-            val fitScale by animateFloatAsState(
-                targetValue = if (contentWidthPx > 0 && contentWidthPx > availPx) {
-                    (availPx / contentWidthPx).coerceIn(0.62f, 1f)
-                } else {
-                    1f
-                },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                label = "navFitScale",
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                modifier = Modifier
-                    .onSizeChanged { contentWidthPx = it.width }
-                    .graphicsLayer {
-                        scaleX = fitScale
-                        scaleY = fitScale
-                    },
-            ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .graphicsLayer {
-                            scaleX = hop
-                            scaleY = hop
-                        }
-                        .clip(CircleShape)
-                        .background(circleColor),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = onCircleColor,
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = labelColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.graphicsLayer { alpha = labelAlpha },
-                )
-            }
-        } else {
-            Box(
-                Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(quietSeatColor),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = quietIconColor,
-                    modifier = Modifier.size(21.dp),
-                )
             }
         }
     }
