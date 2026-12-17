@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -354,9 +355,13 @@ private fun FloatingNav(
             .livelyGlowPulse(active = connected),
     ) {
         val slot = maxWidth / Tab.entries.size
-        // The sliding pill: exactly one slot wide, so the arithmetic is pure
-        // fractions of the measured bar - mirrored for RTL by flipping from
-        // the far edge, never by raw-pixel math.
+        // v1.0.24, the user's screenshot bug: the pill formula computed the
+        // slot position in LTR space, but Modifier.offset() then MIRRORED
+        // that x for RTL again - the highlight landed on the mirrored slot
+        // and the whole bar read shuffled in Persian/Arabic. absoluteOffset
+        // works in raw screen space, so the LTR-space slot arithmetic below
+        // is now correct in BOTH directions: in RTL the slots Row mirrors
+        // itself, the pill travels to the mirrored slot, nothing else moves.
         val targetX = if (rtl) maxWidth - slot * (current.ordinal + 1) else slot * current.ordinal
         val pillX by animateDpAsState(
             targetValue = targetX,
@@ -371,9 +376,30 @@ private fun FloatingNav(
             label = "navPillX",
         )
         // The highlight pill rides under the whole selected slot.
+        // v1.0.24 animation: the pill re-lands with a soft pop on every tab
+        // change - the slide carries it there, the pop says "arrived".
+        val pillLand = remember { androidx.compose.animation.core.Animatable(1f) }
+        androidx.compose.runtime.LaunchedEffect(current.ordinal) {
+            if (reduced) {
+                pillLand.snapTo(1f)
+            } else {
+                pillLand.snapTo(0.92f)
+                pillLand.animateTo(
+                    1f,
+                    spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy * 0.85f,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                )
+            }
+        }
         Box(
             Modifier
-                .offset(x = pillX, y = (NAV_BAR_HEIGHT - 54.dp) / 2)
+                .absoluteOffset(x = pillX, y = (NAV_BAR_HEIGHT - 54.dp) / 2)
+                .graphicsLayer {
+                    scaleX = pillLand.value
+                    scaleY = pillLand.value
+                }
                 .padding(horizontal = 5.dp)
                 .width(slot - 10.dp)
                 .height(54.dp)
@@ -393,6 +419,7 @@ private fun FloatingNav(
                     quietIconColor = quietIcon,
                     quietSeatColor = quietSeat,
                     labelColor = Color.White.copy(alpha = 0.94f),
+                    slotWidth = slot,
                     onClick = {
                         haptic(ExpressiveHaptic.Tap)
                         onSelect(t)
@@ -409,6 +436,13 @@ private fun FloatingNav(
  * unselected = a grey icon in a faint circle. The label grows in with a soft
  * width animation, so switching tabs reads as the pill sliding in and the
  * name arriving - calm on weak phones (no bounce on LOW tier).
+ *
+ * v1.0.24, the user's second nav complaint: on a narrow phone a long Persian
+ * or Arabic label (تنظیمات / التكوينات) plus the 40dp circle overflowed the
+ * slot and pushed into the neighbour - the "shuffled" look of the screenshots.
+ * The content row now measures itself against its own slot and shrinks as a
+ * WHOLE just enough to fit (icon circle included), so every language, every
+ * screen width, both directions: one clean centered capsule, never a collision.
  */
 @Composable
 private fun NavSlot(
@@ -422,6 +456,7 @@ private fun NavSlot(
     quietIconColor: Color,
     quietSeatColor: Color,
     labelColor: Color,
+    slotWidth: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -453,9 +488,32 @@ private fun NavSlot(
                 animationSpec = tween(220),
                 label = "navLabelIn",
             )
+            // v1.0.24 auto-fit: measured content vs. one slot. The scale is
+            // clamped so the pill content NEVER crosses the slot edge, and
+            // eases between sizes with a soft spring instead of jumping.
+            var contentWidthPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val availPx = with(androidx.compose.ui.platform.LocalDensity.current) { (slotWidth - 8.dp).toPx() }
+            val fitScale by animateFloatAsState(
+                targetValue = if (contentWidthPx > 0 && contentWidthPx > availPx) {
+                    (availPx / contentWidthPx).coerceIn(0.62f, 1f)
+                } else {
+                    1f
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "navFitScale",
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
+                modifier = Modifier
+                    .onSizeChanged { contentWidthPx = it.width }
+                    .graphicsLayer {
+                        scaleX = fitScale
+                        scaleY = fitScale
+                    },
             ) {
                 Box(
                     Modifier
@@ -481,6 +539,7 @@ private fun NavSlot(
                     fontWeight = FontWeight.Bold,
                     color = labelColor,
                     maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.graphicsLayer { alpha = labelAlpha },
                 )
             }

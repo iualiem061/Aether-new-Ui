@@ -23,7 +23,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -67,6 +73,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +110,7 @@ import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.SwipeToRevealRow
+import com.aethergui.app.ui.motion.livelyBounceIn
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softListItem
@@ -140,6 +148,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     var subUrl by remember { mutableStateOf("") }
     var subBusy by remember { mutableStateOf(false) }
     var subMenuFor by remember { mutableStateOf<String?>(null) }
+    // v1.0.24: the import and batch cards fold away by default, so the
+    // configs list owns the screen until they are needed.
+    var subCardOpen by rememberSaveable { mutableStateOf(false) }
+    var batchCardOpen by rememberSaveable { mutableStateOf(false) }
     // v1.0.21, Feature C: the tester's verdicts and progress.
     val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
     val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
@@ -173,7 +185,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 scope.launch {
                     snackbar.showSnackbar(
                         if (ok) context.getString(R.string.import_done)
-                        else context.getString(R.string.qr_invalid),
+                        else context.getString(R.string.sub_import_invalid),
                     )
                 }
             } else {
@@ -314,7 +326,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         scope.launch { snackbar.showSnackbar(context.getString(R.string.sub_removed)) }
     }
 
-    fun importPayload(text: String?) {
+    fun importPayload(text: String?, invalidRes: Int = R.string.sub_import_invalid) {
         if (text.isNullOrBlank()) return
         // v1.0.21, Feature A: a pasted or scanned subscription URL goes to the
         // SAME honest path as the card - fetch outside the tunnel, one group,
@@ -352,8 +364,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         val added = ConnectionManager.profiles.importJson(text)
         scope.launch {
             snackbar.showSnackbar(
+                // v1.0.24: pasted text gets the honest "nothing usable in
+                // this text" line; the QR path still says its own sentence.
                 if (added != null) context.getString(R.string.import_done)
-                else context.getString(R.string.qr_invalid),
+                else context.getString(invalidRes),
             )
         }
     }
@@ -504,17 +518,37 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             SubscriptionImportCard(
                 url = subUrl,
                 busy = subBusy,
+                expanded = subCardOpen,
+                onToggle = {
+                    haptic(ExpressiveHaptic.Tap)
+                    subCardOpen = !subCardOpen
+                },
                 onUrlChange = { subUrl = it },
-                onImport = { importSubscription(subUrl) },
+                // v1.0.24, the user's report: pasting a vless:// (or any share
+                // link) into this card called the SUBSCRIPTION fetcher, which
+                // can only read http(s) - so every manual config landed as
+                // "یافته نشد". The card now routes through the SAME import
+                // path as the clipboard/QR buttons: http(s) = subscription,
+                // share links = ready configs, JSON = a backup. One field,
+                // every shape it advertises actually works.
+                onImport = { importPayload(subUrl) },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
             // v1.0.21, Feature C: the batch tester - a TCP handshake sweep over
             // every config, real progress, persisted verdicts. The tunnel, if
             // live, is never touched (no second core is spawned).
+            // v1.0.24: the card is collapsible like the import card, and it
+            // opens ITSELF while a sweep is running so the progress is always
+            // visible; collapse again to give the list room.
             BatchTestCard(
                 progress = testProgress,
                 totalCount = profiles.size,
+                expanded = batchCardOpen || testProgress.running,
+                onToggle = {
+                    haptic(ExpressiveHaptic.Tap)
+                    batchCardOpen = !batchCardOpen
+                },
                 onRun = {
                     haptic(ExpressiveHaptic.Confirm)
                     ProfileTester.testAll(
@@ -527,92 +561,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 onCancel = { ProfileTester.cancel() },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
-
-            // v1.0.23, the user's idea: the FREE, serverless connection methods -
-            // Tor, Psiphon and WARP need no config, no subscription, no server:
-            // the core registers/connects on its own. One tap builds a ready
-            // profile, activates it and tells the person; the configs list keeps
-            // it for tuning later. Shown even on an empty list, so it doubles as
-            // the friendliest first-step into the app.
-            if (!search.isNotBlank()) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    SectionEyebrow(stringResource(R.string.free_methods_title))
-                    // Resolved OUTSIDE the click handlers: stringResource is a
-                    // composable call and may not run inside onClick.
-                    val warpName = stringResource(R.string.free_warp_name)
-                    val torName = stringResource(R.string.free_tor_name)
-                    val psiphonName = stringResource(R.string.free_psiphon_name)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        fun addFree(method: Method, name: String) {
-                            val p = Profile(
-                                id = java.util.UUID.randomUUID().toString(),
-                                name = name,
-                                method = method,
-                                scanMode = ScanMode.BALANCED,
-                            )
-                            ConnectionManager.profiles.upsert(p)
-                            ConnectionManager.setActiveProfile(p.id)
-                            haptic(ExpressiveHaptic.Confirm)
-                            scope.launch {
-                                snackbar.showSnackbar(context.getString(R.string.free_method_added, name))
-                            }
-                        }
-                        Surface(
-                            onClick = { addFree(Method.MASQUE, warpName) },
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(Icons.Filled.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                                Text(stringResource(R.string.free_warp_name), style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                        Surface(
-                            onClick = { addFree(Method.TOR, torName) },
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(Icons.Filled.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                                Text(stringResource(R.string.free_tor_name), style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                        Surface(
-                            onClick = { addFree(Method.PSIPHON_ONLY, psiphonName) },
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(Icons.Filled.VpnKey, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                                Text(stringResource(R.string.free_psiphon_name), style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.free_methods_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
 
             if (profiles.isEmpty()) {
                 EmptyState(
@@ -872,6 +820,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(24.dp)
+                // v1.0.24: the builder button arrives with the soft bounce the
+                // cards use, and keeps its pressed scale under the finger.
+                .livelyBounceIn(key = profiles.size == 0)
                 .softPressed(fabInteraction, pressedScale = 0.95f),
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
@@ -884,7 +835,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 QrScanScreen(
                     onResult = { text ->
                         scanning = false
-                        importPayload(text)
+                        importPayload(text, invalidRes = R.string.qr_invalid)
                     },
                     onDismiss = { scanning = false },
                 )
@@ -1288,17 +1239,30 @@ private fun HealthBadge(
  * v1.0.21, Feature A: the subscription import card. A dashed aurora frame, a
  * mono LTR field for the URL (or share links), one button - the entry the
  * mockup asked for at the top of the configs list.
+ *
+ * v1.0.24, the user's ask: the card FOLDS to its header line so the configs
+ * list keeps the screen; open it (animated height + spinning chevron) when
+ * something needs importing. The field accepts BOTH a subscription URL and
+ * ready share links - the import path routes each shape to its own reader.
  */
 @Composable
 private fun SubscriptionImportCard(
     url: String,
     busy: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onUrlChange: (String) -> Unit,
     onImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
     val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+    val headerInteraction = remember { MutableInteractionSource() }
+    val chevron by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(220),
+        label = "subChevron",
+    )
     Column(
         modifier
             .clip(RoundedCornerShape(24.dp))
@@ -1309,12 +1273,25 @@ private fun SubscriptionImportCard(
                 }
                 drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
             }
+            .animateContentSize(
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.9f,
+                    stiffness = 380f,
+                ),
+            )
             // v1.0.22: the cramped 12dp box the user flagged - the import
             // card now carries the same 16dp breathing room as every other
             // card on the page.
             .padding(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(headerInteraction, pressedScale = 0.975f)
+                .clickable(interactionSource = headerInteraction, indication = null, onClick = onToggle),
+        ) {
             Box(
                 Modifier
                     .size(38.dp)
@@ -1334,39 +1311,57 @@ private fun SubscriptionImportCard(
                     text = stringResource(R.string.sub_import_title),
                     style = MaterialTheme.typography.titleSmallEmphasized,
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.sub_import_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = url,
-                onValueChange = onUrlChange,
-                singleLine = true,
-                enabled = !busy,
-                shape = RoundedCornerShape(13.dp),
-                placeholder = {
+                if (expanded) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = stringResource(R.string.sub_import_placeholder),
-                        style = AetherTextStyles.dataSmall,
+                        text = stringResource(R.string.sub_import_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                },
-                textStyle = AetherTextStyles.dataSmall.copy(
-                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
-                ),
-                modifier = Modifier.weight(1f),
+                }
+            }
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = chevron },
             )
-            Button(
-                onClick = onImport,
-                enabled = !busy && url.isNotBlank(),
-                shape = RoundedCornerShape(13.dp),
-            ) {
-                Text(stringResource(R.string.sub_import_action))
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.expandVertically(tween(220)) +
+                androidx.compose.animation.fadeIn(tween(180)),
+            exit = androidx.compose.animation.shrinkVertically(tween(180)) +
+                androidx.compose.animation.fadeOut(tween(120)),
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = onUrlChange,
+                        singleLine = true,
+                        enabled = !busy,
+                        shape = RoundedCornerShape(13.dp),
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.sub_import_placeholder),
+                                style = AetherTextStyles.dataSmall,
+                            )
+                        },
+                        textStyle = AetherTextStyles.dataSmall.copy(
+                            textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = onImport,
+                        enabled = !busy && url.isNotBlank(),
+                        shape = RoundedCornerShape(13.dp),
+                    ) {
+                        Text(stringResource(R.string.sub_import_action))
+                    }
+                }
             }
         }
     }
@@ -1424,19 +1419,35 @@ private fun SubscriptionGroupHeader(
  * v1.0.21, Feature C: the batch test card - gradient progress, the honest
  * "X of Y · Z healthy" counter, and one button that starts or stops the
  * sweep. The label says TCP so nobody mistakes it for a tunnel test.
+ * v1.0.24: folds to its header like the import card, and pops itself open
+ * while a sweep runs (the parent passes expanded = open || running).
  */
 @Composable
 private fun BatchTestCard(
     progress: ProfileTester.Progress,
     totalCount: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onRun: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val headerInteraction = remember { MutableInteractionSource() }
+    val chevron by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(220),
+        label = "batchChevron",
+    )
     Column(
         modifier
             .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .animateContentSize(
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.9f,
+                    stiffness = 380f,
+                ),
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         // v1.0.22: the title, the hint and the button used to share ONE row,
@@ -1444,7 +1455,13 @@ private fun BatchTestCard(
         // (the worst defect on the Locations screenshot). The card now splits
         // in two rows: the headline keeps its full width, the hint wraps
         // freely beside the button.
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(headerInteraction, pressedScale = 0.975f)
+                .clickable(interactionSource = headerInteraction, indication = null, onClick = onToggle),
+        ) {
             Text(
                 text = stringResource(R.string.batch_title),
                 style = MaterialTheme.typography.titleSmallEmphasized,
@@ -1462,63 +1479,87 @@ private fun BatchTestCard(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = chevron },
+            )
         }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.expandVertically(tween(220)) +
+                androidx.compose.animation.fadeIn(tween(180)),
+            exit = androidx.compose.animation.shrinkVertically(tween(180)) +
+                androidx.compose.animation.fadeOut(tween(120)),
         ) {
-            if (progress.running) {
-                Spacer(Modifier.weight(1f))
-                Button(onClick = onCancel, shape = RoundedCornerShape(14.dp)) {
-                    Text(stringResource(R.string.batch_cancel))
-                }
-            } else {
-                if (totalCount > 0) {
-                    Text(
-                        text = stringResource(R.string.batch_idle_hint, totalCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                Button(
-                    onClick = onRun,
-                    enabled = totalCount > 0,
-                    shape = RoundedCornerShape(14.dp),
+            Column {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(R.string.batch_run))
+                    if (progress.running) {
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = onCancel, shape = RoundedCornerShape(14.dp)) {
+                            Text(stringResource(R.string.batch_cancel))
+                        }
+                    } else {
+                        if (totalCount > 0) {
+                            Text(
+                                text = stringResource(R.string.batch_idle_hint, totalCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Button(
+                            onClick = onRun,
+                            enabled = totalCount > 0,
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text(stringResource(R.string.batch_run))
+                        }
+                    }
                 }
-            }
-        }
-        if (progress.running && progress.total > 0) {
-            Spacer(Modifier.height(10.dp))
-            // The gradient progress bar: primary into tertiary over the
-            // surface track, 6dp tall with 3dp corners.
-            val fraction = progress.done.toFloat() / progress.total.toFloat()
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.tertiary,
-                                ),
-                            ),
+                if (progress.running && progress.total > 0) {
+                    Spacer(Modifier.height(10.dp))
+                    // The gradient progress bar: primary into tertiary over the
+                    // surface track, 6dp tall with 3dp corners. v1.0.24: the
+                    // fill GLIDES to its new width instead of stepping.
+                    val fraction by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = (progress.done.toFloat() / progress.total.toFloat()).coerceIn(0.02f, 1f),
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 1f,
+                            stiffness = 220f,
                         ),
-                )
+                        label = "batchFill",
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(fraction)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primary,
+                                            MaterialTheme.colorScheme.tertiary,
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                }
             }
         }
     }

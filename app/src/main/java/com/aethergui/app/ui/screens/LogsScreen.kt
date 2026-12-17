@@ -53,9 +53,12 @@ import com.aethergui.app.core.CrashGuard
 import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
+import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.theme.AetherTextStyles
 
 /**
@@ -80,6 +83,7 @@ enum class LogFilter(val matches: (String) -> Boolean) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LogsScreen(onBack: (() -> Unit)? = null) {
+    val haptic = rememberHaptics()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val logVersion by AetherProcess.logVersion.collectAsStateWithLifecycle()
@@ -229,9 +233,14 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LogFilter.entries.forEach { f ->
+                // v1.0.24: the picked chip pops softly - the selection is
+                // answered in the filter row too, not only in the list.
                 FilterChip(
                     selected = filter == f,
-                    onClick = { filter = f },
+                    onClick = {
+                        haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap)
+                        filter = f
+                    },
                     label = {
                         Text(
                             stringResource(
@@ -240,7 +249,8 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                                     LogFilter.WARN -> R.string.logs_filter_warnings
                                     LogFilter.ERROR -> R.string.logs_filter_errors
                                 }
-                            )
+                            ),
+                            modifier = Modifier.softPopOnChange(key = filter == f, scale = 1.08f),
                         )
                     },
                 )

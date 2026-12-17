@@ -769,13 +769,13 @@
     <string name="details_action_copy_all">کپی همه جزئیات</string>
     <string name="details_action_save">ذخیره گزارش</string>
     <!-- v1.0.21: اشتراک‌ها -->
-    <string name="sub_import_title">اشتراک</string>
-    <string name="sub_import_hint">لینک اشتراک v2ray یا لینک‌های اشتراک</string>
+    <string name="sub_import_title">اشتراک و کانفیگ</string>
+    <string name="sub_import_hint">لینک اشتراک یا کانفیگ آماده (vless، vmess، ss، hysteria2)</string>
     <string name="sub_import_placeholder">https://...  یا  vless://...</string>
     <string name="sub_import_action">درون‌ریزی</string>
     <string name="sub_import_done">%1$d اضافه شد · %2$d به‌روزرسانی · %3$d حذف شد</string>
     <string name="sub_import_invalid">لینک قابل استفاده‌ای در این متن پیدا نشد</string>
-    <string name="sub_import_failed">اشتراک دریافت نشد</string>
+    <string name="sub_import_failed">دریافت نشد — اتصال را وصل کنید و دوباره تلاش کنید</string>
     <string name="sub_group_title">اشتراک‌ها</string>
     <string name="sub_group_refresh">به‌روزرسانی</string>
     <string name="sub_group_remove">حذف اشتراک</string>
@@ -814,11 +814,14 @@
     <string name="editor_chain_manual_name">هاپ · %1$s</string>
     <string name="editor_chain_manual_apply">ساخت هاپ و اعمال</string>
     <!-- روش‌های رایگان بدون سرور -->
-    <string name="free_methods_title">رایگان — بدون نیاز به کانفیگ</string>
-    <string name="free_methods_hint">با یک لمس پروفایل آماده ساخته و فعال می‌شود؛ نه سرور، نه اشتراک</string>
+    <string name="free_methods_title">روش‌های آمادهٔ رایگان</string>
+    <string name="free_methods_hint">نه سرور، نه اشتراک؛ لوکیشن خروجی را همین‌جا انتخاب کنید</string>
     <string name="free_warp_name">WARP</string>
     <string name="free_tor_name">Tor</string>
     <string name="free_psiphon_name">Psiphon</string>
+    <string name="free_warp_sub">کلاودفلر وارپ</string>
+    <string name="free_tor_sub">شبکهٔ پیازی</string>
+    <string name="free_psiphon_sub">خروج خارجی</string>
     <string name="free_method_added">«%1$s» آماده و فعال شد</string>
     <!-- گزینه‌های تازه -->
     <string name="battery_saver_motion">صرفه‌جویی باتری در انیمیشن‌ها</string>

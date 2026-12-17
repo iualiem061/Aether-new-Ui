@@ -1,6 +1,7 @@
 package com.aethergui.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -8,6 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +51,9 @@ import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.ui.motion.ExpressiveHaptic
+import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.theme.AetherTextStyles
 
 /**
@@ -131,11 +137,19 @@ object PlainStatus {
  * happening now). Expanded: every mapped sentence, newest first, with the
  * same bounded-height rule the v1.0.23 crash fix teaches - ALWAYS cap before
  * scrolling.
+ *
+ * v1.0.24, the user's bug: the header was drawn as if tappable but carried
+ * NO click handler at all - tapping the card did nothing and the story stayed
+ * hidden. The whole header row now toggles (with the soft press answer and
+ * its haptic), the sheet grows/shrinks with animateContentSize so the open
+ * and close read as one smooth motion, and the chevron already spins.
  */
 @Composable
 fun PlainStatusBox(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val haptic = rememberHaptics()
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val headerInteraction = remember { MutableInteractionSource() }
     // Re-derive on every log tick + state change; cheap (bounded buffer scan).
     val logVersion by AetherProcess.logVersion.collectAsStateWithLifecycle()
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
@@ -150,10 +164,18 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column {
+        Column(Modifier.animateContentSize()) {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .softPressed(headerInteraction, pressedScale = 0.975f)
+                    .clickable(
+                        interactionSource = headerInteraction,
+                        indication = null,
+                    ) {
+                        haptic(ExpressiveHaptic.Tap)
+                        expanded = !expanded
+                    }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

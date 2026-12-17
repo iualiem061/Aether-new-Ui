@@ -216,7 +216,11 @@ fun HomeScreen(
             ) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        // v1.0.24: the failure card arrives with the soft rise
+                        // every other banner uses, instead of popping in place.
+                        .softAppear(rise = 10.dp),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
@@ -1094,10 +1098,15 @@ private fun TelemetryStrip(
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The round trip, honest and display-sized; "-" until measured.
-            Text(
+            // v1.0.24: the ms figure now ROLLS between measurements instead
+            // of snapping - the same digit ride the traffic strip uses.
+            DigitRoll(
                 text = latencyMs?.let { "${it}ms" } ?: "-",
-                style = AetherTextStyles.numeralSmall.copy(fontSize = 19.sp),
-                color = if (latencyMs != null) positive else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = AetherTextStyles.numeralSmall.copy(
+                    fontSize = 19.sp,
+                    color = if (latencyMs != null) positive else MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+                contentDescription = latencyMs?.let { "${it}ms" } ?: "",
             )
             // v1.0.23: the green "minimum" pill is gone (the user's ask: the
             // real latency showed twice, keep only the ms). The strip now
@@ -1110,6 +1119,8 @@ private fun TelemetryStrip(
             )
             Spacer(Modifier.width(12.dp))
             Column(horizontalAlignment = Alignment.End) {
+                // v1.0.24: the two live speeds roll digit by digit - the
+                // counter feels alive in the strip instead of strobing.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.ArrowDownward,
@@ -1117,10 +1128,10 @@ private fun TelemetryStrip(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(11.dp),
                     )
-                    Text(
+                    DigitRoll(
                         text = Format.speed(last?.rxPerSec ?: 0.0),
-                        style = AetherTextStyles.dataSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = AetherTextStyles.dataSmall.copy(color = MaterialTheme.colorScheme.primary),
+                        contentDescription = "",
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1130,10 +1141,10 @@ private fun TelemetryStrip(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(11.dp),
                     )
-                    Text(
+                    DigitRoll(
                         text = Format.speed(last?.txPerSec ?: 0.0),
-                        style = AetherTextStyles.dataSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = AetherTextStyles.dataSmall.copy(color = MaterialTheme.colorScheme.primary),
+                        contentDescription = "",
                     )
                 }
             }

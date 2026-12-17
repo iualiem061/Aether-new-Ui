@@ -771,13 +771,13 @@
     <string name="details_action_copy_all">Copy all details</string>
     <string name="details_action_save">Save report</string>
     <!-- v1.0.21: subscriptions -->
-    <string name="sub_import_title">Subscription</string>
-    <string name="sub_import_hint">v2ray subscription URL or share links</string>
+    <string name="sub_import_title">Subscription &amp; configs</string>
+    <string name="sub_import_hint">A subscription URL or ready share links (vless, vmess, ss, hysteria2)</string>
     <string name="sub_import_placeholder">https://...  or  vless://...</string>
     <string name="sub_import_action">Import</string>
     <string name="sub_import_done">%1$d added \u00b7 %2$d updated \u00b7 %3$d removed</string>
     <string name="sub_import_invalid">No usable link found in that body</string>
-    <string name="sub_import_failed">The subscription could not be fetched</string>
+    <string name="sub_import_failed">Could not fetch it — connect the tunnel first, then retry</string>
     <string name="sub_group_title">Subscriptions</string>
     <string name="sub_group_refresh">Refresh</string>
     <string name="sub_group_remove">Remove subscription</string>
@@ -816,11 +816,14 @@
     <string name="editor_chain_manual_name">Hop · %1$s</string>
     <string name="editor_chain_manual_apply">Create hop and apply</string>
     <!-- Free serverless methods -->
-    <string name="free_methods_title">Free — no config needed</string>
-    <string name="free_methods_hint">One tap creates and activates a ready profile; no server, no subscription</string>
+    <string name="free_methods_title">Ready-made free methods</string>
+    <string name="free_methods_hint">No server, no subscription; pick the exit location right here</string>
     <string name="free_warp_name">WARP</string>
     <string name="free_tor_name">Tor</string>
     <string name="free_psiphon_name">Psiphon</string>
+    <string name="free_warp_sub">Cloudflare WARP</string>
+    <string name="free_tor_sub">Onion network</string>
+    <string name="free_psiphon_sub">Foreign exit</string>
     <string name="free_method_added">“%1$s” is ready and active</string>
     <!-- New options -->
     <string name="battery_saver_motion">Save battery on animations</string>

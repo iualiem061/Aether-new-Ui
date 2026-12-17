@@ -60,12 +60,21 @@ fun AetherThemeHost(
             androidx.compose.animation.AnimatedContent(
                 targetState = Triple(themeMode, accent, dynamicColor) to amoled,
                 transitionSpec = {
+                    // v1.0.24: a whisper of scale rides the cross-fade - the
+                    // new palette not only fades in, it SETTLES from 99% like
+                    // a card laid softly on the table. Reduced motion keeps
+                    // the plain swap.
                     if (reduced) {
                         androidx.compose.animation.fadeIn(tween(90)) togetherWith
                             androidx.compose.animation.fadeOut(tween(70))
                     } else {
-                        androidx.compose.animation.fadeIn(tween(240)) togetherWith
-                            androidx.compose.animation.fadeOut(tween(180))
+                        (
+                            androidx.compose.animation.fadeIn(tween(240)) +
+                                androidx.compose.animation.scaleIn(
+                                    initialScale = 0.99f,
+                                    animationSpec = tween(240),
+                                )
+                            ) togetherWith androidx.compose.animation.fadeOut(tween(180))
                     }
                 },
                 label = "themeSwap",

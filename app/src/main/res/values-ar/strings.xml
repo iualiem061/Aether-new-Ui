@@ -768,13 +768,13 @@
     <string name="details_action_copy_all">نسخ كل التفاصيل</string>
     <string name="details_action_save">حفظ التقرير</string>
     <!-- v1.0.21: الاشتراكات -->
-    <string name="sub_import_title">الاشتراك</string>
-    <string name="sub_import_hint">رابط اشتراك v2ray أو روابط مشاركة</string>
+    <string name="sub_import_title">الاشتراك والتكوينات</string>
+    <string name="sub_import_hint">رابط اشتراك أو روابط جاهزة (vless، vmess، ss، hysteria2)</string>
     <string name="sub_import_placeholder">https://...  أو  vless://...</string>
     <string name="sub_import_action">استيراد</string>
     <string name="sub_import_done">أُضيف %1$d · حُدّث %2$d · حُذف %3$d</string>
     <string name="sub_import_invalid">لم يُعثر على رابط صالح في هذا النص</string>
-    <string name="sub_import_failed">تعذر جلب الاشتراك</string>
+    <string name="sub_import_failed">تعذر الجلب؛ فعّل الاتصال ثم أعد المحاولة</string>
     <string name="sub_group_title">الاشتراكات</string>
     <string name="sub_group_refresh">تحديث</string>
     <string name="sub_group_remove">إزالة الاشتراك</string>
@@ -809,11 +809,14 @@
     <string name="editor_chain_manual_sni">SNI (اختياري)</string>
     <string name="editor_chain_manual_name">هاوِ · %1$s</string>
     <string name="editor_chain_manual_apply">إنشاء الهاوِ وتطبيقه</string>
-    <string name="free_methods_title">مجاني — بلا إعدادات</string>
-    <string name="free_methods_hint">بلمسة واحدة يُنشأ ملف جاهز ويُفعَّل؛ لا خادم ولا اشتراك</string>
+    <string name="free_methods_title">طرق جاهزة مجانية</string>
+    <string name="free_methods_hint">لا خادم ولا اشتراك؛ اختر موقعيت الخروج من هنا</string>
     <string name="free_warp_name">WARP</string>
     <string name="free_tor_name">Tor</string>
     <string name="free_psiphon_name">Psiphon</string>
+    <string name="free_warp_sub">Cloudflare WARP</string>
+    <string name="free_tor_sub">شبكة البصل</string>
+    <string name="free_psiphon_sub">خروج أجنبي</string>
     <string name="free_method_added">«%1$s» جاهز ومفعّل</string>
     <string name="battery_saver_motion">توفير البطارية في الحركات</string>
     <string name="battery_saver_motion_hint">تتجمد الحركات الخلفية تلقائيًا عند انخفاض البطارية أو وضع التوفير</string>

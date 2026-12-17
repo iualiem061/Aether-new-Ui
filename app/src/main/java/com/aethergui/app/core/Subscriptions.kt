@@ -179,7 +179,7 @@ object Subscriptions {
             connectTimeout = timeoutConnectMs
             readTimeout = timeoutReadMs
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "AetherGUI/1.0.22")
+            setRequestProperty("User-Agent", "AetherGUI/1.0.24")
         }
         return try {
             val code = conn.responseCode

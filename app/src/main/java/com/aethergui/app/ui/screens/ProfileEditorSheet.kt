@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,8 @@ import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -65,8 +68,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,6 +108,7 @@ import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.SelectionField
 import com.aethergui.app.ui.components.SelectedCheck
 import com.aethergui.app.ui.motion.softFloat
+import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
@@ -382,6 +391,26 @@ fun ProfileEditorSheet(
                         ),
                         onSelect = { key -> method = Method.valueOf(key) },
                         modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // -- v1.0.24, the free ready-made methods --------------------
+                    // The user's move request: WARP, Tor and Psiphon used to be
+                    // three chips floating at the top of the configs list; they
+                    // belong to the CONFIG BUILDER. One tap on a card selects
+                    // its method - and the sections below open the honest
+                    // foreign-location controls that method really supports:
+                    // WARP picks its handshake helper country, Psiphon picks
+                    // one of its own published exit regions, Tor judges its
+                    // own path (no fake country picker).
+                    FreeMethodCards(
+                        method = method,
+                        onPick = { picked, label ->
+                            method = picked
+                            if (picked == Method.PSIPHON_ONLY) exitLoc = ""
+                            // A blank name gets the card's own - the person
+                            // saves in one tap, tuning stays possible.
+                            if (name.isBlank()) name = label
+                        },
                     )
 
                     // -- v1.0.20, the Xray server section (PattNG injection) ------
@@ -2233,4 +2262,149 @@ private fun EditorFold(
 @Composable
 private fun Spacer8() {
     androidx.compose.foundation.layout.Spacer(Modifier.size(24.dp))
+}
+
+/**
+ * v1.0.24 - the free, serverless methods as three quick-pick cards INSIDE the
+ * config builder (moved here from the configs list at the user's request):
+ * WARP, Tor and Psiphon. Each card fills an equal third of the row, so the
+ * section adapts to the phone's screen width on its own - narrow phones get
+ * slimmer cards, wide ones roomier ones - with no horizontal scrolling ever.
+ *
+ * Selecting a card switches the method dropdown above it, and the sections
+ * the sheet already owns open up right below with each method's honest
+ * foreign-location control: WARP -> the exit-route country picker (its DE
+ * handshake helper), Psiphon -> its own published region list, Tor -> the
+ * bridge policy (Tor picks its own exit; a fake country would be a lie).
+ * The picked card answers with a ring, a press and a soft icon pop; the
+ * method dropdown stays the single source of truth, so the JSON round-trip,
+ * the chain picker and the save validation all keep working unchanged.
+ */
+@Composable
+private fun FreeMethodCards(
+    method: Method,
+    onPick: (Method, String) -> Unit,
+) {
+    val haptic = com.aethergui.app.ui.motion.rememberHaptics()
+    SectionEyebrow(stringResource(R.string.free_methods_title))
+    Text(
+        text = stringResource(R.string.free_methods_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 6.dp),
+    )
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val warpLabel = stringResource(R.string.free_warp_name)
+        val torLabel = stringResource(R.string.free_tor_name)
+        val psiphonLabel = stringResource(R.string.free_psiphon_name)
+        FreeMethodCard(
+            label = warpLabel,
+            sub = stringResource(R.string.free_warp_sub),
+            icon = Icons.Rounded.Public,
+            selected = method == Method.MASQUE,
+            onClick = { haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap); onPick(Method.MASQUE, warpLabel) },
+            modifier = Modifier.weight(1f),
+        )
+        FreeMethodCard(
+            label = torLabel,
+            sub = stringResource(R.string.free_tor_sub),
+            icon = Icons.Rounded.Shield,
+            selected = method == Method.TOR,
+            onClick = { haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap); onPick(Method.TOR, torLabel) },
+            modifier = Modifier.weight(1f),
+        )
+        FreeMethodCard(
+            label = psiphonLabel,
+            sub = stringResource(R.string.free_psiphon_sub),
+            icon = Icons.Rounded.VpnKey,
+            selected = method == Method.PSIPHON_ONLY || method == Method.PSIPHON,
+            onClick = { haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap); onPick(Method.PSIPHON_ONLY, psiphonLabel) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** One of the three free-method cards: icon, name, one quiet sub-line. */
+@Composable
+private fun FreeMethodCard(
+    label: String,
+    sub: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    // v1.0.24 animation: the icon pops the moment its method is picked and
+    // the ring eases in with a color ride - the tap is answered twice, once
+    // under the finger, once on the card itself.
+    val ringColor by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = softSpring(),
+        label = "freeRing",
+    )
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.softPressed(interaction, pressedScale = 0.94f),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    if (ringColor > 0.01f) {
+                        val stroke = 1.6.dp.toPx()
+                        drawRoundRect(
+                            color = accent.copy(alpha = 0.85f * ringColor),
+                            cornerRadius = CornerRadius(14.dp.toPx()),
+                            style = Stroke(width = stroke),
+                        )
+                    }
+                }
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) accent.copy(alpha = 0.16f)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .softPopOnChange(key = selected),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = sub,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
