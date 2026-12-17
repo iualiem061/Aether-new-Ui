@@ -37,6 +37,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Public
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.Countries
+import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.Ech
 import com.aethergui.app.core.IpScanner
 import com.aethergui.app.core.IpVersion
@@ -668,6 +670,143 @@ fun ProfileEditorSheet(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+
+                            // v1.0.23, the user's ask: the combination may also be
+                            // composed BY HAND - same standard Xray proxySettings
+                            // chaining, but the hop is typed here instead of being
+                            // picked from saved configs. Applying builds a real
+                            // saved profile ("Hop · VLESS" ...), which keeps it
+                            // testable, shareable and visible in the configs list.
+                            var manualOpen by remember { mutableStateOf(false) }
+                            var manualProto by remember { mutableStateOf(Method.VLESS) }
+                            var manualAddr by remember { mutableStateOf("") }
+                            var manualPort by remember { mutableStateOf("") }
+                            var manualId by remember { mutableStateOf("") }
+                            var manualSni by remember { mutableStateOf("") }
+                            val manualChevron by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (manualOpen) 180f else 0f,
+                                label = "manualChainChevron",
+                            )
+                            Surface(
+                                onClick = { manualOpen = !manualOpen },
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.AccountTree,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.editor_chain_manual),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.editor_chain_manual_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer { rotationZ = manualChevron },
+                                    )
+                                }
+                            }
+                            androidx.compose.animation.AnimatedVisibility(visible = manualOpen) {
+                                Column(
+                                    Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    SelectionField(
+                                        label = stringResource(R.string.editor_chain_manual_proto),
+                                        selectedKey = manualProto.name,
+                                        options = listOf(
+                                            Method.VLESS, Method.TROJAN, Method.VMESS, Method.SS,
+                                        ).map { m ->
+                                            DropdownOption(m.name, m.methodLabel, null)
+                                        },
+                                        onSelect = { key ->
+                                            manualProto = Method.valueOf(key)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        OutlinedTextField(
+                                            value = manualAddr,
+                                            onValueChange = { manualAddr = it },
+                                            label = { Text(stringResource(R.string.editor_chain_manual_addr)) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1.6f),
+                                        )
+                                        OutlinedTextField(
+                                            value = manualPort,
+                                            onValueChange = { manualPort = it.filter { ch -> ch.isDigit() }.take(5) },
+                                            label = { Text(stringResource(R.string.editor_chain_manual_port)) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = manualId,
+                                        onValueChange = { manualId = it },
+                                        label = { Text(stringResource(R.string.editor_chain_manual_id)) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    OutlinedTextField(
+                                        value = manualSni,
+                                        onValueChange = { manualSni = it },
+                                        label = { Text(stringResource(R.string.editor_chain_manual_sni)) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    val manualReady = manualAddr.trim().isNotBlank() &&
+                                        (manualPort.toIntOrNull() ?: 0) in 1..65535 &&
+                                        manualId.trim().isNotBlank()
+                                    // Resolved OUTSIDE the click handler: stringResource is
+                                    // a composable call and may not run inside onClick.
+                                    val hopName = stringResource(
+                                        R.string.editor_chain_manual_name,
+                                        manualProto.methodLabel,
+                                    )
+                                    TextButton(
+                                        enabled = manualReady,
+                                        onClick = {
+                                            val hop = Profile(
+                                                id = java.util.UUID.randomUUID().toString(),
+                                                name = hopName,
+                                                method = manualProto,
+                                                xrayAddress = manualAddr.trim(),
+                                                xrayPort = manualPort.toIntOrNull() ?: 0,
+                                                xrayId = manualId.trim(),
+                                                xraySni = manualSni.trim(),
+                                                xrayFp = XrayFingerprint.CHROME,
+                                            )
+                                            ConnectionManager.profiles.upsert(hop)
+                                            chainPick = hop.id
+                                            manualOpen = false
+                                            manualAddr = ""
+                                            manualPort = ""
+                                            manualId = ""
+                                            manualSni = ""
+                                        },
+                                    ) {
+                                        Text(stringResource(R.string.editor_chain_manual_apply))
+                                    }
+                                }
+                            }
                         }
                     }
 

@@ -118,6 +118,28 @@ object ConnectionManager {
         // v1.0.15: start listening for real-link changes (offline / captive
         // portal) so the home card and the connect path can speak the truth.
         LinkMonitor.start(appContext)
+        // v1.0.23: the battery watch behind the ambient-motion saver - the
+        // aurora and the wave go still when the phone cannot afford drawing.
+        BatteryGuard.install(appContext)
+        // v1.0.23, the resume-on-link option: when the internet returns from
+        // an outage and the last session died with an error, reconnect once
+        // (only when auto-reconnect is on AND the user opted in - a manual
+        // disconnect or a clean idle state never surprise-connects).
+        scope.launch {
+            var previous: LinkQuality? = null
+            LinkMonitor.quality.collect { quality ->
+                val before = previous
+                previous = quality
+                val s = settings.settings.value
+                if (s.resumeOnLink && s.autoReconnect &&
+                    before == LinkQuality.OFFLINE && quality != LinkQuality.OFFLINE &&
+                    _state.value == ConnectionState.ERROR
+                ) {
+                    AetherProcess.append("[+] internet is back; reconnecting the failed session")
+                    connect(appContext)
+                }
+            }
+        }
         installNetworkMonitor()
     }
 
@@ -342,13 +364,43 @@ object ConnectionManager {
         // Pre-flight, PattNG's checkSessionPorts + reapStale: a port held by
         // an ORPHANED core was just cleared by the reaper. A still-live holder
         // is usually OUR previous core winding down from a just-finished
-        // disconnect (its kill is async and takes up to ~3s), so busy is a
-        // logged hint, not a verdict: the core dies on bind, the watchdog
-        // relaunches it with backoff until the port frees, and the user never
-        // sees a false error from a fast off-then-on tap.
+        // disconnect (its kill is async and takes up to ~3s). v1.0.23: the
+        // busy port now gets a bounded grace wait here (and a proper process
+        // reap inside AetherProcess.start), so the fresh core never spawns
+        // into a port that is about to be freed - no more bind-death churn.
         AetherProcess.reapStale(context, alsoBinary = XrayProcess.corePath(context))
         if (!AetherProcess.portFree(s.socksPort)) {
-            AetherProcess.append("[-] SOCKS port ${s.socksPort} busy; previous core may still be closing")
+            // v1.0.23 deep fix (the user's log): "SOCKS port busy; previous core
+            // may still be closing" used to be only a hint - the fresh core then
+            // died on its bind, the watchdog relaunched it again and again, and
+            // a fast off-then-on tap burned restarts. The kill is async, so give
+            // the dying holder a SHORT bounded grace on the calling thread (the
+            // services call this from onStartCommand - stay far under any ANR
+            // budget), then fail honestly instead of looping.
+            AetherProcess.append(
+                "[-] SOCKS port ${s.socksPort} busy; waiting for the previous core to release it",
+            )
+            val deadline = System.currentTimeMillis() + 2_000
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(100)
+                if (AetherProcess.portFree(s.socksPort)) break
+            }
+            if (!AetherProcess.portFree(s.socksPort)) {
+                // Still held after the grace period: the holder is a stranger
+                // (another app, a wedged process we cannot touch). Kill our own
+                // engines once more, give it one more second, then report.
+                Engines.stop()
+                Thread.sleep(1_000)
+                if (!AetherProcess.portFree(s.socksPort)) {
+                    AetherProcess.append(
+                        "[-] SOCKS port ${s.socksPort} still held; cannot start",
+                    )
+                    _error.value = appContext.getString(com.aethergui.app.R.string.error_port_busy)
+                    _state.value = ConnectionState.ERROR
+                    return false
+                }
+            }
+            AetherProcess.append("[+] SOCKS port ${s.socksPort} is free; starting")
         }
         lastLaunchArgs = mode to profile
         // v1.0.20: the engine pick lives in Engines - Xray family or aether -

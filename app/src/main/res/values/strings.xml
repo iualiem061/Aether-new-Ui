@@ -398,7 +398,6 @@
     <string name="error_no_gateway">No usable gateway, even over HTTP/2. Open the Detect tab to find a working combination.</string>
     <string name="error_psiphon">Psiphon did not come up on this network. Try again or switch the method to MASQUE.</string>
     <string name="error_connect_timeout">Connection timed out. Try another endpoint or enable scanning.</string>
-    <string name="error_port_busy">The SOCKS port was held by a leftover core; it was cleaned up. Try again.</string>
     <string name="error_network_switch">The network changed and the tunnel stopped answering. Reconnect to continue.</string>
     <string name="core_version_fmt">Core %1$s · App v%2$s</string>
     <string name="sni_pane_hint">Pick a verified server name, or Automatic to let the core choose the best one.</string>
@@ -793,4 +792,73 @@
     <string name="batch_unknown">Endpoint found at connect</string>
     <!-- v1.0.21: latency sort -->
     <string name="profile_sort_latency">Latency</string>
+
+    <!-- ===== v1.0.23 ===== -->
+    <!-- Advisor moved from the bottom bar to a Home dropdown (the user's ask) -->
+    <string name="home_advisor_title">Connection detection</string>
+    <string name="home_advisor_idle">Measure this network and find the best route</string>
+    <string name="home_advisor_running">Detection is running…</string>
+    <string name="home_advisor_open">Open the detection page</string>
+    <string name="home_advisor_open_hint">Full fingerprint, MTU, combos and the measured best profile</string>
+    <string name="home_advisor_quick">Quick check of this network</string>
+    <string name="home_advisor_quick_hint">One run right now; the verdict lands here and as a notification</string>
+    <string name="advisor_started_hint">Detection started; the verdict lands here and in the notification</string>
+    <!-- Deep connect fix -->
+    <string name="error_port_busy">The local proxy port stayed busy, so the engine could not start</string>
+    <!-- Manual protocol combination -->
+    <string name="editor_chain_manual">Manual combination</string>
+    <string name="editor_chain_manual_hint">Type the hop by hand — same standard chaining</string>
+    <string name="editor_chain_manual_proto">Hop protocol</string>
+    <string name="editor_chain_manual_addr">Server address</string>
+    <string name="editor_chain_manual_port">Port</string>
+    <string name="editor_chain_manual_id">UUID / password</string>
+    <string name="editor_chain_manual_sni">SNI (optional)</string>
+    <string name="editor_chain_manual_name">Hop · %1$s</string>
+    <string name="editor_chain_manual_apply">Create hop and apply</string>
+    <!-- Free serverless methods -->
+    <string name="free_methods_title">Free — no config needed</string>
+    <string name="free_methods_hint">One tap creates and activates a ready profile; no server, no subscription</string>
+    <string name="free_warp_name">WARP</string>
+    <string name="free_tor_name">Tor</string>
+    <string name="free_psiphon_name">Psiphon</string>
+    <string name="free_method_added">“%1$s” is ready and active</string>
+    <!-- New options -->
+    <string name="battery_saver_motion">Save battery on animations</string>
+    <string name="battery_saver_motion_hint">The ambient motion freezes automatically on a low battery or power saver</string>
+    <string name="resume_on_link">Resume when internet returns</string>
+    <string name="resume_on_link_hint">Reconnect a failed session once the link is back (works with auto-reconnect)</string>
+    <!-- Plain-language status box (Logs) -->
+    <string name="plain_title">In plain words</string>
+    <string name="plain_empty">Nothing notable yet — connect and this box narrates what happens, in simple words.</string>
+    <string name="plain_state_connected">Connected — traffic is flowing through the tunnel.</string>
+    <string name="plain_state_connecting">Connecting — the steps below say where it is.</string>
+    <string name="plain_state_disconnecting">Disconnecting…</string>
+    <string name="plain_state_error">The last attempt failed — the reason is below.</string>
+    <string name="plain_state_off">Disconnected — nothing is running yet.</string>
+    <string name="plain_phase_starting">Starting the engine…</string>
+    <string name="plain_phase_scanning">Looking for a working endpoint on your network…</string>
+    <string name="plain_phase_registering">Registering your device with the gateway…</string>
+    <string name="plain_phase_handshake">Shaking hands with the endpoint…</string>
+    <string name="plain_phase_ready">The tunnel is ready.</string>
+    <string name="plain_no_gateway">No working endpoint was found on this network; it will rescan on its own.</string>
+    <string name="plain_port_busy">The previous engine was still closing its port; the short wait fixed it.</string>
+    <string name="plain_force_stop">A leftover engine from the last session was stopped first.</string>
+    <string name="plain_reaped">A stray engine left behind by a closed app was cleaned up.</string>
+    <string name="plain_peer_fallback">The manually pinned endpoint never answered; one retry ran with the automatic scan.</string>
+    <string name="plain_exit_ir">The exit landed in your own country; Aether is rescanning for a foreign exit.</string>
+    <string name="plain_no_foreign">No foreign exit was found on this line — Psiphon or gool usually moves it abroad.</string>
+    <string name="plain_health_miss">A health check got no answer through the tunnel.</string>
+    <string name="plain_tunnel_dead">The tunnel stopped carrying traffic; the engine is restarting.</string>
+    <string name="plain_watchdog">The auto-reconnect keeper restarted the engine.</string>
+    <string name="plain_net_switch">The network changed (Wi-Fi ↔ mobile) and the session is recovering.</string>
+    <string name="plain_core_exit">The engine process exited; Aether is bringing it back.</string>
+    <string name="plain_resumed">The internet is back — reconnecting the failed session.</string>
+    <!-- Hotspot step-by-step guides (standard quote styling) -->
+    <string name="hotspot_guide_android_title">Android — step by step</string>
+    <string name="hotspot_guide_ios_title">iPhone / iPad — step by step</string>
+    <string name="hotspot_guide_pc_title">Windows / macOS — step by step</string>
+    <string name="hotspot_guide_steps_fmt">%1$d steps</string>
+    <string name="hotspot_steps_android">1. On the second phone open Settings and go to Wi-Fi\n2. Turn on this phone\'s hotspot and connect the second phone to it\n3. Tap this network\'s name once to open its details\n4. Open Advanced / View more and set Proxy to Manual\n5. Type the address above as Host and %1$d as Port, then save — that phone\'s traffic now rides this tunnel</string>
+    <string name="hotspot_steps_ios">1. On the iPhone/iPad open Settings and tap Wi-Fi\n2. Join this phone\'s hotspot, then tap the (i) button beside its name\n3. Scroll down and set Configure Proxy to Manual\n4. Type the address above as Server and %1$d as Port, then Save\n5. Safari and the browsers now ride the tunnel; note that some apps ignore the system proxy</string>
+    <string name="hotspot_steps_pc">1. Connect the computer to this phone\'s hotspot\n2. Firefox: open Settings → Network Settings → Manual proxy configuration\n3. Set SOCKS Host to the address above and Port to %1$d, choose SOCKS v5\n4. Tick “Proxy DNS when using SOCKS v5” and press OK — the whole browser rides the tunnel\n5. Other apps need a SOCKS tool (e.g. Proxifier) pointed at the same address and port\n6. System-wide: Windows/macOS Network settings → Proxies → enable SOCKS proxy with the same address and port</string>
 </resources>

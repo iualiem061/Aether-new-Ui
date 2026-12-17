@@ -398,7 +398,6 @@
     <string name="error_no_gateway">گیت‌وی سالمی پیدا نشد، حتی با HTTP/2. از تب «تشخیص» ترکیب سالم را پیدا کنید.</string>
     <string name="error_psiphon">سایفون روی این شبکه بالا نیامد. دوباره تلاش کنید یا روش را به MASQUE برگردانید.</string>
     <string name="error_connect_timeout">زمان اتصال تمام شد. آدرس دیگری را امتحان کنید یا اسکن را روشن کنید.</string>
-    <string name="error_port_busy">پورت SOCKS دست یک هسته‌ی قدیمی بود؛ آزاد شد. دوباره تلاش کنید.</string>
     <string name="error_network_switch">شبکه عوض شد و تونل جواب نمی‌دهد. برای ادامه دوباره وصل شوید.</string>
     <string name="core_version_fmt">هسته %1$s · نسخه v%2$s</string>
     <string name="sni_pane_hint">یک نام سرور تأییدشده انتخاب کنید یا «خودکار» را بگذارید تا هسته بهترین نام را بردارد.</string>
@@ -791,4 +790,73 @@
     <string name="batch_unknown">نقطه پایانی هنگام اتصال پیدا می‌شود</string>
     <!-- v1.0.21: مرتب‌سازی با تأخیر -->
     <string name="profile_sort_latency">ترتیب با تأخیر</string>
+
+    <!-- ===== v1.0.23 ===== -->
+    <!-- تشخیص اتصال از نوار پایین به یک دراپ‌داون کشویی روی صفحه‌ی خانه منتقل شد -->
+    <string name="home_advisor_title">تشخیص اتصال</string>
+    <string name="home_advisor_idle">این شبکه را بسنج و بهترین مسیر را پیدا کن</string>
+    <string name="home_advisor_running">تشخیص در جریان است…</string>
+    <string name="home_advisor_open">باز کردن صفحه‌ی تشخیص</string>
+    <string name="home_advisor_open_hint">اثرانگشت کامل، MTU، ترکیب‌ها و بهترین کانفیگ اندازه‌گیری‌شده</string>
+    <string name="home_advisor_quick">چک سریع همین شبکه</string>
+    <string name="home_advisor_quick_hint">یک اجرا از همین حالا؛ نتیجه اینجا و در اعلان می‌آید</string>
+    <string name="advisor_started_hint">تشخیص شروع شد؛ نتیجه اینجا و در اعلان می‌آید</string>
+    <!-- رفع عمیق اتصال -->
+    <string name="error_port_busy">پورت پروکسی محلی آزاد نشد؛ موتور نتوانست شروع شود</string>
+    <!-- ترکیب دستی پروتکل‌ها -->
+    <string name="editor_chain_manual">ترکیب دستی</string>
+    <string name="editor_chain_manual_hint">هاپ را دستی بنویسید — همان زنجیره‌سازی استاندارد</string>
+    <string name="editor_chain_manual_proto">پروتکل هاپ</string>
+    <string name="editor_chain_manual_addr">نشانی سرور</string>
+    <string name="editor_chain_manual_port">پورت</string>
+    <string name="editor_chain_manual_id">UUID / رمز</string>
+    <string name="editor_chain_manual_sni">SNI (اختیاری)</string>
+    <string name="editor_chain_manual_name">هاپ · %1$s</string>
+    <string name="editor_chain_manual_apply">ساخت هاپ و اعمال</string>
+    <!-- روش‌های رایگان بدون سرور -->
+    <string name="free_methods_title">رایگان — بدون نیاز به کانفیگ</string>
+    <string name="free_methods_hint">با یک لمس پروفایل آماده ساخته و فعال می‌شود؛ نه سرور، نه اشتراک</string>
+    <string name="free_warp_name">WARP</string>
+    <string name="free_tor_name">Tor</string>
+    <string name="free_psiphon_name">Psiphon</string>
+    <string name="free_method_added">«%1$s» آماده و فعال شد</string>
+    <!-- گزینه‌های تازه -->
+    <string name="battery_saver_motion">صرفه‌جویی باتری در انیمیشن‌ها</string>
+    <string name="battery_saver_motion_hint">انیمیشن محیطی روی باتری کم یا حالت ذخیره‌ی توان خودکار می‌ایستد</string>
+    <string name="resume_on_link">ادامه وقتی اینترنت برگشت</string>
+    <string name="resume_on_link_hint">بعد از قطعی، وقتی اینترنت برگشت جلسه‌ی خطاخورده یک‌بار وصل می‌شود (با اتصال مجدد خودکار)</string>
+    <!-- جعبه‌ی توضیح ساده (لاگ‌ها) -->
+    <string name="plain_title">به زبان ساده</string>
+    <string name="plain_empty">هنوز چیز قابل توجهی نیست — وصل شوید تا این جعبه با زبان ساده روایت کند چه اتفاقی می‌افتد.</string>
+    <string name="plain_state_connected">وصل شد — ترافیک از داخل تانل می‌گذرد.</string>
+    <string name="plain_state_connecting">در حال اتصال — مراحل پایین می‌گویند کجاست.</string>
+    <string name="plain_state_disconnecting">در حال قطع…</string>
+    <string name="plain_state_error">تلاش آخر شکست خورد — دلیلش پایین آمده.</string>
+    <string name="plain_state_off">قطع است — هنوز چیزی اجرا نمی‌شود.</string>
+    <string name="plain_phase_starting">موتور روشن می‌شود…</string>
+    <string name="plain_phase_scanning">در جستجوی یک نقطه‌ی سالم روی شبکه‌ی شما…</string>
+    <string name="plain_phase_registering">ثبت‌نام دستگاه شما نزد گیت‌وی…</string>
+    <string name="plain_phase_handshake">دست‌دادن با نقطه‌ی اتصال…</string>
+    <string name="plain_phase_ready">تانل آماده است.</string>
+    <string name="plain_no_gateway">روی این شبکه نقطه‌ی سالم پیدا نشد؛ خودش دوباره جستجو می‌کند.</string>
+    <string name="plain_port_busy">موتور قبلی هنوز پورتش را می‌بست؛ چند لحظه صبر حلش کرد.</string>
+    <string name="plain_force_stop">یک موتور جامانده از جلسه‌ی قبلی اول بسته شد.</string>
+    <string name="plain_reaped">موتور سرگردانی که اپ بسته‌شده جا گذاشته بود پاکسازی شد.</string>
+    <string name="plain_peer_fallback">نقطه‌ی دستی هیچ‌وقت جواب نداد؛ یک‌بار با جستجوی خودکار امتحان شد.</string>
+    <string name="plain_exit_ir">خروجی به کشور خودتان رسید؛ اتر برای خروج خارجی دوباره جستجو می‌کند.</string>
+    <string name="plain_no_foreign">روی این خط خروج خارجی پیدا نشد — معمولاً Psiphon یا gool آن را خارج می‌برد.</string>
+    <string name="plain_health_miss">یک بررسی سلامت از داخل تانل جواب نگرفت.</string>
+    <string name="plain_tunnel_dead">تانل ترافیک را پاس نمی‌داد؛ موتور از نو راه‌اندازی می‌شود.</string>
+    <string name="plain_watchdog">پایشگر اتصال مجدد، موتور را دوباره راه انداخت.</string>
+    <string name="plain_net_switch">شبکه عوض شد (وای‌فای ↔ دیتای موبایل) و جلسه در حال بازیابی است.</string>
+    <string name="plain_core_exit">پروسه‌ی موتور بسته شد؛ اتر آن را برمی‌گرداند.</string>
+    <string name="plain_resumed">اینترنت برگشت — جلسه‌ی خطاخورده دوباره وصل می‌شود.</string>
+    <!-- راهنمای قدم‌به‌قدم هات‌اسپات (با نقل‌قول استاندارد) -->
+    <string name="hotspot_guide_android_title">اندروید — قدم به قدم</string>
+    <string name="hotspot_guide_ios_title">آیفون / آیپد — قدم به قدم</string>
+    <string name="hotspot_guide_pc_title">ویندوز / مک — قدم به قدم</string>
+    <string name="hotspot_guide_steps_fmt">%1$d گام</string>
+    <string name="hotspot_steps_android">۱. در گوشی دوم Settings را باز کنید و به Wi-Fi بروید\n۲. هات‌اسپات این گوشی را روشن کنید و گوشی دوم را به آن وصل کنید\n۳. روی نام همین شبکه در گوشی دوم یک بار ضربه بزنید تا جزئیاتش باز شود\n۴. بخش Advanced / موارد بیشتر را باز کنید و Proxy را روی Manual بگذارید\n۵. در Host نشانی بالا و در Port عدد %1$d را بنویسید و ذخیره کنید — ترافیک گوشی دوم از تانل این گوشی می‌گذرد</string>
+    <string name="hotspot_steps_ios">۱. در آیفون یا آیپد Settings را باز کنید و Wi-Fi را بزنید\n۲. به شبکه‌ی هات‌اسپات این گوشی وصل شوید و دکمه‌ی (i) کنار نامش را بزنید\n۳. به انتهای صفحه بروید و Configure Proxy را روی Manual بگذارید\n۴. در Server نشانی بالا و در Port عدد %1$d را بنویسید و Save کنید\n۵. سافاری و مرورگرها از تانل می‌گذرند؛ توجه کنید بعضی اپ‌ها تنظیم پراکسی سیستم را نادیده می‌گیرند</string>
+    <string name="hotspot_steps_pc">۱. رایانه را به هات‌اسپات این گوشی وصل کنید\n۲. در فایرفاکس: Settings → Network Settings → Manual proxy configuration\n۳. در SOCKS Host نشانی بالا و در Port عدد %1$d را بنویسید و SOCKS v5 را انتخاب کنید\n۴. تیک «Proxy DNS when using SOCKS v5» را بزنید و OK کنید — کل مرورگر از تانل می‌گذرد\n۵. بقیه‌ی برنامه‌ها به ابزاری مثل Proxifier نیاز دارند که به همین نشانی و پورت اشاره شود\n۶. در سطح سیستم: تنظیمات شبکه‌ی ویندوز/مک → Proxies → روشن کردن SOCKS proxy با همین نشانی و پورت</string>
 </resources>

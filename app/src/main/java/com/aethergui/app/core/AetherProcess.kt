@@ -159,7 +159,19 @@ object AetherProcess {
             // connecting to a socket that was about to vanish.
             appendLog("[-] previous core still alive; force-stopping it first")
             runCatching { process?.destroyForcibly() }
+            // v1.0.23 deep fix (the user's log: "previous core still alive"
+            // followed by a fresh core that died on the busy SOCKS port):
+            // destroyForcibly() only ASKS the kernel - the process can still
+            // hold the port for a few hundred milliseconds. Reap it BEFORE
+            // spawning the new one; the wait is bounded and the call site is
+            // a service thread that tolerates a sub-2s pause.
+            val dying = process
             process = null
+            runCatching {
+                if (dying != null && !dying.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                    appendLog("[-] previous core did not die in time; continuing anyway")
+                }
+            }
         }
         // Reap cores orphaned by an earlier, now-dead app process (crash,
         // swipe-away, vendor kill): they hold the SOCKS port and identity

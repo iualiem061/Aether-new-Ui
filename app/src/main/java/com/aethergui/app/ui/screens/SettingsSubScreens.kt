@@ -3,18 +3,29 @@ package com.aethergui.app.ui.screens
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -44,6 +56,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -511,9 +525,21 @@ fun HotspotScreen(onBack: () -> Unit) {
             }
 
             SectionEyebrow(stringResource(R.string.hotspot_title))
-            InstructionRow(stringResource(R.string.hotspot_instructions_android, port))
-            InstructionRow(stringResource(R.string.hotspot_instructions_ios))
-            InstructionRow(stringResource(R.string.hotspot_instructions_pc))
+            // v1.0.23, the user's ask: each device family gets its own
+            // collapsible guide card, every step rendered as a STANDARD QUOTE
+            // (the accent bar + quiet slab) - precise, numbered, readable.
+            GuideCard(
+                title = stringResource(R.string.hotspot_guide_android_title),
+                steps = stringResource(R.string.hotspot_steps_android, port).split("\n"),
+            )
+            GuideCard(
+                title = stringResource(R.string.hotspot_guide_ios_title),
+                steps = stringResource(R.string.hotspot_steps_ios, port).split("\n"),
+            )
+            GuideCard(
+                title = stringResource(R.string.hotspot_guide_pc_title),
+                steps = stringResource(R.string.hotspot_steps_pc, port).split("\n"),
+            )
         }
     }
 
@@ -538,16 +564,88 @@ fun HotspotScreen(onBack: () -> Unit) {
     }
 }
 
+/**
+ * v1.0.23: one collapsible device guide - the header answers a tap, every
+ * step is a STANDARD QUOTE row (a slim accent bar on the leading edge, like
+ * a blockquote) with its own number inside the localized string. Expanded by
+ * default: a person opening this screen came here for the steps.
+ */
 @Composable
-private fun InstructionRow(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
+private fun GuideCard(title: String, steps: List<String>) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    val chevron by animateFloatAsState(
+        targetValue = if (open) 180f else 0f,
+        animationSpec = tween(200),
+        label = "guideChevron",
     )
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                    )
+                    Text(
+                        text = stringResource(R.string.hotspot_guide_steps_fmt, steps.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = { open = !open }) {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer { rotationZ = chevron },
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = open,
+                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+            ) {
+                Column(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    steps.filter { it.isNotBlank() }.forEachIndexed { index, step ->
+                        Row(Modifier.height(IntrinsicSize.Min)) {
+                            // The quote bar: the leading accent edge that makes
+                            // every step read as a cited instruction.
+                            Box(
+                                Modifier
+                                    .width(3.dp)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = step,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** First site-local IPv4 address of a Wi-Fi/hotspot interface. */

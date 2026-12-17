@@ -39,7 +39,6 @@ import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -88,16 +87,19 @@ import com.aethergui.app.ui.theme.NAV_ROUNDNESS_COMPOSE
 import com.aethergui.app.ui.theme.auroraBackdrop
 import com.aethergui.app.ui.theme.auroraCard
 import com.aethergui.app.ui.motion.livelyGlowPulse
+import com.aethergui.app.ui.motion.softAppear
 
 /**
- * The five top-level destinations: home, the connection diagnosis, configs,
- * the core log and settings. Each icon is the thing itself, not a stand-in:
- * the gear for settings (never a person), the globe for configs because an
- * exit location is what a config ultimately picks.
+ * The four top-level destinations: home, configs, the core log and settings.
+ * v1.0.23: the connection diagnosis (Detect) left the bar on the user's ask -
+ * six slots crowded it and detection is not an every-day destination - and
+ * moved home as a sliding dropdown on the Home screen; it opens as a full
+ * sub-page with its own back arrow. Each icon is the thing itself, not a
+ * stand-in: the gear for settings (never a person), the globe for configs
+ * because an exit location is what a config ultimately picks.
  */
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, Icons.Filled.Home),
-    ADVISOR(R.string.tab_advisor, Icons.Rounded.Troubleshoot),
     PROFILES(R.string.tab_profiles, Icons.Filled.Public),
     LOGS(R.string.tab_logs, Icons.AutoMirrored.Rounded.Article),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
@@ -120,6 +122,10 @@ private val NAV_BAR_MARGIN = 12.dp
 @Composable
 fun AppRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // v1.0.23: the advisor as a full-screen sub-page over the tab layout,
+    // opened from Home's sliding dropdown. Own state + its own back handling:
+    // system back closes it instead of leaving the app.
+    var advisorOpen by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val haptic = rememberHaptics()
     val compact = LocalConfiguration.current.screenWidthDp < 840
@@ -151,7 +157,16 @@ fun AppRoot() {
     // nothing whips across the whole bar.
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.fillMaxSize()) {
-            AnimatedContent(
+            if (advisorOpen) {
+                // The detection sub-page: full-bleed, with its own back arrow
+                // and the system back gesture wired to the same close.
+                androidx.activity.compose.BackHandler(enabled = true) { advisorOpen = false }
+                AdvisorScreen(
+                    snackbar = snackbar,
+                    onBack = { advisorOpen = false },
+                )
+            } else {
+                AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
                     val from = initialState.ordinal
@@ -180,12 +195,13 @@ fun AppRoot() {
                 when (current) {
                     Tab.HOME -> HomeScreen(
                         onOpenProfiles = { tab = Tab.PROFILES },
+                        onOpenAdvisor = { advisorOpen = true },
                         snackbar = snackbar,
                     )
-                    Tab.ADVISOR -> AdvisorScreen(snackbar = snackbar)
                     Tab.PROFILES -> ProfilesScreen(snackbar = snackbar)
                     Tab.LOGS -> LogsScreen()
                     Tab.SETTINGS -> SettingsScreen(snackbar = snackbar)
+                }
                 }
             }
         }
@@ -193,13 +209,13 @@ fun AppRoot() {
 
     if (compact) {
         Box(Modifier.fillMaxSize()) {
-            // The Aurora glow: two breathing accent discs drifting behind the
-            // layout, over a plain theme surface. Cards above stay opaque.
-            // v1.0.16: the Appearance pick can also freeze it to a still frame
-            // or turn it off entirely.
+            // v1.0.23: the whole root breathes in on every (re)creation - a
+            // theme or language switch reads as one soft arrival instead of
+            // a hard swap, the smooth feel the user asked for.
             content(
                 Modifier
                     .fillMaxSize()
+                    .softAppear(rise = 10.dp)
                     .then(
                         when (settings.auroraMode) {
                             AuroraMode.ANIMATED -> Modifier.auroraBackdrop(
@@ -272,7 +288,13 @@ fun AppRoot() {
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    content(Modifier)
+                    content(
+                        Modifier
+                            // v1.0.23: the whole root breathes in on every
+                            // (re)creation - a theme or language switch reads
+                            // as one soft arrival instead of a hard swap.
+                            .softAppear(rise = 10.dp),
+                    )
                     Box(
                         Modifier.matchParentSize(),
                         contentAlignment = Alignment.BottomCenter,

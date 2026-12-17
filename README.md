@@ -31,14 +31,14 @@ with standard protocol chaining on top and a Persian-first, fully-RTL interface.
 
 | | |
 | --- | --- |
-| Latest release | **v1.0.22** — [`Aether-v1.0.22-release.apk`](https://github.com/iualiem061/Aether/releases/download/v1.0.22/Aether-v1.0.22-release.apk) |
+| Latest release | **v1.0.23** — [`Aether-v1.0.23-release.apk`](https://github.com/iualiem061/Aether/releases/download/v1.0.23/Aether-v1.0.23-release.apk) |
 | All releases | [github.com/iualiem061/Aether/releases](https://github.com/iualiem061/Aether/releases) |
 | Minimum Android | 6.0 (API 24) |
 | Architectures | arm64-v8a · armeabi-v7a · x86_64 |
 | Languages | فارسی · العربية · English (system-follow included) |
 | Size | ~118 MB — the aether core, the Xray core and the Psiphon tunnel-core all ride inside the APK |
 
-The brand name **Aether** stays untranslated in every locale. Upgrades install directly over v1.0.21.
+The brand name **Aether** stays untranslated in every locale. v1.0.23 is signed with a **new release key** — uninstall any older build once before installing it (the in-app backup keeps your configs); from v1.0.23 on, updates upgrade in place.
 
 ## Two engines, every protocol
 
@@ -86,6 +86,22 @@ working whichever one you use — and switching configs mid-session relaunches t
 - The dark-capsule bottom bar with its sliding pill highlight
 - Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, curated palettes that ride in settings, full RTL with the Vazirmatn font
 - A notification redesigned to say only what matters: live down/up speed cells, the session clock and the proxy-vs-direct verdict — no repeated app name, no redundant "connected" chip
+
+## v1.0.23 highlights
+
+The crash fix: the quick-switcher dropdown no longer throws `IllegalStateException` when a scrollable
+list met infinite height (measured inside the scrollable Home column) · the deep connect fix: a busy
+SOCKS port now gets a bounded grace wait and a proper process reap instead of dying on bind and
+restarting in a loop · Detect moved from the bottom bar into one sliding dropdown on Home · the
+duplicate latency readout is gone (the green minimum pill, only the honest ms stays) · notification
+speed cells now follow the system's dark/light shade with their own ink sets · the notification speed
+toggle asks the standard POST_NOTIFICATIONS dialog right in place · manual protocol combination: type
+a chain hop by hand (same standard Xray `proxySettings` chaining) · free serverless one-tap profiles
+(WARP, Tor, Psiphon — no config, no server) · a plain-language collapsible narrator on the Logs page
+that says what is happening and why, in the app's language · the connect knob presses inward cleanly
+instead of swelling · animated theme and accent switches · a battery saver that freezes ambient motion
+on low battery, plus the resume-when-internet-returns option · precise quoted step-by-step sharing
+guides for Android, iPhone/iPad and desktop.
 
 ## v1.0.22 highlights
 

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.filled.FileCopy
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
@@ -40,7 +43,9 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
@@ -80,6 +85,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.Method
+import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.ProfileTester
 import com.aethergui.app.core.Subscriptions
 import com.aethergui.app.ui.motion.livelyOrbit
@@ -520,6 +527,92 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 onCancel = { ProfileTester.cancel() },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
+
+            // v1.0.23, the user's idea: the FREE, serverless connection methods -
+            // Tor, Psiphon and WARP need no config, no subscription, no server:
+            // the core registers/connects on its own. One tap builds a ready
+            // profile, activates it and tells the person; the configs list keeps
+            // it for tuning later. Shown even on an empty list, so it doubles as
+            // the friendliest first-step into the app.
+            if (!search.isNotBlank()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    SectionEyebrow(stringResource(R.string.free_methods_title))
+                    // Resolved OUTSIDE the click handlers: stringResource is a
+                    // composable call and may not run inside onClick.
+                    val warpName = stringResource(R.string.free_warp_name)
+                    val torName = stringResource(R.string.free_tor_name)
+                    val psiphonName = stringResource(R.string.free_psiphon_name)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        fun addFree(method: Method, name: String) {
+                            val p = Profile(
+                                id = java.util.UUID.randomUUID().toString(),
+                                name = name,
+                                method = method,
+                                scanMode = ScanMode.BALANCED,
+                            )
+                            ConnectionManager.profiles.upsert(p)
+                            ConnectionManager.setActiveProfile(p.id)
+                            haptic(ExpressiveHaptic.Confirm)
+                            scope.launch {
+                                snackbar.showSnackbar(context.getString(R.string.free_method_added, name))
+                            }
+                        }
+                        Surface(
+                            onClick = { addFree(Method.MASQUE, warpName) },
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Filled.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                                Text(stringResource(R.string.free_warp_name), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                        Surface(
+                            onClick = { addFree(Method.TOR, torName) },
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Filled.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                                Text(stringResource(R.string.free_tor_name), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                        Surface(
+                            onClick = { addFree(Method.PSIPHON_ONLY, psiphonName) },
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Filled.VpnKey, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                                Text(stringResource(R.string.free_psiphon_name), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.free_methods_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
 
             if (profiles.isEmpty()) {
                 EmptyState(

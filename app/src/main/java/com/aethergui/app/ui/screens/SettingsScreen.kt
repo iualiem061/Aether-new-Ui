@@ -4,8 +4,11 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import android.Manifest
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -176,34 +179,59 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // alerts, a guard before disconnect, connect-on-open, and the
                 // usage reset.
                 GroupedAccordionSection(stringResource(R.string.group_general), initiallyExpanded = true) {
+                    // v1.0.23, the user's ask: turning the speed option ON should
+                    // be enough - the standard POST_NOTIFICATIONS dialog appears
+                    // right here (one tap), no hunting through system settings.
+                    val context = LocalContext.current
+                    var notifOn by remember {
+                        mutableStateOf(com.aethergui.app.service.NotificationHelper.areEnabled(context))
+                    }
+                    val notifRequest = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission(),
+                    ) { granted -> notifOn = granted }
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.general_notif_speed),
                             hint = stringResource(R.string.general_notif_speed_hint),
                             checked = settings.notifSpeed,
                         ) { checked ->
+                            if (checked &&
+                                android.os.Build.VERSION.SDK_INT >= 33 &&
+                                !notifOn
+                            ) {
+                                runCatching {
+                                    notifRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
                             ConnectionManager.settings.update { it.copy(notifSpeed = checked) }
                         }
                     }
                     // v1.0.20: the honest catch for "the speed never shows in
                     // the shade" - when the system notification permission is
                     // off, EVERY notification (the live-speed one included) is
-                    // hidden no matter what the switches say. One tappable row
-                    // deep-links into the system's notification page.
-                    val context = LocalContext.current
-                    val notifOn = remember { com.aethergui.app.service.NotificationHelper.areEnabled(context) }
+                    // hidden no matter what the switches say. v1.0.23: the row
+                    // asks through the standard dialog first (Android 13+), and
+                    // only when the system already refuses to show it (a
+                    // permanently denied ROM) falls back to deep-linking the
+                    // system's notification page.
                     if (!notifOn) {
                         GroupedRow(position = RowPosition.MIDDLE) {
                             Column(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        runCatching {
-                                            context.startActivity(
-                                                android.content.Intent(
-                                                    android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
-                                                ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
-                                            )
+                                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                            runCatching {
+                                                notifRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        } else {
+                                            runCatching {
+                                                context.startActivity(
+                                                    android.content.Intent(
+                                                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                                    ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                                )
+                                            }
                                         }
                                     }
                                     .padding(vertical = 10.dp),
@@ -665,6 +693,32 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             checked = settings.autoConnectBoot,
                         ) { checked ->
                             ConnectionManager.settings.update { s -> s.copy(autoConnectBoot = checked) }
+                        }
+                    }
+                    // v1.0.23, new option: the internet came back but the last
+                    // session died with an error - reconnect once instead of
+                    // waiting for a tap. Off by default; a manual disconnect
+                    // and a clean idle state never surprise-connect.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.resume_on_link),
+                            hint = stringResource(R.string.resume_on_link_hint),
+                            checked = settings.resumeOnLink,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(resumeOnLink = checked) }
+                        }
+                    }
+                    // v1.0.23, new option: the ambient animation (aurora, wave,
+                    // sparkles) freezes automatically on a low battery or while
+                    // the system power saver is on. Pixels only - the tunnel
+                    // keeps full speed.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.battery_saver_motion),
+                            hint = stringResource(R.string.battery_saver_motion_hint),
+                            checked = settings.batterySaver,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(batterySaver = checked) }
                         }
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {

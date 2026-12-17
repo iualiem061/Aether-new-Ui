@@ -81,6 +81,11 @@ import kotlin.math.roundToInt
  * True when the person has turned animations off (Settings > Accessibility >
  * Remove animations) OR the in-app Reduce motion switch (v1.0.15). Drop
  * movement, bounce, rotation and ambient loops; keep short fades.
+ *
+ * v1.0.23: also true while the battery saver decides the phone cannot afford
+ * drawing - the system power saver, or a discharged battery below 15% - when
+ * the in-app switch is on (it is by default). Pixels go still; the tunnel
+ * never throttles.
  */
 @Composable
 fun rememberReducedMotion(): Boolean {
@@ -90,7 +95,9 @@ fun rememberReducedMotion(): Boolean {
     val systemOff = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    return systemOff || appSetting.reduceMotion
+    val batteryStill by com.aethergui.app.core.BatteryGuard.active.collectAsStateWithLifecycle()
+    return systemOff || appSetting.reduceMotion ||
+        (appSetting.batterySaver && batteryStill)
 }
 
 // ---------------------------------------------------------------------------------------------

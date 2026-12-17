@@ -1,6 +1,8 @@
 package com.aethergui.app.ui.theme
 
 import android.app.Activity
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalRippleConfiguration
@@ -49,8 +51,27 @@ fun AetherThemeHost(
         // flashed under a finger read as smudges over the aurora surfaces; the
         // components already answer touches with their own scale, chevron and
         // haptic feedback, so the touch stays answered - just clean.
+        //
+        // v1.0.23, the user's ask: a light/dark/accent switch now ANIMATES -
+        // the whole tree cross-fades (plus a whisper of scale) into its new
+        // palette instead of snapping. Reduced motion keeps it a plain swap.
         CompositionLocalProvider(LocalRippleConfiguration provides null) {
-            content()
+            val reduced = com.aethergui.app.ui.motion.rememberReducedMotion()
+            androidx.compose.animation.AnimatedContent(
+                targetState = Triple(themeMode, accent, dynamicColor) to amoled,
+                transitionSpec = {
+                    if (reduced) {
+                        androidx.compose.animation.fadeIn(tween(90)) togetherWith
+                            androidx.compose.animation.fadeOut(tween(70))
+                    } else {
+                        androidx.compose.animation.fadeIn(tween(240)) togetherWith
+                            androidx.compose.animation.fadeOut(tween(180))
+                    }
+                },
+                label = "themeSwap",
+            ) { _ ->
+                content()
+            }
         }
     }
 }

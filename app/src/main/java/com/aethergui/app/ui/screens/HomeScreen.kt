@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -121,6 +122,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     onOpenProfiles: () -> Unit,
+    onOpenAdvisor: () -> Unit,
     snackbar: SnackbarHostState,
 ) {
     val context = LocalContext.current
@@ -137,6 +139,12 @@ fun HomeScreen(
     val phase by AetherProcess.phase.collectAsStateWithLifecycle()
     val session by ConnectionManager.stats.session.collectAsStateWithLifecycle()
     val speeds by ConnectionManager.stats.speeds.collectAsStateWithLifecycle()
+
+    // v1.0.23: the shade's runtime permission, asked the standard way from the
+    // blocked-notification banner - one tap, right here, no settings hunt.
+    val notifRequest = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { }
 
     // v1.0.21, Feature B: the quick switcher's data - every profile, the
     // active pick, and the tester's verdicts for the latency badges.
@@ -257,12 +265,30 @@ fun HomeScreen(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(
-                                    android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
-                                ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
-                            )
+                        // v1.0.23: the standard dialog first - one tap grants the
+                        // shade back; the system settings page stays the fallback
+                        // for ROMs that permanently deny the runtime prompt.
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            val launched = runCatching {
+                                notifRequest.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }.isSuccess
+                            if (!launched) {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                        ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                    )
+                                }
+                            }
+                        } else {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                    ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                )
+                            }
                         }
                     }) {
                         Text(stringResource(R.string.general_notif_blocked_action))
@@ -396,6 +422,33 @@ fun HomeScreen(
                 onOpenProfiles = onOpenProfiles,
             )
         }
+
+        // v1.0.23: the detection (advisor) module - the old bottom-bar tab
+        // moved home as one sliding dropdown field, exactly the pattern the
+        // quick switcher uses. Unfolds INLINE into the two actions: the full
+        // detection page and the one-tap quick check of this network. No
+        // popup windows; the list scrolls with the page and never misplaces
+        // itself in RTL.
+        AdvisorLauncher(
+            onOpen = {
+                haptic(ExpressiveHaptic.Tap)
+                onOpenAdvisor()
+            },
+            onQuickCheck = {
+                haptic(ExpressiveHaptic.Confirm)
+                val base = activeProfile
+                    ?: ConnectionManager.profiles.profiles.value.firstOrNull()
+                    ?: com.aethergui.app.core.Profile(id = "advisor", name = "Advisor")
+                com.aethergui.app.core.NetworkAdvisor.reset()
+                com.aethergui.app.core.NetworkAdvisor.start(context, base)
+                scope.launch {
+                    snackbar.showSnackbar(context.getString(R.string.advisor_started_hint))
+                }
+            },
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .softAppear(delayMillis = 60, rise = 8.dp),
+        )
 
         // Mode switch: VPN vs plain SOCKS. The two buttons and the hint below
         // them already say what this is; the old "Default mode" eyebrow only
@@ -1046,18 +1099,9 @@ private fun TelemetryStrip(
                 style = AetherTextStyles.numeralSmall.copy(fontSize = 19.sp),
                 color = if (latencyMs != null) positive else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            latencyMs?.let {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.telemetry_min_fmt, latencyFloorMs()),
-                    style = AetherTextStyles.dataSmall,
-                    color = onPositiveContainer,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(positiveContainer)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
+            // v1.0.23: the green "minimum" pill is gone (the user's ask: the
+            // real latency showed twice, keep only the ms). The strip now
+            // leads with the one honest round trip and nothing beside it.
             Spacer(Modifier.width(10.dp))
             MiniSparkline(
                 history = history,
@@ -1097,10 +1141,6 @@ private fun TelemetryStrip(
     }
 }
 
-/** The lowest real round trip of this session, 0 before the first one. */
-private fun latencyFloorMs(): Long =
-    com.aethergui.app.core.LatencyHistory.min() ?: 0L
-
 /** The 26dp sparkline of the strip: one minute of traffic, area + line. */
 @Composable
 private fun MiniSparkline(
@@ -1129,6 +1169,163 @@ private fun MiniSparkline(
         }
         drawPath(area, color.copy(alpha = 0.10f))
         drawPath(path, color, style = Stroke(width = 2f))
+    }
+}
+
+/**
+ * v1.0.23: the advisor launcher - the old "Detect" bottom-bar tab as one
+ * sliding dropdown field on Home (the user: "move its place, keep it clean").
+ * The collapsed field carries the troubleshoot glyph and the one honest line
+ * about what detection is; expanding it reveals the two actions inline, with
+ * the same bounded-height rule the crash fix teaches: ALWAYS cap the height
+ * before scrolling, the parent page is itself a scrollable.
+ */
+@Composable
+private fun AdvisorLauncher(
+    onOpen: () -> Unit,
+    onQuickCheck: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val advisorState by com.aethergui.app.core.NetworkAdvisor.state.collectAsStateWithLifecycle()
+    val advisorRunning = advisorState.phase != com.aethergui.app.core.NetworkAdvisor.Phase.IDLE || advisorState.running
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val chevron by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(200),
+        label = "advisorChevron",
+    )
+    Column(modifier.fillMaxWidth()) {
+        val fieldInteraction = remember { MutableInteractionSource() }
+        Surface(
+            onClick = { expanded = !expanded },
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(fieldInteraction, pressedScale = 0.985f),
+            interactionSource = fieldInteraction,
+        ) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (advisorRunning) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Troubleshoot,
+                        contentDescription = null,
+                        tint = if (advisorRunning) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.home_advisor_title),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (advisorRunning) R.string.home_advisor_running
+                            else R.string.home_advisor_idle,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.graphicsLayer { rotationZ = chevron },
+                )
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            ) {
+                Column(
+                    Modifier
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.home_advisor_open),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.home_advisor_open_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            onOpen()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.home_advisor_quick),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.home_advisor_quick_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.Troubleshoot,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            onQuickCheck()
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1257,7 +1454,16 @@ private fun QuickProfileSwitcher(
             ) {
                 Column(
                     Modifier
-                        .then(if (ordered.size > 6) Modifier.heightIn(max = 420.dp) else Modifier)
+                        // v1.0.23 CRASH FIX: the cap used to exist only when the
+                        // list was long, so with <=6 configs the scrollable Column
+                        // was measured with the parent's INFINITE max height (the
+                        // home screen root Column is itself verticalScroll) and
+                        // Compose threw IllegalStateException
+                        // ("Vertically scrollable component was measured with an
+                        // infinity maximum height constraints") the moment the
+                        // dropdown unfolded. The cap is unconditional now: short
+                        // lists wrap naturally under it, long ones scroll.
+                        .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
                     ordered.forEach { profile ->

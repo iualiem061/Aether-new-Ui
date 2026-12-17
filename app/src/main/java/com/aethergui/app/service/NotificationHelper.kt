@@ -89,8 +89,15 @@ object NotificationHelper {
      * v1.0.21: the down/up row became two rounded cells with captions, and
      * the session duration joined the meta row beside the verdict - the
      * layout the user asked to borrow from the reference client.
+     *
+     * v1.0.23, the user's ask ("colours change in dark mode and light mode"):
+     * the shade follows the SYSTEM theme, so the hardcoded white-on-dark ink
+     * was unreadable in a light shade. The night mode decides between two
+     * full ink sets - values, captions, body, clock, verdict and the cell
+     * backdrops - applied per view with RemoteViews' own color APIs.
      */
     fun build(context: Context, state: Int, serviceClass: Class<*>): Notification {
+        val darkShade = isSystemDark(context)
         val content = NotificationStats.content(context, state)
         val views = RemoteViews(context.packageName, R.layout.notification_status).apply {
             // v1.0.22 (the user's screenshot #1 verdict): the header row is
@@ -126,6 +133,7 @@ object NotificationHelper {
                 setViewVisibility(R.id.notif_verdict, View.VISIBLE)
                 setTextViewText(R.id.notif_verdict, content.verdict)
             }
+            applyInk(this, darkShade)
         }
 
         val open = PendingIntent.getActivity(
@@ -155,6 +163,41 @@ object NotificationHelper {
             builder.addAction(0, context.getString(R.string.notif_action_disconnect), stop)
         }
         return builder.build()
+    }
+
+    /** The system shade's night mode - the notification follows it, not the app theme. */
+    private fun isSystemDark(context: Context): Boolean = runCatching {
+        val mask = context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        mask == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }.getOrDefault(true)
+
+    /**
+     * v1.0.23: the two full ink sets of the status view. Dark keeps the
+     * v1.0.21 look (the Aether periwinkle captions over translucent white
+     * cells); light flips to deep ink over translucent dark cells, so the
+     * numbers stay readable on a light decorated backdrop.
+     */
+    private fun applyInk(views: RemoteViews, dark: Boolean) {
+        val body = if (dark) 0xFFE7E8F4.toInt() else 0xFF22263D.toInt()
+        val value = if (dark) 0xFFFFFFFF.toInt() else 0xFF2A2E43.toInt()
+        val caption = if (dark) 0xFFB7BEEE.toInt() else 0xFF6B72A0.toInt()
+        val clock = if (dark) 0xFFC9CFF6.toInt() else 0xFF3A4166.toInt()
+        val verdict = if (dark) 0xFFB7BEEE.toInt() else 0xFF6B72A0.toInt()
+        views.setTextColor(R.id.notif_body, body)
+        views.setTextColor(R.id.notif_speed_down, value)
+        views.setTextColor(R.id.notif_speed_up, value)
+        views.setTextColor(R.id.notif_cap_down, caption)
+        views.setTextColor(R.id.notif_cap_up, caption)
+        views.setTextColor(R.id.notif_duration, clock)
+        views.setTextColor(R.id.notif_verdict, verdict)
+        // The two speed cells swap their rounded backdrop too: the dark ink
+        // set keeps the translucent white fill, the light set the twin.
+        val cell = if (dark) R.drawable.notif_cell else R.drawable.notif_cell_light
+        runCatching {
+            views.setInt(R.id.notif_cell_down, "setBackgroundResource", cell)
+            views.setInt(R.id.notif_cell_up, "setBackgroundResource", cell)
+        }
     }
 
     /**

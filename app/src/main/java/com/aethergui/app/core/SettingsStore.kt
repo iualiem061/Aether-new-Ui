@@ -88,6 +88,14 @@ data class Settings(
      *  sweep them with the TCP batch tester automatically - the badges are on
      *  the rows before the person ever looks for the test button. */
     val autoTestOnImport: Boolean = true,
+    // -- v1.0.23 new options (the user's "add new useful options" + battery) --
+    /** Freeze every ambient animation automatically when the battery is low
+     *  or the system power saver is on - the aurora, the wave and the sparkles
+     *  go still, the data plane keeps running at full speed. */
+    val batterySaver: Boolean = true,
+    /** When the internet returns after an outage while the last session
+     *  failed with an error, reconnect once instead of waiting for a tap. */
+    val resumeOnLink: Boolean = false,
 )
 
 /**
@@ -181,6 +189,8 @@ class SettingsStore(context: Context) {
         smartIranianBypass = prefs.getBoolean("smart_iranian_bypass", false),
         auroraIntensityPct = prefs.getInt("aurora_intensity_pct", 100).coerceIn(60, 140),
         autoTestOnImport = prefs.getBoolean("auto_test_on_import", true),
+        batterySaver = prefs.getBoolean("battery_saver", true),
+        resumeOnLink = prefs.getBoolean("resume_on_link", false),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -227,6 +237,8 @@ class SettingsStore(context: Context) {
             putBoolean("smart_iranian_bypass", next.smartIranianBypass)
             putInt("aurora_intensity_pct", next.auroraIntensityPct.coerceIn(60, 140))
             putBoolean("auto_test_on_import", next.autoTestOnImport)
+            putBoolean("battery_saver", next.batterySaver)
+            putBoolean("resume_on_link", next.resumeOnLink)
             apply()
         }
         _settings.update { next }

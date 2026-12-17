@@ -145,6 +145,16 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             },
         )
 
+        // v1.0.23: the plain-language narrator - a clean collapsible box,
+        // separate from the raw log, that says in the selected language what
+        // is happening right now and why (the user's ask). The raw log below
+        // stays the source of truth; this is its translation.
+        com.aethergui.app.ui.components.PlainStatusBox(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .softAppear(rise = 8.dp),
+        )
+
         // Crash banner: the newest force-close reason, always on top so a
         // "the app threw me out" report can be read straight off the phone.
         crashReport?.let { report ->

@@ -516,10 +516,16 @@ fun ConnectControl(
                     // !busy so a negotiating wave can't be dragged out from
                     // under the animation.
                     val pressed = interaction.collectIsPressedAsState().value
+                    // v1.0.23, the user's report: pressing the knob SWELLED it
+                    // to 1.10x on a bouncy spring, so the overshoot read as the
+                    // button being stretched/pulled on every tap. Pressing now
+                    // COMPRESSES gently (0.94, no bounce) - the knob shrinks a
+                    // touch under the finger and settles home cleanly, the same
+                    // inward answer every other surface in the app gives.
                     val knobScale by animateFloatAsState(
-                        targetValue = if (pressed) 1.10f else 1f,
+                        targetValue = if (pressed) 0.94f else 1f,
                         animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = Spring.StiffnessMedium,
                         ),
                         label = "knobScale",

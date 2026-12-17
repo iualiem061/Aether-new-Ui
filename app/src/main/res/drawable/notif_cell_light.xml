@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.0.23: the light-theme twin of notif_cell - the same soft rounded
+     backdrop, but a translucent DARK ink so the speed numbers read on the
+     light decorated backdrop of a light shade. Picked at build time by
+     NotificationHelper from the system night mode. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#17000000" />
+    <corners android:radius="14dp" />
+</shape>
