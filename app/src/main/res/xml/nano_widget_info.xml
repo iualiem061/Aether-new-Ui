@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.1.0 «Aether Nano» - the slim 4x1 strip: dot + profile + live
+     Chronometer + toggle knob. minWidth/Height follow the 70n-30 formula:
+     4 cells wide = 250dp, 1 cell high = 40dp. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewImage="@drawable/widget_preview_nano"
+    android:description="@string/widget_nano_desc" />

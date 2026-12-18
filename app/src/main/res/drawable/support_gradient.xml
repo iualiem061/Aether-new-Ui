@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.1.0: the ONE ornament of the support notification - the Instagram
+     brand gradient (#833AB4 -> #FD1D1D -> #FCB045) as a 3dp hairline.
+     Drawn start-to-end of the line; in RTL the system mirrors it, which is
+     fine for a brand ribbon. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:startColor="#833AB4"
+        android:centerColor="#FD1D1D"
+        android:endColor="#FCB045"
+        android:type="linear" />
+    <corners android:radius="1.5dp" />
+</shape>

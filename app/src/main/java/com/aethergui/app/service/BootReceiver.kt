@@ -13,12 +13,21 @@ import com.aethergui.app.core.TrafficMode
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != "android.intent.action.QUICKBOOT_POWERON") return
-        val settings = ConnectionManager.settings.settings.value
-        if (!settings.autoConnectBoot) return
-        val mode = settings.defaultMode
-        if (mode == TrafficMode.VPN && !ConnectionManager.vpnPrepared(context)) return
-        ConnectionManager.connect(context, mode)
+        // v1.1.1: guarded - onReceive runs before any app screen exists, and
+        // one throw here (VpnService.prepare's binder rethrow while the system
+        // is still coming up, a store read on a wedged flash) was a "keeps
+        // stopping" dialog right on the freshly booted launcher. A failed boot
+        // connect now just records the reason and the boot stays quiet.
+        runCatching {
+            val action = intent.action ?: return
+            if (action != Intent.ACTION_BOOT_COMPLETED && action != "android.intent.action.QUICKBOOT_POWERON") return
+            val settings = ConnectionManager.settings.settings.value
+            if (!settings.autoConnectBoot) return
+            val mode = settings.defaultMode
+            if (mode == TrafficMode.VPN && !ConnectionManager.vpnPrepared(context)) return
+            ConnectionManager.connect(context, mode)
+        }.onFailure {
+            runCatching { com.aethergui.app.core.CrashGuard.record("boot-receiver", it) }
+        }
     }
 }

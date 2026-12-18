@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aether Board 4x2 - dashboard preview -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="110dp"
+    android:viewportWidth="250"
+    android:viewportHeight="110">
+    <path android:fillColor="#0F0F11" android:pathData="M24,0 L226,0 Q250,0 250,24 L250,86 Q250,110 226,110 L24,110 Q0,110 0,86 L0,24 Q0,0 24,0 Z" />
+    <path android:fillColor="#B7C4FF" android:pathData="M20,24 A4,4 0 1,0 28,24 A4,4 0 1,0 20,24 Z" />
+    <path android:fillColor="#D9D9DE" android:pathData="M38,20 L90,20 Q94,20 94,24 L94,24 Q94,28 90,28 L38,28 Q34,28 34,24 L34,24 Q34,20 38,20 Z" />
+    <path android:fillColor="#6E6E76" android:pathData="M113,20 L187,20 Q190,20 190,23 L190,24 Q190,27 187,27 L113,27 Q110,27 110,24 L110,23 Q110,20 113,20 Z" />
+    <path android:fillColor="#6E6E76" android:pathData="M203,20 L223,20 Q226,20 226,23 L226,24 Q226,27 223,27 L203,27 Q200,27 200,24 L200,23 Q200,20 203,20 Z" />
+    <path android:fillColor="#6E6E76" android:pathData="M32,44 L88,44 Q90,44 90,46 L90,47 Q90,49 88,49 L32,49 Q30,49 30,47 L30,46 Q30,44 32,44 Z" />
+    <path android:fillColor="#D9D9DE" android:pathData="M40,54 L80,54 Q84,54 84,58 L84,58 Q84,62 80,62 L40,62 Q36,62 36,58 L36,58 Q36,54 40,54 Z" />
+    <path android:fillColor="#6E6E76" android:pathData="M97,44 L153,44 Q155,44 155,46 L155,47 Q155,49 153,49 L97,49 Q95,49 95,47 L95,46 Q95,44 97,44 Z" />
+    <path android:fillColor="#D9D9DE" android:pathData="M105,54 L145,54 Q149,54 149,58 L149,58 Q149,62 145,62 L105,62 Q101,62 101,58 L101,58 Q101,54 105,54 Z" />
+    <path android:fillColor="#6E6E76" android:pathData="M162,44 L218,44 Q220,44 220,46 L220,47 Q220,49 218,49 L162,49 Q160,49 160,47 L160,46 Q160,44 162,44 Z" />
+    <path android:fillColor="#D9D9DE" android:pathData="M170,54 L210,54 Q214,54 214,58 L214,58 Q214,62 210,62 L170,62 Q166,62 166,58 L166,58 Q166,54 170,54 Z" />
+    <path android:fillColor="#B7C4FF" android:pathData="M37,70 L213,70 Q226,70 226,83 L226,83 Q226,96 213,96 L37,96 Q24,96 24,83 L24,83 Q24,70 37,70 Z" />
+    <path android:fillColor="#0F1226" android:pathData="M99,78 L151,78 Q155,78 155,82 L155,83 Q155,87 151,87 L99,87 Q95,87 95,83 L95,82 Q95,78 99,78 Z" />
+</vector>

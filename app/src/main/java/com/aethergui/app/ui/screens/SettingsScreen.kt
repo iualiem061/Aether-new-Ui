@@ -1,8 +1,17 @@
+// v1.0.22: FlowRow hosts the wrapped palette chips.
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import android.Manifest
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,15 +19,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -29,16 +43,18 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,21 +67,30 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.BuildConfig
 import com.aethergui.app.R
-import com.aethergui.app.core.Accent
+import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CoreUpdater
 import com.aethergui.app.core.LanguageMode
+import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.ThemeMode
+import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.components.AetherNavBar
 import com.aethergui.app.ui.components.DropdownOption
+import com.aethergui.app.ui.components.FloatingTitleBar
+import com.aethergui.app.ui.components.GithubIcon
+import com.aethergui.app.ui.components.GroupedAccordionSection
 import com.aethergui.app.ui.components.GroupedRow
-import com.aethergui.app.ui.components.GroupedSection
+import com.aethergui.app.ui.components.InstagramIcon
 import com.aethergui.app.ui.components.RowPosition
 import com.aethergui.app.ui.components.SelectionField
+import com.aethergui.app.ui.components.TelegramIcon
+import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.util.Format
+import kotlinx.coroutines.launch
 
 /** Which settings sub-screen, if any, is open. */
 private enum class SubScreen { NONE, SPLIT, HOTSPOT, ARGS }
@@ -78,32 +103,246 @@ private enum class SubScreen { NONE, SPLIT, HOTSPOT, ARGS }
 @Composable
 fun SettingsScreen(snackbar: SnackbarHostState) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val haptic = rememberHaptics()
     var sub by rememberSaveable { mutableStateOf(SubScreen.NONE) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<CoreUpdater.Result?>(null) }
     var confirmResetIdentities by remember { mutableStateOf(false) }
+    var confirmClearUsage by remember { mutableStateOf(false) }
 
     val back: () -> Unit = { sub = SubScreen.NONE }
+    val reduced = com.aethergui.app.ui.motion.rememberReducedMotion()
 
-    when (sub) {
-        SubScreen.SPLIT -> SplitTunnelScreen(onBack = back)
-        SubScreen.HOTSPOT -> HotspotScreen(onBack = back)
-        SubScreen.ARGS -> ArgsEditorScreen(onBack = back)
-        SubScreen.NONE -> {
+    // v1.0.17: sub-screens (split tunnel, hotspot, args) glide in from the
+    // end edge and settle with a soft spring instead of hard-swapping;
+    // leaving slides them back the way they came. Reduced motion = plain fade.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
+    androidx.compose.animation.AnimatedContent(
+        targetState = sub,
+        transitionSpec = {
+            if (reduced) {
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150))
+                    .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+            } else if (targetState == SubScreen.NONE) {
+                (
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+                        androidx.compose.animation.slideInHorizontally(
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
+                                stiffness = 380f,
+                            ),
+                        ) { if (rtl) it / 4 else -it / 4 } +
+                        androidx.compose.animation.scaleIn(initialScale = 0.98f, animationSpec = androidx.compose.animation.core.tween(200))
+                    ) togetherWith (
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                        androidx.compose.animation.slideOutHorizontally(
+                            androidx.compose.animation.core.tween(200),
+                        ) { if (rtl) -it / 4 else it / 4 }
+                )
+            } else {
+                (
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+                        androidx.compose.animation.slideInHorizontally(
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
+                                stiffness = 380f,
+                            ),
+                        ) { if (rtl) -it / 4 else it / 4 } +
+                        androidx.compose.animation.scaleIn(initialScale = 0.98f, animationSpec = androidx.compose.animation.core.tween(200))
+                    ) togetherWith (
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                        androidx.compose.animation.slideOutHorizontally(
+                            androidx.compose.animation.core.tween(200),
+                        ) { if (rtl) it / 4 else -it / 4 }
+                )
+            }
+        },
+        label = "settings-sub",
+    ) { current ->
+        when (current) {
+            SubScreen.SPLIT -> SplitTunnelScreen(onBack = back)
+            SubScreen.HOTSPOT -> HotspotScreen(onBack = back)
+            SubScreen.ARGS -> ArgsEditorScreen(onBack = back)
+            SubScreen.NONE -> {
             Column(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 32.dp),
             ) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall) },
-                )
+                // v1.0.19: the round floating title bar, like the bottom one.
+                FloatingTitleBar(title = stringResource(R.string.settings_title))
+
+                // General -----------------------------------------------------------
+                // v1.0.15: the everyday switches that are neither look nor
+                // plumbing: what the notification carries, honest link
+                // alerts, a guard before disconnect, connect-on-open, and the
+                // usage reset.
+                GroupedAccordionSection(stringResource(R.string.group_general), initiallyExpanded = true) {
+                    // v1.0.23, the user's ask: turning the speed option ON should
+                    // be enough - the standard POST_NOTIFICATIONS dialog appears
+                    // right here (one tap), no hunting through system settings.
+                    val context = LocalContext.current
+                    var notifOn by remember {
+                        mutableStateOf(com.aethergui.app.service.NotificationHelper.areEnabled(context))
+                    }
+                    val notifRequest = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission(),
+                    ) { granted -> notifOn = granted }
+                    GroupedRow(position = RowPosition.TOP) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_notif_speed),
+                            hint = stringResource(R.string.general_notif_speed_hint),
+                            checked = settings.notifSpeed,
+                        ) { checked ->
+                            if (checked &&
+                                android.os.Build.VERSION.SDK_INT >= 33 &&
+                                !notifOn
+                            ) {
+                                runCatching {
+                                    notifRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                            ConnectionManager.settings.update { it.copy(notifSpeed = checked) }
+                        }
+                    }
+                    // v1.0.20: the honest catch for "the speed never shows in
+                    // the shade" - when the system notification permission is
+                    // off, EVERY notification (the live-speed one included) is
+                    // hidden no matter what the switches say. v1.0.23: the row
+                    // asks through the standard dialog first (Android 13+), and
+                    // only when the system already refuses to show it (a
+                    // permanently denied ROM) falls back to deep-linking the
+                    // system's notification page.
+                    if (!notifOn) {
+                        GroupedRow(position = RowPosition.MIDDLE) {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                            runCatching {
+                                                notifRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        } else {
+                                            runCatching {
+                                                context.startActivity(
+                                                    android.content.Intent(
+                                                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                                    ).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.general_notif_blocked_title),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Text(
+                                    text = stringResource(R.string.general_notif_blocked_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_confirm_delete),
+                            hint = stringResource(R.string.general_confirm_delete_hint),
+                            checked = settings.confirmDelete,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(confirmDelete = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_link_alerts),
+                            hint = stringResource(R.string.general_link_alerts_hint),
+                            checked = settings.linkAlerts,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(linkAlerts = checked) }
+                        }
+                    }
+                    // v1.1.0: the quiet quality-drop alert (ping above 400 ms
+                    // for three straight minutes) - its own opt-out switch,
+                    // next to its link-alert sibling.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.settings_health_alerts),
+                            hint = stringResource(R.string.settings_health_alerts_hint),
+                            checked = settings.healthAlerts,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(healthAlerts = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_confirm_disconnect),
+                            hint = stringResource(R.string.general_confirm_disconnect_hint),
+                            checked = settings.confirmDisconnect,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(confirmDisconnect = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_auto_connect_open),
+                            hint = stringResource(R.string.general_auto_connect_open_hint),
+                            checked = settings.autoConnectOpen,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(autoConnectOpen = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        // v1.0.22: the new-option ask - fresh imports get
+                        // swept by the TCP tester automatically.
+                        SettingSwitch(
+                            label = stringResource(R.string.auto_test_on_import),
+                            hint = stringResource(R.string.auto_test_on_import_hint),
+                            checked = settings.autoTestOnImport,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(autoTestOnImport = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        SoftTextButton(onClick = { confirmClearUsage = true }) {
+                            Text(stringResource(R.string.general_clear_usage), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+
+                if (confirmClearUsage) {
+                    AlertDialog(
+                        onDismissRequest = { confirmClearUsage = false },
+                        title = { Text(stringResource(R.string.general_clear_usage)) },
+                        text = { Text(stringResource(R.string.general_clear_usage_confirm)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmClearUsage = false
+                                ConnectionManager.stats.resetHistory()
+                                scope.launch { snackbar.showSnackbar(context.getString(R.string.usage_cleared)) }
+                            }) { Text(stringResource(R.string.delete)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { confirmClearUsage = false }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                        },
+                    )
+                }
 
                 // Appearance --------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_appearance)) {
+                // v1.0.12: every settings block is a collapsible accordion -
+                // the title is a button that folds its rows open, the same
+                // language as the config editor's advanced fold.
+                GroupedAccordionSection(stringResource(R.string.group_appearance), Modifier.padding(top = 16.dp), initiallyExpanded = true) {
                     GroupedRow(position = RowPosition.TOP) {
                         SelectionField(
                             label = stringResource(R.string.theme),
@@ -119,6 +358,67 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            // v1.0.25: the navigation style, ported from the
+                            // ZedSecure reference - a live, tappable preview
+                            // over the style picker, so the person sees exactly
+                            // what each of the six bars feels like before
+                            // choosing it.
+                            var navPreviewTab by remember { mutableStateOf(0) }
+                            Text(
+                                text = stringResource(R.string.nav_style_label),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.nav_style_preview_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 4.dp)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .padding(vertical = 12.dp),
+                                // v1.0.26: the bar is wrap-content now (it
+                                // computes its own size from its pills), so
+                                // the preview centers it instead of parking it
+                                // at the start edge.
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AetherNavBar(
+                                    style = settings.navStyle,
+                                    tabs = com.aethergui.app.ui.Tab.entries.map { it.icon to it.labelRes },
+                                    current = navPreviewTab,
+                                    connected = false,
+                                    onSelect = { navPreviewTab = it },
+                                )
+                            }
+                            SelectionField(
+                                label = stringResource(R.string.nav_style_label),
+                                selectedKey = settings.navStyle.name,
+                                options = listOf(
+                                    DropdownOption(NavStyle.EXPRESSIVE.name, stringResource(R.string.nav_style_expressive)),
+                                    DropdownOption(NavStyle.FLOATING.name, stringResource(R.string.nav_style_floating)),
+                                    DropdownOption(NavStyle.COMPACT.name, stringResource(R.string.nav_style_compact)),
+                                    DropdownOption(NavStyle.FULL.name, stringResource(R.string.nav_style_full)),
+                                    DropdownOption(NavStyle.UNDERLINE.name, stringResource(R.string.nav_style_underline)),
+                                    DropdownOption(NavStyle.MINIMAL.name, stringResource(R.string.nav_style_minimal)),
+                                ),
+                                onSelect = { key ->
+                                    haptic(ExpressiveHaptic.Tap)
+                                    ConnectionManager.settings.update {
+                                        it.copy(navStyle = NavStyle.valueOf(key))
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                            )
+                        }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
@@ -141,38 +441,52 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { it.copy(dynamicColor = checked) }
                         }
                     }
+                    // v1.0.22: the accent-color picker SECTION is GONE on the
+                    // user's request ("remove the accent section") - the
+                    // palette a person already chose keeps working (it rides
+                    // in settings), and dynamic colour stays the fast lane
+                    // for everyone else. Its seat now belongs to the aurora
+                    // intensity dial - the new option the user asked for.
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
-                            Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.aurora_intensity), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = stringResource(R.string.aurora_intensity_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val intensity = settings.auroraIntensityPct
                             Row(
-                                Modifier.padding(top = 10.dp),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Accent.entries.forEach { accent ->
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = accentPreviewColor(accent),
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape),
-                                        onClick = {
-                                            haptic(ExpressiveHaptic.Tap)
-                                            ConnectionManager.settings.update { it.copy(accent = accent, dynamicColor = false) }
-                                        },
-                                        border = if (settings.accent == accent) {
-                                            androidx.compose.foundation.BorderStroke(
-                                                3.dp,
-                                                MaterialTheme.colorScheme.primary,
-                                            )
-                                        } else {
-                                            null
-                                        },
-                                    ) {}
-                                }
+                                Slider(
+                                    value = intensity.toFloat(),
+                                    onValueChange = { raw ->
+                                        // Stepped in fives so the thumb lands
+                                        // on numbers that mean something.
+                                        val stepped = ((raw / 5f).toInt() * 5).coerceIn(60, 140)
+                                        ConnectionManager.settings.update {
+                                            it.copy(auroraIntensityPct = stepped)
+                                        }
+                                    },
+                                    valueRange = 60f..140f,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "$intensity%",
+                                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.width(48.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                )
                             }
                         }
                     }
-                    GroupedRow(position = RowPosition.BOTTOM) {
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         SelectionField(
                             label = stringResource(R.string.language),
                             selectedKey = settings.language.name,
@@ -190,10 +504,137 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+
+                    // v1.0.16: the font size is a manual stepped slider -
+                    // 85% to 130% of the system scale in 5% clicks, live
+                    // percent readout on the row's other end.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.appearance_font_size),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = stringResource(R.string.font_scale_pct_fmt, settings.fontScalePct),
+                                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Slider(
+                                value = settings.fontScalePct.toFloat(),
+                                onValueChange = { v ->
+                                    val pct = ((v / 5f).toInt() * 5).coerceIn(85, 130)
+                                    if (pct != settings.fontScalePct) {
+                                        haptic(ExpressiveHaptic.Confirm)
+                                        ConnectionManager.settings.update { it.copy(fontScalePct = pct) }
+                                    }
+                                },
+                                valueRange = 85f..130f,
+                                steps = 8,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.font_scale_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_reduce_motion),
+                            hint = stringResource(R.string.appearance_reduce_motion_hint),
+                            checked = settings.reduceMotion,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(reduceMotion = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_keep_screen_on),
+                            hint = stringResource(R.string.appearance_keep_screen_on_hint),
+                            checked = settings.keepScreenOn,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(keepScreenOn = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_haptics),
+                            hint = stringResource(R.string.appearance_haptics_hint),
+                            checked = settings.hapticFeedback,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(hapticFeedback = checked) }
+                        }
+                    }
+                    // v1.0.19: the two-column config list, on request - more
+                    // content per screen for people with long config lists.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.appearance_two_column),
+                            hint = stringResource(R.string.appearance_two_column_hint),
+                            checked = settings.twoColumnProfiles,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(twoColumnProfiles = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        Column {
+                            Text(
+                                stringResource(R.string.appearance_aurora),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.appearance_aurora_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            // v1.0.16: the backdrop is a three-way pick - a
+                            // living glow, the same glow frozen still, or none
+                            // at all - instead of a single on/off switch.
+                            SingleChoiceSegmentedButtonRow(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                            ) {
+                                SegmentedButton(
+                                    selected = settings.auroraMode == AuroraMode.ANIMATED,
+                                    onClick = {
+                                        haptic(ExpressiveHaptic.Tap)
+                                        ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.ANIMATED) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(0, 3),
+                                    label = { Text(stringResource(R.string.aurora_mode_animated)) },
+                                )
+                                SegmentedButton(
+                                    selected = settings.auroraMode == AuroraMode.STATIC,
+                                    onClick = {
+                                        haptic(ExpressiveHaptic.Tap)
+                                        ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.STATIC) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(1, 3),
+                                    label = { Text(stringResource(R.string.aurora_mode_static)) },
+                                )
+                                SegmentedButton(
+                                    selected = settings.auroraMode == AuroraMode.OFF,
+                                    onClick = {
+                                        haptic(ExpressiveHaptic.Tap)
+                                        ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.OFF) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(2, 3),
+                                    label = { Text(stringResource(R.string.aurora_mode_off)) },
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Connection --------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_connection), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_connection), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         Column {
                             Text(stringResource(R.string.default_mode), style = MaterialTheme.typography.bodyLarge)
@@ -252,6 +693,31 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             )
                         }
                     }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            // MTU of the virtual tunnel interface: 8500 (default)
+                            // moves a big payload per syscall; lossy radio paths
+                            // often run smoother around 1400. The Smart Advisor's
+                            // path-MTU discovery gives the number that fits.
+                            var mtuText by remember(settings.tunMtu) { mutableStateOf(settings.tunMtu.toString()) }
+                            Text(stringResource(R.string.tun_mtu), style = MaterialTheme.typography.bodyLarge)
+                            OutlinedTextField(
+                                value = mtuText,
+                                onValueChange = { raw ->
+                                    mtuText = raw.filter(Char::isDigit).take(4)
+                                    mtuText.toIntOrNull()?.let { n ->
+                                        if (n in 576..9000) {
+                                            ConnectionManager.settings.update { s -> s.copy(tunMtu = n) }
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                supportingText = { Text(stringResource(R.string.tun_mtu_hint)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            )
+                        }
+                    }
                     GroupedRow(
                         position = RowPosition.MIDDLE,
                         onClick = { sub = SubScreen.SPLIT },
@@ -275,25 +741,18 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Privacy & security -------------------------------------------------
-                GroupedSection(stringResource(R.string.group_privacy), Modifier.padding(top = 24.dp)) {
-                    GroupedRow(position = RowPosition.TOP) {
-                        SettingSwitch(
-                            label = stringResource(R.string.app_lock),
-                            hint = stringResource(R.string.app_lock_hint),
-                            checked = settings.appLock,
-                        ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(appLock = checked) }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.BOTTOM) {
-                        TextButton(onClick = { confirmResetIdentities = true }) {
+                // v1.0.13: the biometric app lock was removed on request; the
+                // group keeps the identity reset.
+                GroupedAccordionSection(stringResource(R.string.group_privacy), Modifier.padding(top = 16.dp)) {
+                    GroupedRow(position = RowPosition.SOLO) {
+                        SoftTextButton(onClick = { confirmResetIdentities = true }) {
                             Text(stringResource(R.string.reset_identity), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
 
                 // Keep alive ----------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_reliability), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_reliability), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.auto_reconnect),
@@ -312,6 +771,32 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { s -> s.copy(autoConnectBoot = checked) }
                         }
                     }
+                    // v1.0.23, new option: the internet came back but the last
+                    // session died with an error - reconnect once instead of
+                    // waiting for a tap. Off by default; a manual disconnect
+                    // and a clean idle state never surprise-connect.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.resume_on_link),
+                            hint = stringResource(R.string.resume_on_link_hint),
+                            checked = settings.resumeOnLink,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(resumeOnLink = checked) }
+                        }
+                    }
+                    // v1.0.23, new option: the ambient animation (aurora, wave,
+                    // sparkles) freezes automatically on a low battery or while
+                    // the system power saver is on. Pixels only - the tunnel
+                    // keeps full speed.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.battery_saver_motion),
+                            hint = stringResource(R.string.battery_saver_motion_hint),
+                            checked = settings.batterySaver,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(batterySaver = checked) }
+                        }
+                    }
                     GroupedRow(position = RowPosition.BOTTOM) {
                         SettingSwitch(
                             label = stringResource(R.string.battery_optim),
@@ -328,21 +813,129 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                     }
                 }
 
-                // Overlay -------------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_overlay), Modifier.padding(top = 24.dp)) {
-                    GroupedRow(position = RowPosition.SOLO) {
+                // Advanced (v1.0.11) -------------------------------------------------------
+                // Every option here maps onto a real core flag or environment
+                // variable from the v2.5.0 manual; nothing invented. v1.0.12:
+                // the cramped fixed-width segmented rows are gone - each pick
+                // is a dropdown field that sizes itself to its own words.
+                GroupedAccordionSection(stringResource(R.string.group_advanced), Modifier.padding(top = 16.dp)) {
+                    GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
-                            label = stringResource(R.string.floating_stats),
-                            hint = stringResource(R.string.floating_stats_hint),
-                            checked = settings.floatingStats,
+                            label = stringResource(R.string.adv_quick_reconnect),
+                            hint = stringResource(R.string.adv_quick_reconnect_hint),
+                            checked = settings.quickReconnect,
                         ) { checked ->
-                            ConnectionManager.settings.update { s -> s.copy(floatingStats = checked) }
+                            ConnectionManager.settings.update { s -> s.copy(quickReconnect = checked) }
                         }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.adv_data_check),
+                            hint = stringResource(R.string.adv_data_check_hint),
+                            checked = settings.strictDataCheck,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(strictDataCheck = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.adv_h2_fallback),
+                            hint = stringResource(R.string.adv_h2_fallback_hint),
+                            checked = settings.autoH2Fallback,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(autoH2Fallback = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        // v1.0.12: a dropdown that sizes to its own words.
+                        // The old fixed-width segmented row clipped its
+                        // "پیش‌فرض" labels mid-word in Persian.
+                        SelectionField(
+                            label = stringResource(R.string.adv_health),
+                            selectedKey = settings.healthCheckSecs.toString(),
+                            options = listOf(0, 15, 30, 60).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) stringResource(R.string.adv_health_off)
+                                    else stringResource(R.string.adv_health_secs, secs),
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(healthCheckSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.adv_health_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.adv_startup),
+                            selectedKey = settings.startupSecs.toString(),
+                            options = listOf(0, 60, 120, 180, 240).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) stringResource(R.string.adv_startup_core) else "${secs}s",
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(startupSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.adv_startup_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.adv_cooldown),
+                            selectedKey = settings.endpointCooldownSecs.toString(),
+                            options = listOf(0, 60, 300, 900).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) stringResource(R.string.adv_cooldown_core)
+                                    else stringResource(R.string.adv_cooldown_secs, secs / 60),
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(endpointCooldownSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.adv_cooldown_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        SelectionField(
+                            label = stringResource(R.string.adv_tls_fp),
+                            selectedKey = settings.tlsFingerprint.name,
+                            options = TlsFingerprint.entries.map { fp ->
+                                DropdownOption(
+                                    fp.name,
+                                    when (fp) {
+                                        TlsFingerprint.DEFAULT -> stringResource(R.string.adv_tls_default)
+                                        TlsFingerprint.CHROME -> stringResource(R.string.adv_tls_chrome)
+                                        TlsFingerprint.PQ -> stringResource(R.string.adv_tls_pq)
+                                    },
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(tlsFingerprint = TlsFingerprint.valueOf(key)) }
+                            },
+                            supportingText = stringResource(R.string.adv_tls_fp_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
 
+                // Overlay -------------------------------------------------------------
+                // v1.0.16: the floating speed bubble is retired on request -
+                // it had no purpose of its own. The status notification
+                // carries the live numbers now, so no overlay layer is needed.
+
                 // Automation -----------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_automation), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_automation), Modifier.padding(top = 16.dp)) {
                     GroupedRow(position = RowPosition.SOLO) {
                         Column {
                             Text(stringResource(R.string.tasker_title), style = MaterialTheme.typography.bodyLarge)
@@ -357,7 +950,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Core --------------------------------------------------------------
-                GroupedSection(stringResource(R.string.group_core), Modifier.padding(top = 24.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_core), Modifier.padding(top = 16.dp)) {
                     GroupedRow(
                         position = RowPosition.TOP,
                         onClick = { sub = SubScreen.ARGS },
@@ -391,28 +984,114 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // About -------------------------------------------------------------
-                GroupedSection(stringResource(R.string.about), Modifier.padding(top = 24.dp)) {
-                    GroupedRow(position = RowPosition.SOLO) {
+                GroupedAccordionSection(stringResource(R.string.about), Modifier.padding(top = 16.dp)) {
+                    GroupedRow(position = RowPosition.TOP) {
                         Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                // The core's own seat: the GitHub octocat in a
+                                // tonal square, the standard mark for the repo.
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(MaterialTheme.shapes.large)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = GithubIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.about_core_name, BuildConfig.AETHER_CORE_VERSION),
+                                        style = MaterialTheme.typography.titleSmallEmphasized,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.about_core_by),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            // Repository chip: GitHub mark + the repo path in
+                            // mono, opening the core's repository.
+                            Surface(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_REPO_URL)),
+                                        )
+                                    }
+                                },
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp),
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = GithubIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = "CluvexStudio/Aether",
+                                        style = com.aethergui.app.ui.theme.AetherTextStyles.dataSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            // v1.0.12: the about says what the app IS - an
+                            // open-source client on the aether core and the
+                            // tunnels it speaks - and stays silent about how
+                            // it was designed or built.
                             Text(
                                 text = stringResource(R.string.about_body),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            TextButton(onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_RELEASES_URL)),
-                                    )
-                                }
-                            }) {
-                                Text(stringResource(R.string.open_source))
-                            }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.about_creator),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                            )
+                            ContactRow(
+                                icon = TelegramIcon,
+                                label = stringResource(R.string.about_telegram),
+                                handle = "Aliem_061",
+                                url = "https://t.me/Aliem_061",
+                            )
+                            ContactRow(
+                                icon = InstagramIcon,
+                                label = stringResource(R.string.about_instagram),
+                                handle = "aliem061",
+                                url = "https://instagram.com/aliem061",
+                            )
                         }
                     }
                 }
             }
         }
+    }
     }
 
     // Update check dialog -----------------------------------------------------
@@ -435,7 +1114,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                SoftTextButton(onClick = {
                     showUpdateDialog = false
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.AETHER_RELEASES_URL)))
@@ -443,7 +1122,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }) { Text(stringResource(R.string.open_release_page)) }
             },
             dismissButton = {
-                TextButton(onClick = { showUpdateDialog = false }) { Text(stringResource(R.string.close)) }
+                SoftTextButton(onClick = { showUpdateDialog = false }) { Text(stringResource(R.string.close)) }
             },
         )
     }
@@ -454,19 +1133,61 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
             title = { Text(stringResource(R.string.reset_identity)) },
             text = { Text(stringResource(R.string.reset_identity_confirm)) },
             confirmButton = {
-                TextButton(onClick = {
+                SoftTextButton(onClick = {
                     AetherArgs.resetIdentities(context.filesDir)
                     confirmResetIdentities = false
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmResetIdentities = false }) { Text(stringResource(R.string.cancel)) }
+                SoftTextButton(onClick = { confirmResetIdentities = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
 }
 
 // Helpers -------------------------------------------------------------------------
+
+/** One creator-contact row: icon, service label, handle; opens the profile. */
+@Composable
+private fun ContactRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    handle: String,
+    url: String,
+) {
+    val context = LocalContext.current
+    Surface(
+        onClick = {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        },
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "@$handle",
+                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun SettingSwitch(
@@ -513,15 +1234,6 @@ private fun SettingLink(title: String, hint: String?, value: String) {
 private fun batteryIgnored(context: android.content.Context): Boolean {
     val pm = context.getSystemService(android.os.PowerManager::class.java) ?: return false
     return pm.isIgnoringBatteryOptimizations(context.packageName)
-}
-
-@Composable
-private fun accentPreviewColor(accent: Accent) = when (accent) {
-    Accent.AETHER -> MaterialTheme.colorScheme.primary
-    Accent.OCEAN -> androidx.compose.ui.graphics.Color(0xFF00696B)
-    Accent.FOREST -> androidx.compose.ui.graphics.Color(0xFF1B6B4A)
-    Accent.SUNSET -> androidx.compose.ui.graphics.Color(0xFF8A5000)
-    Accent.ROSE -> androidx.compose.ui.graphics.Color(0xFFAF295A)
 }
 
 private fun applyLanguage(mode: LanguageMode) {

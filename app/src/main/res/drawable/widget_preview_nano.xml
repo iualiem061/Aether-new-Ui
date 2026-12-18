@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aether Nano 4x1 - slim strip preview -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="40dp"
+    android:viewportWidth="250"
+    android:viewportHeight="40">
+    <path android:fillColor="#0F0F11" android:pathData="M20,0 L230,0 Q250,0 250,20 L250,20 Q250,40 230,40 L20,40 Q0,40 0,20 L0,20 Q0,0 20,0 Z" />
+    <path android:fillColor="#B7C4FF" android:pathData="M15,20 A5,5 0 1,0 25,20 A5,5 0 1,0 15,20 Z" />
+    <path android:fillColor="#D9D9DE" android:pathData="M38,16 L150,16 Q154,16 154,20 L154,20 Q154,24 150,24 L38,24 Q34,24 34,20 L34,20 Q34,16 38,16 Z" />
+    <path android:fillColor="#6E6E76" android:pathData="M164,16 L190,16 Q194,16 194,20 L194,20 Q194,24 190,24 L164,24 Q160,24 160,20 L160,20 Q160,16 164,16 Z" />
+    <path android:fillColor="#B7C4FF" android:pathData="M211,20 A15,15 0 1,0 241,20 A15,15 0 1,0 211,20 Z" />
+    <path android:fillColor="#0F0F11" android:pathData="M220,20 A6,6 0 1,0 232,20 A6,6 0 1,0 220,20 Z" />
+</vector>

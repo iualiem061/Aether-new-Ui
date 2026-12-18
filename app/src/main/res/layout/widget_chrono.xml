@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.1.0: the session Chronometer the widgets embed via AndroidRemoteViews.
+     The system ticks it against elapsedRealtime - no wakelock, no app
+     process needed. Ink is set from code (WidgetKit.chronoViews) per the
+     system shade, exactly like the status notification's ink sets. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+    <Chronometer
+        android:id="@+id/widget_chrono"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="12sp" />
+</FrameLayout>

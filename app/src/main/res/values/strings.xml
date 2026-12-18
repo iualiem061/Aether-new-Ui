@@ -4,15 +4,16 @@
 
     <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">Home</string>
-    <string name="tab_profiles">Locations</string>
+    <string name="tab_profiles">Configs</string>
     <string name="tab_stats">Speed</string>
-    <string name="tab_logs">Engines</string>
-    <string name="tab_settings">Profile</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_advisor">Detect</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">Off</string>
-    <string name="drag_hint_connect">Drag to connect</string>
-    <string name="drag_hint_disconnect">Drag back or tap to disconnect</string>
+    <string name="drag_hint_connect">Drag or tap to connect</string>
+    <string name="drag_hint_disconnect">Drag or tap to disconnect</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">Disconnected</string>
@@ -36,14 +37,32 @@
     <string name="method_wg">WireGuard</string>
     <string name="method_wg_hint">WireGuard over WARP</string>
     <string name="method_gool">gool</string>
-    <string name="method_gool_hint">WARP-in-WARP with NAT64</string>
+    <string name="method_gool_hint">Standard combination: MASQUE + WireGuard, with NAT64</string>
     <string name="method_gool_classic">WiW</string>
-    <string name="method_gool_classic_hint">The older gool</string>
+    <string name="method_gool_classic_hint">Standard combination: WireGuard inside WireGuard (older gool)</string>
     <string name="method_mim">MiM</string>
-    <string name="method_mim_hint">MASQUE inside MASQUE</string>
+    <string name="method_mim_hint">Standard combination: MASQUE inside MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor inside the tunnel + proxy 1820</string>
+    <string name="tor_bridges">Tor bridges</string>
+    <string name="tor_bridges_auto">Automatic</string>
+    <string name="tor_bridges_auto_hint">The core falls back to obfs4 bridges only when plain Tor is blocked</string>
+    <string name="tor_bridges_first">Bridges first</string>
+    <string name="tor_bridges_first_hint">Skips plain Tor and goes straight to bridges — for strict networks</string>
+    <string name="tor_bridges_off">Plain Tor only</string>
+    <string name="tor_bridges_off_hint">Never uses bridges, however blocked the network looks</string>
+    <string name="method_psiphon">Psiphon inside the tunnel</string>
+    <string name="method_psiphon_hint">Psiphon inside the WARP tunnel + proxy 1821; try it when nothing else connects</string>
+    <string name="method_psiphon_only">Psiphon only</string>
+    <string name="method_psiphon_only_hint">Psiphon without WARP; a foreign exit by design - the surest way to a foreign IP</string>
+    <string name="psiphon_second_proxy">Psiphon exit proxy: 127.0.0.1:%1$d</string>
+    <string name="exit_colo">Cloudflare PoP</string>
+    <string name="exit_colo_hint">The datacenter city the traffic rides through</string>
     <string name="tor_second_proxy">Tor exit proxy: 127.0.0.1:%1$d</string>
+    <string name="copied_to_clipboard">Copied</string>
+    <string name="copy_ip">Copy the exit IP address</string>
+    <string name="copy_endpoint">Copy server and port</string>
+    <string name="socks_endpoint_hint">Local SOCKS5 endpoint — tap to copy it into any app</string>
 
     <!-- Connection progress -->
     <string name="phase_starting">Starting core</string>
@@ -58,10 +77,21 @@
     <string name="ip_address">Exit IP</string>
     <string name="warp_status_on">WARP on</string>
     <string name="warp_status_off">WARP off</string>
+    <!-- v1.0.18: the exit card's WARP chip renders the brand word as its own
+         token next to the localized state word, so neither squeezes. -->
+    <string name="warp_word_on">on</string>
+    <string name="warp_word_off">off</string>
     <string name="ip_check_failed">Could not read exit info</string>
 
     <!-- Profiles -->
     <string name="profiles_title">Locations</string>
+    <string name="profiles_search">Search configs</string>
+    <string name="profile_sort_cd">Sort configs</string>
+    <string name="profile_sort_newest">Newest first</string>
+    <string name="profile_sort_name">Name (A–Z)</string>
+    <string name="profile_duplicate">Duplicate</string>
+    <string name="profile_duplicated">Config duplicated</string>
+    <string name="profile_deleted_snackbar">Config deleted</string>
     <string name="add_profile">New profile</string>
     <string name="edit_profile">Edit profile</string>
     <string name="profile_name">Name</string>
@@ -85,7 +115,7 @@
     <string name="profile_nat64">gool NAT64 country</string>
     <string name="nat64_off">Off (dial directly)</string>
     <string name="profile_exit_loc">Exit location</string>
-    <string name="profile_exit_loc_hint">The core refuses tunnels whose exit is not the chosen country; leave empty to let it decide</string>
+    <string name="profile_exit_loc_hint">Exit is limited to the chosen countries; Foreign = any country except Iran. Empty = no rule.</string>
     <string name="profile_noize">ClientHello noise profile</string>
     <string name="noize_off">Off</string>
     <string name="noize_off_hint">No added noise</string>
@@ -101,6 +131,15 @@
     <string name="noize_aggressive_hint">Heaviest noise</string>
     <string name="profile_h2">Force HTTP/2 carrier</string>
     <string name="profile_fragment">Fragment ClientHello</string>
+    <string name="profile_ech">Encrypted ClientHello (ECH)</string>
+    <string name="ech_off">Off</string>
+    <string name="ech_off_hint">SNI stays visible to the DPI</string>
+    <string name="ech_auto">Auto (hide SNI)</string>
+    <string name="ech_auto_hint">Fetches an ECH config and encrypts the server name</string>
+    <string name="fragment_size">Fragment size</string>
+    <string name="fragment_size_hint">Bytes per piece; 0 = core default</string>
+    <string name="fragment_delay">Fragment delay</string>
+    <string name="fragment_delay_hint">Milliseconds between pieces; 0 = default</string>
     <string name="profile_extra_args">Extra command-line arguments</string>
     <string name="profile_extra_args_hint">Raw flags appended to the launch command</string>
     <string name="profile_favorite">Favourite</string>
@@ -116,10 +155,12 @@
     <string name="qr_scan_title">Scan profile QR</string>
     <string name="qr_scan_hint">Point the camera at the QR code</string>
     <string name="qr_invalid">That QR code is not an Aether profile</string>
-    <string name="clipboard_import">Paste from clipboard</string>
-    <string name="clipboard_import_done">Profile imported from clipboard</string>
-    <string name="file_import">Import file</string>
-    <string name="file_export">Export file</string>
+    <string name="clipboard_import">Import config</string>
+    <string name="copy_config">Copy config</string>
+    <string name="clipboard_import_done">Config imported from clipboard</string>
+    <string name="copy_config_done">Config copied to clipboard</string>
+    <string name="file_import">Import from file</string>
+    <string name="file_export">Backup to file</string>
     <string name="delete_profile">Delete profile</string>
     <string name="delete_confirm">Delete %1$s?</string>
     <string name="import_done">Profile added</string>
@@ -138,18 +179,47 @@
     <string name="per_app_hint">Measured while the VPN interface is active</string>
     <string name="per_app_none">No per-app numbers collected yet</string>
     <string name="stats_session">This session</string>
+    <string name="peak_down">Peak down</string>
+    <string name="avg_down">Average down</string>
+    <string name="leak_protected">IP protected</string>
+    <string name="leak_detected">IP is leaking — traffic is NOT going through the tunnel</string>
 
     <!-- Logs -->
-    <string name="logs_title">Engines</string>
+    <string name="logs_title">Core log</string>
     <string name="autoscroll">Follow new lines</string>
     <string name="copy_logs">Copy</string>
     <string name="share_logs">Share</string>
     <string name="clear_logs">Clear</string>
+    <string name="logs_search_hint">Search the log…</string>
+    <string name="logs_filter_all">All</string>
+    <string name="logs_filter_warnings">Warnings</string>
+    <string name="logs_filter_errors">Errors</string>
+    <string name="logs_count_fmt">%1$d / %2$d</string>
     <string name="empty_logs">Nothing logged yet. Start a connection to see core output.</string>
     <string name="logs_copied">Logs copied</string>
 
     <!-- Settings -->
-    <string name="settings_title">Profile</string>
+    <string name="settings_title">Settings</string>
+
+    <!-- v1.0.15: General settings group -->
+    <string name="group_general">General</string>
+    <string name="general_notif_speed">Speed display</string>
+    <string name="general_notif_speed_hint">On: live speeds and the proxy/direct badge in the notification. Off: only the connection state and the session clock</string>
+    <string name="general_confirm_delete">Confirm config deletion</string>
+    <string name="general_confirm_delete_hint">Whether deleting a config needs a second confirmation by the user</string>
+    <string name="general_link_alerts">Internet alerts</string>
+    <string name="general_link_alerts_hint">Tells you when the internet is weak or off</string>
+    <string name="general_confirm_disconnect">Confirm before disconnect</string>
+    <string name="general_confirm_disconnect_hint">Asks once before closing the tunnel</string>
+    <string name="general_auto_connect_open">Connect on app open</string>
+    <string name="general_auto_connect_open_hint">Connects as soon as the app starts</string>
+    <string name="general_clear_usage">Clear usage history</string>
+    <string name="general_clear_usage_confirm">Delete the daily and per-app usage history?</string>
+    <string name="usage_cleared">Usage history cleared</string>
+    <string name="confirm_disconnect_title">Disconnect?</string>
+    <string name="confirm_disconnect_text">The tunnel will close and traffic will go direct.</string>
+    <string name="confirm_disconnect_yes">Disconnect</string>
+
     <string name="group_appearance">Appearance</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
@@ -170,6 +240,51 @@
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
+    <string name="appearance_font_size">Font size</string>
+    <string name="font_scale_pct_fmt">%1$d%%</string>
+    <string name="font_scale_hint">Step the whole app type between 85% and 130% of the system size</string>
+    <string name="appearance_reduce_motion">Reduce motion</string>
+    <string name="appearance_reduce_motion_hint">Calm the decorative animations</string>
+    <string name="appearance_keep_screen_on">Keep screen on while connected</string>
+    <string name="appearance_keep_screen_on_hint">The display stays awake until you disconnect</string>
+    <string name="appearance_aurora">Aurora background</string>
+    <string name="appearance_aurora_hint">The soft light behind the app</string>
+    <!-- v1.0.25: the navigation style picker (ZedSecure-ported six-set). -->
+    <string name="nav_style_label">Navigation bar</string>
+    <string name="nav_style_expressive">Expressive</string>
+    <string name="nav_style_floating">Floating</string>
+    <string name="nav_style_compact">Compact</string>
+    <string name="nav_style_full">Full</string>
+    <string name="nav_style_underline">Underline</string>
+    <string name="nav_style_minimal">Minimal</string>
+    <string name="nav_style_preview_hint">Tap the tabs to preview each style</string>
+    <!-- v1.0.26: the real speed test (Cloudflare, through the active tunnel). -->
+    <string name="speed_test_title">Real speed test</string>
+    <string name="speed_test_hint">A live download/upload measurement through the current tunnel</string>
+    <string name="speed_test_start">Start test</string>
+    <string name="speed_test_stop">Stop test</string>
+    <string name="speed_test_phase_ping">Ping</string>
+    <string name="speed_test_phase_down">Download</string>
+    <string name="speed_test_phase_up">Upload</string>
+    <string name="speed_test_done">Test finished</string>
+    <string name="speed_test_failed">The test could not reach the measuring server</string>
+    <string name="aurora_mode_animated">Animated</string>
+    <string name="aurora_mode_static">Static</string>
+    <string name="aurora_mode_off">Off</string>
+    <string name="appearance_haptics">Touch feedback</string>
+    <string name="appearance_haptics_hint">Every soft touch answer can be silenced at once</string>
+    <string name="appearance_two_column">Two-column list</string>
+    <string name="appearance_two_column_hint">The config list is shown in two columns so more content fits on screen</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_cyan">Cyan</string>
+    <!-- v1.0.22: the six new ready-made palette combinations. -->
+    <string name="accent_cherry">Cherry</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_sapphire">Sapphire</string>
+    <string name="accent_lavender">Lavender</string>
+    <string name="accent_tangerine">Tangerine</string>
+    <string name="accent_onyx">Onyx</string>
 
     <string name="group_connection">Connection</string>
     <string name="default_mode">Default mode</string>
@@ -180,6 +295,8 @@
     <string name="split_tunneling_hint">Choose which apps use the VPN tunnel</string>
     <string name="dns_servers">VPN DNS servers</string>
     <string name="dns_servers_hint">Comma separated, routed through the tunnel</string>
+    <string name="tun_mtu">Tunnel MTU</string>
+    <string name="tun_mtu_hint">8500 for speed; ~1400 when the line drops packets</string>
     <string name="auto_reconnect">Reconnect automatically</string>
     <string name="auto_reconnect_hint">Restarts the core when the tunnel drops</string>
     <string name="auto_connect_boot">Connect on device start</string>
@@ -195,7 +312,7 @@
     <string name="hotspot_instructions_android">Android: Wi-Fi settings, modify the network, proxy: Manual, host: this address, port: %1$d</string>
     <string name="hotspot_instructions_ios">iPhone/iPad: Wi-Fi network details, Configure Proxy: Manual</string>
     <string name="hotspot_instructions_pc">Windows/macOS: set a SOCKS5 proxy at this address in network settings</string>
-    <string name="hotspot_warning">The SOCKS5 proxy has no password. Anyone on the hotspot can use it. Turn sharing off when finished.</string>
+    <string name="hotspot_warning">The SOCKS proxy has no password. Turn sharing off when finished.</string>
     <string name="hotspot_need_bind">Turn on &quot;Serve SOCKS5 on the network&quot; first</string>
     <string name="hotspot_no_address">No local address found yet</string>
 
@@ -213,18 +330,20 @@
 
     <string name="battery_optim">Ignore battery optimizations</string>
     <string name="battery_optim_hint">Keeps the tunnel alive under heavy power saving</string>
-    <string name="floating_stats">Floating speed bubble</string>
-    <string name="floating_stats_hint">Shows download and upload speed over other apps</string>
-    <string name="app_lock">Lock the app</string>
-    <string name="app_lock_hint">Ask for fingerprint or screen lock on open</string>
     <string name="tasker_title">Automation</string>
     <string name="tasker_hint">Send broadcasts: com.aethergui.app.action.CONNECT, DISCONNECT or TOGGLE</string>
-    <string name="backup_export">Export everything</string>
+    <string name="backup_export">Backup all profiles</string>
     <string name="backup_import">Restore from file</string>
     <string name="backup_done">Backup saved</string>
     <string name="backup_import_done">Restored %1$d profiles</string>
     <string name="about">About</string>
-    <string name="about_body">A GUI for the aether core, an open-source censorship circumvention client by CluvexStudio. This app bundles the core binary and adds a Material 3 Expressive interface.</string>
+    <string name="about_core_name">aether core %1$s</string>
+    <string name="about_core_by">The tunnel engine, by CluvexStudio</string>
+    <string name="about_core_repo">Core repository</string>
+    <string name="about_creator">Creator of the GUI version</string>
+    <string name="about_telegram">Telegram</string>
+    <string name="about_instagram">Instagram</string>
+    <string name="about_body">An open-source client for the aether core. Supported tunnels: MASQUE, WireGuard, gool, gool-classic, mimic, Tor and Psiphon.</string>
     <string name="open_source">Project repository</string>
     <string name="licenses_title">Open source licences</string>
 
@@ -237,14 +356,38 @@
     <string name="split_empty">No apps match the search</string>
     <string name="split_vpn_only">Split tunneling applies in VPN mode</string>
 
+    <!-- v1.0.15: smart Iranian bypass -->
+    <string name="split_iranian_smart">Smart bypass for Iranian apps</string>
+    <string name="split_iranian_smart_hint">Iranian apps are kept off the tunnel automatically</string>
+    <string name="split_add_iranian">Add installed Iranian apps</string>
+    <string name="split_iranian_added">%1$d Iranian apps added</string>
+    <string name="split_iranian_zero">No new Iranian app was found</string>
+    <string name="split_iranian_badge">IR</string>
+    <string name="split_iranian_whitelist_note">Smart bypass needs the "All except chosen" mode</string>
+
     <!-- Notifications -->
     <string name="notif_channel_vpn">Connection status</string>
     <string name="notif_channel_vpn_desc">Shows whether the tunnel is up</string>
+    <string name="notif_channel_results">Detection results</string>
+    <string name="notif_channel_results_desc">Pings you when a network detection finishes</string>
     <string name="notif_connected">Aether is protecting your traffic</string>
     <string name="notif_connecting">Connecting to a gateway</string>
     <string name="notif_disconnected">Aether is disconnected</string>
     <string name="notif_action_disconnect">Disconnect</string>
     <string name="notif_action_connect">Connect</string>
+
+    <!-- v1.0.19: the speed line in the status notification (plain text, no emoji) -->
+    <string name="notif_stat_down">Down %1$s</string>
+    <string name="notif_stat_up">Up %1$s</string>
+    <string name="notif_speed_pair_fmt">%1$s | %2$s</string>
+    <string name="notif_speed_full_fmt">%1$s | %2$s</string>
+    <string name="notif_verdict_proxy">Proxy traffic is higher</string>
+    <string name="notif_verdict_direct">Direct traffic is higher</string>
+    <string name="link_status_offline">Internet is offline</string>
+    <string name="link_status_weak">Internet is weak</string>
+    <string name="hint_no_internet">Your internet is offline. Connect to a network first.</string>
+    <string name="hint_engine_local">The failure is local, not your net speed. Try again; if it repeats, restart the phone.</string>
+    <string name="hint_slow_line">The line is slow or restricted. Try again, or run a detection.</string>
 
     <!-- Common -->
     <string name="ok">OK</string>
@@ -268,27 +411,47 @@
     <string name="error_no_profile">Create a profile first</string>
     <string name="error_vpn_permission">VPN permission is needed once to start the tunnel</string>
     <string name="error_process_start">The aether core could not start</string>
+    <string name="error_tunnel_start">The tun2socks engine could not start</string>
+    <string name="error_endpoint_dead">The tunnel never came up. Check the endpoint and SNI, or clear the endpoint to rescan.</string>
+    <string name="error_startup_timeout">The tunnel did not start in time on this network. Try another endpoint, or clear it to rescan.</string>
+    <string name="error_no_gateway">No usable gateway, even over HTTP/2. Open the Detect tab to find a working combination.</string>
+    <string name="error_psiphon">Psiphon did not come up on this network. Try again or switch the method to MASQUE.</string>
+    <string name="error_connect_timeout">Connection timed out. Try another endpoint or enable scanning.</string>
+    <string name="error_network_switch">The network changed and the tunnel stopped answering. Reconnect to continue.</string>
+    <string name="core_version_fmt">Core %1$s · App v%2$s</string>
+    <string name="sni_pane_hint">Pick a verified server name, or Automatic to let the core choose the best one.</string>
+    <string name="sni_search">Search a name</string>
+    <string name="sni_auto_hint">The core picks the best name for each handshake</string>
     <string name="error_file_read">Could not read that file</string>
     <string name="camera_permission">The camera is needed to scan QR codes</string>
-    <string name="lock_title">Aether is locked</string>
-    <string name="lock_unlock">Unlock</string>
     <string name="quick_settings_hint">Connect and disconnect from the quick settings tile</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">Back</string>
     <string name="sni_suggestions">SNI picker</string>
-    <string name="sni_suggestions_hint">Every name here is tested and verified on the Cloudflare edge</string>
+    <string name="sni_suggestions_hint">Tested names, best groups first; the last group sits outside the Cloudflare edge</string>
     <string name="sni_auto">Automatic (recommended)</string>
+    <string name="sni_group_ai">ChatGPT &amp; AI</string>
     <string name="sni_group_cloudflare">Cloudflare names</string>
     <string name="sni_group_popular">Popular sites</string>
+    <string name="sni_group_study">Study &amp; research</string>
+    <string name="sni_group_iran">Iranian sites</string>
     <string name="sni_group_discord">Discord (filtered on some networks)</string>
+    <string name="sni_group_other">Outside the Cloudflare edge (risky)</string>
     <string name="sni_note_default">The core\'s own default</string>
     <string name="sni_note_filtered">Filtered on some networks</string>
+    <string name="sni_note_not_cf">Not on the Cloudflare edge; the MASQUE handshake can fail with this name</string>
+
+    <!-- Crash report (Logs tab) -->
+    <string name="crash_report_title">Last crash report</string>
+    <string name="crash_report_hint">If the app closed unexpectedly, the reason is here. Copy it when reporting a bug.</string>
+    <string name="crash_copy">Copy crash report</string>
+    <string name="crash_clear">Clear crash report</string>
     <string name="scanner_selected">Selected</string>
     <string name="exit_loc_auto">Automatic</string>
     <string name="exit_loc_title">Exit location</string>
     <string name="country_search">Search country or code</string>
     <string name="scanner_title">Find an endpoint</string>
-    <string name="scanner_hint">Measures the TCP handshake time of every address; the fastest ones usually give the tunnel the best route too.</string>
+    <string name="scanner_hint">Measures the TCP handshake time of every address; the fastest usually tunnels best too.</string>
     <string name="scanner_range">Range or CIDR</string>
     <string name="scanner_range_hint">104.16.0.0/16 or 104.16.0.1-104.16.0.255</string>
     <string name="scanner_port">Port</string>
@@ -311,4 +474,472 @@
     <string name="group_editor_route">Exit route</string>
     <string name="group_editor_obfuscation">Obfuscation</string>
     <string name="group_editor_advanced">Advanced</string>
+    <string name="editor_advanced_fold">Advanced options</string>
+    <string name="editor_advanced_fold_hint">Tunnel DNS, upstream proxy, keepalive and the core\'s fine flags</string>
+
+    <!-- Smart Advisor -->
+    <string name="advisor_title">Better Connection Check</string>
+    <string name="advisor_subtitle">Tests real tunnels on this network and suggests the best configuration</string>
+    <string name="advisor_short">Suggest the best configuration</string>
+    <string name="advisor_start">Start analysis</string>
+    <string name="advisor_stop">Stop analysis</string>
+    <string name="advisor_run_again">Run again</string>
+    <string name="advisor_need_disconnect">Disconnect first, then run the advisor</string>
+    <string name="advisor_aborted">Analysis stopped</string>
+    <string name="advisor_step_fingerprint">Fingerprinting the network…</string>
+    <string name="advisor_step_mtu">Discovering the path MTU…</string>
+    <string name="advisor_step_combo">Testing real tunnel combinations…</string>
+    <string name="advisor_step_dns">Benchmarking DNS servers…</string>
+    <string name="advisor_phase_fingerprint">Network fingerprint</string>
+    <string name="advisor_phase_mtu">Path MTU</string>
+    <string name="advisor_phase_combos">Real tunnel tests</string>
+    <string name="advisor_phase_dns">DNS benchmark</string>
+    <string name="advisor_net_type">Connection</string>
+    <string name="advisor_real_ip">Real IP</string>
+    <string name="advisor_tcp_latency">Direct latency</string>
+    <string name="advisor_ms_fmt">%1$d ms</string>
+    <string name="advisor_ipv6_on">IPv6 works</string>
+    <string name="advisor_ipv6_off">IPv6 blocked</string>
+    <string name="advisor_udp_on">UDP works</string>
+    <string name="advisor_udp_off">UDP blocked</string>
+    <string name="advisor_dpi_on">DPI filtering detected</string>
+    <string name="advisor_dpi_off">No DPI filtering</string>
+    <string name="advisor_mtu_optimal">Optimal MTU: %1$d bytes</string>
+    <string name="advisor_mtu_path">Path MTU: %1$d bytes</string>
+    <string name="advisor_combo_masque_stun">MASQUE (H3) · STUN opener</string>
+    <string name="advisor_combo_masque_quicv2">MASQUE (H3) · QUIC-v2 opener</string>
+    <string name="advisor_combo_masque_h2">MASQUE (H2) · TCP</string>
+    <string name="advisor_combo_masque_h2frag">MASQUE (H2) · Fragmentation</string>
+    <string name="advisor_combo_wg">WireGuard (WARP)</string>
+    <string name="advisor_combo_gool">gool (WARP-in-WARP)</string>
+    <string name="advisor_combo_testing">Negotiating a real tunnel…</string>
+    <string name="advisor_combo_fail">Failed</string>
+    <string name="advisor_ranked_hint">Ranked by a real end-to-end request through each tunnel</string>
+    <string name="advisor_exit_fmt">Exit:</string>
+    <string name="advisor_recommended">Recommended combination</string>
+    <string name="advisor_enforce_foreign">Enforce foreign exit</string>
+    <string name="advisor_enforce_foreign_hint">Only accept tunnels exiting outside Iran (!IR)</string>
+    <string name="advisor_apply">Apply to active config</string>
+    <string name="advisor_applied">Applied. Connect whenever you are ready.</string>
+    <string name="advisor_dns_apply">Apply the 3 fastest resolvers</string>
+    <string name="advisor_dns_applied">Tunnel DNS updated: %1$s</string>
+    <string name="advisor_none_worked">No combination reached the internet. Try another SNI or a manual endpoint.</string>
+
+    <!-- Editor: IP version / opener / tunnel DNS -->
+    <string name="editor_adv_core">Advanced core options</string>
+    <string name="editor_handshake_via">Handshake via (foreign exit)</string>
+    <string name="editor_handshake_via_hint">A country code (e.g. DE) or a socks5:// URL for the handshake; HTTP/3 only.</string>
+    <string name="editor_upstream">Upstream proxy</string>
+    <string name="editor_upstream_hint">Every dial the core makes goes through this proxy (socks5:// or http://).</string>
+
+    <!-- v1.0.15: custom registration API (from PattNG AetherKeys) + Psiphon region -->
+    <string name="editor_api_section">Registration API</string>
+    <string name="editor_api_address">API address (host:port)</string>
+    <string name="editor_api_address_hint">Custom frontend for WARP registration; empty keeps the default</string>
+    <string name="editor_api_sni">API SNI</string>
+    <string name="editor_api_sni_hint">Server name shown in the registration handshake</string>
+    <string name="editor_api_host">API Host header</string>
+    <string name="editor_api_host_hint">Host header of the registration request</string>
+    <string name="editor_psiphon_region">Psiphon exit region</string>
+    <string name="editor_psiphon_region_hint">Two-letter country code, e.g. DE; empty is automatic</string>
+
+    <!-- v1.0.17: the core's in-tunnel routing lists -->
+    <string name="editor_routes_section">Routing rules</string>
+    <string name="editor_route_block">Block list</string>
+    <string name="editor_route_block_hint">Refused outright, comma list: example.com, full:, keyword:, regexp:, 10.0.0.0/8, port:25</string>
+    <string name="editor_route_direct">Direct list</string>
+    <string name="editor_route_direct_hint">Goes out of the real interface (banking, LAN, local sites): bank.ir, full:example.com</string>
+    <string name="editor_keepalive">Keepalive (s)</string>
+    <string name="editor_validate_secs">Validate (s)</string>
+    <string name="editor_reconnect_secs">Reconnect (s)</string>
+    <string name="editor_tls_groups">TLS groups</string>
+    <string name="editor_tls_groups_hint">Ordered key-share groups, e.g. X25519MLKEM768:X25519:P-256:P-384:P-521</string>
+    <string name="editor_ech_dns">ECH resolver</string>
+    <string name="editor_zero_default">0 = core default</string>
+    <string name="editor_wiw_outer">Outer hop (ip:port)</string>
+    <string name="editor_wiw_inner">Inner hop (ip:port)</string>
+    <string name="editor_mim_outer">MiM outer (ip:port)</string>
+    <string name="editor_mim_inner">MiM inner (ip:port)</string>
+    <string name="editor_ip_version">IP version</string>
+    <string name="ip_v4">IPv4 only</string>
+    <string name="ip_v4_hint">Scans and connects over IPv4 (default)</string>
+    <string name="ip_v6">IPv6 only</string>
+    <string name="ip_v6_hint">For carriers with working IPv6</string>
+    <string name="ip_both">Dual (v4 + v6)</string>
+    <string name="ip_both_hint">Scans both stacks and connects over whichever answers</string>
+    <string name="editor_opener">Handshake opener</string>
+    <string name="opener_auto">Auto</string>
+    <string name="opener_auto_hint">The core tries both openers itself</string>
+    <string name="opener_stun">STUN request</string>
+    <string name="opener_stun_hint">A STUN packet goes ahead of the QUIC handshake</string>
+    <string name="opener_quicv2">QUIC v2 packet</string>
+    <string name="opener_quicv2_hint">Opens with a QUIC v2 version packet</string>
+    <string name="opener_off">Off</string>
+    <string name="opener_off_hint">Nothing goes ahead of the handshake</string>
+    <string name="editor_tunnel_dns">Tunnel DNS</string>
+    <string name="editor_tunnel_dns_hint">Resolvers used inside the tunnel, e.g. 1.1.1.1,8.8.8.8 — empty uses the core default</string>
+
+    <!-- Exit country pane -->
+    <string name="exit_loc_foreign">Foreign exit</string>
+    <string name="exit_loc_foreign_hint">Any country except Iran</string>
+    <string name="exit_loc_foreign_short">Foreign (!IR)</string>
+    <string name="exit_loc_multi_hint">Pick one or more countries — the tunnel uses the first that answers</string>
+    <!-- v1.0.18: the picker only offers countries the method can actually
+         reach (per the core docs); these say so, per family. -->
+    <string name="exit_loc_hint_masque">Every country is selectable. The badge names the protocol that actually reaches that country; MASQUE and MiM reach DE through the handshake helper. A pick nothing can reach is refused at connect.</string>
+    <string name="exit_loc_hint_gool">Every country is selectable. gool reaches its badged countries (Netherlands, Britain, Finland, United States) through public NAT64 servers. A pick nothing can reach is refused at connect.</string>
+    <string name="error_exit_unsupported">This country cannot be reached in this mode</string>
+    <string name="hint_exit_unsupported_masque">In MASQUE and MiM a foreign exit only comes from the handshake helper in Germany (DE). Pick DE, Foreign, or Automatic.</string>
+    <string name="hint_exit_unsupported_gool">In gool a foreign exit only comes from the public NAT64 servers: Netherlands, Britain, Finland or the United States. Pick one of those, Foreign, or Automatic.</string>
+    <string name="error_exit_policy">The selected exit location could not be reached</string>
+    <string name="hint_exit_policy_masque">The German (DE) helper is not handing out an exit right now. Pick Foreign or Automatic, or try again later.</string>
+    <string name="hint_exit_policy_gool">The NAT64 of the chosen country is not answering right now. Try Automatic or one of NL/GB/FI/US, or try again later.</string>
+
+    <!-- Home quick tools -->
+    <string name="tool_logs">Core log</string>
+    <string name="tool_logs_hint">Live output of the tunnel engine</string>
+
+    <!-- v1.0.11: casual connect hints, live latency, advanced settings, location ladder -->
+    <string name="tunnel_latency">Tunnel latency</string>
+    <string name="stats_totals_fmt">Session · %1$s down · %2$s up</string>
+    <string name="stats_totals_separator">·</string>
+    <string name="leak_label">Leak check</string>
+    <string name="leak_protected_short">Protected</string>
+    <string name="leak_detected_short">Leaking</string>
+    <string name="error_tunnel_dead">The tunnel stopped carrying traffic and was restarted</string>
+    <string name="group_advanced">Advanced settings</string>
+    <string name="adv_quick_reconnect">Reuse the last working gateway</string>
+    <string name="adv_quick_reconnect_hint">Reuse the last working endpoint instead of a fresh scan</string>
+    <string name="adv_data_check">Strict data-plane check</string>
+    <string name="adv_data_check_hint">Accept a gateway only after a real request passed through it. Off is faster but less reliable.</string>
+    <string name="adv_h2_fallback">Automatic HTTP/2 fallback</string>
+    <string name="adv_h2_fallback_hint">If UDP is blocked, retry MASQUE once over HTTP/2 (TCP)</string>
+    <string name="adv_health">Tunnel health check</string>
+    <string name="adv_health_hint">A real request is sent through the tunnel on this schedule; two misses restart the core</string>
+    <string name="adv_health_off">Off</string>
+    <string name="adv_health_secs">%1$d s</string>
+    <string name="adv_startup">Tunnel startup deadline</string>
+    <string name="adv_startup_hint">How long the core may take to bring the tunnel up</string>
+    <string name="adv_startup_core">Core</string>
+    <string name="adv_cooldown">Broken-endpoint cooldown</string>
+    <string name="adv_cooldown_hint">How long a twice-failed endpoint stays benched from rescans</string>
+    <string name="adv_cooldown_core">Core</string>
+    <string name="adv_cooldown_secs">%1$d min</string>
+    <string name="adv_tls_fp">TLS fingerprint</string>
+    <string name="adv_tls_fp_hint">Key-share groups for the handshake; post-quantum is strongest on censored lines</string>
+    <string name="adv_tls_default">Default</string>
+    <string name="adv_tls_chrome">Chrome</string>
+    <string name="adv_tls_pq">Post-quantum</string>
+    <string name="advisor_loc_section">Best exit location</string>
+    <string name="advisor_loc_intro">Each route is really started and measured on this network; the fastest real foreign exit wins.</string>
+    <string name="advisor_loc_start">Test exit locations</string>
+    <string name="advisor_loc_stop">Stop the location test</string>
+    <string name="advisor_loc_pending">Waiting…</string>
+    <string name="advisor_loc_steady">steady %1$dms</string>
+    <string name="advisor_loc_unstable">Tunnel answered once, then went silent</string>
+    <string name="advisor_skip_udp">Skipped: UDP does not answer on this network</string>
+    <string name="advisor_notif_loc_title">Best exit location found</string>
+    <string name="advisor_notif_rec_title">Best connection setup found</string>
+    <string name="advisor_notif_none_title">No working route</string>
+    <string name="advisor_notif_body_fmt">%1$s · exit %2$s · %3$ss</string>
+    <string name="advisor_notif_none_body">Every tested route failed on this network</string>
+    <string name="advisor_notif_skip_udp_body">UDP is dead on this line; every candidate route needs it</string>
+    <string name="advisor_loc_running">Negotiating a real tunnel…</string>
+    <string name="advisor_loc_exit_fmt">Exit %2$s in %1$s</string>
+    <string name="advisor_loc_time_fmt">%1$s s</string>
+    <string name="advisor_loc_best">Best exit location</string>
+    <string name="advisor_loc_apply">Apply</string>
+    <string name="advisor_loc_applied">The location was applied to the active config</string>
+    <string name="advisor_loc_none">No route reached a foreign exit on this network.</string>
+    <string name="advisor_loc_hv">MASQUE + helper %1$s</string>
+    <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
+    <string name="editor_handshake_h2">The foreign helper works on HTTP/3 only — turn H2 off to use it.</string>
+    <string name="editor_handshake_v6">The foreign helper needs an IPv4 gateway — switch the IP version to use it.</string>
+    <!-- v1.0.20: the Xray engine (injected from PattNG) -->
+    <string name="method_vless">VLESS</string>
+    <string name="method_vless_hint">Real server (Xray core): paste the share link or fill the fields</string>
+    <string name="method_trojan">Trojan</string>
+    <string name="method_trojan_hint">Real server (Xray core): password + TLS, classic and steady</string>
+    <string name="method_vmess">VMess</string>
+    <string name="method_ss">Shadowsocks</string>
+    <string name="method_hysteria2">Hysteria2</string>
+    <string name="ss_method_label">Encryption method</string>
+    <string name="hy2_obfs_note">Kept from the link: obfs %1$s. The bundled core does not speak salamander yet - the server must allow plain Hysteria2.</string>
+    <string name="auto_test_on_import">Auto-test new configs</string>
+    <string name="method_vmess_hint">Real server (Xray core): the V2Ray classic, id + cipher</string>
+    <string name="group_editor_xray">Server</string>
+    <!-- v1.0.22, the protocol-combination option (the standard way): a
+         TCP-stream config can dial through another saved config via the
+         documented Xray proxySettings chaining. -->
+    <string name="editor_chain_label">Protocol combination (chain)</string>
+    <string name="editor_chain_none">Direct — no chain</string>
+    <string name="editor_chain_none_hint">Connect straight to this server</string>
+    <string name="editor_chain_hint">Standard chaining: traffic first rides the chosen config, then reaches this server (Xray proxySettings). Only configs the chain can carry are listed.</string>
+    <string name="xray_server">Server address</string>
+    <string name="xray_server_hint">Domain or IP the tunnel dials, e.g. cdn.example.com</string>
+    <string name="xray_port">Server port</string>
+    <string name="xray_id">User ID (UUID)</string>
+    <string name="xray_password">Password</string>
+    <string name="xray_id_hint">From the share link your provider gave you</string>
+    <string name="xray_flow">Flow</string>
+    <string name="xray_flow_hint">Usually empty; xtls-rprx-vision on vision servers</string>
+    <string name="xray_cipher">Encryption</string>
+    <string name="xray_cipher_hint">Keep auto unless the provider says otherwise</string>
+    <string name="xray_security">Stream security</string>
+    <string name="xray_sec_auto">Automatic</string>
+    <string name="xray_sec_auto_hint">TLS when a server name or key is set, plain otherwise</string>
+    <string name="xray_sec_tls">TLS</string>
+    <string name="xray_sec_tls_hint">Standard encrypted handshake</string>
+    <string name="xray_sec_reality">REALITY</string>
+    <string name="xray_sec_reality_hint">Steals a real site\u2019s handshake; needs the server\u2019s public key</string>
+    <string name="xray_sec_none">None (plain)</string>
+    <string name="xray_sec_none_hint">Unencrypted: only for public addresses, like PattNG\u2019s plain configs</string>
+    <string name="xray_transport">Transport</string>
+    <string name="xray_trans_tcp">TCP</string>
+    <string name="xray_trans_tcp_hint">Direct, no wrapping</string>
+    <string name="xray_trans_ws">WebSocket</string>
+    <string name="xray_trans_ws_hint">Rides a web path, works behind CDNs</string>
+    <string name="xray_trans_grpc">gRPC</string>
+    <string name="xray_trans_grpc_hint">Multiplexed service stream</string>
+    <string name="xray_sni">Server name (SNI)</string>
+    <string name="xray_host">Host header</string>
+    <string name="xray_host_hint">WebSocket host override; empty keeps the SNI</string>
+    <string name="xray_path">Path / service</string>
+    <string name="xray_path_hint">WS path (/path?ed=2560) or gRPC serviceName</string>
+    <string name="xray_fp">TLS fingerprint</string>
+    <string name="xray_fp_none">None (plain Go)</string>
+    <string name="xray_fp_none_hint">The \u201cunsafe\u201d mode from PattNG\u2019s settings</string>
+    <string name="xray_fp_random">Random</string>
+    <string name="xray_fp_randomized">Randomized</string>
+    <string name="xray_alpn">ALPN</string>
+    <string name="xray_alpn_hint">Comma list, e.g. h2,http/1.1 — empty keeps the default</string>
+    <string name="xray_insecure">Trust any certificate</string>
+    <string name="xray_insecure_hint">Only for self-signed servers; keep it off otherwise</string>
+    <string name="xray_pbk">REALITY public key</string>
+    <string name="xray_sid">REALITY short ID</string>
+    <string name="xray_spx">REALITY spiderX</string>
+    <string name="import_links_done">%1$d configs added from share links</string>
+    <!-- v1.0.20: protocol verdicts -->
+    <string name="advisor_verdicts_title">Protocols that connect here</string>
+    <string name="advisor_verdict_connects">%1$s connects</string>
+    <string name="advisor_verdict_no">%1$s did not</string>
+    <string name="advisor_verdict_testing">%1$s testing…</string>
+    <string name="advisor_verdicts_hint">Every badge above is a real tunnel this line carried, not a guess.</string>
+    <string name="advisor_loc_psiphon">Psiphon exit %1$s</string>
+    <!-- v1.0.20: notification permission -->
+    <string name="general_notif_blocked_title">Notifications are turned off for the app</string>
+    <string name="general_notif_blocked_hint">The system hides the whole app\u2019s notifications — the live speed line in the shade included. Tap to allow them.</string>
+    <!-- v1.0.20: the speed row is a real custom view in the shade now -->
+    <string name="notif_speed_row_fmt">\u2193 %1$s   \u2191 %2$s</string>
+    <string name="general_notif_blocked_action">Allow notifications</string>
+    <!-- v1.0.20: exit-country honesty -->
+    <string name="exit_mismatch_fmt">Requested %1$s \u00b7 exit %2$s</string>
+    <string name="exit_mismatch_hint">Cloudflare does not always honour the requested country on this line; Auto stays connected.</string>
+    <!-- v1.0.20: the measured suggestion -->
+    <string name="suggest_title">The setup that really answered on this network</string>
+    <string name="suggest_apply">Apply</string>
+    <string name="suggest_body_fmt">%1$s \u00b7 exit %2$s \u00b7 %3$s</string>
+    <!-- v1.0.20: reachability badges -->
+    <string name="reach_ok">Reachable</string>
+    <string name="reach_fail">No connection</string>
+    <string name="reach_unknown">Untested</string>
+    <!-- v1.0.20 (PattNG): TLS cipher suites -->
+    <string name="xray_cipher_suites">Cipher suites</string>
+    <string name="xray_cipher_suites_hint">TLS cipher list, comma separated (PattNG\u2019s cipherSuites); empty keeps the Xray default</string>
+    <!-- v1.0.21: notification layout (two speed cells + duration) -->
+    <string name="notif_down_label">Download</string>
+    <string name="notif_up_label">Upload</string>
+    <!-- v1.0.21: home telemetry strip -->
+    <string name="telemetry_min_fmt">min %1$dms</string>
+    <!-- v1.0.21: quick switcher -->
+    <string name="quick_switcher_title">Quick switch</string>
+    <string name="quick_switch_hold_hint">HOLD TO TEST</string>
+    <string name="quick_switcher_more">+%1$d</string>
+    <string name="quick_switch_untested">Untested</string>
+    <string name="quick_switch_tap_hint">Tap to switch the active config</string>
+    <string name="quick_switch_hint">Pick a config to switch \u00b7 the speed icon tests it</string>
+    <string name="quick_switch_test_cd">Test this config</string>
+    <string name="method_ss_hint">Real server (Xray core): AEAD or 2022 cipher + password</string>
+    <string name="method_hysteria2_hint">Real server (Xray core): QUIC + TLS, password auth, fast on lossy lines</string>
+    <string name="ss_method_hint">Must match the server; 2022 ciphers need a base64 key as the password</string>
+    <string name="exit_loc_supported">Connects fine with %1$s</string>
+    <string name="exit_loc_others">Other countries</string>
+    <string name="psiphon_region_auto">Automatic (nearest server)</string>
+    <string name="aurora_intensity">Aurora intensity</string>
+    <string name="aurora_intensity_hint">Soft to loud, 60\u2013140% of the painted sky</string>
+    <string name="auto_test_on_import_hint">TCP-sweeps freshly imported configs so the badges are ready</string>
+    <!-- v1.0.21: connection details sheet -->
+    <string name="details_title">Connection details</string>
+    <string name="details_core_aether">aether core %1$s</string>
+    <string name="details_core_xray">Xray core %1$s</string>
+    <string name="details_idle">Not connected - connect to see the live details.</string>
+    <string name="details_chain_device">Device</string>
+    <string name="details_chain_exit_auto">Any exit</string>
+    <string name="details_row_session">Session</string>
+    <string name="details_row_endpoint">Endpoint</string>
+    <string name="details_row_sni">SNI</string>
+    <string name="details_row_tls">TLS fingerprint</string>
+    <string name="details_row_exit_ip">Exit IP</string>
+    <string name="details_tls_pq">PQ</string>
+    <string name="details_latency_min_fmt">min %1$dms</string>
+    <string name="details_latency_empty">Not enough real measurements yet - the health monitor fills this in.</string>
+    <string name="details_routing_title">Routing summary</string>
+    <string name="details_routing_direct_apps">Direct apps</string>
+    <string name="details_routing_all_through">No routing rules — everything goes through the tunnel</string>
+    <string name="details_routing_blacklist_note">Listed apps stay outside the tunnel; the rest go through it</string>
+    <string name="details_routing_whitelist_note">Only the listed apps use the tunnel</string>
+    <string name="details_routing_mode_blacklist">Blacklist</string>
+    <string name="details_routing_mode_whitelist">Whitelist</string>
+    <string name="details_routing_apps_in_tunnel">Apps in tunnel</string>
+    <string name="details_routing_direct_domains">Direct domains</string>
+    <string name="details_routing_block_rules">Block rules</string>
+    <string name="details_action_copy_all">Copy all details</string>
+    <string name="details_action_save">Save report</string>
+    <!-- v1.0.21: subscriptions -->
+    <string name="sub_import_title">Subscription &amp; configs</string>
+    <string name="sub_import_hint">A subscription URL or ready share links (vless, vmess, ss, hysteria2)</string>
+    <string name="sub_import_placeholder">https://...  or  vless://...</string>
+    <string name="sub_import_action">Import</string>
+    <string name="sub_import_done">%1$d added \u00b7 %2$d updated \u00b7 %3$d removed</string>
+    <string name="sub_import_invalid">No usable link found in that body</string>
+    <string name="sub_import_failed">Could not fetch it — connect the tunnel first, then retry</string>
+    <string name="sub_group_title">Subscriptions</string>
+    <string name="sub_group_refresh">Refresh</string>
+    <string name="sub_group_remove">Remove subscription</string>
+    <string name="sub_removed">Subscription removed</string>
+    <!-- v1.0.21: batch test -->
+    <string name="batch_title">Batch test \u00b7 TCP</string>
+    <string name="batch_run">Test all</string>
+    <string name="batch_cancel">Stop</string>
+    <string name="batch_progress_fmt">%1$d of %2$d \u00b7 %3$d healthy</string>
+    <string name="batch_idle_hint">%1$d configs \u00b7 thresholds 150/300 ms</string>
+    <string name="batch_dead">Unreachable</string>
+    <string name="batch_unknown">Endpoint found at connect</string>
+    <!-- v1.0.21: latency sort -->
+    <string name="profile_sort_latency">Latency</string>
+
+    <!-- ===== v1.0.23 ===== -->
+    <!-- Advisor moved from the bottom bar to a Home dropdown (the user's ask) -->
+    <string name="home_advisor_title">Connection detection</string>
+    <string name="home_advisor_idle">Measure this network and find the best route</string>
+    <string name="home_advisor_running">Detection is running…</string>
+    <string name="home_advisor_open">Open the detection page</string>
+    <string name="home_advisor_open_hint">Full fingerprint, MTU, combos and the measured best profile</string>
+    <string name="home_advisor_quick">Quick check of this network</string>
+    <string name="home_advisor_quick_hint">One run right now; the verdict lands here and as a notification</string>
+    <string name="advisor_started_hint">Detection started; the verdict lands here and in the notification</string>
+    <!-- Deep connect fix -->
+    <string name="error_port_busy">The local proxy port stayed busy, so the engine could not start</string>
+    <!-- Manual protocol combination -->
+    <string name="editor_chain_manual">Manual combination</string>
+    <string name="editor_chain_manual_hint">Type the hop by hand — same standard chaining</string>
+    <string name="editor_chain_manual_proto">Hop protocol</string>
+    <string name="editor_chain_manual_addr">Server address</string>
+    <string name="editor_chain_manual_port">Port</string>
+    <string name="editor_chain_manual_id">UUID / password</string>
+    <string name="editor_chain_manual_sni">SNI (optional)</string>
+    <string name="editor_chain_manual_name">Hop · %1$s</string>
+    <string name="editor_chain_manual_apply">Create hop and apply</string>
+    <!-- New options -->
+    <string name="battery_saver_motion">Save battery on animations</string>
+    <string name="battery_saver_motion_hint">The ambient motion freezes automatically on a low battery or power saver</string>
+    <string name="resume_on_link">Resume when internet returns</string>
+    <string name="resume_on_link_hint">Reconnect a failed session once the link is back (works with auto-reconnect)</string>
+    <!-- Plain-language status box (Logs) -->
+    <string name="plain_title">In plain words</string>
+    <string name="plain_empty">Nothing notable yet — connect and this box narrates what happens, in simple words.</string>
+    <string name="plain_state_connected">Connected — traffic is flowing through the tunnel.</string>
+    <string name="plain_state_connecting">Connecting — the steps below say where it is.</string>
+    <string name="plain_state_disconnecting">Disconnecting…</string>
+    <string name="plain_state_error">The last attempt failed — the reason is below.</string>
+    <string name="plain_state_off">Disconnected — nothing is running yet.</string>
+    <string name="plain_phase_starting">Starting the engine…</string>
+    <string name="plain_phase_scanning">Looking for a working endpoint on your network…</string>
+    <string name="plain_phase_registering">Registering your device with the gateway…</string>
+    <string name="plain_phase_handshake">Shaking hands with the endpoint…</string>
+    <string name="plain_phase_ready">The tunnel is ready.</string>
+    <string name="plain_no_gateway">No working endpoint was found on this network; it will rescan on its own.</string>
+    <string name="plain_port_busy">The previous engine was still closing its port; the short wait fixed it.</string>
+    <string name="plain_force_stop">A leftover engine from the last session was stopped first.</string>
+    <string name="plain_reaped">A stray engine left behind by a closed app was cleaned up.</string>
+    <string name="plain_peer_fallback">The manually pinned endpoint never answered; one retry ran with the automatic scan.</string>
+    <string name="plain_exit_ir">The exit landed in your own country; Aether is rescanning for a foreign exit.</string>
+    <string name="plain_no_foreign">No foreign exit was found on this line — Psiphon or gool usually moves it abroad.</string>
+    <string name="plain_health_miss">A health check got no answer through the tunnel.</string>
+    <string name="plain_tunnel_dead">The tunnel stopped carrying traffic; the engine is restarting.</string>
+    <string name="plain_watchdog">The auto-reconnect keeper restarted the engine.</string>
+    <string name="plain_net_switch">The network changed (Wi-Fi ↔ mobile) and the session is recovering.</string>
+    <string name="plain_core_exit">The engine process exited; Aether is bringing it back.</string>
+    <string name="plain_resumed">The internet is back — reconnecting the failed session.</string>
+    <!-- Hotspot step-by-step guides (standard quote styling) -->
+    <string name="hotspot_guide_android_title">Android — step by step</string>
+    <string name="hotspot_guide_ios_title">iPhone / iPad — step by step</string>
+    <string name="hotspot_guide_pc_title">Windows / macOS — step by step</string>
+    <string name="hotspot_guide_steps_fmt">%1$d steps</string>
+    <string name="hotspot_steps_android">1. On the second phone open Settings and go to Wi-Fi\n2. Turn on this phone\'s hotspot and connect the second phone to it\n3. Tap this network\'s name once to open its details\n4. Open Advanced / View more and set Proxy to Manual\n5. Type the address above as Host and %1$d as Port, then save — that phone\'s traffic now rides this tunnel</string>
+    <string name="hotspot_steps_ios">1. On the iPhone/iPad open Settings and tap Wi-Fi\n2. Join this phone\'s hotspot, then tap the (i) button beside its name\n3. Scroll down and set Configure Proxy to Manual\n4. Type the address above as Server and %1$d as Port, then Save\n5. Safari and the browsers now ride the tunnel; note that some apps ignore the system proxy</string>
+    <string name="hotspot_steps_pc">1. Connect the computer to this phone\'s hotspot\n2. Firefox: open Settings → Network Settings → Manual proxy configuration\n3. Set SOCKS Host to the address above and Port to %1$d, choose SOCKS v5\n4. Tick “Proxy DNS when using SOCKS v5” and press OK — the whole browser rides the tunnel\n5. Other apps need a SOCKS tool (e.g. Proxifier) pointed at the same address and port\n6. System-wide: Windows/macOS Network settings → Proxies → enable SOCKS proxy with the same address and port</string>
+
+    <!-- v1.0.25: the built-in trio dropdown (manual combination included). -->
+    <string name="builtin_picker_label">Psiphon / Tor / WARP</string>
+    <string name="builtin_follow">Per the connection method</string>
+    <string name="builtin_follow_hint">Chosen in the method dropdown above</string>
+    <string name="builtin_warp_label">WARP</string>
+    <string name="builtin_warp_hint">Cloudflare WARP</string>
+    <string name="builtin_tor_label">Tor + WARP</string>
+    <string name="builtin_tor_hint">Tor over WARP</string>
+    <string name="builtin_psiphon_warp_label">Psiphon + WARP</string>
+    <string name="builtin_psiphon_warp_hint">Psiphon over WARP</string>
+    <string name="builtin_psiphon_label">Psiphon</string>
+    <string name="builtin_psiphon_hint">Without WARP</string>
+    <string name="builtin_manual_label">Manual combination</string>
+    <string name="builtin_manual_hint">Combine one method with another</string>
+    <string name="builtin_base_label">First method</string>
+    <string name="builtin_second_label">Second method</string>
+    <string name="builtin_layer_none">None</string>
+    <string name="builtin_layer_tor">Tor</string>
+    <string name="builtin_layer_psiphon">Psiphon</string>
+    <string name="builtin_layer_gool">gool</string>
+    <string name="builtin_layer_mim">MiM</string>
+    <string name="builtin_layer_wg">WireGuard</string>
+    <string name="builtin_result_label">Result:</string>
+    <string name="builtin_result_gool">gool + WARP</string>
+    <string name="builtin_result_mim">MiM + WARP</string>
+    <string name="builtin_result_wg">WireGuard (WARP)</string>
+    <string name="builtin_psiphon_alone">Psiphon works alone — no second layer</string>
+
+    <!-- v1.1.0: connection health card + quality alert -->
+    <string name="health_card_title">Connection health</string>
+    <string name="health_window_24h">24 hours</string>
+    <string name="health_window_7d">7 days</string>
+    <string name="health_uptime">Uptime</string>
+    <string name="health_drops">Drops</string>
+    <string name="health_avg_ping">Average ping</string>
+    <string name="health_no_data">Nothing recorded yet - one connect is enough to start the journal</string>
+    <string name="health_timeline_desc">Hourly connection health timeline</string>
+    <string name="health_channel_name">Connection health alerts</string>
+    <string name="health_channel_desc">A quiet heads-up when the connection quality drops</string>
+    <string name="health_alert_title">Connection quality dropped</string>
+    <string name="health_alert_text">The ping is %1$d ms right now</string>
+    <string name="settings_health_alerts">Connection quality alerts</string>
+    <string name="settings_health_alerts_hint">A silent one-time notice when the ping stays above 400 ms for three straight minutes</string>
+    <!-- v1.1.0: the five-second Instagram support reminder -->
+    <string name="support_channel_name">Support</string>
+    <string name="support_channel_desc">The occasional gentle reminder about our page</string>
+    <string name="support_notif_text">If Aether worked for you, follow our page</string>
+
+    <!-- v1.1.0: the home-screen widget pack -->
+    <string name="widget_nano_label">Aether Nano</string>
+    <string name="widget_nano_desc">Slim connection bar - status, profile, live clock and a toggle knob</string>
+    <string name="widget_pill_label">Aether Pill</string>
+    <string name="widget_pill_desc">The pure toggle - one knob and one word</string>
+    <string name="widget_orbit_label">Aether Orbit</string>
+    <string name="widget_orbit_desc">The creative dial - round knob with an accent ring and live clock</string>
+    <string name="widget_board_label">Aether Board</string>
+    <string name="widget_board_desc">Full dashboard - status, IP, ping, usage and the connect bar</string>
+    <string name="widget_pulse_label">Aether Pulse</string>
+    <string name="widget_pulse_desc">Command centre - the dashboard plus 24-hour health and the route verdict</string>
+    <string name="widget_session">Session</string>
+    <string name="widget_usage_label">Usage</string>
+    <string name="widget_usage">%1$s / %2$s</string>
 </resources>

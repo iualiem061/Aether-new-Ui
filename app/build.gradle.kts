@@ -27,13 +27,18 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 29
+        versionName = "1.1.1"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
         buildConfigField("String", "AETHER_CORE_VERSION", "\"v2.5.0\"")
         buildConfigField("String", "AETHER_RELEASES_URL", "\"https://github.com/CluvexStudio/Aether/releases\"")
+        buildConfigField("String", "AETHER_REPO_URL", "\"https://github.com/CluvexStudio/Aether\"")
+        // v1.0.20: the Xray engine (injected from PattNG) rides libxray.so;
+        // official Xray-core publishes arm64 + x86_64 Android builds only, so
+        // 32-bit devices fall back to the aether family with an honest error.
+        buildConfigField("String", "XRAY_CORE_VERSION", "\"v26.11.9\"")
     }
 
     // Signed release builds when keystore secrets are present in the environment.
@@ -73,6 +78,22 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // v1.1.1, the user's ask: "several builds for every processor type of
+    // phone". The one-size APK (~118 MB) becomes FOUR: a slim arm64-v8a (the
+    // flagship-and-everything-modern pick), armeabi-v7a (older 32-bit phones),
+    // x86_64 (emulators / rare Intel phones) and the universal fallback that
+    // carries all ABIs like the old single APK did. Every split keeps the SAME
+    // versionCode so a sideload upgrade can move between them freely (same
+    // signature, same version) - pick the smallest one that fits the phone.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
     }
 
     compileOptions {
@@ -126,9 +147,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-service:2.11.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
 
-    // Per-app biometric lock
-    implementation("androidx.biometric:biometric:1.1.0")
-
     // QR code scanning (CameraX preview + zxing decoding)
     val camerax = "1.6.2"
     implementation("androidx.camera:camera-core:$camerax")
@@ -148,4 +166,17 @@ dependencies {
     // Persistence
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    // v1.1.0: the home-screen widget pack - Glance ONLY (no WorkManager, no
+    // Room): Nano 4x1, Pill 2x1, Orbit 2x2, Board 4x2, Pulse 4x3.
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-material3:1.1.1")
+    // v1.1.0 (motion section): baseline-profile installer for faster cold start
+    // on every GPU/generation pair.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+
+    // v1.0.21: the pure-logic unit tests (subscription parsing, health
+    // thresholds, latency ring buffer) - plain JVM, no Robolectric.
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.5.0")
+    testImplementation("junit:junit:4.13.2")
 }

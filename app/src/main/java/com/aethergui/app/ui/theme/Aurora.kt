@@ -1,0 +1,335 @@
+package com.aethergui.app.ui.theme
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
+import com.aethergui.app.ui.motion.ambientFps
+import com.aethergui.app.ui.motion.ambientRich
+import com.aethergui.app.ui.motion.rememberDeviceTier
+import kotlinx.coroutines.isActive
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Aurora — Aether GUI's own backdrop language (v1.0.11, rebuilt v1.0.22).
+ *
+ * v1.0.22, on the user's report ("the aurora should be more professional,
+ * softer, more visible, clearer"): the old backdrop drew two glows at 8-10%
+ * alpha — invisible on the light theme, a faint smudge on dark. The new one
+ * is a real painted sky:
+ *
+ *  - a vertical gradient base (paper-light or deep-night) so the field never
+ *    reads as a flat rectangle again;
+ *  - three accent glows — primary, tertiary, secondary — strong enough to
+ *    actually SEE (light theme carries richer pastel masses, dark theme a
+ *    northern-lights night);
+ *  - two drifting sine curtains, the borealis ribbons, on devices that can
+ *    afford the extra fills;
+ *  - the dot lattice and the horizon wave, kept but clearer.
+ *
+ * v1.0.22 performance pass ("smoother on weaker phones"): the backdrop no
+ * longer rides the vsync. Its phases advance on a frame-capped clock
+ * (60/30/20 fps by device tier) and weak phones drop the curtains, the
+ * lattice and the third glow, so the eye sees the same soft sky for a third
+ * of the draw cost.
+ */
+
+/** The two drift laps, in nanoseconds - coprime so the pair never loops. */
+private const val AURORA_LAP_A = 17_000_000_000L
+private const val AURORA_LAP_B = 23_000_000_000L
+
+/** The frozen composition for the still-frame mode (balanced on both modes). */
+private const val FROZEN_A = 0.34f
+private const val FROZEN_B = 0.58f
+
+/**
+ * The two 0..1 drift phases, advanced on a frame-capped clock. When
+ * [animated] is false the pair freezes to the hand-picked still frame; the
+ * same picture, zero moving parts.
+ */
+@Composable
+private fun rememberAuroraPhases(animated: Boolean, fps: Int): Pair<Float, Float> {
+    val phaseA = remember { mutableFloatStateOf(FROZEN_A) }
+    val phaseB = remember { mutableFloatStateOf(FROZEN_B) }
+    if (!animated) return FROZEN_A to FROZEN_B
+    LaunchedEffect(fps) {
+        val intervalNanos = 1_000_000_000L / fps
+        var lastFrame = 0L
+        var elapsed = 0L
+        while (isActive) {
+            withFrameNanos { now ->
+                if (lastFrame == 0L) lastFrame = now
+                val delta = now - lastFrame
+                if (delta >= intervalNanos) {
+                    lastFrame = now
+                    elapsed += delta
+                    phaseA.floatValue = (elapsed % AURORA_LAP_A).toFloat() / AURORA_LAP_A
+                    phaseB.floatValue = 1f - (elapsed % AURORA_LAP_B).toFloat() / AURORA_LAP_B
+                }
+            }
+        }
+    }
+    return phaseA.floatValue to phaseB.floatValue
+}
+
+/**
+ * The backdrop. Draw it ONCE behind the whole app (AppRoot); screens above
+ * keep opaque surfaces, so the sky reads as atmosphere between the cards.
+ *
+ * v1.0.22: [boost] scales every glow alpha (the Appearance intensity dial,
+ * 0.6..1.4) - the same painted sky, softer or louder as the person likes.
+ */
+@Composable
+fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
+    val tier = rememberDeviceTier()
+    val moving = animated && !com.aethergui.app.ui.motion.rememberReducedMotion()
+    val (tA, tB) = rememberAuroraPhases(animated = moving, fps = tier.ambientFps)
+
+    // The sky masses: strong enough to see on paper, deep enough to glow at night.
+    val skyTop = lerp(scheme.background, scheme.primary, if (dark) 0.10f else 0.055f)
+    val skyBottom = if (dark) {
+        lerp(scheme.background, Color.Black, 0.32f)
+    } else {
+        lerp(scheme.background, Color.White, 0.26f)
+    }
+    val intensity = boost.coerceIn(0.5f, 1.5f)
+    val glowMain = scheme.primary.copy(alpha = (if (dark) 0.17f else 0.24f) * intensity)
+    val glowSecond = scheme.tertiary.copy(alpha = (if (dark) 0.12f else 0.17f) * intensity)
+    val glowThird = scheme.secondary.copy(alpha = (if (dark) 0.085f else 0.12f) * intensity)
+    val curtainA = scheme.primary
+    val curtainB = scheme.tertiary
+    val curtainAlpha = (if (dark) 0.085f else 0.13f) * intensity
+    val arcColor = scheme.primary
+    val dotColor = scheme.onSurfaceVariant
+
+    return drawBehind {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@drawBehind
+        val twoPi = (2f * Math.PI).toFloat()
+
+        // The sky: one quiet vertical wash that colours the whole field.
+        drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom), startY = 0f, endY = h))
+
+        // Main glow: a wide soft disc wandering the upper-start third.
+        val ax = w * (0.22f + 0.10f * sin(tA * twoPi))
+        val ay = h * (0.13f + 0.05f * cos(tA * 2.6f * twoPi))
+        val aRadius = w * 0.55f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(glowMain, Color.Transparent),
+                center = Offset(ax, ay),
+                radius = aRadius,
+            ),
+            radius = aRadius,
+            center = Offset(ax, ay),
+        )
+
+        // Secondary glow: smaller, opposite corner, tertiary hue.
+        val bx = w * (0.86f - 0.07f * sin(tB * twoPi))
+        val by = h * (0.70f + 0.06f * cos(tB * 1.7f * twoPi))
+        val bRadius = w * 0.42f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(glowSecond, Color.Transparent),
+                center = Offset(bx, by),
+                radius = bRadius,
+            ),
+            radius = bRadius,
+            center = Offset(bx, by),
+        )
+
+        // The borealis curtains: two drifting sine ribbons across the upper
+        // field - the creative signature of the backdrop. Skipped on LOW tier
+        // where every fill counts.
+        if (tier.ambientRich) {
+            fun curtain(
+                yBase: Float,
+                thickness: Float,
+                amp: Float,
+                freq: Float,
+                phase: Float,
+                color: Color,
+            ) {
+                val step = w / 26f
+                val path = Path().apply {
+                    moveTo(0f, yBase + amp * sin(phase))
+                    var x = 0f
+                    while (x <= w) {
+                        val y = yBase + amp * sin(x / w * freq * twoPi + phase)
+                        lineTo(x, y)
+                        x += step
+                    }
+                    var x2 = w
+                    while (x2 >= 0f) {
+                        val y = yBase + thickness + amp * 0.6f * sin(x2 / w * freq * twoPi + phase + 0.9f)
+                        lineTo(x2, y)
+                        x2 -= step
+                    }
+                    close()
+                }
+                val top = yBase - amp
+                val bottom = yBase + thickness + amp
+                drawPath(
+                    path,
+                    Brush.verticalGradient(
+                        colors = listOf(color.copy(alpha = curtainAlpha), color.copy(alpha = 0f)),
+                        startY = top,
+                        endY = bottom,
+                    ),
+                )
+            }
+            val ribbonBand = h * 0.11f
+            curtain(
+                yBase = h * (0.14f + 0.03f * sin(tA * 1.3f * twoPi)),
+                thickness = ribbonBand,
+                amp = h * 0.035f,
+                freq = 1.6f,
+                phase = tA * twoPi,
+                color = curtainA,
+            )
+            curtain(
+                yBase = h * (0.24f + 0.03f * sin(tB * 1.1f * twoPi)),
+                thickness = ribbonBand * 0.8f,
+                amp = h * 0.03f,
+                freq = 2.1f,
+                phase = tB * twoPi * 1.4f,
+                color = curtainB,
+            )
+
+            // Third glow: a quiet secondary bloom over the middle-start field.
+            val cx = w * (0.30f + 0.05f * sin(tB * 1.9f * twoPi))
+            val cy = h * (0.46f + 0.05f * cos(tA * 1.5f * twoPi))
+            val cRadius = w * 0.34f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(glowThird, Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = cRadius,
+                ),
+                radius = cRadius,
+                center = Offset(cx, cy),
+            )
+
+            // Dot lattice: a quiet arc of tiny points - texture, not motion.
+            val latticeY = h * 0.31f
+            val step = w / 13f
+            var i = 0
+            while (i <= 13) {
+                drawCircle(
+                    color = dotColor.copy(alpha = if (dark) 0.11f else 0.16f),
+                    radius = 1.7f,
+                    center = Offset(step * i, latticeY + (if (i % 2 == 0) 0f else 7f)),
+                )
+                i++
+            }
+        }
+
+        // Horizon arc: a shallow accent line echoing the connect hero's
+        // wave, sitting just above where the navigation bar floats.
+        val arcY = h - 130f
+        val arcPath = Path().apply {
+            moveTo(0f, arcY)
+            var x = 0f
+            while (x <= w) {
+                val y = arcY + 14f * sin((x / w) * twoPi)
+                lineTo(x, y)
+                x += 18f
+            }
+        }
+        drawPath(
+            arcPath,
+            arcColor.copy(alpha = if (dark) 0.12f else 0.16f),
+            style = Stroke(width = 2.5f),
+        )
+    }
+}
+
+/**
+ * The v1.0.11 card: solid tonal surface, 28dp corners, an accent-tinted
+ * vertical sheen that is strongest along the top edge, and a single hairline
+ * rim that catches the light on the upper border only. Use for the home
+ * modules; grouped settings rows keep their own shape language.
+ *
+ * v1.0.21: [percent] (1..100) switches the corner language from fixed dp to
+ * the Compose percentage scale. NOTE the scale trap: Compose's percent is a
+ * share of the SHORTER side and 50 already reads as a full stadium, so the
+ * v1.0.21 "70" had been clamping into a near-pill. The user's roundness
+ * scale is 0 = square, 100 = stadium, so the v1.0.22 "60 percent" the user
+ * asked for maps to Compose percent = 30 (see NAV_ROUNDNESS below).
+ *
+ * [corner] keeps every existing call site unchanged.
+ */
+@Composable
+fun Modifier.auroraCard(corner: Int = 28, percent: Int = 0): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val base = scheme.surfaceContainerLow
+    val sheen = scheme.primary
+    val rim = scheme.onSurface
+    val shape = if (percent > 0) RoundedCornerShape(percent) else RoundedCornerShape(corner.dp)
+    return this
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    // The sheen never washes out text: 8% at the top, gone by a third.
+                    lerp(base, sheen, 0.08f),
+                    base,
+                ),
+                startY = 0f,
+                endY = 260f,
+            ),
+        )
+        .drawBehind {
+            // Hairline along the top edge, fading out to both sides.
+            val rimWidth = size.width
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        rim.copy(alpha = 0.22f),
+                        rim.copy(alpha = 0.22f),
+                        Color.Transparent,
+                    ),
+                    startX = rimWidth * 0.12f,
+                    endX = rimWidth * 0.88f,
+                ),
+                start = Offset(rimWidth * 0.12f, 1f),
+                end = Offset(rimWidth * 0.88f, 1f),
+                strokeWidth = 2f,
+            )
+        }
+}
+
+/**
+ * v1.0.22: the navigation roundness, on the USER's scale - 0 is a square,
+ * 100 is a full stadium. The user set it to 60 ("not too round").
+ *
+ * Compose's RoundedCornerShape(percent) measures the shorter side and turns
+ * into a stadium at 50, so the previous "70" rendered as a clamped pill -
+ * the exact "too round" the user reported. Compose percent = value / 2.
+ */
+const val NAV_ROUNDNESS = 60
+
+/** The Compose percentage that renders [NAV_ROUNDNESS] on screen. */
+const val NAV_ROUNDNESS_COMPOSE = NAV_ROUNDNESS / 2

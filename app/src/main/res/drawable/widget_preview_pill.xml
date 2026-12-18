@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aether Pill 2x1 - pure toggle preview -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="110dp"
+    android:height="40dp"
+    android:viewportWidth="110"
+    android:viewportHeight="40">
+    <path android:fillColor="#0F0F11" android:pathData="M28,0 L82,0 Q110,0 110,28 L110,12 Q110,40 82,40 L28,40 Q0,40 0,12 L0,28 Q0,0 28,0 Z" />
+    <path android:fillColor="#B7C4FF" android:pathData="M13,20 A15,15 0 1,0 43,20 A15,15 0 1,0 13,20 Z" />
+    <path android:fillColor="#0F0F11" android:pathData="M22,20 A6,6 0 1,0 34,20 A6,6 0 1,0 22,20 Z" />
+    <path android:fillColor="#D9D9DE" android:pathData="M56,16 L92,16 Q96,16 96,20 L96,20 Q96,24 92,24 L56,24 Q52,24 52,20 L52,20 Q52,16 56,16 Z" />
+</vector>
