@@ -5,38 +5,50 @@
 
 package com.aethergui.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuBoxScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 
 /**
  * One pickable row of a selection dropdown.
@@ -54,9 +66,14 @@ data class DropdownOption(
 )
 
 /**
- * The app-wide replacement for chip walls and double segmented rows: a
- * read-only outlined field that opens a checked menu. One control, one line,
- * every section stays tidy in RTL and LTR alike.
+ * The app-wide selection control, rebuilt without popups.
+ *
+ * The old ExposedDropdownMenuBox opened a Popup window; inside the profile
+ * editor's ModalBottomSheet that popup window is what kept crashing the whole
+ * app ("SNI list throws me out"), and popups also misplace themselves in RTL.
+ * This variant keeps the exact same outlined-field look, but the options
+ * expand INLINE below the field: no window, no focus stealing, no crash, and
+ * the list scrolls with the page instead of clipping at the screen edge.
  */
 @Composable
 fun SelectionField(
@@ -69,100 +86,131 @@ fun SelectionField(
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val fieldInteraction = remember { MutableInteractionSource() }
     val selected = options.firstOrNull { it.key == selectedKey }
+    val chevron by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(180),
+        label = "chevron",
+    )
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = modifier,
-    ) {
-        OutlinedTextField(
-            value = selected?.title ?: "",
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            supportingText = if (supportingText != null) {
-                { Text(supportingText) }
-            } else {
-                null
-            },
-            leadingIcon = leadingIcon,
-            trailingIcon = {
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
-            },
-            shape = MaterialTheme.shapes.extraLarge,
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, false),
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.heightIn(max = 420.dp),
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = selected?.title ?: "",
+                onValueChange = {},
+                readOnly = true,
+                enabled = true,
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingText = if (supportingText != null) {
+                    { Text(supportingText) }
+                } else {
+                    null
+                },
+                leadingIcon = leadingIcon,
+                trailingIcon = {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        modifier = Modifier.graphicsLayer { rotationZ = chevron },
+                    )
+                },
+                shape = MaterialTheme.shapes.extraLarge,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // A read-only text field still swallows taps for cursor placing,
+            // so the tap target is a transparent sibling ON TOP of the field -
+            // the same pattern the exit-country picker uses. This keeps every
+            // tap opening the list instead of nothing happening.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = fieldInteraction,
+                        indication = null,
+                    ) { expanded = !expanded },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(200)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
         ) {
-            options.forEach { option ->
-                val selected = option.key == selectedKey
-                DropdownOptionRow(
-                    option = option,
-                    selected = selected,
-                    onClick = {
-                        expanded = false
-                        onSelect(option.key)
-                    },
-                )
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+            ) {
+                val scroll = rememberScrollState()
+                Column(
+                    Modifier
+                        .then(
+                            if (options.size > INLINE_OPTION_SCROLL_AT) {
+                                Modifier
+                                    .heightIn(max = 360.dp)
+                                    .verticalScroll(scroll)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    options.forEach { option ->
+                        val isSelected = option.key == selectedKey
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(option.title, style = MaterialTheme.typography.bodyLarge)
+                                    if (!option.subtitle.isNullOrBlank()) {
+                                        Text(
+                                            text = option.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            },
+                            leadingIcon = option.leadingIcon,
+                            trailingIcon = if (isSelected) {
+                                {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                expanded = false
+                                onSelect(option.key)
+                            },
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/** One row inside [SelectionField]'s menu, split out so every composable
- *  call stays inside a plain @Composable function. */
-@Composable
-private fun DropdownOptionRow(
-    option: DropdownOption,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = {
-            Column {
-                Text(option.title, style = MaterialTheme.typography.bodyLarge)
-                if (!option.subtitle.isNullOrBlank()) {
-                    Text(
-                        text = option.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        leadingIcon = option.leadingIcon,
-        trailingIcon = if (selected) {
-            {
-                Icon(
-                    Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        } else {
-            null
-        },
-        onClick = onClick,
-    )
-}
+/** Options beyond this count scroll instead of stretching the page. */
+private const val INLINE_OPTION_SCROLL_AT = 7
 
-/**
- * Marker row used to name a group inside a large dropdown (SNI picker).
- */
+/** Marker row used to name a group inside a large grouped list (SNI pane). */
 @Composable
-fun ExposedDropdownMenuBoxScope.DropdownGroupHeader(text: String) {
+fun DropdownGroupHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
         style = com.aethergui.app.ui.theme.AetherTextStyles.eyebrow,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp, end = 16.dp),
+        modifier = modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp, end = 16.dp),
     )
 }
 

@@ -4,20 +4,21 @@
 
     <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">خانه</string>
-    <string name="tab_profiles">مکان‌ها</string>
+    <string name="tab_profiles">کانفیگ‌ها</string>
     <string name="tab_stats">سرعت</string>
-    <string name="tab_logs">موتورها</string>
-    <string name="tab_settings">پروفایل</string>
+    <string name="tab_logs">لاگ‌ها</string>
+    <string name="tab_settings">تنظیمات</string>
+    <string name="tab_advisor">تشخیص</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">خاموش</string>
-    <string name="drag_hint_connect">برای اتصال بکشید</string>
-    <string name="drag_hint_disconnect">برای قطع، دکمه را بکشید یا لمس کنید</string>
+    <string name="drag_hint_connect">بکش یا لمس کن تا وصل شه</string>
+    <string name="drag_hint_disconnect">بکش یا لمس کن تا قطع شه</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">قطع است</string>
     <string name="status_connecting">در حال اتصال</string>
-    <string name="status_connected">متصل است</string>
+    <string name="status_connected">متصل</string>
     <string name="status_disconnecting">در حال قطع</string>
     <string name="status_error">اتصال ناموفق بود</string>
     <string name="action_connect">اتصال</string>
@@ -36,14 +37,32 @@
     <string name="method_wg">WireGuard</string>
     <string name="method_wg_hint">وایرگارد روی WARP</string>
     <string name="method_gool">gool</string>
-    <string name="method_gool_hint">WARP درون WARP با NAT64</string>
+    <string name="method_gool_hint">ترکیب استاندارد: MASQUE + WireGuard، با NAT64</string>
     <string name="method_gool_classic">WiW</string>
-    <string name="method_gool_classic_hint">gool کلاسیک</string>
+    <string name="method_gool_classic_hint">ترکیب استاندارد: WireGuard درون WireGuard (gool قدیمی)</string>
     <string name="method_mim">MiM</string>
-    <string name="method_mim_hint">MASQUE درون MASQUE</string>
+    <string name="method_mim_hint">ترکیب استاندارد: MASQUE درون MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">تور داخل تونل + پروکسی ۱۸۲۰</string>
+    <string name="tor_bridges">پل‌های Tor</string>
+    <string name="tor_bridges_auto">خودکار</string>
+    <string name="tor_bridges_auto_hint">هسته فقط وقتی Tor ساده مسدود بود سراغ پل‌های obfs4 می‌رود</string>
+    <string name="tor_bridges_first">اول پل‌ها</string>
+    <string name="tor_bridges_first_hint">از اول می‌رود سراغ پل‌ها، بدون امتحان Tor ساده — برای شبکه‌های سخت‌گیر</string>
+    <string name="tor_bridges_off">فقط Tor ساده</string>
+    <string name="tor_bridges_off_hint">هرچه هم شبکه مسدود باشد، از پل استفاده نمی‌کند</string>
+    <string name="method_psiphon">Psiphon داخل تونل</string>
+    <string name="method_psiphon_hint">سایفون داخل تونل وارپ + پروکسی ۱۸۲۱؛ وقتی هیچ‌چیز وصل نمی‌شود امتحان کنید</string>
+    <string name="method_psiphon_only">فقط Psiphon</string>
+    <string name="method_psiphon_only_hint">سایفون بدون وارپ؛ خروج خارجی به‌صورت پیش‌فرض — مطمئن‌ترین راه آی‌پی خارج</string>
+    <string name="psiphon_second_proxy">پروکسی خروج سایفون: 127.0.0.1:%1$d</string>
+    <string name="exit_colo">لبه Cloudflare</string>
+    <string name="exit_colo_hint">شهرِ دیتاسنتری که ترافیک از آن عبور می‌کند</string>
     <string name="tor_second_proxy">پروکسی خروج تور: 127.0.0.1:%1$d</string>
+    <string name="copied_to_clipboard">کپی شد</string>
+    <string name="copy_ip">کپی آی‌پی خروج</string>
+    <string name="copy_endpoint">کپی سرور و پورت</string>
+    <string name="socks_endpoint_hint">نشانی پروکسی SOCKS5 روی همین دستگاه — برای کپی لمس کنید</string>
 
     <!-- Connection progress -->
     <string name="phase_starting">راه‌اندازی هسته</string>
@@ -58,10 +77,21 @@
     <string name="ip_address">آی‌پی خروج</string>
     <string name="warp_status_on">WARP فعال</string>
     <string name="warp_status_off">WARP غیرفعال</string>
+    <!-- v1.0.18: نشان WARP کارت خروج، کلمه برند را به‌عنوان توکن مستقل کنار
+         واژه فارسی می‌گذارد تا هیچ‌کدام فشرده نشود. -->
+    <string name="warp_word_on">فعال</string>
+    <string name="warp_word_off">غیرفعال</string>
     <string name="ip_check_failed">خواندن اطلاعات خروج ممکن نشد</string>
 
     <!-- Profiles -->
     <string name="profiles_title">مکان‌ها</string>
+    <string name="profiles_search">جستجوی کانفیگ‌ها</string>
+    <string name="profile_sort_cd">ترتیب کانفیگ‌ها</string>
+    <string name="profile_sort_newest">جدیدترین اول</string>
+    <string name="profile_sort_name">بر اساس نام</string>
+    <string name="profile_duplicate">کپی کانفیگ</string>
+    <string name="profile_duplicated">کانفیگ کپی شد</string>
+    <string name="profile_deleted_snackbar">کانفیگ حذف شد</string>
     <string name="add_profile">کانفیگ جدید</string>
     <string name="edit_profile">ویرایش کانفیگ</string>
     <string name="profile_name">نام</string>
@@ -85,7 +115,7 @@
     <string name="profile_nat64">کشور NAT64 برای gool</string>
     <string name="nat64_off">خاموش (اتصال مستقیم)</string>
     <string name="profile_exit_loc">موقعیت خروج</string>
-    <string name="profile_exit_loc_hint">هسته تونل‌هایی را که خروجشان کشور انتخابی نباشد نمی‌پذیرد؛ خالی بگذارید تا خودش انتخاب کند</string>
+    <string name="profile_exit_loc_hint">خروجی فقط از کشورهای انتخابی؛ «خارجی» = هر کشوری به‌جز ایران؛ خالی = بدون محدودیت.</string>
     <string name="profile_noize">الگوی نویز ClientHello</string>
     <string name="noize_off">خاموش</string>
     <string name="noize_off_hint">بدون نویز اضافه</string>
@@ -101,6 +131,15 @@
     <string name="noize_aggressive_hint">بیشترین نویز</string>
     <string name="profile_h2">اجبار حامل HTTP/2</string>
     <string name="profile_fragment">قطعه‌قطعه کردن ClientHello</string>
+    <string name="profile_ech">ClientHello رمزنگاری‌شده (ECH)</string>
+    <string name="ech_off">خاموش</string>
+    <string name="ech_off_hint">SNI برای فیلتر قابل‌دیدن می‌ماند</string>
+    <string name="ech_auto">خودکار (مخفی‌کردن SNI)</string>
+    <string name="ech_auto_hint">تنظیمات ECH گرفته می‌شود و نام سرور رمز می‌شود</string>
+    <string name="fragment_size">اندازه قطعه</string>
+    <string name="fragment_size_hint">بایت در هر قطعه؛ ۰ = پیش‌فرض هسته</string>
+    <string name="fragment_delay">تأخیر قطعه‌ها</string>
+    <string name="fragment_delay_hint">میلی‌ثانیه بین قطعه‌ها؛ ۰ = پیش‌فرض</string>
     <string name="profile_extra_args">آرگومان‌های اضافه خط فرمان</string>
     <string name="profile_extra_args_hint">فلاگ‌های خام به انتهای دستور اجرا اضافه می‌شوند</string>
     <string name="profile_favorite">علاقه‌مندی</string>
@@ -116,10 +155,12 @@
     <string name="qr_scan_title">اسکن کد QR کانفیگ</string>
     <string name="qr_scan_hint">دوربین را روی کد QR بگیرید</string>
     <string name="qr_invalid">این کد QR یک کانفیگ معتبر نیست</string>
-    <string name="clipboard_import">چسباندن از کلیپ‌بورد</string>
+    <string name="clipboard_import">وارد کردن کانفیگ</string>
+    <string name="copy_config">کپی کانفیگ</string>
     <string name="clipboard_import_done">کانفیگ از کلیپ‌بورد وارد شد</string>
-    <string name="file_import">ورود از فایل</string>
-    <string name="file_export">خروجی فایل</string>
+    <string name="copy_config_done">کانفیگ کپی شد</string>
+    <string name="file_import">وارد کردن از فایل</string>
+    <string name="file_export">پشتیبان‌گیری در فایل</string>
     <string name="delete_profile">حذف کانفیگ</string>
     <string name="delete_confirm">%1$s حذف شود؟</string>
     <string name="import_done">کانفیگ اضافه شد</string>
@@ -138,18 +179,47 @@
     <string name="per_app_hint">در حین فعال بودن اینترفیس VPN اندازه‌گیری می‌شود</string>
     <string name="per_app_none">هنوز آمار اپی ثبت نشده است</string>
     <string name="stats_session">این جلسه</string>
+    <string name="peak_down">اوج دانلود</string>
+    <string name="avg_down">میانگین دانلود</string>
+    <string name="leak_protected">IP محافظت می‌شود</string>
+    <string name="leak_detected">نشت IP! ترافیک از تونل عبور نمی‌کند</string>
 
     <!-- Logs -->
-    <string name="logs_title">موتورها</string>
+    <string name="logs_title">لاگ هسته</string>
     <string name="autoscroll">دنبال کردن خطوط جدید</string>
     <string name="copy_logs">کپی</string>
     <string name="share_logs">اشتراک‌گذاری</string>
     <string name="clear_logs">پاک کردن</string>
+    <string name="logs_search_hint">جست‌وجو در لاگ…</string>
+    <string name="logs_filter_all">همه</string>
+    <string name="logs_filter_warnings">هشدارها</string>
+    <string name="logs_filter_errors">خطاها</string>
+    <string name="logs_count_fmt">%1$d / %2$d</string>
     <string name="empty_logs">هنوز چیزی ثبت نشده. برای دیدن خروجی هسته، اتصال را شروع کنید.</string>
     <string name="logs_copied">گزارش‌ها کپی شد</string>
 
     <!-- Settings -->
-    <string name="settings_title">پروفایل</string>
+    <string name="settings_title">تنظیمات</string>
+
+    <!-- v1.0.15: بخش تنظیمات عمومی -->
+    <string name="group_general">عمومی</string>
+    <string name="general_notif_speed">نمایش سرعت</string>
+    <string name="general_notif_speed_hint">روشن: نمایش سرعت لحظه‌ای و حکم مسیر در اعلان. خاموش: فقط وضعیت اتصال و زمان جلسه</string>
+    <string name="general_confirm_delete">تأیید حذف کانفیگ</string>
+    <string name="general_confirm_delete_hint">برای حذف کانفیگ، تأیید دوم از کاربر گرفته شود یا نه</string>
+    <string name="general_link_alerts">هشدار اینترنت</string>
+    <string name="general_link_alerts_hint">اگر اینترنت ضعیف یا قطع بود خبر می‌دهد</string>
+    <string name="general_confirm_disconnect">تأیید قبل از قطع</string>
+    <string name="general_confirm_disconnect_hint">قبل از بستن تونل یک بار سؤال می‌کند</string>
+    <string name="general_auto_connect_open">اتصال خودکار هنگام اجرا</string>
+    <string name="general_auto_connect_open_hint">با باز شدن اپ وصل می‌شود</string>
+    <string name="general_clear_usage">پاک کردن تاریخچه مصرف</string>
+    <string name="general_clear_usage_confirm">تاریخچه مصرف روزانه و اپ‌ها پاک شود؟</string>
+    <string name="usage_cleared">تاریخچه مصرف پاک شد</string>
+    <string name="confirm_disconnect_title">اتصال قطع شود؟</string>
+    <string name="confirm_disconnect_text">تونل بسته می‌شود و ترافیک مستقیم می‌رود.</string>
+    <string name="confirm_disconnect_yes">قطع کن</string>
+
     <string name="group_appearance">ظاهر</string>
     <string name="theme">تم</string>
     <string name="theme_system">سیستم</string>
@@ -170,6 +240,51 @@
     <string name="language_fa">فارسی</string>
     <string name="language_en">English</string>
     <string name="language_ar">العربية</string>
+    <string name="appearance_font_size">اندازه فونت</string>
+    <string name="font_scale_pct_fmt">٪%1$d</string>
+    <string name="font_scale_hint">متن کل اپ را بین ۸۵٪ تا ۱۳۰٪ اندازه سیستم تنظیم کنید</string>
+    <string name="appearance_reduce_motion">کاهش انیمیشن</string>
+    <string name="appearance_reduce_motion_hint">حرکت‌های تزئینی کم می‌شود</string>
+    <string name="appearance_keep_screen_on">روشن ماندن صفحه هنگام اتصال</string>
+    <string name="appearance_keep_screen_on_hint">تا قطع اتصال، صفحه خاموش نمی‌شود</string>
+    <string name="appearance_aurora">پس‌زمینه شفق</string>
+    <string name="appearance_aurora_hint">نور ملایم پشت اپ</string>
+    <!-- v1.0.25: انتخابگر استایل نوار ناوبری (شش استایل برگرفته از ZedSecure). -->
+    <string name="nav_style_label">نوار ناوبری</string>
+    <string name="nav_style_expressive">اکسپرسیو</string>
+    <string name="nav_style_floating">شناور</string>
+    <string name="nav_style_compact">فشرده</string>
+    <string name="nav_style_full">کامل</string>
+    <string name="nav_style_underline">زیرخط</string>
+    <string name="nav_style_minimal">مینیمال</string>
+    <string name="nav_style_preview_hint">برای پیش‌نمایش روی تب‌ها بزنید</string>
+    <!-- v1.0.26: تست سرعت واقعی (کلادفلر، از طریق تونل فعال). -->
+    <string name="speed_test_title">تست سرعت واقعی</string>
+    <string name="speed_test_hint">اندازه‌گیری واقعی دانلود و آپلود از طریق تونل فعلی</string>
+    <string name="speed_test_start">شروع تست</string>
+    <string name="speed_test_stop">توقف تست</string>
+    <string name="speed_test_phase_ping">پینگ</string>
+    <string name="speed_test_phase_down">دانلود</string>
+    <string name="speed_test_phase_up">آپلود</string>
+    <string name="speed_test_done">تست تکمیل شد</string>
+    <string name="speed_test_failed">تست نتوانست به سرور اندازه‌گیری دسترسی پیدا کند</string>
+    <string name="aurora_mode_animated">متحرک</string>
+    <string name="aurora_mode_static">ثابت</string>
+    <string name="aurora_mode_off">خاموش</string>
+    <string name="appearance_haptics">لرزش لمسی</string>
+    <string name="appearance_haptics_hint">پاسخ لرزشی همه دکمه‌ها یک‌جا خاموش می‌شود</string>
+    <string name="appearance_two_column">نمایش دو ستونی</string>
+    <string name="appearance_two_column_hint">فهرست کانفیگ‌ها دو ستونی نمایش داده می‌شود تا محتوای بیشتری در صفحه دیده شود</string>
+    <string name="accent_violet">بنفش</string>
+    <string name="accent_gold">طلایی</string>
+    <string name="accent_cyan">فیروزه‌ای</string>
+    <!-- v1.0.22: the six new ready-made palette combinations. -->
+    <string name="accent_cherry">گیلاسی</string>
+    <string name="accent_mint">نعنایی</string>
+    <string name="accent_sapphire">یاقوت</string>
+    <string name="accent_lavender">لافندر</string>
+    <string name="accent_tangerine">نارنجی</string>
+    <string name="accent_onyx">آبنوس</string>
 
     <string name="group_connection">اتصال</string>
     <string name="default_mode">حالت پیش‌فرض</string>
@@ -180,6 +295,8 @@
     <string name="split_tunneling_hint">انتخاب اپ‌هایی که از تونل VPN استفاده می‌کنند</string>
     <string name="dns_servers">سرورهای DNS VPN</string>
     <string name="dns_servers_hint">با ویرگول جدا کنید؛ از داخل تونل می‌رود</string>
+    <string name="tun_mtu">MTU تونل</string>
+    <string name="tun_mtu_hint">۸۵۰۰ برای سرعت؛ حدود ۱۴۰۰ وقتی خط بسته‌ها را می‌اندازد</string>
     <string name="auto_reconnect">اتصال مجدد خودکار</string>
     <string name="auto_reconnect_hint">اگر تونل افتاد، هسته دوباره اجرا می‌شود</string>
     <string name="auto_connect_boot">اتصال هنگام روشن شدن گوشی</string>
@@ -195,7 +312,7 @@
     <string name="hotspot_instructions_android">اندروید: تنظیمات Wi-Fi، ویرایش شبکه، پروکسی: دستی، میزبان: این آدرس، پورت: %1$d</string>
     <string name="hotspot_instructions_ios">آیفون/آیپد: جزئیات شبکه Wi-Fi، تنظیم پروکسی: دستی</string>
     <string name="hotspot_instructions_pc">ویندوز/مک: در تنظیمات شبکه یک پروکسی SOCKS5 روی این آدرس بگذارید</string>
-    <string name="hotspot_warning">پروکسی SOCKS5 رمز ندارد. هر کسی روی هات‌اسپات می‌تواند از آن استفاده کند. بعد از کار، اشتراک را خاموش کنید.</string>
+    <string name="hotspot_warning">پروکسی SOCKS رمز ندارد. بعد از کار، اشتراک را خاموش کنید.</string>
     <string name="hotspot_need_bind">اول «سرو دادن SOCKS5 روی شبکه» را روشن کنید</string>
     <string name="hotspot_no_address">هنوز آدرس محلی پیدا نشد</string>
 
@@ -213,18 +330,20 @@
 
     <string name="battery_optim">نادیده گرفتن بهینه‌سازی باتری</string>
     <string name="battery_optim_hint">تونل را در حالت صرفه‌جویی شدید باتری زنده نگه می‌دارد</string>
-    <string name="floating_stats">حباب شناور سرعت</string>
-    <string name="floating_stats_hint">سرعت دانلود و آپلود را روی اپ‌های دیگر نشان می‌دهد</string>
-    <string name="app_lock">قفل اپ</string>
-    <string name="app_lock_hint">هنگام باز شدن، اثر انگشت یا قفل صفحه بخواهد</string>
     <string name="tasker_title">اتوماسیون</string>
     <string name="tasker_hint">برودکست بفرستید: com.aethergui.app.action.CONNECT، DISCONNECT یا TOGGLE</string>
-    <string name="backup_export">خروجی گرفتن از همه</string>
+    <string name="backup_export">پشتیبان‌گیری از همه کانفیگ‌ها</string>
     <string name="backup_import">بازیابی از فایل</string>
     <string name="backup_done">بکاپ ذخیره شد</string>
     <string name="backup_import_done">%1$d کانفیگ بازیابی شد</string>
     <string name="about">درباره</string>
-    <string name="about_body">رابط گرافیکی برای هسته aether، کلاینت متن‌باز دور زن سانسور از CluvexStudio. این اپ هسته را باندل می‌کند و یک رابط Material 3 Expressive به آن می‌دهد.</string>
+    <string name="about_core_name">هسته aether %1$s</string>
+    <string name="about_core_by">موتور تونل، از CluvexStudio</string>
+    <string name="about_core_repo">مخزن اصلی هسته</string>
+    <string name="about_creator">سازنده نسخه گرافیکی</string>
+    <string name="about_telegram">تلگرام</string>
+    <string name="about_instagram">اینستاگرام</string>
+    <string name="about_body">یک کلاینت متن‌باز برای هسته aether. تونل‌های پشتیبانی‌شده: MASQUE، WireGuard، gool، gool-classic، mimic، Tor و Psiphon.</string>
     <string name="open_source">مخزن پروژه</string>
     <string name="licenses_title">مجوزهای متن‌باز</string>
 
@@ -237,14 +356,38 @@
     <string name="split_empty">اپی با این جستجو پیدا نشد</string>
     <string name="split_vpn_only">تونل‌زنی تفکیکی فقط در حالت VPN اعمال می‌شود</string>
 
+    <!-- v1.0.15: عبور هوشمند اپ‌های ایرانی -->
+    <string name="split_iranian_smart">عبور هوشمند اپ‌های ایرانی</string>
+    <string name="split_iranian_smart_hint">اپ‌های ایرانی خودکار از تونل خارج می‌شوند</string>
+    <string name="split_add_iranian">افزودن اپ‌های ایرانی نصب‌شده</string>
+    <string name="split_iranian_added">%1$d اپ ایرانی اضافه شد</string>
+    <string name="split_iranian_zero">اپ ایرانی جدیدی پیدا نشد</string>
+    <string name="split_iranian_badge">ایرانی</string>
+    <string name="split_iranian_whitelist_note">حالت هوشمند فقط با «همه به‌جز انتخاب‌شده‌ها» کار می‌کند</string>
+
     <!-- Notifications -->
     <string name="notif_channel_vpn">وضعیت اتصال</string>
     <string name="notif_channel_vpn_desc">نشان می‌دهد تونل برقرار است یا نه</string>
+    <string name="notif_channel_results">نتایج تشخیص</string>
+    <string name="notif_channel_results_desc">وقتی تشخیص شبکه تمام شد خبر می‌دهد</string>
     <string name="notif_connected">Aether ترافیک شما را محافظت می‌کند</string>
     <string name="notif_connecting">در حال اتصال به گیت‌وی</string>
     <string name="notif_disconnected">Aether قطع است</string>
     <string name="notif_action_disconnect">قطع اتصال</string>
     <string name="notif_action_connect">اتصال</string>
+
+    <!-- v1.0.19: خط سرعت در اعلان (متن ساده، بدون ایموجی) -->
+    <string name="notif_stat_down">دانلود %1$s</string>
+    <string name="notif_stat_up">آپلود %1$s</string>
+    <string name="notif_speed_pair_fmt">%1$s | %2$s</string>
+    <string name="notif_speed_full_fmt">%1$s | %2$s</string>
+    <string name="notif_verdict_proxy">ترافیک پروکسی بیشتر است</string>
+    <string name="notif_verdict_direct">ترافیک مستقیم بیشتر است</string>
+    <string name="link_status_offline">اینترنت قطع است</string>
+    <string name="link_status_weak">اینترنت ضعیف است</string>
+    <string name="hint_no_internet">اینترنت گوشی قطع است؛ اول شبکه را وصل کنید.</string>
+    <string name="hint_engine_local">خطا محلی است، نه از سرعت اینترنت. دوباره تلاش کنید؛ اگر تکرار شد گوشی را ری‌استارت کنید.</string>
+    <string name="hint_slow_line">خط کند یا محدود است. دوباره تلاش کنید یا تشخیص را اجرا کنید.</string>
 
     <!-- Common -->
     <string name="ok">باشه</string>
@@ -268,27 +411,47 @@
     <string name="error_no_profile">اول یک کانفیگ بسازید</string>
     <string name="error_vpn_permission">برای شروع تونل یک بار مجوز VPN لازم است</string>
     <string name="error_process_start">هسته aether اجرا نشد</string>
+    <string name="error_tunnel_start">موتور tun2socks راه‌اندازی نشد</string>
+    <string name="error_endpoint_dead">تونل بالا نیامد. آدرس و SNI را بررسی کنید یا فیلد آدرس را خالی کنید تا دوباره اسکن شود.</string>
+    <string name="error_startup_timeout">تونل در زمان مقرر بالا نیامد. آدرس دیگری را امتحان کنید یا فیلد آدرس را خالی کنید.</string>
+    <string name="error_no_gateway">گیت‌وی سالمی پیدا نشد، حتی با HTTP/2. از تب «تشخیص» ترکیب سالم را پیدا کنید.</string>
+    <string name="error_psiphon">سایفون روی این شبکه بالا نیامد. دوباره تلاش کنید یا روش را به MASQUE برگردانید.</string>
+    <string name="error_connect_timeout">زمان اتصال تمام شد. آدرس دیگری را امتحان کنید یا اسکن را روشن کنید.</string>
+    <string name="error_network_switch">شبکه عوض شد و تونل جواب نمی‌دهد. برای ادامه دوباره وصل شوید.</string>
+    <string name="core_version_fmt">هسته %1$s · نسخه v%2$s</string>
+    <string name="sni_pane_hint">یک نام سرور تأییدشده انتخاب کنید یا «خودکار» را بگذارید تا هسته بهترین نام را بردارد.</string>
+    <string name="sni_search">جست‌وجوی نام</string>
+    <string name="sni_auto_hint">هسته برای هر دست‌دادن بهترین نام را انتخاب می‌کند</string>
     <string name="error_file_read">خواندن آن فایل ممکن نشد</string>
     <string name="camera_permission">برای اسکن کد QR دوربین لازم است</string>
-    <string name="lock_title">Aether قفل است</string>
-    <string name="lock_unlock">باز کردن قفل</string>
     <string name="quick_settings_hint">اتصال و قطع از کاشی تنظیمات سریع</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">بازگشت</string>
     <string name="sni_suggestions">انتخاب SNI</string>
-    <string name="sni_suggestions_hint">همه‌ی این نام‌ها روی لبه‌ی Cloudflare تست و تأیید شده‌اند</string>
+    <string name="sni_suggestions_hint">اسم‌های تست‌شده، بهترین گروه‌ها اول؛ گروه آخر خارج از لبه Cloudflare است</string>
     <string name="sni_auto">خودکار (پیشنهادی)</string>
+    <string name="sni_group_ai">ChatGPT و هوش مصنوعی</string>
     <string name="sni_group_cloudflare">دامنه‌های Cloudflare</string>
     <string name="sni_group_popular">سایت‌های پرطرفدار</string>
+    <string name="sni_group_study">درسی و پژوهشی</string>
+    <string name="sni_group_iran">سایت‌های ایرانی</string>
     <string name="sni_group_discord">Discord (در بعضی شبکه‌ها فیلتر)</string>
+    <string name="sni_group_other">خارج از لبه Cloudflare (پرخطر)</string>
     <string name="sni_note_default">پیش‌فرض خود هسته</string>
     <string name="sni_note_filtered">در بعضی شبکه‌ها فیلتر است</string>
+    <string name="sni_note_not_cf">روی لبه Cloudflare نیست؛ ممکن است دست‌دادن MASQUE با این نام شکست بخورد</string>
+
+    <!-- گزارش کرش (تب گزارش‌ها) -->
+    <string name="crash_report_title">آخرین گزارش کرش</string>
+    <string name="crash_report_hint">اگر برنامه بی‌دلیل بسته شد، دلیلش همین‌جاست؛ موقع گزارش، این را کپی کنید.</string>
+    <string name="crash_copy">کپی گزارش کرش</string>
+    <string name="crash_clear">پاک‌کردن گزارش کرش</string>
     <string name="scanner_selected">انتخاب‌شده</string>
     <string name="exit_loc_auto">خودکار</string>
     <string name="exit_loc_title">موقعیت خروج</string>
     <string name="country_search">جست‌وجوی کشور یا کد</string>
     <string name="scanner_title">یافتن نقطه‌ی اتصال</string>
-    <string name="scanner_hint">زمان دست‌دادن TCP هر نشانی را می‌سنجد؛ سریع‌ترین‌ها معمولاً بهترین مسیر تونل را هم می‌دهند.</string>
+    <string name="scanner_hint">زمان دست‌دادن TCP هر نشانی را می‌سنجد؛ سریع‌ترین‌ها بهترین تونل را می‌دهند.</string>
     <string name="scanner_range">بازه یا CIDR</string>
     <string name="scanner_range_hint">‏104.16.0.0/16 یا 104.16.0.1-104.16.0.255</string>
     <string name="scanner_port">پورت</string>
@@ -311,4 +474,457 @@
     <string name="group_editor_route">مسیر خروج</string>
     <string name="group_editor_obfuscation">پوشش و نویز</string>
     <string name="group_editor_advanced">پیشرفته</string>
+    <string name="editor_advanced_fold">گزینه‌های پیشرفته</string>
+    <string name="editor_advanced_fold_hint">DNS تونل، پروکسی بالادستی، کیپ‌آلیو و فلگ‌های دقیق هسته</string>
+
+    <!-- مشاور هوشمند -->
+    <string name="advisor_title">تشخیص اتصال بهتر</string>
+    <string name="advisor_subtitle">تونل واقعی روی همین شبکه تست می‌شود و بهترین تنظیم پیشنهاد می‌شود</string>
+    <string name="advisor_short">پیشنهاد بهترین تنظیم</string>
+    <string name="advisor_start">شروع تحلیل</string>
+    <string name="advisor_stop">توقف تحلیل</string>
+    <string name="advisor_run_again">اجرای مجدد</string>
+    <string name="advisor_need_disconnect">اول قطع شوید، بعد مشاور را اجرا کنید</string>
+    <string name="advisor_aborted">تحلیل متوقف شد</string>
+    <string name="advisor_step_fingerprint">در حال بررسی شبکه…</string>
+    <string name="advisor_step_mtu">در حال کشف MTU مسیر…</string>
+    <string name="advisor_step_combo">در حال تست واقعی ترکیب‌ها…</string>
+    <string name="advisor_step_dns">در حال بنچمارک DNSها…</string>
+    <string name="advisor_phase_fingerprint">اثر انگشت شبکه</string>
+    <string name="advisor_phase_mtu">MTU مسیر</string>
+    <string name="advisor_phase_combos">تست واقعی تونل‌ها</string>
+    <string name="advisor_phase_dns">بنچمارک DNS</string>
+    <string name="advisor_net_type">اتصال</string>
+    <string name="advisor_real_ip">IP واقعی</string>
+    <string name="advisor_tcp_latency">تاخیر مستقیم</string>
+    <string name="advisor_ms_fmt">%1$d میلی‌ثانیه</string>
+    <string name="advisor_ipv6_on">IPv6 کار می‌کند</string>
+    <string name="advisor_ipv6_off">IPv6 مسدود است</string>
+    <string name="advisor_udp_on">UDP کار می‌کند</string>
+    <string name="advisor_udp_off">UDP مسدود است</string>
+    <string name="advisor_dpi_on">فیلترینگ DPI شناسایی شد</string>
+    <string name="advisor_dpi_off">بدون فیلترینگ DPI</string>
+    <string name="advisor_mtu_optimal">MTU بهینه: %1$d بایت</string>
+    <string name="advisor_mtu_path">MTU مسیر: %1$d بایت</string>
+    <string name="advisor_combo_masque_stun">MASQUE (H3) · آغازگر STUN</string>
+    <string name="advisor_combo_masque_quicv2">MASQUE (H3) · آغازگر QUIC-v2</string>
+    <string name="advisor_combo_masque_h2">MASQUE (H2) · TCP</string>
+    <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تکه‌تکه‌سازی</string>
+    <string name="advisor_combo_wg">WireGuard (WARP)</string>
+    <string name="advisor_combo_gool">gool (WARP در WARP)</string>
+    <string name="advisor_combo_testing">در حال برقراری تونل واقعی…</string>
+    <string name="advisor_combo_fail">ناموفق</string>
+    <string name="advisor_ranked_hint">رتبه‌بندی بر اساس یک درخواست واقعی از داخل هر تونل</string>
+    <string name="advisor_exit_fmt">خروجی:</string>
+    <string name="advisor_recommended">ترکیب پیشنهادی</string>
+    <string name="advisor_enforce_foreign">خروجی خارجی الزامی</string>
+    <string name="advisor_enforce_foreign_hint">فقط تونل‌هایی پذیرفته می‌شوند که خارج از ایران خارج شوند (!IR)</string>
+    <string name="advisor_apply">اعمال روی کانفیگ فعال</string>
+    <string name="advisor_applied">اعمال شد. هر وقت خواستید وصل شوید.</string>
+    <string name="advisor_dns_apply">اعمال ۳ DNS سریع‌تر</string>
+    <string name="advisor_dns_applied">DNS تونل بروزرسانی شد: %1$s</string>
+    <string name="advisor_none_worked">هیچ ترکیبی به اینترنت نرسید. SNI دیگری یا آدرس دستی را امتحان کنید.</string>
+
+    <!-- ویرایشگر: نسخه IP / آغازگر / DNS تونل -->
+    <string name="editor_adv_core">گزینه‌های پیشرفته هسته</string>
+    <string name="editor_handshake_via">هندشیک از کشور دیگر</string>
+    <string name="editor_handshake_via_hint">کد کشور (مثل DE) یا نشانی socks5 برای دست‌دادن؛ فقط HTTP/3.</string>
+    <string name="editor_upstream">پروکسی بالادستی</string>
+    <string name="editor_upstream_hint">تمام اتصال‌های هسته از این پروکسی عبور می‌کنند (socks5:// یا http://).</string>
+
+    <!-- v1.0.15: API ثبت‌نام سفارشی (از PattNG) + منطقه Psiphon -->
+    <string name="editor_api_section">API ثبت‌نام</string>
+    <string name="editor_api_address">آدرس API (host:port)</string>
+    <string name="editor_api_address_hint">فرانت‌اند سفارشی برای ثبت‌نام WARP؛ خالی یعنی پیش‌فرض</string>
+    <string name="editor_api_sni">SNI برای API</string>
+    <string name="editor_api_sni_hint">نام سرور در هندشِیک ثبت‌نام</string>
+    <string name="editor_api_host">هدر Host برای API</string>
+    <string name="editor_api_host_hint">هدر Host درخواست ثبت‌نام</string>
+    <string name="editor_psiphon_region">منطقه خروج Psiphon</string>
+    <string name="editor_psiphon_region_hint">کد دو حرفی کشور، مثل DE؛ خالی یعنی خودکار</string>
+
+    <!-- v1.0.17: the core's in-tunnel routing lists -->
+    <string name="editor_routes_section">قواعد مسیریابی</string>
+    <string name="editor_route_block">فهرست بلاک</string>
+    <string name="editor_route_block_hint">اتصال کاملاً رد می‌شود، با کاما جدا کنید: example.com، full:، keyword:، regexp:، 10.0.0.0/8، port:25</string>
+    <string name="editor_route_direct">فهرست مستقیم</string>
+    <string name="editor_route_direct_hint">از رابط واقعی خارج می‌شود (بانک، شبکه محلی، سایت‌های داخلی): bank.ir، full:example.com</string>
+    <string name="editor_keepalive">کیپ‌آلیو (ثانیه)</string>
+    <string name="editor_validate_secs">اعتبارسنجی (ثانیه)</string>
+    <string name="editor_reconnect_secs">اتصال مجدد (ثانیه)</string>
+    <string name="editor_tls_groups">گروه‌های TLS</string>
+    <string name="editor_tls_groups_hint">ترتیب گروه‌های رمزنگاری مثل X25519MLKEM768:X25519:P-256:P-384:P-521</string>
+    <string name="editor_ech_dns">حل‌کننده ECH</string>
+    <string name="editor_zero_default">۰ = پیش‌فرض هسته</string>
+    <string name="editor_wiw_outer">هاپ بیرونی (ip:port)</string>
+    <string name="editor_wiw_inner">هاپ داخلی (ip:port)</string>
+    <string name="editor_mim_outer">بیرونی MiM (ip:port)</string>
+    <string name="editor_mim_inner">داخلی MiM (ip:port)</string>
+    <string name="editor_ip_version">نسخه IP</string>
+    <string name="ip_v4">فقط IPv4</string>
+    <string name="ip_v4_hint">اسکن و اتصال روی IPv4 (پیش‌فرض)</string>
+    <string name="ip_v6">فقط IPv6</string>
+    <string name="ip_v6_hint">برای اپراتورهای دارای IPv6 سالم</string>
+    <string name="ip_both">دوگانه (v4 + v6)</string>
+    <string name="ip_both_hint">هر دو استک را می‌اسکند و از هر کدام جواب داد وصل می‌شود</string>
+    <string name="editor_opener">آغازگر هندشیک</string>
+    <string name="opener_auto">خودکار</string>
+    <string name="opener_auto_hint">هسته خودش هر دو آغازگر را امتحان می‌کند</string>
+    <string name="opener_stun">درخواست STUN</string>
+    <string name="opener_stun_hint">یک بسته STUN قبل از هندشیک QUIC فرستاده می‌شود</string>
+    <string name="opener_quicv2">بسته QUIC v2</string>
+    <string name="opener_quicv2_hint">با بسته نسخه ۲ QUIC باز می‌کند</string>
+    <string name="opener_off">خاموش</string>
+    <string name="opener_off_hint">هیچ چیزی قبل از هندشیک نمی‌رود</string>
+    <string name="editor_tunnel_dns">DNS تونل</string>
+    <string name="editor_tunnel_dns_hint">Resolverهای داخل تونل مثل 1.1.1.1,8.8.8.8 — خالی یعنی پیش‌فرض هسته</string>
+
+    <!-- پنل کشور خروجی -->
+    <string name="exit_loc_foreign">خروجی خارجی</string>
+    <string name="exit_loc_foreign_hint">هر کشوری به‌جز ایران</string>
+    <string name="exit_loc_foreign_short">خارجی (!IR)</string>
+    <string name="exit_loc_multi_hint">یک یا چند کشور را انتخاب کنید — تونل از اولین کشور جواب‌دهنده استفاده می‌کند</string>
+    <!-- v1.0.18: انتخابگر فقط کشورهایی را نشان می‌دهد که آن حالت واقعاً
+         می‌تواند به آن‌ها برسد (طبق مستندات هسته). -->
+    <string name="exit_loc_hint_masque">همه کشورها قابل انتخاب‌اند. نشانِ روی هر کشور می‌گوید کدام پروتکل واقعاً به آن وصل می‌شود؛ MASQUE و MiM از طریق دستیار handshake به آلمان (DE) می‌رسند. اگر هیچ انتخابی در دسترس نباشد، موقع اتصال با پیام روشن رد می‌شود.</string>
+    <string name="exit_loc_hint_gool">همه کشورها قابل انتخاب‌اند. gool از طریق NAT64های عمومی به کشورهای نشان‌دار می‌رسد: هلند، بریتانیا، فنلاند یا آمریکا. اگر هیچ انتخابی در دسترس نباشد، موقع اتصال با پیام روشن رد می‌شود.</string>
+    <string name="error_exit_unsupported">این کشور در این حالت قابل دریافت نیست</string>
+    <string name="hint_exit_unsupported_masque">در MASQUE و MiM خروجی خارجی فقط از طریق دستیار handshake در آلمان (DE) ممکن است. DE، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
+    <string name="hint_exit_unsupported_gool">در gool خروجی خارجی فقط از طریق NAT64های عمومی ممکن است: هلند، بریتانیا، فنلاند یا آمریکا. یکی از این‌ها، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
+    <string name="error_exit_policy">موقعیت خروجی انتخاب‌شده در دسترس نیست</string>
+    <string name="hint_exit_policy_masque">دستیار آلمان (DE) الان خروجی نمی‌دهد. «خروجی خارجی» یا «خودکار» را انتخاب کنید یا بعداً دوباره امتحان کنید.</string>
+    <string name="hint_exit_policy_gool">NAT64 کشور انتخابی فعلاً پاسخ نمی‌دهد. «خودکار» یا یکی از NL/GB/FI/US را امتحان کنید یا بعداً دوباره تلاش کنید.</string>
+
+    <!-- ابزارهای صفحه خانه -->
+    <string name="tool_logs">لاگ هسته</string>
+    <string name="tool_logs_hint">خروجی زنده موتور تونل</string>
+
+    <!-- v1.0.11: متن‌های خودمانی، تأخیر زنده، تنظیمات پیشرفته، آزمون لوکیشن -->
+    <string name="tunnel_latency">تأخیر تونل</string>
+    <string name="stats_totals_fmt">نشست · %1$s دریافت · %2$s ارسال</string>
+    <string name="stats_totals_separator">·</string>
+    <string name="leak_label">بررسی نشتی</string>
+    <string name="leak_protected_short">محافظت‌شده</string>
+    <string name="leak_detected_short">نشتی!</string>
+    <string name="error_tunnel_dead">تونل دیگر داده پاس نمی‌داد؛ هسته دوباره راه افتاد</string>
+    <string name="group_advanced">تنظیمات پیشرفته</string>
+    <string name="adv_quick_reconnect">استفاده از آخرین درگاه سالم</string>
+    <string name="adv_quick_reconnect_hint">به‌جای اسکن تازه، از آخرین درگاه سالم استفاده می‌شود</string>
+    <string name="adv_data_check">بررسی سخت‌گیرانه عبور داده</string>
+    <string name="adv_data_check_hint">درگاه فقط پس از عبور یک درخواست واقعی پذیرفته می‌شود. خاموش = سریع‌تر ولی پرریسک‌تر.</string>
+    <string name="adv_h2_fallback">جایگزینی خودکار HTTP/2</string>
+    <string name="adv_h2_fallback_hint">اگر UDP بسته بود، MASQUE یک‌بار روی HTTP/2 (TCP) امتحان می‌شود</string>
+    <string name="adv_health">سلامت‌سنجی تونل</string>
+    <string name="adv_health_hint">با این فاصله یک درخواست واقعی از تونل رد می‌شود؛ دو خط پشت‌سرهم یعنی ری‌استارت هسته</string>
+    <string name="adv_health_off">خاموش</string>
+    <string name="adv_health_secs">%1$d ثانیه</string>
+    <string name="adv_startup">مهلت برقراری تونل</string>
+    <string name="adv_startup_hint">مدت زمان مجازِ بالا آمدن تونل</string>
+    <string name="adv_startup_core">پیش‌فرض</string>
+    <string name="adv_cooldown">استراحت درگاه خراب</string>
+    <string name="adv_cooldown_hint">درگاهی که دو بار شکست خورده، تا این زمان از اسکن کنار می‌رود</string>
+    <string name="adv_cooldown_core">پیش‌فرض</string>
+    <string name="adv_cooldown_secs">%1$d دقیقه</string>
+    <string name="adv_tls_fp">اثر انگشت TLS</string>
+    <string name="adv_tls_fp_hint">گروه‌های کلیدی هندشیک؛ ترکیب پساکوانتومی روی خط سانسوری قوی‌ترین است</string>
+    <string name="adv_tls_default">پیش‌فرض</string>
+    <string name="adv_tls_chrome">کروم</string>
+    <string name="adv_tls_pq">پساکوانتومی</string>
+    <string name="advisor_loc_section">بهترین لوکیشن خروج</string>
+    <string name="advisor_loc_intro">هر مسیر واقعاً روی همین شبکه بالا می‌آید و سنجیده می‌شود؛ سریع‌ترین خروجی واقعی خارجی برنده است.</string>
+    <string name="advisor_loc_start">آزمون لوکیشن‌های خروج</string>
+    <string name="advisor_loc_stop">توقف آزمون لوکیشن</string>
+    <string name="advisor_loc_pending">در نوبت…</string>
+    <string name="advisor_loc_steady">پایدار %1$dms</string>
+    <string name="advisor_loc_unstable">تونل یک بار جواب داد و بعد ساکت شد</string>
+    <string name="advisor_skip_udp">رد شد: UDP روی این شبکه جواب نمی‌دهد</string>
+    <string name="advisor_notif_loc_title">بهترین لوکیشن خروج پیدا شد</string>
+    <string name="advisor_notif_rec_title">بهترین تنظیم اتصال پیدا شد</string>
+    <string name="advisor_notif_none_title">هیچ مسیری جواب نداد</string>
+    <string name="advisor_notif_body_fmt">%1$s · خروج %2$s در %3$s ثانیه</string>
+    <string name="advisor_notif_none_body">هیچ‌کدام از مسیرهای تست‌شده روی این شبکه جواب ندادند</string>
+    <string name="advisor_notif_skip_udp_body">UDP روی این خط قطع است؛ همه مسیرهای کاندید به آن نیاز دارند</string>
+    <string name="advisor_loc_running">در حال برقراری تونل واقعی…</string>
+    <string name="advisor_loc_exit_fmt">خروج %2$s در %1$s</string>
+    <string name="advisor_loc_time_fmt">%1$s ثانیه</string>
+    <string name="advisor_loc_best">بهترین لوکیشن خروج</string>
+    <string name="advisor_loc_apply">اعمال</string>
+    <string name="advisor_loc_applied">لوکیشن روی کانفیگ فعال اعمال شد</string>
+    <string name="advisor_loc_none">هیچ مسیری روی این شبکه به خروج خارجی نرسید.</string>
+    <string name="advisor_loc_hv">MASQUE + هلپر %1$s</string>
+    <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
+    <string name="editor_handshake_h2">هلپر خارجی فقط روی HTTP/3 کار می‌کند — برای استفاده، H2 را خاموش کن.</string>
+    <string name="editor_handshake_v6">هلپر خارجی درگاه IPv4 می‌خواهد — نسخه IP را عوض کن.</string>
+    <!-- v1.0.20: هسته Xray (تزریق‌شده از PattNG) -->
+    <string name="method_vless">VLESS</string>
+    <string name="method_vless_hint">سرور واقعی (هسته Xray): لینک را بچسبان یا فیلدها را پر کن</string>
+    <string name="method_trojan">Trojan</string>
+    <string name="method_trojan_hint">سرور واقعی (هسته Xray): رمز + TLS، کلاسیک و پایدار</string>
+    <string name="method_vmess">VMess</string>
+    <string name="method_ss">Shadowsocks</string>
+    <string name="method_hysteria2">Hysteria2</string>
+    <string name="ss_method_label">رمزنگاری</string>
+    <string name="hy2_obfs_note">از لینک نگه داشته شد: obfs %1$s. هسته همراه هنوز سالاماندر را صحبت نمی‌کند - سرور باید Hysteria2 ساده را بپذیرد.</string>
+    <string name="auto_test_on_import">تست خودکار کانفیگ‌های تازه</string>
+    <string name="method_vmess_hint">سرور واقعی (هسته Xray): همان V2Ray کلاسیک، شناسه + رمزنگاری</string>
+    <string name="group_editor_xray">سرور</string>
+    <!-- v1.0.22: گزینه ترکیب پروتکل‌ها به روش استاندارد -->
+    <string name="editor_chain_label">ترکیب پروتکل‌ها (زنجیره)</string>
+    <string name="editor_chain_none">مستقیم — بدون زنجیره</string>
+    <string name="editor_chain_none_hint">اتصال مستقیم به این سرور</string>
+    <string name="editor_chain_hint">زنجیره استاندارد: ترافیک ابتدا از کانفیگ انتخاب‌شده عبور می‌کند و بعد به سرور این کانفیگ می‌رسد (proxySettings استاندارد Xray). فقط کانفیگ‌هایی که زنجیره می‌تواند حمل کند فهرست می‌شوند.</string>
+    <string name="xray_server">آدرس سرور</string>
+    <string name="xray_server_hint">دامنه یا IP که تونل به آن وصل می‌شود، مثل cdn.example.com</string>
+    <string name="xray_port">پورت سرور</string>
+    <string name="xray_id">شناسه کاربر (UUID)</string>
+    <string name="xray_password">رمز</string>
+    <string name="xray_id_hint">از لینکی که ارائه‌دهنده به تو داده</string>
+    <string name="xray_flow">Flow</string>
+    <string name="xray_flow_hint">معمولاً خالی؛ روی سرورهای vision مقدار xtls-rprx-vision</string>
+    <string name="xray_cipher">رمزنگاری</string>
+    <string name="xray_cipher_hint">اگر ارائه‌دهنده نگفته، روی auto بماند</string>
+    <string name="xray_security">امنیت جریان</string>
+    <string name="xray_sec_auto">خودکار</string>
+    <string name="xray_sec_auto_hint">اگر نام سرور یا کلید باشد TLS، وگرنه بدون رمز</string>
+    <string name="xray_sec_tls">TLS</string>
+    <string name="xray_sec_tls_hint">دست‌دهی رمزنگاری‌شده استاندارد</string>
+    <string name="xray_sec_reality">REALITY</string>
+    <string name="xray_sec_reality_hint">دست‌دهی یک سایت واقعی را قرض می‌گیرد؛ کلید عمومی سرور لازم دارد</string>
+    <string name="xray_sec_none">هیچ (بدون رمز)</string>
+    <string name="xray_sec_none_hint">بدون رمزنگاری: فقط برای آدرس‌های عمومی، مثل کانفیگ‌های ساده PattNG</string>
+    <string name="xray_transport">ترنسپورت</string>
+    <string name="xray_trans_tcp">TCP</string>
+    <string name="xray_trans_tcp_hint">مستقیم، بدون پوشش</string>
+    <string name="xray_trans_ws">WebSocket</string>
+    <string name="xray_trans_ws_hint">روی یک مسیر وب می‌رود، پشت CDN هم کار می‌کند</string>
+    <string name="xray_trans_grpc">gRPC</string>
+    <string name="xray_trans_grpc_hint">جریان سرویس چندگانه</string>
+    <string name="xray_sni">نام سرور (SNI)</string>
+    <string name="xray_host">هاست (Host)</string>
+    <string name="xray_host_hint">بازنویسی هاست WebSocket؛ خالی بماند همان SNI می‌رود</string>
+    <string name="xray_path">مسیر / سرویس</string>
+    <string name="xray_path_hint">مسیر WS (/path?ed=2560) یا serviceName برای gRPC</string>
+    <string name="xray_fp">اثر انگشت TLS</string>
+    <string name="xray_fp_none">هیچ (Go ساده)</string>
+    <string name="xray_fp_none_hint">همان حالت \u201cناامن\u201d در تنظیمات PattNG</string>
+    <string name="xray_fp_random">تصادفی</string>
+    <string name="xray_fp_randomized">تصادفی‌شده</string>
+    <string name="xray_alpn">ALPN</string>
+    <string name="xray_alpn_hint">لیست با کاما، مثل h2,http/1.1 — خالی یعنی پیش‌فرض</string>
+    <string name="xray_insecure">قبول هر گواهی</string>
+    <string name="xray_insecure_hint">فقط برای سرورهای با گواهی شخصی؛ در غیر این صورت خاموش بماند</string>
+    <string name="xray_pbk">کلید عمومی REALITY</string>
+    <string name="xray_sid">شناسه کوتاه REALITY</string>
+    <string name="xray_spx">spiderX واقعی</string>
+    <string name="import_links_done">%1$d کانفیگ از لینک‌های اشتراک اضافه شد</string>
+    <!-- v1.0.20: حکم پروتکل‌ها -->
+    <string name="advisor_verdicts_title">پروتکل‌هایی که روی همین خط وصل می‌شوند</string>
+    <string name="advisor_verdict_connects">%1$s وصل می‌شود</string>
+    <string name="advisor_verdict_no">%1$s وصل نشد</string>
+    <string name="advisor_verdict_testing">%1$s در حال تست…</string>
+    <string name="advisor_verdicts_hint">هر برچسب بالا یک تونل واقعی است که همین خط حملش کرده، نه حدس.</string>
+    <string name="advisor_loc_psiphon">خروج Psiphon در %1$s</string>
+    <!-- v1.0.20: اجازه نوتیفیکیشن -->
+    <string name="general_notif_blocked_title">اعلان‌های برنامه خاموش است</string>
+    <string name="general_notif_blocked_hint">سیستم همه اعلان‌های برنامه را پنهان می‌کند — از جمله خط سرعت زنده در نوتیفیکیشن. برای اجازه بزن.</string>
+    <!-- v1.0.20: خط سرعت حالا یک نمای واقعی در نوتیفیکیشن دارد -->
+    <string name="notif_speed_row_fmt">\u2193 %1$s   \u2191 %2$s</string>
+    <string name="general_notif_blocked_action">اجازه اعلان‌ها</string>
+    <!-- v1.0.20: صداقت کشور خروجی -->
+    <string name="exit_mismatch_fmt">خواسته %1$s \u00b7 خروجی %2$s</string>
+    <string name="exit_mismatch_hint">کلادفلر از این خط همیشه کشور خواسته‌شده را نمی‌دهد؛ انتخاب خودکار وصل می‌ماند.</string>
+    <!-- v1.0.20: پیشنهاد اندازه‌گیری‌شده -->
+    <string name="suggest_title">تنظیمی که روی این شبکه واقعاً جواب داد</string>
+    <string name="suggest_apply">اعمال</string>
+    <string name="suggest_body_fmt">%1$s \u00b7 خروجی %2$s \u00b7 %3$s</string>
+    <!-- v1.0.20: نشان‌های reachable -->
+    <string name="reach_ok">وصل می‌شود</string>
+    <string name="reach_fail">وصل نمی‌شود</string>
+    <string name="reach_unknown">تست نشده</string>
+    <!-- v1.0.20 (پت‌ان‌جی): مجموعه سایفرهای TLS -->
+    <string name="xray_cipher_suites">مجموعه سایفرها</string>
+    <string name="xray_cipher_suites_hint">فهرست سایفرهای TLS با کاما (cipherSuites پت‌ان‌جی)؛ خالی یعنی پیش‌فرض Xray</string>
+    <!-- v1.0.21: چیدمان نوتیفیکیشن (دو خانه سرعت + طول جلسه) -->
+    <string name="notif_down_label">دانلود</string>
+    <string name="notif_up_label">آپلود</string>
+    <!-- v1.0.21: نوار آمار خانه -->
+    <string name="telemetry_min_fmt">کمینه %1$dms</string>
+    <!-- v1.0.21: تعویض سریع -->
+    <string name="quick_switcher_title">تعویض سریع</string>
+    <string name="quick_switch_hold_hint">نگه‌داری = تست</string>
+    <string name="quick_switcher_more">+%1$d</string>
+    <string name="quick_switch_untested">تست‌نشده</string>
+    <string name="quick_switch_tap_hint">برای تعویض کانفیگ فعال لمس کن</string>
+    <string name="quick_switch_hint">یک کانفیگ را برای تعویض انتخاب کن \u00b7 آیکون سرعت، همان را تست می‌کند</string>
+    <string name="quick_switch_test_cd">تست این کانفیگ</string>
+    <string name="method_ss_hint">سرور واقعی (هسته Xray): رمزنگاری AEAD یا 2022 + رمز</string>
+    <string name="method_hysteria2_hint">سرور واقعی (هسته Xray): QUIC + TLS، رمز، سریع روی خطوط پراختلال</string>
+    <string name="ss_method_hint">باید با سرور یکی باشد؛ رمزنگاری‌های ۲۰۲۲ کلید base64 می‌خواهند</string>
+    <string name="exit_loc_supported">با %1$s بی‌درنگ وصل می‌شود</string>
+    <string name="exit_loc_others">سایر کشورها</string>
+    <string name="psiphon_region_auto">خودکار (نزدیک‌ترین سرور)</string>
+    <string name="aurora_intensity">شدت شفق</string>
+    <string name="aurora_intensity_hint">از نرم تا پررنگ، ۶۰ تا ۱۴۰ درصد آسمان نقاشی‌شده</string>
+    <string name="auto_test_on_import_hint">کانفیگ‌های تازه‌وارد را با تست TCP جارو می‌کند تا نشان‌ها آماده باشند</string>
+    <!-- v1.0.21: صفحه جزئیات اتصال -->
+    <string name="details_title">جزئیات اتصال</string>
+    <string name="details_core_aether">هسته aether نسخه %1$s</string>
+    <string name="details_core_xray">هسته Xray نسخه %1$s</string>
+    <string name="details_idle">متصل نیستی — برای دیدن جزئیات زنده وصل شو.</string>
+    <string name="details_chain_device">دستگاه</string>
+    <string name="details_chain_exit_auto">خروج آزاد</string>
+    <string name="details_row_session">طول جلسه</string>
+    <string name="details_row_endpoint">نقطه اتصال</string>
+    <string name="details_row_sni">SNI</string>
+    <string name="details_row_tls">اثرانگشت TLS</string>
+    <string name="details_row_exit_ip">IP خروجی</string>
+    <string name="details_tls_pq">کوانتومی</string>
+    <string name="details_latency_min_fmt">کمینه %1$dms</string>
+    <string name="details_latency_empty">هنوز اندازه‌گیری واقعی کافی نیست — مانیتور سلامت آن را پر می‌کند.</string>
+    <string name="details_routing_title">خلاصه مسیریابی</string>
+    <string name="details_routing_direct_apps">اپ‌های مستقیم</string>
+    <string name="details_routing_all_through">قاعده‌ای تعریف نشده — همهٔ ترافیک از تانل می‌گذرد</string>
+    <string name="details_routing_blacklist_note">اپ‌های لیست‌شده بیرون از تانل می‌مانند؛ بقیه از تانل می‌گذرند</string>
+    <string name="details_routing_whitelist_note">فقط اپ‌های لیست‌شده از تانل استفاده می‌کنند</string>
+    <string name="details_routing_mode_blacklist">لیست سیاه</string>
+    <string name="details_routing_mode_whitelist">لیست سفید</string>
+    <string name="details_routing_apps_in_tunnel">اپ‌های داخل تانل</string>
+    <string name="details_routing_direct_domains">دامنه‌های مستقیم</string>
+    <string name="details_routing_block_rules">قوانین مسدودی</string>
+    <string name="details_action_copy_all">کپی همه جزئیات</string>
+    <string name="details_action_save">ذخیره گزارش</string>
+    <!-- v1.0.21: اشتراک‌ها -->
+    <string name="sub_import_title">اشتراک و کانفیگ</string>
+    <string name="sub_import_hint">لینک اشتراک یا کانفیگ آماده (vless، vmess، ss، hysteria2)</string>
+    <string name="sub_import_placeholder">https://...  یا  vless://...</string>
+    <string name="sub_import_action">درون‌ریزی</string>
+    <string name="sub_import_done">%1$d اضافه شد · %2$d به‌روزرسانی · %3$d حذف شد</string>
+    <string name="sub_import_invalid">لینک قابل استفاده‌ای در این متن پیدا نشد</string>
+    <string name="sub_import_failed">دریافت نشد — اتصال را وصل کنید و دوباره تلاش کنید</string>
+    <string name="sub_group_title">اشتراک‌ها</string>
+    <string name="sub_group_refresh">به‌روزرسانی</string>
+    <string name="sub_group_remove">حذف اشتراک</string>
+    <string name="sub_removed">اشتراک حذف شد</string>
+    <!-- v1.0.21: تست دسته‌ای -->
+    <string name="batch_title">تست دسته‌ای · TCP</string>
+    <string name="batch_run">تست همه</string>
+    <string name="batch_cancel">توقف</string>
+    <string name="batch_progress_fmt">%1$d از %2$d · %3$d سالم</string>
+    <string name="batch_idle_hint">%1$d کانفیگ · آستانه ۱۵۰/۳۰۰ میلی‌ثانیه</string>
+    <string name="batch_dead">دستنیافتنی</string>
+    <string name="batch_unknown">نقطه پایانی هنگام اتصال پیدا می‌شود</string>
+    <!-- v1.0.21: مرتب‌سازی با تأخیر -->
+    <string name="profile_sort_latency">ترتیب با تأخیر</string>
+
+    <!-- ===== v1.0.23 ===== -->
+    <!-- تشخیص اتصال از نوار پایین به یک دراپ‌داون کشویی روی صفحه‌ی خانه منتقل شد -->
+    <string name="home_advisor_title">تشخیص اتصال</string>
+    <string name="home_advisor_idle">این شبکه را بسنج و بهترین مسیر را پیدا کن</string>
+    <string name="home_advisor_running">تشخیص در جریان است…</string>
+    <string name="home_advisor_open">باز کردن صفحه‌ی تشخیص</string>
+    <string name="home_advisor_open_hint">اثرانگشت کامل، MTU، ترکیب‌ها و بهترین کانفیگ اندازه‌گیری‌شده</string>
+    <string name="home_advisor_quick">چک سریع همین شبکه</string>
+    <string name="home_advisor_quick_hint">یک اجرا از همین حالا؛ نتیجه اینجا و در اعلان می‌آید</string>
+    <string name="advisor_started_hint">تشخیص شروع شد؛ نتیجه اینجا و در اعلان می‌آید</string>
+    <!-- رفع عمیق اتصال -->
+    <string name="error_port_busy">پورت پروکسی محلی آزاد نشد؛ موتور نتوانست شروع شود</string>
+    <!-- ترکیب دستی پروتکل‌ها -->
+    <string name="editor_chain_manual">ترکیب دستی</string>
+    <string name="editor_chain_manual_hint">هاپ را دستی بنویسید — همان زنجیره‌سازی استاندارد</string>
+    <string name="editor_chain_manual_proto">پروتکل هاپ</string>
+    <string name="editor_chain_manual_addr">نشانی سرور</string>
+    <string name="editor_chain_manual_port">پورت</string>
+    <string name="editor_chain_manual_id">UUID / رمز</string>
+    <string name="editor_chain_manual_sni">SNI (اختیاری)</string>
+    <string name="editor_chain_manual_name">هاپ · %1$s</string>
+    <string name="editor_chain_manual_apply">ساخت هاپ و اعمال</string>
+    <!-- گزینه‌های تازه -->
+    <string name="battery_saver_motion">صرفه‌جویی باتری در انیمیشن‌ها</string>
+    <string name="battery_saver_motion_hint">انیمیشن محیطی روی باتری کم یا حالت ذخیره‌ی توان خودکار می‌ایستد</string>
+    <string name="resume_on_link">ادامه وقتی اینترنت برگشت</string>
+    <string name="resume_on_link_hint">بعد از قطعی، وقتی اینترنت برگشت جلسه‌ی خطاخورده یک‌بار وصل می‌شود (با اتصال مجدد خودکار)</string>
+    <!-- جعبه‌ی توضیح ساده (لاگ‌ها) -->
+    <string name="plain_title">به زبان ساده</string>
+    <string name="plain_empty">هنوز چیز قابل توجهی نیست — وصل شوید تا این جعبه با زبان ساده روایت کند چه اتفاقی می‌افتد.</string>
+    <string name="plain_state_connected">وصل شد — ترافیک از داخل تانل می‌گذرد.</string>
+    <string name="plain_state_connecting">در حال اتصال — مراحل پایین می‌گویند کجاست.</string>
+    <string name="plain_state_disconnecting">در حال قطع…</string>
+    <string name="plain_state_error">تلاش آخر شکست خورد — دلیلش پایین آمده.</string>
+    <string name="plain_state_off">قطع است — هنوز چیزی اجرا نمی‌شود.</string>
+    <string name="plain_phase_starting">موتور روشن می‌شود…</string>
+    <string name="plain_phase_scanning">در جستجوی یک نقطه‌ی سالم روی شبکه‌ی شما…</string>
+    <string name="plain_phase_registering">ثبت‌نام دستگاه شما نزد گیت‌وی…</string>
+    <string name="plain_phase_handshake">دست‌دادن با نقطه‌ی اتصال…</string>
+    <string name="plain_phase_ready">تانل آماده است.</string>
+    <string name="plain_no_gateway">روی این شبکه نقطه‌ی سالم پیدا نشد؛ خودش دوباره جستجو می‌کند.</string>
+    <string name="plain_port_busy">موتور قبلی هنوز پورتش را می‌بست؛ چند لحظه صبر حلش کرد.</string>
+    <string name="plain_force_stop">یک موتور جامانده از جلسه‌ی قبلی اول بسته شد.</string>
+    <string name="plain_reaped">موتور سرگردانی که اپ بسته‌شده جا گذاشته بود پاکسازی شد.</string>
+    <string name="plain_peer_fallback">نقطه‌ی دستی هیچ‌وقت جواب نداد؛ یک‌بار با جستجوی خودکار امتحان شد.</string>
+    <string name="plain_exit_ir">خروجی به کشور خودتان رسید؛ اتر برای خروج خارجی دوباره جستجو می‌کند.</string>
+    <string name="plain_no_foreign">روی این خط خروج خارجی پیدا نشد — معمولاً Psiphon یا gool آن را خارج می‌برد.</string>
+    <string name="plain_health_miss">یک بررسی سلامت از داخل تانل جواب نگرفت.</string>
+    <string name="plain_tunnel_dead">تانل ترافیک را پاس نمی‌داد؛ موتور از نو راه‌اندازی می‌شود.</string>
+    <string name="plain_watchdog">پایشگر اتصال مجدد، موتور را دوباره راه انداخت.</string>
+    <string name="plain_net_switch">شبکه عوض شد (وای‌فای ↔ دیتای موبایل) و جلسه در حال بازیابی است.</string>
+    <string name="plain_core_exit">پروسه‌ی موتور بسته شد؛ اتر آن را برمی‌گرداند.</string>
+    <string name="plain_resumed">اینترنت برگشت — جلسه‌ی خطاخورده دوباره وصل می‌شود.</string>
+    <!-- راهنمای قدم‌به‌قدم هات‌اسپات (با نقل‌قول استاندارد) -->
+    <string name="hotspot_guide_android_title">اندروید — قدم به قدم</string>
+    <string name="hotspot_guide_ios_title">آیفون / آیپد — قدم به قدم</string>
+    <string name="hotspot_guide_pc_title">ویندوز / مک — قدم به قدم</string>
+    <string name="hotspot_guide_steps_fmt">%1$d گام</string>
+    <string name="hotspot_steps_android">۱. در گوشی دوم Settings را باز کنید و به Wi-Fi بروید\n۲. هات‌اسپات این گوشی را روشن کنید و گوشی دوم را به آن وصل کنید\n۳. روی نام همین شبکه در گوشی دوم یک بار ضربه بزنید تا جزئیاتش باز شود\n۴. بخش Advanced / موارد بیشتر را باز کنید و Proxy را روی Manual بگذارید\n۵. در Host نشانی بالا و در Port عدد %1$d را بنویسید و ذخیره کنید — ترافیک گوشی دوم از تانل این گوشی می‌گذرد</string>
+    <string name="hotspot_steps_ios">۱. در آیفون یا آیپد Settings را باز کنید و Wi-Fi را بزنید\n۲. به شبکه‌ی هات‌اسپات این گوشی وصل شوید و دکمه‌ی (i) کنار نامش را بزنید\n۳. به انتهای صفحه بروید و Configure Proxy را روی Manual بگذارید\n۴. در Server نشانی بالا و در Port عدد %1$d را بنویسید و Save کنید\n۵. سافاری و مرورگرها از تانل می‌گذرند؛ توجه کنید بعضی اپ‌ها تنظیم پراکسی سیستم را نادیده می‌گیرند</string>
+    <string name="hotspot_steps_pc">۱. رایانه را به هات‌اسپات این گوشی وصل کنید\n۲. در فایرفاکس: Settings → Network Settings → Manual proxy configuration\n۳. در SOCKS Host نشانی بالا و در Port عدد %1$d را بنویسید و SOCKS v5 را انتخاب کنید\n۴. تیک «Proxy DNS when using SOCKS v5» را بزنید و OK کنید — کل مرورگر از تانل می‌گذرد\n۵. بقیه‌ی برنامه‌ها به ابزاری مثل Proxifier نیاز دارند که به همین نشانی و پورت اشاره شود\n۶. در سطح سیستم: تنظیمات شبکه‌ی ویندوز/مک → Proxies → روشن کردن SOCKS proxy با همین نشانی و پورت</string>
+
+    <!-- v1.0.25: the built-in trio dropdown (manual combination included). -->
+    <string name="builtin_picker_label">Psiphon / Tor / WARP</string>
+    <string name="builtin_follow">طبق روش اتصال</string>
+    <string name="builtin_follow_hint">با فیلد روش اتصال بالا تنظیم می‌شود</string>
+    <string name="builtin_warp_label">WARP</string>
+    <string name="builtin_warp_hint">Cloudflare WARP</string>
+    <string name="builtin_tor_label">Tor + WARP</string>
+    <string name="builtin_tor_hint">تور روی وارپ</string>
+    <string name="builtin_psiphon_warp_label">Psiphon + WARP</string>
+    <string name="builtin_psiphon_warp_hint">سایفون روی وارپ</string>
+    <string name="builtin_psiphon_label">Psiphon</string>
+    <string name="builtin_psiphon_hint">بدون WARP</string>
+    <string name="builtin_manual_label">ترکیب دستی</string>
+    <string name="builtin_manual_hint">یک روش را با روش دیگری ترکیب کنید</string>
+    <string name="builtin_base_label">روش اول</string>
+    <string name="builtin_second_label">روش دوم</string>
+    <string name="builtin_layer_none">هیچ‌کدام</string>
+    <string name="builtin_layer_tor">Tor</string>
+    <string name="builtin_layer_psiphon">Psiphon</string>
+    <string name="builtin_layer_gool">gool</string>
+    <string name="builtin_layer_mim">MiM</string>
+    <string name="builtin_layer_wg">WireGuard</string>
+    <string name="builtin_result_label">نتیجه:</string>
+    <string name="builtin_result_gool">gool + WARP</string>
+    <string name="builtin_result_mim">MiM + WARP</string>
+    <string name="builtin_result_wg">WireGuard (WARP)</string>
+    <string name="builtin_psiphon_alone">سایفون تنها کار می‌کند — لایهٔ دوم ندارد</string>
+
+    <!-- v1.1.0: کارت سلامت اتصال + هشدار افت کیفیت -->
+    <string name="health_card_title">سلامت اتصال</string>
+    <string name="health_window_24h">۲۴ ساعت</string>
+    <string name="health_window_7d">۷ روز</string>
+    <string name="health_uptime">آپ‌تایم</string>
+    <string name="health_drops">قطعی‌ها</string>
+    <string name="health_avg_ping">میانگین پینگ</string>
+    <string name="health_no_data">هنوز چیزی ثبت نشده — یک اتصال کافی است تا دفتر سلامت پر شود</string>
+    <string name="health_timeline_desc">خط زمانی ساعتی سلامت اتصال</string>
+    <string name="health_channel_name">هشدار سلامت اتصال</string>
+    <string name="health_channel_desc">خبر بی‌صدا از افت کیفیت اتصال</string>
+    <string name="health_alert_title">کیفیت اتصال افت کرده</string>
+    <string name="health_alert_text">پینگ همین حالا %1$d میلی‌ثانیه است</string>
+    <string name="settings_health_alerts">هشدار افت کیفیت اتصال</string>
+    <string name="settings_health_alerts_hint">وقتی پینگ بیش از ۴۰۰ میلی‌ثانیه و برای سه دقیقه پیوسته بالا بماند، یک‌بار بی‌صدا خبر می‌دهد</string>
+    <!-- v1.1.0: یادآور ۵ ثانیه‌ای حمایت اینستاگرام -->
+    <string name="support_channel_name">حمایت</string>
+    <string name="support_channel_desc">یادآور گاه‌به‌گاه درباره صفحه ما</string>
+    <string name="support_notif_text">اگر آسمانِ Aether به کارت آمد، صفحه‌ی ما را دنبال کن</string>
+
+    <!-- v1.1.0: پک ویجت‌های صفحه خانه -->
 </resources>

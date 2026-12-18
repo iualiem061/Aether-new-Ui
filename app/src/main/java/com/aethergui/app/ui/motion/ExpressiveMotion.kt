@@ -42,9 +42,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
@@ -74,15 +79,25 @@ import kotlin.math.roundToInt
 
 /**
  * True when the person has turned animations off (Settings > Accessibility >
- * Remove animations). Drop movement, bounce, rotation and ambient loops; keep
- * short fades.
+ * Remove animations) OR the in-app Reduce motion switch (v1.0.15). Drop
+ * movement, bounce, rotation and ambient loops; keep short fades.
+ *
+ * v1.0.23: also true while the battery saver decides the phone cannot afford
+ * drawing - the system power saver, or a discharged battery below 15% - when
+ * the in-app switch is on (it is by default). Pixels go still; the tunnel
+ * never throttles.
  */
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = androidx.compose.ui.platform.LocalContext.current
-    return remember(context) {
+    val appSetting by com.aethergui.app.core.ConnectionManager.settings.settings
+        .collectAsStateWithLifecycle()
+    val systemOff = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
+    val batteryStill by com.aethergui.app.core.BatteryGuard.active.collectAsStateWithLifecycle()
+    return systemOff || appSetting.reduceMotion ||
+        (appSetting.batterySaver && batteryStill)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -125,7 +140,16 @@ fun View.expressiveHaptic(kind: ExpressiveHaptic) {
 @Composable
 fun rememberHaptics(): (ExpressiveHaptic) -> Unit {
     val view = LocalView.current
-    return remember(view) { { kind -> view.expressiveHaptic(kind) } }
+    // v1.0.16: the Appearance switch silences every touch answer at once;
+    // a disabled lambda is cheaper and cleaner than gating each call site.
+    val settings by com.aethergui.app.core.ConnectionManager.settings.settings.collectAsState()
+    return remember(view, settings.hapticFeedback) {
+        if (settings.hapticFeedback) {
+            { kind -> view.expressiveHaptic(kind) }
+        } else {
+            { _ -> }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -204,6 +228,11 @@ private class RollDirection(var last: String, var dir: Int)
  * values roll up, decreasing values roll down, and simultaneous changes start
  * right to left [staggerMillis] apart. Use a tabular numeral style so widths
  * never jump.
+ *
+ * The roll is pinned to LTR: the row lays its per-character Texts out in
+ * logical order even in Persian/Arabic. Without the pin, a Row mirrors under
+ * RTL and "743ms" renders as "sm743", "KB/s" as "s/BK" — data must keep its
+ * world-wide reading order no matter the app language.
  */
 @Composable
 fun DigitRoll(
@@ -224,25 +253,27 @@ fun DigitRoll(
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val reduced = rememberReducedMotion()
-    Row(modifier.clearAndSetSemantics { this.contentDescription = contentDescription }) {
-        text.forEachIndexed { index, char ->
-            val fromRight = text.length - 1 - index
-            key(fromRight) {
-                AnimatedContent(
-                    targetState = char,
-                    transitionSpec = {
-                        val delay = fromRight * staggerMillis
-                        val transform = if (reduced) {
-                            fadeIn(effects) togetherWith fadeOut(effects)
-                        } else {
-                            (slideInVertically(spatial) { h -> h * dir } + fadeIn(tween(90, delay))) togetherWith
-                                (slideOutVertically(tween(180, delay, FastOutSlowInEasing)) { h -> -h * dir } +
-                                    fadeOut(tween(120, delay)))
-                        }
-                        transform using SizeTransform(clip = true)
-                    },
-                    label = "digitRoll",
-                ) { c -> Text(c.toString(), style = style) }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier.clearAndSetSemantics { this.contentDescription = contentDescription }) {
+            text.forEachIndexed { index, char ->
+                val fromRight = text.length - 1 - index
+                key(fromRight) {
+                    AnimatedContent(
+                        targetState = char,
+                        transitionSpec = {
+                            val delay = fromRight * staggerMillis
+                            val transform = if (reduced) {
+                                fadeIn(effects) togetherWith fadeOut(effects)
+                            } else {
+                                (slideInVertically(spatial) { h -> h * dir } + fadeIn(tween(90, delay))) togetherWith
+                                    (slideOutVertically(tween(180, delay, FastOutSlowInEasing)) { h -> -h * dir } +
+                                        fadeOut(tween(120, delay)))
+                            }
+                            transform using SizeTransform(clip = true)
+                        },
+                        label = "digitRoll",
+                    ) { c -> Text(c.toString(), style = style) }
+                }
             }
         }
     }

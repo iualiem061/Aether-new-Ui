@@ -11,6 +11,54 @@ enum class Method {
     @SerialName("gool_classic") GOOL_CLASSIC,
     @SerialName("mim") MIM,
     @SerialName("tor") TOR,
+    @SerialName("psiphon") PSIPHON,
+    @SerialName("psiphon_only") PSIPHON_ONLY,
+    // v1.0.20, injected from PattNG: the Xray engine (VLESS/Trojan/VMess)
+    // runs as a second bundled core and speaks the protocols every Iranian
+    // provider hands out as share links. Same SOCKS port, same tun2socks
+    // engine, same everything downstream - only the core binary differs.
+    @SerialName("vless") VLESS,
+    @SerialName("trojan") TROJAN,
+    @SerialName("vmess") VMESS,
+    // v1.0.22, the "support every protocol" pass: the two families the
+    // providers hand out that the bundled Xray also speaks. Shadowsocks is a
+    // first-class Xray outbound (settings.servers, all AEAD + 2022 ciphers);
+    // Hysteria2 rides the QUIC "hysteria" transport the core implements
+    // (protocol "hysteria", hysteriaSettings version 2). Share links parse
+    // in XrayConfig and land here as ordinary profiles.
+    @SerialName("ss") SS,
+    @SerialName("hysteria2") HYSTERIA2,
+}
+
+/** v1.0.20: stream security of an Xray outbound (PattNG's options). */
+enum class XraySecurity {
+    /** Let the link decide: TLS when sni/pbk present, else none. */
+    @SerialName("auto") AUTO,
+    @SerialName("tls") TLS,
+    @SerialName("reality") REALITY,
+    /** Unencrypted: PattNG's plain configs for public addresses. */
+    @SerialName("none") NONE,
+}
+
+/** v1.0.20: transport of an Xray outbound. */
+enum class XrayTransport {
+    @SerialName("tcp") TCP,
+    @SerialName("ws") WS,
+    @SerialName("grpc") GRPC,
+}
+
+/** v1.0.20: uTLS fingerprint of an Xray stream (PattNG's fingerprint list). */
+enum class XrayFingerprint {
+    /** No uTLS: the Go TLS stack's own hello - PattNG's "unsafe" mode. */
+    @SerialName("none") NONE,
+    @SerialName("chrome") CHROME,
+    @SerialName("firefox") FIREFOX,
+    @SerialName("safari") SAFARI,
+    @SerialName("ios") IOS,
+    @SerialName("android") ANDROID,
+    @SerialName("edge") EDGE,
+    @SerialName("random") RANDOM,
+    @SerialName("randomized") RANDOMIZED,
 }
 
 /** Endpoint scan strategies supported by --scan. */
@@ -34,10 +82,93 @@ enum class Noize {
 /** How device traffic reaches the tunnel. */
 enum class TrafficMode { VPN, SOCKS }
 
+/** Encrypted Client Hello: hides the server name from the DPI. */
+enum class Ech { OFF, AUTO }
+
+/** Which IP stack the core scans and connects over (--ip). */
+enum class IpVersion { V4, V6, BOTH }
+
+/**
+ * What goes ahead of every HTTP/3 handshake (--opener). Networks that
+ * throttle plain QUIC v1 often let a STUN request or a QUIC v2 packet
+ * through first; the core's auto already tries both, but a hint that a
+ * specific opener works (from the Smart Advisor) makes handshakes steadier.
+ */
+enum class Opener { AUTO, STUN, QUIC_V2, OFF }
+
+/**
+ * Tor bridge policy (v1.0.12), the one big core flag the GUI never surfaced:
+ * the core fetches obfs4 bridges on its own when plain Tor looks blocked.
+ * AUTO leaves that judgment to it, BRIDGES_FIRST skips plain Tor entirely
+ * (--tor-bridges), OFF never uses bridges however blocked the line looks
+ * (--no-tor-bridges).
+ */
+enum class TorBridges { AUTO, BRIDGES_FIRST, OFF }
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
-enum class Accent { AETHER, OCEAN, FOREST, SUNSET, ROSE }
+
+/**
+ * The ready-made colour palette combinations. v1.0.22 adds six new ones on
+ * the user's request ("add several ready-made palette combinations"):
+ * CHERRY (crimson), MINT (fresh green), SAPPHIRE (royal blue), LAVENDER
+ * (soft periwinkle), TANGERINE (bright orange) and ONYX (graphite mono with
+ * a moonlight glow). Stored by name, so old installs keep their pick.
+ */
+enum class Accent {
+    AETHER, OCEAN, FOREST, SUNSET, ROSE, VIOLET, GOLD, CYAN,
+    CHERRY, MINT, SAPPHIRE, LAVENDER, TANGERINE, ONYX,
+    // v1.0.26: the ZedSecure signature palette - neon lime on the deep
+    // violet-black ground, with cyan and violet as the wing colours.
+    ZED,
+}
 enum class LanguageMode { SYSTEM, FA, EN, AR }
 enum class SplitMode { BLACKLIST, WHITELIST }
+
+/** v1.0.16: the backdrop can be a living glow, the same glow frozen to a
+ *  still frame, or turned off entirely - the Appearance section owns the pick. */
+enum class AuroraMode { ANIMATED, STATIC, OFF }
+
+/**
+ * v1.0.25: the bottom navigation style, ported from the ZedSecure v3.3.0
+ * reference at the user's direction. EXPRESSIVE is the new default (expanding
+ * pill carrying the selected tab's full label); the picker in Appearance
+ * owns the person's own choice. Stored by name - old installs default.
+ */
+enum class NavStyle { EXPRESSIVE, FLOATING, COMPACT, FULL, UNDERLINE, MINIMAL }
+
+/** v1.0.19: how the config list is ordered on the Profiles tab. v1.0.21 adds
+ *  the latency order - the batch test's verdicts, unknowns last. */
+enum class ProfileSort { NEWEST, NAME, LATENCY }
+
+/** Honest link verdict for the pre-flight check and the home status chip. */
+enum class LinkQuality { UNKNOWN, OFFLINE, ONLINE }
+
+/**
+ * Global TLS fingerprint preset (v1.0.11): what key-share groups the
+ * handshakes advertise. The core's own default mimics Chrome; PQ puts the
+ * post-quantum X25519MLKEM768 first, the strongest blend on censored lines.
+ */
+enum class TlsFingerprint { DEFAULT, CHROME, PQ }
+
+/** Which exit-route options a method can carry, per the core docs (v2.5.0). */
+val Method.routeFamily: Boolean
+    get() = this == Method.MASQUE || this == Method.GOOL || this == Method.MIM
+
+/** v1.0.20: Xray servers sit abroad by design - no exit steering exists and
+ *  none is needed; the picker hides the exit section for this family. */
+val Method.picksOwnExit: Boolean
+    get() = this == Method.TOR || this == Method.PSIPHON || this == Method.PSIPHON_ONLY || this.xrayFamily
+
+/** True when the method carries a TLS-based MASQUE hop the SNI/opener/ECH
+ *  flags apply to (everything in [masqueFamily] except psiphon-only, whose
+ *  SOCKS port is psiphon itself and carries no WARP handshake). */
+val Method.masqueCarrier: Boolean
+    get() = masqueFamily && this != Method.PSIPHON_ONLY
+
+/** True when the method owns a WireGuard keepalive (WG and the classic gool,
+ *  plus gool's inner WG hop). */
+val Method.wgFamily: Boolean
+    get() = this == Method.WG || this == Method.GOOL || this == Method.GOOL_CLASSIC
 
 /** Lifecycle of the whole app connection, not just the core process. */
 enum class ConnectionState { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING, ERROR }
@@ -57,14 +188,129 @@ data class Profile(
     val scanMode: ScanMode = ScanMode.BALANCED,
     /** gool only: NL, GB, FI, US or off. */
     val nat64: String = "",
-    /** --exit-loc value. */
+    /** --exit-loc value: "DE", "DE,NL", or "!IR" for any-except-Iran. */
     val exitLoc: String = "",
+    /** --ip v4|v6|both. */
+    val ipVersion: IpVersion = IpVersion.V4,
+    /** --opener for the masque family; AUTO adds no flag. */
+    val opener: Opener = Opener.AUTO,
+    /** --dns resolvers used inside the tunnel; empty keeps the core default. */
+    val tunnelDns: String = "",
     val noize: Noize = Noize.OFF,
     val h2: Boolean = false,
     val fragment: Boolean = false,
+    /** --fragment-size; 0 keeps the core default. */
+    val fragmentSize: Int = 0,
+    /** --fragment-delay in milliseconds; 0 keeps the core default. */
+    val fragmentDelay: Int = 0,
+    /** --ech auto hides the SNI inside an encrypted ClientHello. */
+    val ech: Ech = Ech.OFF,
+    /** --handshake-via: two-letter region (psiphon helper) or a socks5:// URL;
+     *  the HTTP/3 handshake goes abroad so the exit stays in that country. */
+    val handshakeVia: String = "",
+    /** --upstream: every dial the core makes goes through this proxy (socks5:// or http://). */
+    val upstreamProxy: String = "",
+    /** --keepalive seconds for the WireGuard-family tunnels; 0 keeps the core default. */
+    val keepaliveSecs: Int = 0,
+    /** --validate-secs: MASQUE data-plane probe deadline; 0 keeps the core default. */
+    val validateSecs: Int = 0,
+    /** --reconnect-secs: delay before auto-reconnecting a dropped MASQUE tunnel; 0 = core default. */
+    val reconnectSecs: Int = 0,
+    /** --tls-groups ordered list, e.g. X25519MLKEM768:X25519:P-256:P-384:P-521. */
+    val tlsGroups: String = "",
+    /** --ech-dns: resolver that discovers the ECH config; empty keeps the core default. */
+    val echDns: String = "",
+    /** gool-classic only: --wiw-outer hop the local network sees. */
+    val wiwOuter: String = "",
+    /** gool-classic only: --wiw-inner hop. */
+    val wiwInner: String = "",
+    /** MiM only: --mim-outer hop. */
+    val mimOuter: String = "",
+    /** MiM only: --mim-inner hop. */
+    val mimInner: String = "",
+    /** Tor only: the bridge policy (--tor-bridges / --no-tor-bridges). */
+    val torBridges: TorBridges = TorBridges.AUTO,
+    // -- v1.0.15, from PattNG's AetherKeys: a custom registration API
+    // frontend, for lines where the built-in enroll endpoint is blocked.
+    /** --api-address: host:port of the registration API. */
+    val apiAddress: String = "",
+    /** --api-sni: server name the registration handshake presents. */
+    val apiSni: String = "",
+    /** --api-host: Host header for the registration request. */
+    val apiHost: String = "",
+    /** Psiphon only: --psiphon-region, a preferred exit region (e.g. DE). */
+    val psiphonRegion: String = "",
+    // -- v1.0.17, the core's in-tunnel routing lists: block refuses the
+    // connection outright, direct sends it out of the REAL interface
+    // (banking apps, LAN, domestic sites that reject foreign IPs).
+    // Entries: example.com | full: | keyword: | regexp: | 10.0.0.0/8 | port:25.
+    /** --route-block: destinations the tunnel refuses outright, comma list. */
+    val routeBlock: String = "",
+    /** --route-direct: destinations that go out of the real interface, comma list. */
+    val routeDirect: String = "",
     val extraArgs: String = "",
+    // -- v1.0.20, the Xray engine (PattNG injection): VLESS/Trojan/VMess live
+    // on a real server instead of the WARP family, so these fields describe
+    // the outbound the core dials. Everything downstream (tun2socks, stats,
+    // health monitor, split tunneling) is shared with the aether methods.
+    /** Server host the outbound dials (vless/trojan/vmess). */
+    val xrayAddress: String = "",
+    /** Server port; 0 = not set yet (blocked at connect with a clear error). */
+    val xrayPort: Int = 0,
+    /** VLESS/VMess user id (UUID) or Trojan password - one field per PattNG's share links. */
+    val xrayId: String = "",
+    /** VLESS flow, e.g. xtls-rprx-vision; empty = no flow. */
+    val xrayFlow: String = "",
+    /** VMess cipher (auto/none/zero/aes-128-gcm/chacha20-poly1305); VMess only. */
+    val xrayCipher: String = "auto",
+    /** Stream security: auto decides from sni/pbk, none = plain. */
+    val xraySecurity: XraySecurity = XraySecurity.AUTO,
+    /** Wire transport. */
+    val xrayTransport: XrayTransport = XrayTransport.TCP,
+    /** TLS/REALITY server name; also the WS Host when host is blank. */
+    val xraySni: String = "",
+    /** WS Host header / gRPC authority override; empty keeps SNI. */
+    val xrayHost: String = "",
+    /** WS path (with ?query allowed) or gRPC serviceName. */
+    val xrayPath: String = "",
+    /** uTLS fingerprint; NONE sends the Go default hello. */
+    val xrayFp: XrayFingerprint = XrayFingerprint.CHROME,
+    /** ALPN comma list for TLS/REALITY; empty keeps the core default. */
+    val xrayAlpn: String = "",
+    /** v1.0.20 (PattNG): TLS cipher suites, comma separated; empty keeps the
+     *  Xray default. PattNG exposes this in its settings and share links. */
+    val xrayCipherSuites: String = "",
+    /** REALITY public key. */
+    val xrayPbk: String = "",
+    /** REALITY short id. */
+    val xraySid: String = "",
+    /** REALITY spiderX. */
+    val xraySpx: String = "",
+    /** Trust any server certificate (PattNG's unsafe toggle for self-signed servers). */
+    val xrayInsecure: Boolean = false,
+    // v1.0.22: Hysteria2-only, kept losslessly so a shared link round-trips.
+    // The bundled Xray speaks plain Hysteria2 (auth + TLS); salamander obfs
+    // is NOT part of its hysteriaSettings, so a config whose server demands
+    // obfs is reported honestly at connect instead of silently failing.
+    /** Hysteria2 obfs name from the share link ("salamander") when present. */
+    val xrayObfs: String = "",
+    /** Hysteria2 obfs password from the share link, if any. */
+    val xrayObfsPassword: String = "",
+    // -- v1.0.22, the protocol-combination option (the standard way):
+    // an Xray-family profile may dial THROUGH another saved Xray profile -
+    // the documented Xray chaining mechanism (the second outbound plus
+    // proxySettings on the main one). Empty string = direct, no chain.
+    // The id points at another [Profile]; resolution happens at connect and
+    // ignores a hop that is itself chained (single layer, like Xray's own
+    // dialerProxy semantics).
+    /** Profile id this config tunnels through before reaching its server. */
+    val chainProfileId: String = "",
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    /** v1.0.21: the subscription that produced this profile; empty = manual.
+     *  A defaulted field, so the v1.0.20 profiles.json documents decode
+     *  unchanged and the upgrade loses nothing. */
+    val subscriptionId: String = "",
 ) {
     /** Short label used on the home screen method chip; delegates to [methodLabel]. */
     val methodLabel: String
@@ -80,13 +326,59 @@ val Method.methodLabel: String
         Method.GOOL_CLASSIC -> "WiW"
         Method.MIM -> "MiM"
         Method.TOR -> "Tor"
+        Method.PSIPHON -> "Psiphon"
+        Method.PSIPHON_ONLY -> "Psiphon"
+        Method.VLESS -> "VLESS"
+        Method.TROJAN -> "Trojan"
+        Method.VMESS -> "VMess"
+        Method.SS -> "Shadowsocks"
+        Method.HYSTERIA2 -> "Hysteria2"
     }
+
+/**
+ * v1.0.22, the protocol-combination option: the label shown where the raw
+ * method would appear when this profile tunnels through another one -
+ * "VLESS → Trojan". Null when no chain is set or the hop is gone (the UI
+ * then shows the plain method, and connect logs the honest direct line).
+ */
+fun Profile.chainLabel(hops: List<Profile>): String? {
+    if (chainProfileId.isBlank()) return null
+    val hop = hops.firstOrNull { it.id == chainProfileId } ?: return null
+    return "$methodLabel → ${hop.methodLabel}"
+}
+
+/** v1.0.20: true when the method runs on the bundled Xray core. */
+val Method.xrayFamily: Boolean
+    get() = this == Method.VLESS || this == Method.TROJAN || this == Method.VMESS ||
+        this == Method.SS || this == Method.HYSTERIA2
+
+/**
+ * v1.0.22, the protocol-combination option: true when the method dials its
+ * server over a TCP stream, which is exactly what a chain hop needs - the
+ * hop carries the main outbound's connection inside its own tunnel. The
+ * four TCP Xray protocols qualify (vless, trojan, vmess, shadowsocks);
+ * Hysteria2 speaks QUIC/UDP and cannot ride inside a TCP hop, so it only
+ * ever works as the final protocol, never as the hop or chained behind one.
+ */
+val Method.chainableTcp: Boolean
+    get() = this == Method.VLESS || this == Method.TROJAN || this == Method.VMESS ||
+        this == Method.SS
+
+/** True when the method carries a WARP/MASQUE outer tunnel that the
+ *  MASQUE-family flags (SNI, opener, ECH, handshake-via) apply to. Gool's
+ *  outer hop is MASQUE, so it belongs here too; the classic gool's is
+ *  WireGuard, so it does not. */
+val Method.masqueFamily: Boolean
+    get() = this == Method.MASQUE || this == Method.GOOL || this == Method.MIM ||
+        this == Method.TOR || this == Method.PSIPHON
 
 @Serializable
 data class IpInfo(
     val ip: String = "",
     val loc: String = "",
     val warp: String = "",
+    /** Cloudflare PoP code (colo) from the trace: the city the session rides. */
+    val colo: String = "",
 ) {
     val warpOn: Boolean get() = warp == "on"
 }
@@ -111,6 +403,9 @@ data class SessionUsage(
     val rx: Long = 0,
     val tx: Long = 0,
     val startedAt: Long = 0,
+    /** Highest one-second download/upload seen this session, bytes. */
+    val peakRx: Double = 0.0,
+    val peakTx: Double = 0.0,
 )
 
 /** A live sample of the tunnel throughput. */
