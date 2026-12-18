@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.0.26, the user's screenshot verdict ("the notification is a mess -
+     better said, the boxes are TOO BIG, fix it"): the whole shade is
+     COMPACT now. The v1.0.21 cells grew into half-screen tiles with 20sp
+     mono values - wide enough that "321 B/s" clipped to "321 B/" on the
+     lock screen. The redesign keeps the same three rows (phase, speeds,
+     meta) but sizes them like a tidy system notification:
+
+      - the value type drops 20sp -> 15sp bold mono (a full "↓ 123.4 MB/s"
+        fits its half-width cell with room to spare, worst case ellipsizes
+        its tail, never the unit glyph);
+      - the captions 11sp -> 10sp, the cell padding 10/9dp -> 8/5dp, the
+        cell corners 14dp -> 11dp, so one cell is a tight chip instead of
+        a tile;
+      - the outer padding 16/12/14dp -> 12/10/8dp and the row gaps 9/7dp
+        -> 6/5dp - the total card loses roughly a third of its height and
+        reads clean in the shade and on the lock screen alike.
+
+     Only RemoteViews-supported widgets are used (LinearLayout + TextView;
+     the old android.widget.Space crash lesson stays learned). Ink colours
+     are still fixed per night mode in NotificationHelper, and the promoted
+     "live update" ask rides the builder, not the layout. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/notif_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#FFE7E8F4"
+        android:textSize="13sp"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <!-- The two compact speed chips - download on one side, upload on the
+         other, each a tight rounded chip with a small caption. Values stay
+         LTR so the mono numbers never flip inside the RTL locale. -->
+    <LinearLayout
+        android:id="@+id/notif_speed_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/notif_cell_down"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/notif_cell"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+
+            <TextView
+                android:id="@+id/notif_speed_down"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:fontFamily="sans-serif-monospace"
+                android:textDirection="ltr"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/notif_cap_down"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:text="@string/notif_down_label"
+                android:textColor="#FFB7BEEE"
+                android:textSize="10sp"
+                android:maxLines="1" />
+        </LinearLayout>
+
+        <!-- v1.0.22 crash fix, kept: the spacer between the cells must NOT
+             be an android.widget.Space (not on the RemoteViews whitelist -
+             it threw BadForegroundServiceNotificationException). Plain
+             layout margin on the second cell, no extra view. -->
+        <LinearLayout
+            android:id="@+id/notif_cell_up"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/notif_cell"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+
+            <TextView
+                android:id="@+id/notif_speed_up"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:fontFamily="sans-serif-monospace"
+                android:textDirection="ltr"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/notif_cap_up"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:text="@string/notif_up_label"
+                android:textColor="#FFB7BEEE"
+                android:textSize="10sp"
+                android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Meta row: the session clock on one edge, the proxy-vs-direct verdict
+         on the other - one quiet 11sp line. Either side hides itself when
+         it has nothing to say. -->
+    <LinearLayout
+        android:id="@+id/notif_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/notif_duration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFC9CFF6"
+            android:textSize="11sp"
+            android:fontFamily="sans-serif-monospace"
+            android:textDirection="ltr"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/notif_verdict"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:gravity="end"
+            android:textColor="#FFB7BEEE"
+            android:textSize="11sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,314 @@
+package com.aethergui.app.core
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URL
+import java.util.Locale
+import javax.net.ssl.HttpsURLConnection
+
+/**
+ * v1.0.26: the REAL speed test the user asked for ("add a real speed test
+ * option") - an honest throughput measurement against Cloudflare's public
+ * endpoint (speed.cloudflare.com), following the reference client's engine
+ * shape:
+ *
+ *  - PING: three zero-byte requests, median time-to-first-byte;
+ *  - DOWNLOAD: a warm-up pass the measurement ignores, then a 10 MB pass
+ *    with a hard time budget; if the line eats 10 MB in under 3.5 s the
+ *    engine adds a 25 MB pass so fast lines are not measured by their
+ *    ramp-up, and the reported number is the best sustained pass;
+ *  - UPLOAD: a 4 MB POST body under the same budget;
+ *  - every byte is counted in the read loop, so the LIVE number the gauge
+ *    shows is the true wire speed of the last 250 ms window, never a guess.
+ *
+ * Routing is what makes it a VPN test: in VPN mode the request rides the
+ * tunnel because the system routes it there; in plain SOCKS mode the engine
+ * dials through 127.0.0.1:<socksPort> explicitly, so the measurement always
+ * crosses the same path the person's traffic does.
+ *
+ * The whole run lives in one cancellable Job on Dispatchers.IO; [cancel]
+ * drops it on the spot and keeps whatever results already landed.
+ */
+object SpeedTest {
+
+    /** Where the run is right now. */
+    enum class Phase { IDLE, PING, DOWNLOAD, UPLOAD, DONE, FAILED }
+
+    /** One immutable snapshot of the run. */
+    data class State(
+        val phase: Phase = Phase.IDLE,
+        /** The live wire speed of the current pass (bytes per second). */
+        val liveBps: Double = 0.0,
+        /** Coarse 0..1 walk across ping -> download -> upload. */
+        val progress: Float = 0f,
+        /** The settled results, once each phase lands; 0 until then. */
+        val downBps: Double = 0.0,
+        val upBps: Double = 0.0,
+        val pingMs: Long = 0L,
+        val error: String? = null,
+    )
+
+    private const val HOST = "speed.cloudflare.com"
+    private const val WARMUP_BYTES = 1_000_000L
+    private const val DOWN_BYTES = 10_000_000L
+    private const val DOWN_BIG_BYTES = 25_000_000L
+    private const val UP_BYTES = 4_000_000L
+    private const val PHASE_BUDGET_MS = 8_000L
+    private const val LIVE_TICK_MS = 250L
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    // The engine's own scope: a run must survive leaving the Home card
+    // (the person can flip tabs mid-test) and die cleanly on cancel.
+    // v1.1.1: with its own CoroutineExceptionHandler - a failure records
+    // into files/crash instead of the default-handler process exit.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, throwable ->
+                runCatching { CrashGuard.record("speed-test", throwable) }
+            },
+    )
+    private var job: Job? = null
+
+    /** True while a run is in flight. */
+    val running: Boolean get() = _state.value.phase == Phase.PING ||
+        _state.value.phase == Phase.DOWNLOAD ||
+        _state.value.phase == Phase.UPLOAD
+
+    /**
+     * Starts a fresh run. [mode] decides the routing: VPN goes direct (the
+     * system carries it through the tunnel), SOCKS dials through the local
+     * proxy so the numbers describe the tunnel, not the bare line.
+     */
+    fun start(mode: TrafficMode, socksPort: Int) {
+        if (running) return
+        _state.value = State(phase = Phase.PING)
+        job = scope.launch {
+            runCatching {
+                val proxy = if (mode == TrafficMode.SOCKS) {
+                    Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort))
+                } else {
+                    null
+                }
+                val ping = ping(proxy)
+                // v1.1.0 fix: a cancel during the ping must not let its last
+                // result overwrite the settled IDLE/DONE state the cancel
+                // already wrote - re-check liveness before anything lands.
+                currentCoroutineContext().ensureActive()
+                _state.update { it.copy(pingMs = ping, progress = 0.10f) }
+
+                // Warm-up (ignored), then the measured passes.
+                download(proxy, WARMUP_BYTES, measure = false)
+                val first = download(proxy, DOWN_BYTES, measure = true)
+                var best = first
+                if (first > 0 && firstFinishedFast(first, DOWN_BYTES)) {
+                    val big = download(proxy, DOWN_BIG_BYTES, measure = true)
+                    if (big > best) {
+                        best = big
+                    }
+                }
+                _state.update { it.copy(downBps = best, progress = 0.65f) }
+
+                val up = upload(proxy)
+                _state.update {
+                    it.copy(
+                        upBps = up,
+                        progress = 1f,
+                        phase = Phase.DONE,
+                        liveBps = 0.0,
+                    )
+                }
+            }.onFailure { failure ->
+                currentCoroutineContext().ensureActive()
+                _state.update {
+                    it.copy(
+                        phase = Phase.FAILED,
+                        error = failure.message ?: failure.javaClass.simpleName,
+                        liveBps = 0.0,
+                    )
+                }
+            }
+        }
+    }
+
+    /** 10 MB inside 3.5 s means the line deserves the bigger file. */
+    private fun firstFinishedFast(bps: Double, bytes: Long): Boolean =
+        bps > 0 && (bytes / bps) < 3.5
+
+    /** Drops an in-flight run instantly; finished results stay on screen. */
+    fun cancel() {
+        job?.cancel()
+        job = null
+        _state.update {
+            if (it.phase == Phase.PING || it.phase == Phase.DOWNLOAD || it.phase == Phase.UPLOAD) {
+                it.copy(phase = if (it.downBps > 0 || it.upBps > 0 || it.pingMs > 0) {
+                    Phase.DONE
+                } else {
+                    Phase.IDLE
+                }, liveBps = 0.0, progress = 0f)
+            } else {
+                it
+            }
+        }
+    }
+
+    /** A one-stop connection factory with the engine's shared timeouts. */
+    private fun open(
+        proxy: Proxy?,
+        path: String,
+        method: String,
+        bodyBytes: Long = 0,
+    ): HttpsURLConnection {
+        val url = URL("https://$HOST/$path")
+        val conn = (if (proxy != null) url.openConnection(proxy) else url.openConnection())
+            as HttpsURLConnection
+        conn.requestMethod = method
+        conn.connectTimeout = 8_000
+        conn.readTimeout = 15_000
+        if (bodyBytes > 0) {
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "text/plain;charset=UTF-8")
+            conn.setFixedLengthStreamingMode(bodyBytes)
+        }
+        return conn
+    }
+
+    /** Median time-to-first-byte of three zero-byte pulls. */
+    private suspend fun ping(proxy: Proxy?): Long {
+        val samples = mutableListOf<Long>()
+        repeat(3) {
+            val conn = open(proxy, "__down?bytes=0", "GET")
+            try {
+                val start = System.nanoTime()
+                conn.inputStream.use { stream ->
+                    stream.read()
+                }
+                samples += (System.nanoTime() - start) / 1_000_000L
+            } finally {
+                conn.disconnect()
+            }
+        }
+        return samples.sorted().let { it[it.size / 2] }
+    }
+
+    /**
+     * One download pass. [measure] false = the warm-up: bytes cross the
+     * wire (TLS, DNS and the proxy path all warm up) but nothing is
+     * reported. The measured pass counts every byte and updates the live
+     * window every LIVE_TICK_MS; the budget caps slow lines so the test
+     * never hangs the person's patience.
+     */
+    private suspend fun download(proxy: Proxy?, bytes: Long, measure: Boolean): Double {
+        val conn = open(proxy, "__down?bytes=$bytes", "GET")
+        try {
+            val start = System.nanoTime()
+            var read = 0L
+            var windowStartBytes = 0L
+            var windowStartAt = start
+            val buffer = ByteArray(64 * 1024)
+            conn.inputStream.use { raw ->
+                val stream = BufferedInputStream(raw, 64 * 1024)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val now = System.nanoTime()
+                    if (measure && (now - start) / 1_000_000 > PHASE_BUDGET_MS) break
+                    val n = stream.read(buffer)
+                    if (n < 0) break
+                    read += n
+                    if (measure) {
+                        val elapsedWindow = (now - windowStartAt) / 1_000_000
+                        if (elapsedWindow >= LIVE_TICK_MS) {
+                            val live = (read - windowStartBytes) * 1000.0 / elapsedWindow
+                            windowStartBytes = read
+                            windowStartAt = now
+                            _state.update {
+                                it.copy(
+                                    phase = Phase.DOWNLOAD,
+                                    liveBps = live,
+                                    progress = (0.10 + 0.50 * (read.toDouble() / bytes.toDouble()))
+                                        .toFloat()
+                                        .coerceAtMost(0.60f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (!measure) return 0.0
+            val elapsedS = (System.nanoTime() - start) / 1_000_000_000.0
+            return if (read > 0 && elapsedS > 0.2) read / elapsedS else 0.0
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** One upload pass - a fixed 4 MB body POSTed under the same budget. */
+    private suspend fun upload(proxy: Proxy?): Double {
+        val conn = open(proxy, "__up", "POST", bodyBytes = UP_BYTES)
+        try {
+            val payload = ByteArray(64 * 1024) // zeros are fine - the wire sees bytes
+            val start = System.nanoTime()
+            var sent = 0L
+            var windowStartBytes = 0L
+            var windowStartAt = start
+            conn.outputStream.use { raw ->
+                val out = BufferedOutputStream(raw, 64 * 1024)
+                while (sent < UP_BYTES) {
+                    currentCoroutineContext().ensureActive()
+                    val now = System.nanoTime()
+                    if ((now - start) / 1_000_000 > PHASE_BUDGET_MS) break
+                    val chunk = minOf(payload.size.toLong(), UP_BYTES - sent).toInt()
+                    out.write(payload, 0, chunk)
+                    out.flush()
+                    sent += chunk
+                    val elapsedWindow = (now - windowStartAt) / 1_000_000
+                    if (elapsedWindow >= LIVE_TICK_MS) {
+                        val live = (sent - windowStartBytes) * 1000.0 / elapsedWindow
+                        windowStartBytes = sent
+                        windowStartAt = now
+                        _state.update {
+                            it.copy(
+                                phase = Phase.UPLOAD,
+                                liveBps = live,
+                                progress = (0.65 + 0.35 * (sent.toDouble() / UP_BYTES.toDouble()))
+                                    .toFloat()
+                                    .coerceAtMost(1f),
+                            )
+                        }
+                    }
+                }
+            }
+            // Cloudflare answers with the received byte count - read it so
+            // the request completes cleanly.
+            runCatching { conn.inputStream.use { it.read() } }
+            val elapsedS = (System.nanoTime() - start) / 1_000_000_000.0
+            return if (sent > 0 && elapsedS > 0.2) sent / elapsedS else 0.0
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Gauge mapping shared by the UI: log-scaled so 1 KB/s and 1 GB/s both fit. */
+    fun gaugeFraction(bps: Double): Float {
+        if (bps <= 0) return 0f
+        val v = (kotlin.math.log10(1.0 + bps) / kotlin.math.log10(1.0 + 1_000_000_000.0))
+        return v.toFloat().coerceIn(0f, 1f)
+    }
+
+    /** Locale-stable %.0f formatting helper for the results row. */
+    fun ms(value: Long): String = String.format(Locale.US, "%d ms", value)
+}

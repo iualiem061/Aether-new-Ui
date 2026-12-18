@@ -1,0 +1,37 @@
+# v1.1.0: hand-authored baseline profile for the startup + connect hot path.
+# The rules list the app's own launch classes and the Compose window/UI glue
+# they touch on the way up, so the very first frame benefits from
+# profile-guided compilation after each install (androidx.profileinstaller
+# ships and compiles it on the device).
+# A full generated profile (from a Macrobenchmark run on real hardware) is
+# the next step - see the release report's performance section.
+HSPLcom/aethergui/app/App;->onCreate()V
+HSPLcom/aethergui/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/aethergui/app/MainActivity;->onStart()V
+HSPLcom/aethergui/app/MainActivity;->onResume()V
+HSPLcom/aethergui/app/core/ConnectionManager;-><clinit>()V
+HSPLcom/aethergui/app/core/ConnectionManager;->init(Landroid/content/Context;Lkotlinx/coroutines/CoroutineScope;)V
+HSPLcom/aethergui/app/core/SettingsStore;-><init>(Landroid/content/Context;)V
+HSPLcom/aethergui/app/core/SettingsStore;->read()Lcom/aethergui/app/core/Settings;
+HSPLcom/aethergui/app/core/ProfileStore;-><init>(Landroid/content/Context;)V
+HSPLcom/aethergui/app/core/ModelsKt;->**(**)**
+HSPLcom/aethergui/app/ui/AppRoot;->**(**)**
+HSPLcom/aethergui/app/ui/AppRootKt;->**(**)**
+HSPLcom/aethergui/app/ui/screens/HomeScreen;->**(**)**
+HSPLcom/aethergui/app/ui/theme/AetherTheme;->**(**)**
+HSPLcom/aethergui/app/ui/theme/AetherThemeKt;->**(**)**
+HSPLcom/aethergui/app/ui/theme/GlassStyle;->**(**)**
+HSPLcom/aethergui/app/ui/theme/Aurora;->**(**)**
+HSPLcom/aethergui/app/ui/motion/**->**(**)**
+HSPLcom/aethergui/app/ui/components/ConnectControl;->**(**)**
+HSPLcom/aethergui/app/service/AetherVpnService;->onCreate()V
+HSPLcom/aethergui/app/service/AetherVpnService;->onStartCommand(Landroid/content/Intent;II)I
+HSPLcom/aethergui/app/service/NotificationHelper;->**(**)**
+HSPLcom/aethergui/app/service/NotificationStats;->**(**)**
+Lcom/aethergui/app/App;
+Lcom/aethergui/app/MainActivity;
+Lcom/aethergui/app/core/ConnectionManager;
+Lcom/aethergui/app/core/SettingsStore;
+Lcom/aethergui/app/core/ProfileStore;
+Lcom/aethergui/app/ui/AppRoot;
+Lcom/aethergui/app/ui/screens/HomeScreen;

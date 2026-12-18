@@ -10,10 +10,17 @@ import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.CorePhase
+import com.aethergui.app.core.Engines
+import com.aethergui.app.core.LinkMonitor
+import com.aethergui.app.core.masqueCarrier
+import com.aethergui.app.core.Method
 import com.aethergui.app.core.Settings
+import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.StatsBridge
+import com.aethergui.app.core.TunnelEngine
 import com.aethergui.app.core.TrafficMode
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,10 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.amnezia.awg.hevtunnel.TProxyService
 import java.io.File
-import java.net.InetSocketAddress
-import java.net.Socket
 
 /**
  * Full-device VPN mode. The service owns the TUN interface, hands its file
@@ -32,11 +36,27 @@ import java.net.Socket
  * local SOCKS5 server. The core process is excluded from the tunnel through
  * addDisallowedApplication(own package) so its upstream sockets reach the real
  * network instead of looping back into the VPN.
+ *
+ * Disconnect-path design ("the app crashed / would not disconnect"):
+ * the stop intent cuts traffic IMMEDIATELY - the TUN descriptor is closed and
+ * the service stops itself on the main thread, so Android revokes the VPN
+ * right away. Everything slow (native engine teardown, core kill) happens
+ * afterwards on the engine thread, watchdog-guarded in [TunnelEngine], and
+ * can never block or kill the UI.
  */
 class AetherVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // v1.1.1: the scope carries its own CoroutineExceptionHandler - a throw in
+    // any background loop (notification ticker, settings watch, ready wait)
+    // is recorded in files/crash and the session keeps running, instead of
+    // the default-handler exitProcess(2) that produced the "keeps stopping"
+    // dialog on the launcher with the app closed.
+    private val serviceScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, throwable ->
+            runCatching { com.aethergui.app.core.CrashGuard.record("vpn-service", throwable) }
+        },
+    )
     @Volatile private var started = false
     @Volatile private var stopping = false
 
@@ -52,12 +72,26 @@ class AetherVpnService : VpnService() {
                 // the system expects startForeground() to run on this start
                 // BEFORE the service stops. Skipping it made Android kill the
                 // whole app about five seconds after a disconnect.
-                runCatching { startForegroundCompat() }
+                // v1.1.1: startForegroundCompat can no longer throw (see it) -
+                // the old silent runCatching swallow left the FGS contract
+                // unfulfilled and the system still posted the five-second
+                // RemoteServiceException with the app closed.
+                startForegroundCompat()
                 stopEverything()
                 return START_NOT_STICKY
             }
             ACTION_CONNECT, null -> {
-                if (!started) startTunnel()
+                // Any surprise inside the connect path used to kill the whole
+                // app ("pressed connect and it threw me out"). Now it lands in
+                // the error banner + the Logs crash report instead.
+                if (!started) {
+                    runCatching { startTunnel() }.getOrElse { t ->
+                        runCatching {
+                            ConnectionManager.markError(t.message ?: t.javaClass.simpleName)
+                        }
+                        stopEverything()
+                    }
+                }
                 return START_STICKY
             }
         }
@@ -74,6 +108,10 @@ class AetherVpnService : VpnService() {
             return
         }
         startForegroundCompat()
+        // v1.0.16: the shade starts telling the truth from second one - the
+        // phase line ticks while the core warms up, the stats line takes over
+        // the moment the tunnel answers.
+        startLiveNotification()
         val settings = ConnectionManager.settings.settings.value
         val fd = establishTunnel(settings)
         if (fd == null) {
@@ -91,28 +129,218 @@ class AetherVpnService : VpnService() {
             return
         }
 
-        // 2. tun2socks engine on the TUN descriptor.
-        val config = writeTunnelConfig(socksPort)
+        // 2. tun2socks engine on the TUN descriptor + the ready wait, both on
+        // the IO coroutine. TunnelEngine serializes every native call FIFO on
+        // its own thread, so a fast connect -> disconnect -> connect cycle can
+        // never interleave the three calls, and the main thread never blocks.
+        val config = writeTunnelConfig(socksPort, settings.tunMtu)
         serviceScope.launch(Dispatchers.IO) {
-            runCatching { TProxyService.TProxyStartService(config.absolutePath, fd.fd) }
-            StatsBridge.tunnelStats = {
-                runCatching { TProxyService.TProxyGetStats() }.getOrNull()
+            if (stopping || !started) return@launch
+            val engine = TunnelEngine.start(config.absolutePath, fd.fd)
+            if (!engine.ok) {
+                // v1.0.15: keep the native complaint for the Logs screen, then
+                // tell the person WHICH half is broken: an offline phone reads
+                // exactly like an engine crash without this.
+                AetherProcess.append("[-] tun2socks engine failed: ${engine.reason ?: "unknown"}")
+                val offline = !LinkMonitor.isOnline(this@AetherVpnService)
+                val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_engine_local
+                ConnectionManager.markError(
+                    getString(R.string.error_tunnel_start),
+                    getString(hintRes),
+                )
+                stopEverything()
+                return@launch
             }
+            if (stopping || !started) {
+                // Torn down while the start was queued; undo immediately.
+                TunnelEngine.shutdown()
+                return@launch
+            }
+            // Registered once; TunnelEngine.stats() returns null by itself once
+            // the engine stops, so the sampler can never race the teardown.
+            StatsBridge.tunnelStats = { TunnelEngine.stats() }
+
             // 3. Wait for the core to report a working listener.
-            val deadline = System.currentTimeMillis() + 300_000L
+            val deadline = System.currentTimeMillis() + READY_TIMEOUT_MS
+            var deadMillis = 0L
+            var lastTick = System.currentTimeMillis()
             while (isActive && System.currentTimeMillis() < deadline) {
-                if (stopping || !started) break
-                if (!AetherProcess.isRunning) {
-                    // Watchdog in ConnectionManager restarts the core; tunnel stays up.
-                    delay(2000)
-                    continue
+                val now = System.currentTimeMillis()
+                if (stopping || !started) return@launch
+                if (!Engines.running()) {
+                    // The watchdog restarts the core, but if it keeps dying
+                    // (bad manual endpoint) tell the user instead of spinning
+                    // in "Connecting" forever. v1.0.18: first give the core's
+                    // own endpoint scan one chance - a pinned --peer skips
+                    // that scan, so a dead pin otherwise fails forever.
+                    deadMillis += now - lastTick
+                    if (deadMillis > 45_000L) {
+                        if (ConnectionManager.tryPeerFallback(this@AetherVpnService, TrafficMode.VPN)) {
+                            deadMillis = 0L
+                        } else {
+                            ConnectionManager.markError(getString(R.string.error_endpoint_dead))
+                            stopEverything()
+                            return@launch
+                        }
+                    }
+                } else {
+                    deadMillis = 0
                 }
-                if (ConnectionManager.state.value == ConnectionState.ERROR) break
-                if (proxyOpen(socksPort) && AetherProcess.phase.value == CorePhase.READY) {
+                lastTick = now
+                // The core told us exactly why it cannot come up (startup
+                // timeout, no usable gateway): show that instead of guessing.
+                // One honest retry first: on a UDP-blocked line the HTTP/3 scan
+                // finds no gateway at all, while the same tunnel over HTTP/2
+                // (TCP) still connects - so retry once with h2 before failing.
+                when (Engines.fatal()) {
+                    AetherProcess.CoreFatal.PSIPHON -> {
+                        // The psiphon companion itself failed; the h2 retry is a
+                        // masque move and would only burn time here.
+                        ConnectionManager.markError(getString(R.string.error_psiphon))
+                        stopEverything()
+                        return@launch
+                    }
+                    AetherProcess.CoreFatal.EXIT_POLICY -> {
+                        // v1.0.18: the exit policy cannot be satisfied on this
+                        // line (the chosen NAT64 is down, the helper cannot hand
+                        // out the asked country). Stop instead of looping and
+                        // say what this method can actually reach.
+                        val hintRes =
+                            if (ConnectionManager.activeProfile()?.method == com.aethergui.app.core.Method.GOOL) {
+                                R.string.hint_exit_policy_gool
+                            } else {
+                                R.string.hint_exit_policy_masque
+                            }
+                        ConnectionManager.markError(
+                            getString(R.string.error_exit_policy),
+                            getString(hintRes),
+                        )
+                        stopEverything()
+                        return@launch
+                    }
+                    AetherProcess.CoreFatal.STARTUP_TIMEOUT,
+                    AetherProcess.CoreFatal.NO_GATEWAY -> {
+                        val current = ConnectionManager.activeProfile()
+                        if (ConnectionManager.tryPeerFallback(this@AetherVpnService, TrafficMode.VPN)) {
+                            // Relaunched with the automatic scan; fatal resets
+                            // on start() and the loop keeps watching.
+                        } else if (!AetherProcess.h2FallbackTried &&
+                            ConnectionManager.settings.settings.value.autoH2Fallback &&
+                            current != null && current.method.masqueCarrier && !current.h2
+                        ) {
+                            AetherProcess.h2FallbackTried = true
+                            AetherProcess.append(
+                                "[-] no HTTP/3 gateway on this line; retrying with HTTP/2 (TCP)"
+                            )
+                            if (!ConnectionManager.launchCore(
+                                    this@AetherVpnService,
+                                    TrafficMode.VPN,
+                                    current.copy(
+                                        h2 = true,
+                                        // v1.0.18: never re-pin an endpoint that
+                                        // already failed its peer-fallback round.
+                                        peer = if (AetherProcess.peerFallbackTried) "" else current.peer,
+                                    ),
+                                )
+                            ) {
+                                ConnectionManager.markError(getString(R.string.error_no_gateway))
+                                stopEverything()
+                                return@launch
+                            }
+                            // v1.0.18 fix: this used to return even after a
+                            // successful relaunch, killing the watch loop while
+                            // the h2 tunnel was coming up - the UI then sat on
+                            // "Connecting" with a live tunnel. Keep watching.
+                        } else {
+                            val msgRes = if (AetherProcess.fatal.value == AetherProcess.CoreFatal.STARTUP_TIMEOUT) {
+                                R.string.error_startup_timeout
+                            } else {
+                                R.string.error_no_gateway
+                            }
+                            ConnectionManager.markError(getString(msgRes))
+                            stopEverything()
+                            return@launch
+                        }
+                    }
+                    AetherProcess.CoreFatal.NONE -> {}
+                }
+                if (ConnectionManager.state.value == ConnectionState.ERROR) {
+                    // Core gave up (startup timeout / no usable gateway).
+                    // Keep the VPN from blackholing traffic: tear down too.
+                    stopEverything()
+                    return@launch
+                }
+                if (proxyOpen(socksPort) && Engines.phase() == CorePhase.READY) {
                     ConnectionManager.markConnected(socksPort)
-                    break
+                    updateNotification(NotificationHelper.STATE_CONNECTED)
+                    startLiveNotification()
+                    return@launch
                 }
                 delay(1000)
+            }
+            // Deadline hit without a listener: surface it instead of leaving
+            // the UI spinning in "Connecting" forever.
+            if (isActive && !stopping && started) {
+                val offline = !LinkMonitor.isOnline(this@AetherVpnService)
+                val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
+                ConnectionManager.markError(
+                    getString(R.string.error_connect_timeout),
+                    getString(hintRes),
+                )
+                stopEverything()
+            }
+        }
+    }
+
+    /**
+     * v1.0.16: one live job now drives the status text for BOTH halves of the
+     * session - while CONNECTING it follows the core's own phases every few
+     * seconds (so the shade shows real progress, not a frozen "connecting"),
+     * and once the tunnel is up it carries the live numbers (or the honest
+     * "internet is offline" line when the link drops mid-session and alerts
+     * are on). Plain text only, no emoji, per the original request.
+     */
+    private var liveNotifJob: kotlinx.coroutines.Job? = null
+
+    // v1.1.0: the settings watcher - the moment the "speed display" switch
+    // flips in Settings, the shade republishes instantly instead of waiting
+    // for the next tick of the live loop. This is what makes the switch
+    // actually DO something the person can see.
+    private var settingsWatchJob: kotlinx.coroutines.Job? = null
+
+    private fun startLiveNotification() {
+        liveNotifJob?.cancel()
+        liveNotifJob = serviceScope.launch(Dispatchers.IO) {
+            while (isActive && started && !stopping) {
+                val connected = ConnectionManager.state.value == ConnectionState.CONNECTED
+                // v1.0.20: the state alone decides - NotificationStats.content
+                // composes the chip, phase, speed row and verdict for the
+                // custom notification view.
+                updateNotification(
+                    if (connected) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
+                )
+                // v1.0.20: while connected the line ticks EVERY second - the
+                // user asked for a real live speed readout outside the app,
+                // and one notify() per second on an existing notification is
+                // exactly what the system expects a metering service to do.
+                if (connected) {
+                    // v1.1.2: the widget pack was removed at the creator's
+                    // request; the loop is notification-only now.
+                    delay(1_000)
+                } else {
+                    delay(3_000)
+                }
+            }
+        }
+        settingsWatchJob?.cancel()
+        settingsWatchJob = serviceScope.launch(Dispatchers.IO) {
+            ConnectionManager.settings.settings.collect {
+                if (started && !stopping) {
+                    val up = ConnectionManager.state.value == ConnectionState.CONNECTED
+                    updateNotification(
+                        if (up) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
+                    )
+                }
             }
         }
     }
@@ -121,21 +349,35 @@ class AetherVpnService : VpnService() {
         return runCatching {
             val builder = Builder()
                 .setSession(getString(R.string.app_name))
-                .setMtu(TUN_MTU)
+                .setMtu(settings.tunMtu.coerceIn(576, 9000))
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
+            // IPv6 inside the tunnel too, or v6 traffic leaks around it.
             runCatching {
                 builder.addAddress("fc00::1", 64)
                 builder.addRoute("::", 0)
             }
             settings.dnsServers.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
                 .forEach { runCatching { builder.addDnsServer(it) } }
-            // Exclude this app so the core's own sockets bypass the tunnel.
-            builder.addDisallowedApplication(packageName)
+            if (settings.dnsServers.isBlank()) {
+                // No DNS at all would leave in-tunnel resolution dead.
+                runCatching { builder.addDnsServer("1.1.1.1") }
+            }
+            // Leak protection: the tun already routes ALL of v4 and v6, and
+            // the platform's allow-bypass default is "off" (setAllowBypass is
+            // a hidden API; its default is exactly the kill-switch we want),
+            // so no app can bind its sockets around this VPN.
             when (settings.splitMode) {
-                SplitMode.BLACKLIST ->
+                SplitMode.BLACKLIST -> {
+                    // Exclude this app so the core's own sockets bypass the tunnel.
+                    builder.addDisallowedApplication(packageName)
                     settings.splitPackages.forEach { runCatching { builder.addDisallowedApplication(it) } }
+                }
                 SplitMode.WHITELIST -> {
+                    // Whitelist and disallowed may never be mixed: Builder()
+                    // rejects the mix and establish() fails for every profile.
+                    // The own package simply stays OUT of the allowed list, so
+                    // the core keeps its direct sockets without the conflict.
                     settings.splitPackages.forEach { runCatching { builder.addAllowedApplication(it) } }
                 }
             }
@@ -143,13 +385,14 @@ class AetherVpnService : VpnService() {
         }.getOrNull()
     }
 
-    private fun writeTunnelConfig(socksPort: Int): File {
+    private fun writeTunnelConfig(socksPort: Int, tunMtu: Int): File {
+        val mtu = tunMtu.coerceIn(576, 9000)
         val file = File(cacheDir, "tunnel.yaml")
         file.writeText(
             """
             tunnel:
               name: tun0
-              mtu: $TUN_MTU
+              mtu: $mtu
               ipv4: 198.18.0.1
               ipv6: 'fc00::1'
             socks5:
@@ -166,20 +409,43 @@ class AetherVpnService : VpnService() {
         return file
     }
 
-    private fun proxyOpen(port: Int): Boolean = runCatching {
-        Socket().use { s ->
-            s.connect(InetSocketAddress("127.0.0.1", port), 800)
-            true
-        }
-    }.getOrDefault(false)
+    /**
+     * Real SOCKS5 greeting probe (see [SocksProbe]): a bare TCP connect
+     * succeeds on a self-connect too, which declared a false READY while the
+     * core was still scanning and blackholed all traffic behind the tunnel.
+     */
+    private fun proxyOpen(port: Int): Boolean = SocksProbe.answers(port)
 
     private fun startForegroundCompat() {
-        val notification = NotificationHelper.build(
-            this,
-            NotificationHelper.STATE_CONNECTING,
-            getString(R.string.notif_connecting),
-            AetherVpnService::class.java,
-        )
+        // v1.1.1: this MUST never throw. The stop intent (and the connect one)
+        // arrives via startForegroundService(); if startForeground() never ran,
+        // Android posts RemoteServiceException / ForegroundServiceDidNotStart-
+        // InTimeException about five seconds later - the "Aether keeps
+        // stopping" dialog that appeared on the launcher with the app closed.
+        // The full build (RemoteViews, stats) is tried first; a failure falls
+        // back to the plainest notification the platform allows, which honors
+        // the contract on every OEM skin.
+        try {
+            NotificationHelper.ensureChannels(this)
+            val notification = NotificationHelper.build(
+                this,
+                NotificationHelper.STATE_CONNECTING,
+                AetherVpnService::class.java,
+            )
+            postForeground(notification)
+        } catch (t: Throwable) {
+            runCatching {
+                androidx.core.app.NotificationCompat.Builder(this, NotificationHelper.CHANNEL_STATUS)
+                    .setSmallIcon(R.drawable.ic_aether_glyph)
+                    .setContentTitle(getString(R.string.app_name))
+                    .setOngoing(true)
+                    .build()
+            }.getOrNull()?.let { minimal -> runCatching { postForeground(minimal) } }
+            runCatching { com.aethergui.app.core.CrashGuard.record("vpn-startForeground", t) }
+        }
+    }
+
+    private fun postForeground(notification: android.app.Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NotificationHelper.NOTIF_ID,
@@ -191,25 +457,55 @@ class AetherVpnService : VpnService() {
         }
     }
 
-    /** Idempotent: the stop path can be entered twice (stop intent + onRevoke). */
+    private fun updateNotification(state: Int) {
+        // v1.1.1: NotificationHelper.build sits INSIDE the guard now - this
+        // runs every 1-3 s for the whole session, and one OEM-side build
+        // failure used to escape into the (then unguarded) scope and kill
+        // the process with the app closed.
+        runCatching {
+            val notification = NotificationHelper.build(this, state, AetherVpnService::class.java)
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm?.notify(NotificationHelper.NOTIF_ID, notification)
+        }.onFailure {
+            runCatching { com.aethergui.app.core.CrashGuard.record("vpn-notif", it) }
+        }
+    }
+
+    /**
+     * Idempotent: the stop path can be entered twice (stop intent, onRevoke,
+     * onDestroy). Traffic is cut on the main thread immediately; the slow
+     * parts run afterwards off-main and can never wedge the UI.
+     */
     private fun stopEverything() {
         if (stopping) return
         stopping = true
         started = false
-        // 1. Detach the stats bridge and stop the sampler FIRST. The one-second
-        //    poller used to keep calling TProxyGetStats() while
-        //    TProxyStopService() was tearing the engine down; that native race
-        //    took the whole app process down exactly on disconnect.
+        liveNotifJob?.cancel()
+        liveNotifJob = null
+        settingsWatchJob?.cancel()
+        settingsWatchJob = null
+        // 1. Cut the stats source and stop the sampler first; the join is
+        //    bounded inside StatsCollector so this returns almost at once.
         StatsBridge.tunnelStats = null
         runCatching { ConnectionManager.stats.stop() }
-        // 2. Stop the packet engine, then close the descriptor it reads.
-        runCatching { TProxyService.TProxyStopService() }
-        tun?.let { fd -> runCatching { fd.close() } }
+        // 2. Close the TUN descriptor NOW. Packet flow into the engine stops
+        //    instantly, and closing the fd is what wakes the engine's tun
+        //    reader so the native stop can actually return. Waiting to close
+        //    it until after TProxyStopService() is how the teardown hung.
+        val fd = tun
         tun = null
-        // 3. Stop the core and notify the manager.
-        ConnectionManager.onServiceStopped(TrafficMode.VPN, Intent(ACTION_STOP))
+        runCatching { fd?.close() }
+        // 3. Finalize the service right away. Android revokes the VPN with
+        //    the service, so the tunnel is down for real even while the
+        //    native engine is still being freed.
         stopForegroundCompat()
         stopSelf()
+        // 4. UI bookkeeping now; the slow core kill happens after the engine
+        //    teardown (or its watchdog) on the engine thread.
+        ConnectionManager.onServiceStopped(TrafficMode.VPN)
+        TunnelEngine.shutdown {
+            ConnectionManager.afterEngineTeardown()
+        }
     }
 
     private fun stopForegroundCompat() {
@@ -235,6 +531,11 @@ class AetherVpnService : VpnService() {
     companion object {
         const val ACTION_CONNECT = "com.aethergui.app.vpn.CONNECT"
         const val ACTION_STOP = "com.aethergui.app.vpn.STOP"
-        private const val TUN_MTU = 8500
+
+        /** How long the tunnel may take to come up before we surface an error. */
+        // Psiphon can legitimately take a few minutes on a hard line, so the
+        // GUI window is wide; the loop still ends early on every core fatal
+        // (startup timeout, no usable gateway, psiphon not installed).
+        private const val READY_TIMEOUT_MS = 300_000L
     }
 }

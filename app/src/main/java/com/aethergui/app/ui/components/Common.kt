@@ -2,8 +2,16 @@
 
 package com.aethergui.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,16 +19,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,15 +44,31 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aethergui.app.R
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.methodLabel
+import com.aethergui.app.ui.motion.rememberSoftBreathing
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softFloat
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softPulse
+import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
+import com.aethergui.app.ui.theme.NAV_ROUNDNESS_COMPOSE
+import com.aethergui.app.ui.theme.auroraCard
+import com.aethergui.app.ui.theme.methodSeat
 
 /** Mono eyebrow above sections and groups, per the kit's content voice. */
 @Composable
@@ -45,7 +77,9 @@ fun SectionEyebrow(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = AetherTextStyles.eyebrow,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(bottom = 8.dp),
+        modifier = modifier
+            .padding(bottom = 8.dp)
+            .softAppear(delayMillis = 40, rise = 6.dp),
     )
 }
 
@@ -63,6 +97,76 @@ fun GroupedSection(
         SectionEyebrow(title)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             content()
+        }
+    }
+}
+
+/**
+ * Collapsible settings group, v1.0.13 soft edition: the chevron turns on a
+ * gentle spring, the header yields under the finger, and the rows glide in
+ * beneath it. The header grows with its text (no fixed height), so every
+ * language keeps a comfortable line.
+ */
+@Composable
+fun GroupedAccordionSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        val headerInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        Surface(
+            onClick = { expanded = !expanded },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            color = if (expanded) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(headerInteraction)
+                .semantics { contentDescription = title },
+            interactionSource = headerInteraction,
+        ) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
+                    // Standard start alignment: right edge in Persian/Arabic,
+                    // left edge in English - never centre, never forced.
+                    modifier = Modifier.weight(1f),
+                )
+                // v1.0.15: the chevron swings past its target and settles -
+                // the expressive version of "expand".
+                com.aethergui.app.ui.motion.ExpandableChevron(
+                    expanded = expanded,
+                    modifier = Modifier,
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(
+                androidx.compose.animation.core.spring(
+                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                    stiffness = 380f,
+                ),
+            ) + fadeIn(androidx.compose.animation.core.tween(180)),
+            exit = shrinkVertically(androidx.compose.animation.core.tween(200)) + fadeOut(androidx.compose.animation.core.tween(140)),
+        ) {
+            Column(
+                Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                content()
+            }
         }
     }
 }
@@ -94,22 +198,67 @@ fun GroupedRow(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
     }
 }
 
 enum class RowPosition { TOP, MIDDLE, BOTTOM, SOLO }
 
-/** One number plus a label, screen pattern "stats": 2-4 tiles, one strong tone max. */
+/**
+ * The v1.0.19 round title bar, on request ("I want it round like before -
+ * even the top bar that carries the page title"). One floating rounded
+ * slab per page, in the same shape language as the floating bottom bar, so
+ * the top and the bottom of every page finally speak the same design:
+ * the aurora tonal surface with its hairline top rim, an optional leading
+ * seat (the back arrow on sub-screens), the title in the expressive
+ * headline, and the page's actions parked at the far end.
+ */
+@Composable
+fun FloatingTitleBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .softAppear(rise = 6.dp)
+            // v1.0.22: the top slab matches the bottom bar's 60% roundness -
+            // one shape language from the first row to the last, and no longer
+            // the clamped stadium the v1.0.21 "70" rendered as.
+            .auroraCard(percent = NAV_ROUNDNESS_COMPOSE)
+            .padding(start = 4.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading?.invoke()
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (leading != null) 0.dp else 12.dp, end = 4.dp),
+        )
+        actions?.invoke()
+    }
+}
+
+/** One number plus a label, screen pattern "stats": 2-4 tiles, one strong tone max. The number pops softly whenever its value changes. */
 @Composable
 fun StatTile(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    appearDelayMillis: Int = 0,
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier
+            .softAppear(delayMillis = appearDelayMillis, rise = 8.dp)
+            .softPopOnChange(key = value, scale = 1.02f),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -142,11 +291,18 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(32.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(32.dp)
+            .softAppear(rise = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier.size(96.dp).clip(shapeSeat).background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier
+                .size(96.dp)
+                .softFloat()
+                .clip(shapeSeat)
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {}
         Text(
@@ -168,9 +324,10 @@ fun EmptyState(
     }
 }
 
-/** Mono status pill with a dot, per "Badges and value pills". */
+/** Mono status pill with a dot, per "Badges and value pills"; [pulse] makes the dot breathe (live states). */
 @Composable
-fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier) {
+fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, pulse: Boolean = false) {
+    val breath = if (pulse) rememberSoftBreathing(periodMillis = 2600) else 0f
     Surface(
         modifier = modifier,
         shape = CircleShape,
@@ -181,8 +338,57 @@ fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { val s = 1f + 0.8f * breath; scaleX = s; scaleY = s }
+                    .clip(CircleShape)
+                    .background(color),
+            )
             Text(text, style = AetherTextStyles.dataSmall, color = color)
+        }
+    }
+}
+
+/**
+ * The WARP state chip, v1.0.18. The exit card used to squeeze the mixed-script
+ * "WARP فعال" into one mono-styled token beside the country name, and on a
+ * narrow screen the last chip in the row was crushed - the Latin brand word
+ * came out compacted. Here "WARP" renders as its own strict-LTR token next
+ * to the localized word, with real spacing between the two, and the chip
+ * sits on its own centred line so it always has room.
+ */
+@Composable
+fun WarpStatusBadge(active: Boolean, modifier: Modifier = Modifier) {
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val breath = if (active) rememberSoftBreathing(periodMillis = 2600) else 0f
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = color.copy(alpha = 0.14f),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { val s = 1f + 0.8f * breath; scaleX = s; scaleY = s }
+                    .clip(CircleShape)
+                    .background(color),
+            )
+            Text(
+                text = "WARP",
+                style = AetherTextStyles.ltrDataSmall,
+                color = color,
+            )
+            Text(
+                text = stringResource(if (active) R.string.warp_word_on else R.string.warp_word_off),
+                style = MaterialTheme.typography.labelMedium,
+                color = color,
+            )
         }
     }
 }
@@ -196,29 +402,67 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
     Method.GOOL_CLASSIC -> MaterialShapes.Clover8Leaf.toShape()
     Method.MIM -> MaterialShapes.SoftBurst.toShape()
     Method.TOR -> MaterialShapes.Puffy.toShape()
+    Method.PSIPHON -> MaterialShapes.Clover4Leaf.toShape()
+    Method.PSIPHON_ONLY -> MaterialShapes.Sunny.toShape()
+    // v1.0.20: real servers get the classic shield seat.
+    // v1.0.22: the two new Xray protocols keep it.
+    Method.VLESS, Method.TROJAN, Method.VMESS, Method.SS, Method.HYSTERIA2 ->
+        MaterialShapes.Pill.toShape()
 }
 
+/**
+ * The config profile icon, v1.0.13 soft edition. When [active] the avatar
+ * breathes: a slow scale swell plus a glowing ring in the theme primary that
+ * softly pulses, and a one-time pop greets the activation itself. Inactive
+ * avatars stay perfectly still.
+ */
 @Composable
-fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier) {
+fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active: Boolean = false) {
+    val breath = if (active) rememberSoftBreathing() else 0f
+    val ring = MaterialTheme.colorScheme.primary
+    // v1.0.21: on the dark theme each protocol wears its own brand seat -
+    // the colour map from the spec; the light theme keeps the container pair.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val seatBg = if (dark) methodSeat(method).bg else MaterialTheme.colorScheme.secondaryContainer
+    val seatFg = if (dark) methodSeat(method).fg else MaterialTheme.colorScheme.onSecondaryContainer
     Box(
         modifier = modifier
+            .softPopOnChange(key = active)
+            .graphicsLayer {
+                val s = 1f + 0.035f * breath
+                scaleX = if (active) s else 1f
+                scaleY = if (active) s else 1f
+            }
             .size(size)
             .clip(method.shapeFor())
-            .background(MaterialTheme.colorScheme.secondaryContainer),
+            .background(seatBg)
+            .then(
+                if (active) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = ring.copy(alpha = softPulse(breath, floor = 0.35f)),
+                        shape = method.shapeFor(),
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = method.methodLabel.take(2),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = seatFg,
         )
     }
 }
 
 /**
  * Dual-series throughput chart drawn with plain Canvas: download in primary,
- * upload in tertiary, a soft gradient under the download series. The summary
- * is exposed to screen readers separately by the caller.
+ * upload in tertiary, a soft gradient under the download series, a live dot
+ * at the newest point and a quiet max-value caption on the right. The
+ * curves are smoothed with quadratic segments, and the whole draw is O(n)
+ * over at most 120 samples so it stays smooth on weak phones.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -229,7 +473,11 @@ fun SpeedChart(
     secondColor: Color = MaterialTheme.colorScheme.tertiary,
     gridColor: Color = MaterialTheme.colorScheme.outlineVariant,
     description: String = "",
+    showMaxLabel: Boolean = true,
 ) {
+    val captionColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val captionStyle = androidx.compose.ui.text.TextStyle(fontSize = 9.sp, fontFamily = null)
+    val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -247,12 +495,16 @@ fun SpeedChart(
             drawLine(gridColor.copy(alpha = 0.4f), Offset(0f, y), Offset(size.width, y), 1f)
         }
 
+        // Smooth curve through the points (quadratic midpoints).
         fun pathOf(pick: (SpeedSample) -> Double): Path {
             val path = Path()
-            samples.forEachIndexed { i, s ->
-                val p = Offset(xOf(i), yOf(pick(s)))
-                if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+            val pts = samples.mapIndexed { i, s -> Offset(xOf(i), yOf(pick(s))) }
+            path.moveTo(pts.first().x, pts.first().y)
+            for (i in 1 until pts.size) {
+                val mid = Offset((pts[i - 1].x + pts[i].x) / 2f, (pts[i - 1].y + pts[i].y) / 2f)
+                path.quadraticBezierTo(pts[i - 1].x, pts[i - 1].y, mid.x, mid.y)
             }
+            path.lineTo(pts.last().x, pts.last().y)
             return path
         }
 
@@ -266,5 +518,29 @@ fun SpeedChart(
         drawPath(fill, lineColor.copy(alpha = 0.14f))
         drawPath(rxPath, lineColor, style = Stroke(width = 3f))
         drawPath(pathOf { it.txPerSec }, secondColor, style = Stroke(width = 2.5f))
+
+        // Live dot on the newest download sample.
+        val last = samples.last()
+        val c = Offset(xOf(samples.size - 1), yOf(last.rxPerSec))
+        drawCircle(lineColor.copy(alpha = 0.25f), radius = 9f, center = c)
+        drawCircle(lineColor, radius = 4.5f, center = c)
+
+        if (showMaxLabel) {
+            // Quiet caption of the chart's peak scale, top-right.
+            val units = arrayOf("", "K", "M", "G")
+            var exp = 0
+            var scaled = maxVal
+            while (scaled >= 1024.0 && exp < units.size - 1) {
+                scaled /= 1024.0; exp++
+            }
+            val caption = textMeasurer.measure(
+                "${"%.0f".format(scaled)}${units[exp]}B/s",
+                captionStyle.copy(color = captionColor),
+            )
+            drawText(
+                caption,
+                topLeft = Offset(size.width - caption.size.width - 2f, 4f),
+            )
+        }
     }
 }

@@ -1,9 +1,19 @@
 package com.aethergui.app.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,21 +25,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,30 +49,55 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
+import com.aethergui.app.core.AuroraMode
+import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.ui.components.AetherNavBar
+import com.aethergui.app.ui.components.barHeight
 import com.aethergui.app.ui.motion.ExpressiveHaptic
+import com.aethergui.app.ui.motion.predictiveBack
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.rememberPredictiveBackProgress
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.screens.AdvisorScreen
 import com.aethergui.app.ui.screens.HomeScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
-import com.aethergui.app.ui.screens.StatsScreen
+import com.aethergui.app.ui.theme.NAV_ROUNDNESS_COMPOSE
+import com.aethergui.app.ui.theme.auroraBackdrop
+import com.aethergui.app.ui.theme.auroraCard
+import com.aethergui.app.ui.motion.livelyGlowPulse
+import com.aethergui.app.ui.motion.softAppear
 
 /**
- * The five top-level destinations. Display order matches the reference
- * design: home, locations, engines, speed, profile (right to left in RTL).
+ * The four top-level destinations: home, configs, the core log and settings.
+ * v1.0.23: the connection diagnosis (Detect) left the bar on the user's ask -
+ * six slots crowded it and detection is not an every-day destination - and
+ * moved home as a sliding dropdown on the Home screen; it opens as a full
+ * sub-page with its own back arrow. Each icon is the thing itself, not a
+ * stand-in: the gear for settings (never a person), the globe for configs
+ * because an exit location is what a config ultimately picks.
  */
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, Icons.Filled.Home),
     PROFILES(R.string.tab_profiles, Icons.Filled.Public),
-    LOGS(R.string.tab_logs, Icons.Filled.RocketLaunch),
-    STATS(R.string.tab_stats, Icons.Filled.Speed),
-    SETTINGS(R.string.tab_settings, Icons.Filled.Person),
+    LOGS(R.string.tab_logs, Icons.AutoMirrored.Rounded.Article),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
 }
 
 /** Composition-local gate for the one-time VpnService consent dialog. */
@@ -69,171 +105,236 @@ typealias VpnGate = (onReady: () -> Unit) -> Unit
 
 val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { { it() } }
 
-/** Total footprint of the floating bar: height plus its bottom margins. */
-private val NAV_BAR_HEIGHT = 76.dp
-private val NAV_BAR_MARGIN = 16.dp
+/** Total footprint of the floating bar: height plus its bottom margins.
+ *  v1.0.26: the footprint is no longer a per-style constant - the bar
+ *  REPORTS its measured height (wrap-content styles recompute it whenever
+ *  the pills, the labels or the font scale change, moment by moment), the
+ *  root keeps the last real number and the content padding follows it
+ *  through one soft spring, so the page always clears the bar exactly. */
+private val NAV_BAR_MARGIN = 12.dp
 
 @Composable
 fun AppRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // v1.0.23: the advisor as a full-screen sub-page over the tab layout,
+    // opened from Home's sliding dropdown. Own state + its own back handling:
+    // system back closes it instead of leaving the app.
+    var advisorOpen by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val haptic = rememberHaptics()
     val compact = LocalConfiguration.current.screenWidthDp < 840
+    val reduced = rememberReducedMotion()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
+    val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
+    val state by ConnectionManager.state.collectAsStateWithLifecycle()
+    val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
 
+    // v1.0.26: the bar's REAL height, reported by its own onSizeChanged -
+    // 0 until the first frame, then whatever the chosen style actually
+    // occupies (a wrapping capsule, a fixed Material bar, anything).
+    var measuredBarPx by remember { mutableStateOf(0) }
+    val measuredBarHeight = if (measuredBarPx > 0) {
+        with(density) { measuredBarPx.toDp() }
+    } else {
+        // The per-style estimate fills in only until that first frame.
+        settings.navStyle.barHeight()
+    }
+    val navBarFootprint by animateDpAsState(
+        targetValue = measuredBarHeight + NAV_BAR_MARGIN * 2 + 8.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "nav-footprint",
+    )
+
+    // v1.0.15 "connect on app open": one attempt right after the tree is up,
+    // through the same consent gate as every other connect. Runs once per
+    // process; a turned-off switch or a missing profile makes it a no-op.
+    var autoConnectDone by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        if (autoConnectDone) return@LaunchedEffect
+        autoConnectDone = true
+        if (settings.autoConnectOpen &&
+            ConnectionManager.activeProfile() != null &&
+            (state == ConnectionState.DISCONNECTED || state == ConnectionState.ERROR)
+        ) {
+            vpnGate { ConnectionManager.connect(context) }
+        }
+    }
+
+    // v1.0.15: the tab ride. Sliding one slot means the incoming page slides
+    // in the travel direction (mirrored for RTL) with a short fade and a
+    // subtle settle; jumping several slots (tile, deep link) is a fade so
+    // nothing whips across the whole bar.
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.fillMaxSize()) {
-            when (tab) {
-                Tab.HOME -> HomeScreen(onOpenProfiles = { tab = Tab.PROFILES }, snackbar = snackbar)
-                Tab.PROFILES -> ProfilesScreen(snackbar = snackbar)
-                Tab.STATS -> StatsScreen(snackbar = snackbar)
-                Tab.LOGS -> LogsScreen()
-                Tab.SETTINGS -> SettingsScreen(snackbar = snackbar)
+            if (advisorOpen) {
+                // The detection sub-page: full-bleed, with its own back arrow
+                // and the system back gesture wired to the same close.
+                // v1.1.0: the gesture is PREDICTIVE now - the page shrinks,
+                // nudges and rounds while the finger drags, springs back on
+                // cancel, closes on commit (the motion kit's own pattern).
+                val advisorBack = rememberPredictiveBackProgress(enabled = true) {
+                    advisorOpen = false
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .predictiveBack(advisorBack.value),
+                ) {
+                    AdvisorScreen(
+                        snackbar = snackbar,
+                        onBack = { advisorOpen = false },
+                    )
+                }
+            } else {
+                AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    val from = initialState.ordinal
+                    val to = targetState.ordinal
+                    val directional = kotlin.math.abs(to - from) == 1
+                    if (reduced || !directional) {
+                        fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                    } else {
+                        val forward = (to - from) > 0
+                        val travelSign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
+                        (
+                            fadeIn(tween(200)) +
+                                slideInHorizontally(tween(260)) { it / 5 * travelSign } +
+                                androidx.compose.animation.scaleIn(
+                                    initialScale = 0.985f,
+                                    animationSpec = tween(260),
+                                )
+                            ) togetherWith (
+                            fadeOut(tween(140)) +
+                                slideOutHorizontally(tween(200)) { -it / 5 * travelSign }
+                        )
+                    }
+                },
+                label = "tab-content",
+            ) { current ->
+                when (current) {
+                    Tab.HOME -> HomeScreen(
+                        onOpenProfiles = { tab = Tab.PROFILES },
+                        onOpenAdvisor = { advisorOpen = true },
+                        snackbar = snackbar,
+                    )
+                    Tab.PROFILES -> ProfilesScreen(snackbar = snackbar)
+                    Tab.LOGS -> LogsScreen()
+                    Tab.SETTINGS -> SettingsScreen(snackbar = snackbar)
+                }
+                }
             }
         }
     }
 
     if (compact) {
         Box(Modifier.fillMaxSize()) {
-            // Content sits full-bleed; only the bar floats above it.
+            // v1.0.23: the whole root breathes in on every (re)creation - a
+            // theme or language switch reads as one soft arrival instead of
+            // a hard swap, the smooth feel the user asked for.
             content(
                 Modifier
                     .fillMaxSize()
-                    .padding(bottom = NAV_BAR_HEIGHT + NAV_BAR_MARGIN * 2 + 8.dp),
+                    .softAppear(rise = 10.dp)
+                    .then(
+                        when (settings.auroraMode) {
+                            AuroraMode.ANIMATED -> Modifier.auroraBackdrop(
+                                boost = settings.auroraIntensityPct / 100f,
+                            )
+                            AuroraMode.STATIC -> Modifier.auroraBackdrop(
+                                animated = false,
+                                boost = settings.auroraIntensityPct / 100f,
+                            )
+                            AuroraMode.OFF -> Modifier
+                        }
+                    )
+                    .statusBarsPadding()
+                    .padding(bottom = navBarFootprint),
             )
             SnackbarHost(
                 snackbar,
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = NAV_BAR_HEIGHT + NAV_BAR_MARGIN * 2 + 8.dp),
+                    .padding(bottom = navBarFootprint),
             )
-            FloatingNav(
-                current = tab,
-                onSelect = {
+            // v1.1.0: the floating Dynamic Island is gone on the user's
+            // ask - nothing floats above the bar on ANY tab now. The live
+            // numbers stay where they belong: the Home card, the shade's
+            // own status notification and the new home-screen widgets.
+            AetherNavBar(
+                style = settings.navStyle,
+                tabs = Tab.entries.map { it.icon to it.labelRes },
+                current = Tab.entries.indexOf(tab),
+                connected = state == ConnectionState.CONNECTED,
+                onSelect = { index ->
                     haptic(ExpressiveHaptic.Tap)
-                    tab = it
+                    tab = Tab.entries[index]
                 },
+                onBarHeightPx = { measuredBarPx = it },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = NAV_BAR_MARGIN)
                     .navigationBarsPadding()
                     .padding(bottom = NAV_BAR_MARGIN),
             )
         }
     } else {
-        Row(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .width(96.dp)
-                    .padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-            ) {
-                Tab.entries.forEach { t ->
-                    RailButton(
-                        selected = tab == t,
-                        icon = t.icon,
-                        label = stringResource(t.labelRes),
-                        onClick = {
-                            haptic(ExpressiveHaptic.Tap)
-                            tab = t
-                        },
-                    )
-                }
-            }
-            Box(Modifier.weight(1f)) {
-                content(Modifier)
-                Box(
-                    Modifier.matchParentSize(),
-                    contentAlignment = Alignment.BottomCenter,
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(
+                    when (settings.auroraMode) {
+                        AuroraMode.ANIMATED -> Modifier.auroraBackdrop(
+                            boost = settings.auroraIntensityPct / 100f,
+                        )
+                        AuroraMode.STATIC -> Modifier.auroraBackdrop(
+                            animated = false,
+                            boost = settings.auroraIntensityPct / 100f,
+                        )
+                        AuroraMode.OFF -> Modifier
+                    }
+                ),
+        ) {
+            Row(Modifier.fillMaxSize().statusBarsPadding()) {
+                Column(
+                    Modifier
+                        .width(96.dp)
+                        .padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
-                    SnackbarHost(snackbar, Modifier.padding(16.dp))
+                    Tab.entries.forEach { t ->
+                        RailButton(
+                            selected = tab == t,
+                            icon = t.icon,
+                            label = stringResource(t.labelRes),
+                            onClick = {
+                                haptic(ExpressiveHaptic.Tap)
+                                tab = t
+                            },
+                        )
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    content(
+                        Modifier
+                            // v1.0.23: the whole root breathes in on every
+                            // (re)creation - a theme or language switch reads
+                            // as one soft arrival instead of a hard swap.
+                            .softAppear(rise = 10.dp),
+                    )
+                    Box(
+                        Modifier.matchParentSize(),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        SnackbarHost(snackbar, Modifier.padding(16.dp))
+                    }
                 }
             }
         }
-    }
-}
-
-/**
- * The pill-shaped floating bar from the reference design: dark capsule with
- * five evenly spaced destinations; the selected one sits inside a softer
- * capsule highlight with a filled icon and bold label.
- */
-@Composable
-private fun FloatingNav(
-    current: Tab,
-    onSelect: (Tab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val source = remember { MutableInteractionSource() }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(NAV_BAR_HEIGHT)
-            .clip(RoundedCornerShape(38.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Tab.entries.forEach { t ->
-            val selected = current == t
-            NavItem(
-                icon = t.icon,
-                label = stringResource(t.labelRes),
-                selected = selected,
-                onClick = { onSelect(t) },
-                interactionSource = if (selected) source else null,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun NavItem(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    interactionSource: MutableInteractionSource?,
-    modifier: Modifier = Modifier,
-) {
-    val bg = if (selected) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        androidx.compose.ui.graphics.Color.Transparent
-    }
-    val fg by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-        label = "navFg",
-    )
-    Column(
-        modifier = modifier
-            .height(64.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(bg)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(26.dp),
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = fg,
-            maxLines = 1,
-        )
     }
 }
 
@@ -249,15 +350,54 @@ private fun RailButton(
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "railFg",
     )
+    val bg by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.surfaceContainerHigh
+        else androidx.compose.ui.graphics.Color.Transparent,
+        label = "railBg",
+    )
+    // v1.0.13: the rail answer the finger the same soft way the floating
+    // bar does - the active pill swells gently, the icon hops a little.
+    val pillScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.96f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy * 0.92f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "railPillScale",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.1f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy * 0.92f,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "railIconScale",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .graphicsLayer {
+                scaleX = pillScale
+                scaleY = pillScale
+            }
+            // v1.0.22: same 60% roundness on the wide-format rail.
+            .clip(RoundedCornerShape(percent = NAV_ROUNDNESS_COMPOSE))
+            .background(bg)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = fg, modifier = Modifier.size(26.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier
+                .size(26.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
+        )
         Spacer(Modifier.height(4.dp))
         Text(text = label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
     }

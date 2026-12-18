@@ -50,6 +50,16 @@ class StatsCollector(private val context: Context) {
     private val _session = MutableStateFlow(SessionUsage())
     val session: StateFlow<SessionUsage> = _session.asStateFlow()
 
+    /**
+     * v1.0.19: the part of the device traffic that BYPASSED the tunnel in the
+     * last second (split-tunnel apps, direct rules), measured as whole-device
+     * deltas minus the tunnel's own deltas. Null while not in VPN mode or
+     * while the platform hides the device counters - the notification then
+     * honestly omits the proxy-vs-direct verdict instead of guessing.
+     */
+    private val _direct = MutableStateFlow<SpeedSample?>(null)
+    val directSpeeds: StateFlow<SpeedSample?> = _direct.asStateFlow()
+
     private val _days = MutableStateFlow<List<DayUsage>>(emptyList())
     val days: StateFlow<List<DayUsage>> = _days.asStateFlow()
 
@@ -61,6 +71,8 @@ class StatsCollector(private val context: Context) {
 
     private var lastRx: Long = -1
     private var lastTx: Long = -1
+    private var lastDevRx: Long = -1
+    private var lastDevTx: Long = -1
     private var baseline: Map<Int, Pair<Long, Long>> = emptyMap()
     private var job: Job? = null
     private var pendingSave = false
@@ -69,6 +81,9 @@ class StatsCollector(private val context: Context) {
         stop()
         lastRx = -1
         lastTx = -1
+        lastDevRx = -1
+        lastDevTx = -1
+        _direct.value = null
         today = todayKey()
         _session.value = SessionUsage(startedAt = SystemClock.elapsedRealtime())
         baseline = if (vpnActive) readUidSnapshot() else emptyMap()
@@ -85,8 +100,15 @@ class StatsCollector(private val context: Context) {
     }
 
     fun stop() {
-        job?.cancel()
+        val j = job
         job = null
+        // Cancel only - never join here: stop() runs on the MAIN thread during
+        // a disconnect, and runBlocking there froze the UI (the "disconnect
+        // feels stuck" report). Safety comes from TunnelEngine instead: it
+        // flips its own running flag before freeing the native context, so a
+        // sampler already inside TProxyGetStats finishes harmlessly and later
+        // reads return null on their own.
+        j?.cancel()
         saveDays()
         history.update { emptyList() }
         _apps.update { emptyList() }
@@ -111,14 +133,53 @@ class StatsCollector(private val context: Context) {
         history.update { list ->
             (list + SpeedSample(drx.toDouble(), dtx.toDouble())).takeLast(120)
         }
-        _session.update { it.copy(rx = it.rx + drx, tx = it.tx + dtx) }
+        _session.update {
+            it.copy(
+                rx = it.rx + drx,
+                tx = it.tx + dtx,
+                peakRx = maxOf(it.peakRx, drx.toDouble()),
+                peakTx = maxOf(it.peakTx, dtx.toDouble()),
+            )
+        }
         accumulateToday(drx, dtx)
+        sampleDirect(vpnActive, drx, dtx)
         if (vpnActive && baseline.isNotEmpty()) sampleApps()
+    }
+
+    /** Whole-device deltas minus the tunnel's own, clamped at zero. */
+    private fun sampleDirect(vpnActive: Boolean, tunnelDrx: Long, tunnelDtx: Long) {
+        if (!vpnActive) {
+            _direct.value = null
+            return
+        }
+        val devRx = TrafficStats.getTotalRxBytes()
+        val devTx = TrafficStats.getTotalTxBytes()
+        if (devRx < 0 || devTx < 0) {
+            _direct.value = null
+            return
+        }
+        val prevRx = lastDevRx
+        val prevTx = lastDevTx
+        lastDevRx = devRx
+        lastDevTx = devTx
+        if (prevRx < 0 || devRx < prevRx) {
+            // First tick of a session or a counter reset: no honest delta yet.
+            _direct.value = null
+            return
+        }
+        _direct.value = SpeedSample(
+            rxPerSec = ((devRx - prevRx) - tunnelDrx).coerceAtLeast(0).toDouble(),
+            txPerSec = ((devTx - prevTx) - tunnelDtx).coerceAtLeast(0).toDouble(),
+        )
     }
 
     private fun tunnelPair(vpnActive: Boolean, statsPort: Int): Pair<Long, Long>? {
         StatsBridge.tunnelStats?.invoke()?.let { arr ->
-            if (arr.size >= 2) return arr[0] to arr[1]
+            // hev-socks5-tunnel returns [tx_packets, tx_bytes, rx_packets,
+            // rx_bytes]. The old code read [0]/[1], mixing packet counts into
+            // the byte totals - every speed and total on the Speed page was
+            // wrong. Bytes live at [3] (rx) and [1] (tx).
+            if (arr.size >= 4) return arr[3] to arr[1]
         }
         return when {
             vpnActive -> interfaceStats()
@@ -206,8 +267,18 @@ class StatsCollector(private val context: Context) {
     }
 
     fun saveDays() {
+        // v1.1.2 privacy: zero-trace mode counts the session but never
+        // writes the counters to the disk.
+        if (PrivacySweep.zeroTrace()) return
         if (loadedDays.isEmpty()) return
         runCatching { usageFile.writeText(json.encodeToString(UsageFile(loadedDays))) }
+    }
+
+    /** v1.1.2 privacy (PrivacySweep): erase the usage history, memory + disk. */
+    fun clearAll() {
+        loadedDays = emptyMap()
+        _days.value = emptyList()
+        runCatching { usageFile.delete() }
     }
 
     private fun todayKey(): String {

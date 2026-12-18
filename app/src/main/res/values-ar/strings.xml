@@ -4,15 +4,16 @@
 
     <!-- Tabs (labels follow the reference design) -->
     <string name="tab_home">الرئيسية</string>
-    <string name="tab_profiles">المواقع</string>
+    <string name="tab_profiles">التكوينات</string>
     <string name="tab_stats">السرعة</string>
-    <string name="tab_logs">المحركات</string>
-    <string name="tab_settings">الملف الشخصي</string>
+    <string name="tab_logs">السجلات</string>
+    <string name="tab_settings">الإعدادات</string>
+    <string name="tab_advisor">تشخيص</string>
 
     <!-- Drag-to-connect hero -->
     <string name="connect_state_off">مغلق</string>
-    <string name="drag_hint_connect">اسحب للاتصال</string>
-    <string name="drag_hint_disconnect">اسحب للخلف أو انقر لقطع الاتصال</string>
+    <string name="drag_hint_connect">اسحب أو المس للاتصال</string>
+    <string name="drag_hint_disconnect">اسحب أو المس للقطع</string>
 
     <!-- Connection states -->
     <string name="status_disconnected">غير متصل</string>
@@ -36,14 +37,32 @@
     <string name="method_wg">WireGuard</string>
     <string name="method_wg_hint">WireGuard فوق WARP</string>
     <string name="method_gool">gool</string>
-    <string name="method_gool_hint">WARP داخل WARP مع NAT64</string>
+    <string name="method_gool_hint">دمج قياسي: MASQUE + WireGuard مع NAT64</string>
     <string name="method_gool_classic">WiW</string>
-    <string name="method_gool_classic_hint">gool الكلاسيكي</string>
+    <string name="method_gool_classic_hint">دمج قياسي: WireGuard داخل WireGuard (gool القديم)</string>
     <string name="method_mim">MiM</string>
-    <string name="method_mim_hint">MASQUE داخل MASQUE</string>
+    <string name="method_mim_hint">دمج قياسي: MASQUE داخل MASQUE</string>
     <string name="method_tor">Tor</string>
     <string name="method_tor_hint">Tor داخل النفق + بروكسي 1820</string>
+    <string name="tor_bridges">جسور Tor</string>
+    <string name="tor_bridges_auto">تلقائي</string>
+    <string name="tor_bridges_auto_hint">تلجأ النواة إلى جسور obfs4 فقط عندما يكون Tor المباشر محجوبًا</string>
+    <string name="tor_bridges_first">الجسور أولاً</string>
+    <string name="tor_bridges_first_hint">يتخطى Tor المباشر ويذهب إلى الجسور مباشرة — للشبكات الصارمة</string>
+    <string name="tor_bridges_off">Tor المباشر فقط</string>
+    <string name="tor_bridges_off_hint">لا يستخدم الجسور أبدًا مهما كانت الشبكة محجوبة</string>
+    <string name="method_psiphon">Psiphon داخل النفق</string>
+    <string name="method_psiphon_hint">سيفون داخل نفق WARP + بروكسي 1821؛ جرّبه حين لا يتصل شيء آخر</string>
+    <string name="method_psiphon_only">Psiphon فقط</string>
+    <string name="method_psiphon_only_hint">سيفون بدون WARP؛ خروج أجنبي بطبيعته — أضمن طريق لعنوان أجنبي</string>
+    <string name="psiphon_second_proxy">بروكسي خروج سيفون: 127.0.0.1:%1$d</string>
+    <string name="exit_colo">نقطة Cloudflare</string>
+    <string name="exit_colo_hint">مدينة مركز البيانات التي يمرّ منها الاتصال</string>
     <string name="tor_second_proxy">بروكسي خروج Tor: 127.0.0.1:%1$d</string>
+    <string name="copied_to_clipboard">تم النسخ</string>
+    <string name="copy_ip">نسخ عنوان IP الخارج</string>
+    <string name="copy_endpoint">نسخ الخادم والمنفذ</string>
+    <string name="socks_endpoint_hint">عنوان SOCKS5 المحلي — المس للنسخ إلى أي تطبيق</string>
 
     <!-- Connection progress -->
     <string name="phase_starting">جارٍ تشغيل النواة</string>
@@ -58,10 +77,21 @@
     <string name="ip_address">عنوان IP للخروج</string>
     <string name="warp_status_on">WARP مفعّل</string>
     <string name="warp_status_off">WARP غیر مفعّل</string>
+    <!-- v1.0.18: شارة WARP في بطاقة الخروج تفصل الكلمة اللاتينية عن
+         الكلمة العربية حتى لا تنضغط أي منهما. -->
+    <string name="warp_word_on">مفعّل</string>
+    <string name="warp_word_off">متوقف</string>
     <string name="ip_check_failed">تعذّرت قراءة معلومات الخروج</string>
 
     <!-- Profiles -->
     <string name="profiles_title">المواقع</string>
+    <string name="profiles_search">ابحث في التهيئات</string>
+    <string name="profile_sort_cd">ترتيب التهيئات</string>
+    <string name="profile_sort_newest">الأحدث أولًا</string>
+    <string name="profile_sort_name">حسب الاسم</string>
+    <string name="profile_duplicate">نسخ التهيئة</string>
+    <string name="profile_duplicated">تم نسخ التهيئة</string>
+    <string name="profile_deleted_snackbar">حُذفت التهيئة</string>
     <string name="add_profile">تهيئة جديدة</string>
     <string name="edit_profile">تعديل التهيئة</string>
     <string name="profile_name">الاسم</string>
@@ -85,7 +115,7 @@
     <string name="profile_nat64">بلد NAT64 لـ gool</string>
     <string name="nat64_off">إيقاف (اتصال مباشر)</string>
     <string name="profile_exit_loc">موقع الخروج</string>
-    <string name="profile_exit_loc_hint">ترفض النواة الأنفاق التي لا يطابق خروجها البلد المختار؛ اتركه فارغًا لتقر النواة</string>
+    <string name="profile_exit_loc_hint">الخروج فقط من البلدان المختارة؛ «خارجي» = أي بلد عدا إيران؛ الفارغ = بلا قيد.</string>
     <string name="profile_noize">نمط تشويش ClientHello</string>
     <string name="noize_off">إيقاف</string>
     <string name="noize_off_hint">بدون تشويش إضافي</string>
@@ -101,6 +131,15 @@
     <string name="noize_aggressive_hint">أقصى تشويش</string>
     <string name="profile_h2">فرض ناقل HTTP/2</string>
     <string name="profile_fragment">تقطيع ClientHello</string>
+    <string name="profile_ech">ClientHello مشفّر (ECH)</string>
+    <string name="ech_off">مطفأ</string>
+    <string name="ech_off_hint">يبقى SNI ظاهرًا للفحص العميق</string>
+    <string name="ech_auto">تلقائي (إخفاء SNI)</string>
+    <string name="ech_auto_hint">يُجلب إعداد ECH ويُشفّر اسم الخادم</string>
+    <string name="fragment_size">حجم القطعة</string>
+    <string name="fragment_size_hint">بايت لكل قطعة؛ 0 = افتراضي</string>
+    <string name="fragment_delay">تأخير القطع</string>
+    <string name="fragment_delay_hint">ميلي ثانية بين القطع؛ 0 = افتراضي</string>
     <string name="profile_extra_args">وسائط إضافية لسطر الأوامر</string>
     <string name="profile_extra_args_hint">تُضاف المعامِلات الخام إلى نهاية أمر التشغيل</string>
     <string name="profile_favorite">مفضّلة</string>
@@ -116,10 +155,12 @@
     <string name="qr_scan_title">امسح رمز QR للتهيئة</string>
     <string name="qr_scan_hint">وجّه الكاميرا نحو رمز QR</string>
     <string name="qr_invalid">رمز QR هذا ليس تهيئة Aether صالحة</string>
-    <string name="clipboard_import">لصق من الحافظة</string>
+    <string name="clipboard_import">استيراد الإعداد</string>
+    <string name="copy_config">نسخ التهيئة</string>
     <string name="clipboard_import_done">تم استيراد التهيئة من الحافظة</string>
+    <string name="copy_config_done">تم نسخ التهيئة</string>
     <string name="file_import">استيراد من ملف</string>
-    <string name="file_export">تصدير إلى ملف</string>
+    <string name="file_export">نسخة احتياطية إلى ملف</string>
     <string name="delete_profile">حذف التهيئة</string>
     <string name="delete_confirm">حذف %1$s؟</string>
     <string name="import_done">تمت إضافة التهيئة</string>
@@ -138,18 +179,47 @@
     <string name="per_app_hint">يُقاس أثناء نشاط واجهة VPN</string>
     <string name="per_app_none">لم تُسجَّل أرقام لكل تطبيق بعد</string>
     <string name="stats_session">هذه الجلسة</string>
+    <string name="peak_down">أعلى تنزيل</string>
+    <string name="avg_down">متوسط التنزيل</string>
+    <string name="leak_protected">العنوان محمي</string>
+    <string name="leak_detected">تسرب العنوان! المرور لا يمر عبر النفق</string>
 
     <!-- Logs -->
-    <string name="logs_title">المحركات</string>
+    <string name="logs_title">سجل النواة</string>
     <string name="autoscroll">متابعة الأسطر الجديدة</string>
     <string name="copy_logs">نسخ</string>
     <string name="share_logs">مشاركة</string>
     <string name="clear_logs">مسح</string>
+    <string name="logs_search_hint">ابحث في السجل…</string>
+    <string name="logs_filter_all">الكل</string>
+    <string name="logs_filter_warnings">تحذيرات</string>
+    <string name="logs_filter_errors">أخطاء</string>
+    <string name="logs_count_fmt">%1$d / %2$d</string>
     <string name="empty_logs">لا شيء مسجَّل بعد. ابدأ اتصالًا لرؤية مخرجات النواة.</string>
     <string name="logs_copied">تم نسخ السجلات</string>
 
     <!-- Settings -->
-    <string name="settings_title">الملف الشخصي</string>
+    <string name="settings_title">الإعدادات</string>
+
+    <!-- v1.0.15: قسم الإعدادات العامة -->
+    <string name="group_general">عام</string>
+    <string name="general_notif_speed">عرض السرعة</string>
+    <string name="general_notif_speed_hint">مفعّل: يعرض السرعات اللحظية وحكم المسار في الإشعار. معطّل: حالة الاتصال ومدة الجلسة فقط</string>
+    <string name="general_confirm_delete">تأكيد حذف التهيئة</string>
+    <string name="general_confirm_delete_hint">هل يتطلب حذف التهيئة تأكيدًا ثانيًا من المستخدم</string>
+    <string name="general_link_alerts">تنبيهات الإنترنت</string>
+    <string name="general_link_alerts_hint">يخبرك عندما يكون الإنترنت ضعيفًا أو مقطوعًا</string>
+    <string name="general_confirm_disconnect">تأكيد قبل قطع الاتصال</string>
+    <string name="general_confirm_disconnect_hint">يسألك مرة قبل إغلاق النفق</string>
+    <string name="general_auto_connect_open">اتصال عند فتح التطبيق</string>
+    <string name="general_auto_connect_open_hint">يتصل فور بدء التطبيق</string>
+    <string name="general_clear_usage">مسح سجل الاستهلاك</string>
+    <string name="general_clear_usage_confirm">حذف سجل الاستهلاك اليومي والتطبيقات؟</string>
+    <string name="usage_cleared">تم مسح سجل الاستهلاك</string>
+    <string name="confirm_disconnect_title">قطع الاتصال؟</string>
+    <string name="confirm_disconnect_text">سيغلق النفق وتذهب البيانات مباشرة.</string>
+    <string name="confirm_disconnect_yes">قطع الاتصال</string>
+
     <string name="group_appearance">المظهر</string>
     <string name="theme">السمة</string>
     <string name="theme_system">النظام</string>
@@ -180,6 +250,8 @@
     <string name="split_tunneling_hint">اختر التطبيقات التي تستخدم نفق VPN</string>
     <string name="dns_servers">خوادم DNS للـ VPN</string>
     <string name="dns_servers_hint">مفصولة بفواصل، وتمرّ عبر النفق</string>
+    <string name="tun_mtu">MTU النفق</string>
+    <string name="tun_mtu_hint">٨٥٠٠ للسرعة؛ حوالي ١٤٠٠ عندما يُسقط الخط الحزم</string>
     <string name="auto_reconnect">إعادة الاتصال تلقائيًا</string>
     <string name="auto_reconnect_hint">يعيد تشغيل النواة عند سقوط النفق</string>
     <string name="auto_connect_boot">الاتصال عند تشغيل الجهاز</string>
@@ -195,7 +267,7 @@
     <string name="hotspot_instructions_android">أندرويد: إعدادات Wi-Fi، تعديل الشبكة، البروكسي: يدوي، المضيف: هذا العنوان، المنفذ: %1$d</string>
     <string name="hotspot_instructions_ios">آيفون/آيباد: تفاصيل شبكة Wi-Fi، تهيئة البروكسي: يدوي</string>
     <string name="hotspot_instructions_pc">ويندوز/ماك: اضبط بروكسي SOCKS5 على هذا العنوان في إعدادات الشبكة</string>
-    <string name="hotspot_warning">بروكسي SOCKS5 بدون كلمة مرور. أي شخص على نقطة الاتصال يمكنه استخدامه. أوقف المشاركة عند الانتهاء.</string>
+    <string name="hotspot_warning">البروكسي بدون كلمة مرور. أوقف المشاركة عند الانتهاء.</string>
     <string name="hotspot_need_bind">فعّل «تقديم SOCKS5 على الشبكة» أولًا</string>
     <string name="hotspot_no_address">لم يُعثر على عنوان محلي بعد</string>
 
@@ -213,18 +285,20 @@
 
     <string name="battery_optim">تجاهل تحسينات البطارية</string>
     <string name="battery_optim_hint">يُبقي النفق حيًّا في وضع توفير الطاقة الشديد</string>
-    <string name="floating_stats">فقاعة السرعة العائمة</string>
-    <string name="floating_stats_hint">تعرض سرعة التنزيل والرفع فوق التطبيقات الأخرى</string>
-    <string name="app_lock">قفل التطبيق</string>
-    <string name="app_lock_hint">طلب البصمة أو قفل الشاشة عند الفتح</string>
     <string name="tasker_title">الأتمتة</string>
     <string name="tasker_hint">أرسل بثّ com.aethergui.app.action.CONNECT أو DISCONNECT أو TOGGLE</string>
-    <string name="backup_export">تصدير كل شيء</string>
+    <string name="backup_export">نسخة احتياطية لكل الإعدادات</string>
     <string name="backup_import">استعادة من ملف</string>
     <string name="backup_done">تم حفظ النسخة الاحتياطية</string>
     <string name="backup_import_done">تمت استعادة %1$d تهيئة</string>
     <string name="about">حول</string>
-    <string name="about_body">واجهة رسومية لنواة aether، عميل مفتوح المصدر لتجاوز الرقابة من CluvexStudio. يضم هذا التطبيق النواة ويضيف واجهة Material 3 Expressive.</string>
+    <string name="about_core_name">نواة aether %1$s</string>
+    <string name="about_core_by">محرك النفق، من CluvexStudio</string>
+    <string name="about_core_repo">مستودع النواة الرئيسي</string>
+    <string name="about_creator">صانع النسخة الرسومية</string>
+    <string name="about_telegram">تيليجرام</string>
+    <string name="about_instagram">إنستجرام</string>
+    <string name="about_body">عميل مفتوح المصدر لنواة aether. الأنفاق المدعومة: MASQUE و WireGuard و gool و gool-classic و mimic و Tor و Psiphon.</string>
     <string name="open_source">مستودع المشروع</string>
     <string name="licenses_title">تراخيص مفتوحة المصدر</string>
 
@@ -237,14 +311,38 @@
     <string name="split_empty">لا تطبيقات تطابق البحث</string>
     <string name="split_vpn_only">تقسيم النفق يعمل في وضع VPN فقط</string>
 
+    <!-- v1.0.15: تجاوز التطبيقات الإيرانية بذكاء -->
+    <string name="split_iranian_smart">تجاوز ذكي للتطبيقات الإيرانية</string>
+    <string name="split_iranian_smart_hint">تُبعد التطبيقات الإيرانية عن النفق تلقائيًا</string>
+    <string name="split_add_iranian">إضافة التطبيقات الإيرانية المثبتة</string>
+    <string name="split_iranian_added">أُضيف %1$d تطبيقًا إيرانيًا</string>
+    <string name="split_iranian_zero">لم يُعثر على تطبيق إيراني جديد</string>
+    <string name="split_iranian_badge">إيراني</string>
+    <string name="split_iranian_whitelist_note">الوضع الذكي يعمل مع «الكل عدا المحدد» فقط</string>
+
     <!-- Notifications -->
     <string name="notif_channel_vpn">حالة الاتصال</string>
     <string name="notif_channel_vpn_desc">يُظهر ما إذا كان النفق قائمًا</string>
+    <string name="notif_channel_results">نتائج الكشف</string>
+    <string name="notif_channel_results_desc">يخبرك عند انتهاء فحص الشبكة</string>
     <string name="notif_connected">يحمي Aether حركة بياناتك</string>
     <string name="notif_connecting">جارٍ الاتصال ببوابة</string>
     <string name="notif_disconnected">Aether غير متصل</string>
     <string name="notif_action_disconnect">قطع الاتصال</string>
     <string name="notif_action_connect">اتصال</string>
+
+    <!-- v1.0.19: سطر السرعة في الإشعار (نص عادي، بدون رموز تعبيرية) -->
+    <string name="notif_stat_down">تنزيل %1$s</string>
+    <string name="notif_stat_up">رفع %1$s</string>
+    <string name="notif_speed_pair_fmt">%1$s | %2$s</string>
+    <string name="notif_speed_full_fmt">%1$s | %2$s</string>
+    <string name="notif_verdict_proxy">حركة البروكسي أكبر</string>
+    <string name="notif_verdict_direct">الحركة المباشرة أكبر</string>
+    <string name="link_status_offline">الإنترنت مقطوع</string>
+    <string name="link_status_weak">الإنترنت ضعيف</string>
+    <string name="hint_no_internet">إنترنت الهاتف مقطوع. اتصل بالشبكة أولًا.</string>
+    <string name="hint_engine_local">الخلل محلي وليس من سرعة الإنترنت. أعد المحاولة؛ وإذا تكرر أعد تشغيل الهاتف.</string>
+    <string name="hint_slow_line">الخط بطيء أو مقيد. أعد المحاولة أو شغّل الفحص.</string>
 
     <!-- Common -->
     <string name="ok">حسنًا</string>
@@ -268,21 +366,41 @@
     <string name="error_no_profile">أنشئ تهيئة أولًا</string>
     <string name="error_vpn_permission">يلزم إذن VPN مرة واحدة لبدء النفق</string>
     <string name="error_process_start">تعذّر تشغيل نواة aether</string>
+    <string name="error_tunnel_start">تعذّر تشغيل محرك tun2socks</string>
+    <string name="error_endpoint_dead">لم يقم النفق. تحقق من العنوان وSNI أو اترك الحقل فارغًا ليفحص من جديد.</string>
+    <string name="error_startup_timeout">لم يبدأ النفق في الوقت المناسب. جرّب عنوانًا آخر أو اترك الحقل فارغًا.</string>
+    <string name="error_no_gateway">لا توجد بوابة صالحة حتى عبر HTTP/2. افتح تبويب «تشخيص» للعثور على تركيبة تعمل.</string>
+    <string name="error_psiphon">لم يعمل سيفون على هذه الشبكة. أعد المحاولة أو حوّل الطريقة إلى MASQUE.</string>
+    <string name="error_connect_timeout">انتهت مهلة الاتصال. جرّب عنوانًا آخر أو فعّل الفحص.</string>
+    <string name="error_network_switch">تغيّرت الشبكة وتوقف النفق عن الإجابة. أعد الاتصال للمتابعة.</string>
+    <string name="core_version_fmt">النواة %1$s · إصدار v%2$s</string>
+    <string name="sni_pane_hint">اختر اسم خادم مُتحققًا منه، أو «تلقائي» ليختار النواة الأفضل.</string>
+    <string name="sni_search">ابحث عن اسم</string>
+    <string name="sni_auto_hint">تختار النواة أفضل اسم لكل مصافحة</string>
     <string name="error_file_read">تعذّرت قراءة ذلك الملف</string>
     <string name="camera_permission">الكاميرا ضرورية لمسح رموز QR</string>
-    <string name="lock_title">Aether مقفل</string>
-    <string name="lock_unlock">إلغاء القفل</string>
     <string name="quick_settings_hint">اتصل واقطع الاتصال من بلاطة الإعدادات السريعة</string>
     <!-- Country picker and endpoint scanner -->
     <string name="back">رجوع</string>
     <string name="sni_suggestions">اختيار SNI</string>
-    <string name="sni_suggestions_hint">كل الأسماء هنا مُختبَرة ومُوثّقة على حافة Cloudflare</string>
+    <string name="sni_suggestions_hint">أسماء مُختبَرة، أفضل المجموعات أولًا؛ المجموعة الأخيرة خارج حافة Cloudflare</string>
     <string name="sni_auto">تلقائي (موصى به)</string>
+    <string name="sni_group_ai">ChatGPT والذكاء الاصطناعي</string>
     <string name="sni_group_cloudflare">أسماء Cloudflare</string>
     <string name="sni_group_popular">مواقع شائعة</string>
+    <string name="sni_group_study">دراسية وبحثية</string>
+    <string name="sni_group_iran">مواقع إيرانية</string>
     <string name="sni_group_discord">Discord (مفلتر في بعض الشبكات)</string>
+    <string name="sni_group_other">خارج حافة Cloudflare (محفوف بالمخاطر)</string>
     <string name="sni_note_default">الافتراضي للنواة نفسها</string>
     <string name="sni_note_filtered">مفلتر في بعض الشبكات</string>
+    <string name="sni_note_not_cf">ليس على حافة Cloudflare؛ قد يفشل مصافحة MASQUE مع هذا الاسم</string>
+
+    <!-- تقرير الانهيار (تبب التقارير) -->
+    <string name="crash_report_title">آخر تقرير انهيار</string>
+    <string name="crash_report_hint">إذا أُغلِق التطبيق بشكل غير متوقع، فالسبب هنا. انسخه عند الإبلاغ عن خطأ.</string>
+    <string name="crash_copy">نسخ تقرير الانهيار</string>
+    <string name="crash_clear">مسح تقرير الانهيار</string>
     <string name="scanner_selected">محدد</string>
     <string name="exit_loc_auto">تلقائي</string>
     <string name="exit_loc_title">موقع الخروج</string>
@@ -301,6 +419,15 @@
     <string name="scanner_latency">%1$d ms</string>
 
     <string name="group_privacy">الخصوصية والأمان</string>
+    <!-- v1.1.2: أدوات الخصوصية الفعلية (طلب "لا شيء يُخزَّن"). -->
+    <string name="privacy_zero_trace">وضع بلا أثر</string>
+    <string name="privacy_zero_trace_hint">لا يُكتب أي شيء عن نشاطك على هذا الجهاز: لا سجل صحة، لا إحصاءات استهلاك، لا تقارير أعطال، لا ذاكرة اختبارات. تشغيله يمحو كل ما هو مسجّل بالفعل.</string>
+    <string name="privacy_ip_lookup">إظهار عنوان الخروج</string>
+    <string name="privacy_ip_lookup_hint">يسأل Cloudflare / ipify / ipinfo عبر النفق للحصول على العنوان في البطاقة الرئيسية. أطفئه فلا يُسأل أي طرف ثالث إطلاقًا — النفق نفسه لا يتأثر.</string>
+    <string name="privacy_erase">محو كل الآثار</string>
+    <string name="privacy_erase_confirm">حذف سجل الصحة وإحصاءات الاستهلاك وتقارير الأعطال وذاكرة الاختبارات من هذا الجهاز؟ تظل ملفات التعريف والإعدادات كما هي.</string>
+    <string name="privacy_erase_done">تم محو كل الآثار</string>
+    <string name="privacy_note">يحفظ Aether كل شيء في تخزين خاص بالتطبيق على هذا الجهاز، ولا يرفع شيئًا إلى النسخ الاحتياطي السحابي، وليس لديه أي تحليلات أو تتبع أو خوادم خاصة.</string>
     <string name="group_reliability">استمرارية الاتصال</string>
     <string name="group_overlay">العرض فوق التطبيقات</string>
     <string name="group_automation">الأتمتة</string>
@@ -311,4 +438,495 @@
     <string name="group_editor_route">مسار الخروج</string>
     <string name="group_editor_obfuscation">التشويش</string>
     <string name="group_editor_advanced">متقدم</string>
+    <string name="editor_advanced_fold">الخيارات المتقدمة</string>
+    <string name="editor_advanced_fold_hint">DNS النفق، البروكسي العلوي، keepalive وخيارات النواة الدقيقة</string>
+
+    <!-- المستشار الذكي -->
+    <string name="advisor_title">تشخيص الاتصال الأفضل</string>
+    <string name="advisor_subtitle">يختبر كل تركيبات البروتوكول بأنفاق حقيقية على هذه الشبكة ويقترح أفضل إعداد</string>
+    <string name="advisor_short">اقتراح أفضل إعداد</string>
+    <string name="advisor_start">ابدأ التحليل</string>
+    <string name="advisor_stop">إيقاف التحليل</string>
+    <string name="advisor_run_again">إعادة التشغيل</string>
+    <string name="advisor_need_disconnect">اقطع الاتصال أولاً ثم شغّل المستشار</string>
+    <string name="advisor_aborted">توقف التحليل</string>
+    <string name="advisor_step_fingerprint">جارٍ فحص الشبكة…</string>
+    <string name="advisor_step_mtu">جارٍ اكتشاف MTU المسار…</string>
+    <string name="advisor_step_combo">جارٍ اختبار التركيبات بأنفاق حقيقية…</string>
+    <string name="advisor_step_dns">جارٍ قياس خوادم DNS…</string>
+    <string name="advisor_phase_fingerprint">بصمة الشبكة</string>
+    <string name="advisor_phase_mtu">MTU المسار</string>
+    <string name="advisor_phase_combos">اختبارات النفق الحقيقية</string>
+    <string name="advisor_phase_dns">قياس DNS</string>
+    <string name="advisor_net_type">الاتصال</string>
+    <string name="advisor_real_ip">IP الحقيقي</string>
+    <string name="advisor_tcp_latency">زمن الاتصال المباشر</string>
+    <string name="advisor_ms_fmt">%1$d ms</string>
+    <string name="advisor_ipv6_on">IPv6 يعمل</string>
+    <string name="advisor_ipv6_off">IPv6 محجوب</string>
+    <string name="advisor_udp_on">UDP يعمل</string>
+    <string name="advisor_udp_off">UDP محجوب</string>
+    <string name="advisor_dpi_on">تم اكتشاف ترشيح DPI</string>
+    <string name="advisor_dpi_off">بدون ترشيح DPI</string>
+    <string name="advisor_mtu_optimal">MTU الأمثل: %1$d بايت</string>
+    <string name="advisor_mtu_path">MTU المسار: %1$d بايت</string>
+    <string name="advisor_combo_masque_stun">MASQUE (H3) · بادئ STUN</string>
+    <string name="advisor_combo_masque_quicv2">MASQUE (H3) · بادئ QUIC-v2</string>
+    <string name="advisor_combo_masque_h2">MASQUE (H2) · TCP</string>
+    <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تقسيم الحزم</string>
+    <string name="advisor_combo_wg">WireGuard (WARP)</string>
+    <string name="advisor_combo_gool">gool (WARP داخل WARP)</string>
+    <string name="advisor_combo_testing">جارٍ التفاوض على نفق حقيقي…</string>
+    <string name="advisor_combo_fail">فشل</string>
+    <string name="advisor_ranked_hint">الترتيب حسب طلب حقيقي عبر كل نفق</string>
+    <string name="advisor_exit_fmt">الخروج:</string>
+    <string name="advisor_recommended">التركيبة الموصى بها</string>
+    <string name="advisor_enforce_foreign">فرض مخرج خارجي</string>
+    <string name="advisor_enforce_foreign_hint">قبول الأنفاق التي تخرج خارج إيران فقط (!IR)</string>
+    <string name="advisor_apply">تطبيق على التكوين النشط</string>
+    <string name="advisor_applied">تم التطبيق. اتصل متى شئت.</string>
+    <string name="advisor_dns_apply">تطبيق أسرع ٣ خوادم DNS</string>
+    <string name="advisor_dns_applied">تم تحديث DNS النفق: %1$s</string>
+    <string name="advisor_none_worked">لم يصل أي تركيب إلى الإنترنت من هذه الشبكة. جرّب SNI آخر أو IP يدويًا من الماسح.</string>
+
+    <!-- المحرر: إصدار IP / البادئ / DNS النفق -->
+    <string name="editor_adv_core">خيارات النواة المتقدمة</string>
+    <string name="editor_handshake_via">المصافحة عبر بلد آخر</string>
+    <string name="editor_handshake_via_hint">رمز بلد (مثل DE) أو عنوان socks5 للمصافحة؛ HTTP/3 فقط.</string>
+    <string name="editor_upstream">وكيل المنبع</string>
+    <string name="editor_upstream_hint">تمرّ كل اتصالات النواة عبر هذا الوكيل (socks5:// أو http://).</string>
+
+    <!-- v1.0.15: واجهة تسجيل API مخصصة (من PattNG) + منطقة Psiphon -->
+    <string name="editor_api_section">واجهة تسجيل API</string>
+    <string name="editor_api_address">عنوان API (host:port)</string>
+    <string name="editor_api_address_hint">واجهة مخصصة لتسجيل WARP؛ اتركه فارغًا للافتراضي</string>
+    <string name="editor_api_sni">SNI للـAPI</string>
+    <string name="editor_api_sni_hint">اسم الخادم في مصافحة التسجيل</string>
+    <string name="editor_api_host">ترويسة Host للـAPI</string>
+    <string name="editor_api_host_hint">ترويسة Host لطلب التسجيل</string>
+    <string name="editor_psiphon_region">منطقة خروج Psiphon</string>
+    <string name="editor_psiphon_region_hint">رمز بلد من حرفين مثل DE؛ فارغ يعني تلقائي</string>
+
+    <!-- v1.0.17: the core's in-tunnel routing lists -->
+    <string name="editor_routes_section">قواعد التوجيه</string>
+    <string name="editor_route_block">قائمة الحظر</string>
+    <string name="editor_route_block_hint">يُرفض الاتصال تمامًا، افصل بفاصلة: example.com، full:، keyword:، regexp:، 10.0.0.0/8، port:25</string>
+    <string name="editor_route_direct">قائمة الاتصال المباشر</string>
+    <string name="editor_route_direct_hint">يخرج من الواجهة الحقيقية (البنوك، الشبكة المحلية، المواقع المحلية): bank.ir، full:example.com</string>
+    <string name="editor_keepalive">Keepalive (ث)</string>
+    <string name="editor_validate_secs">التحقق (ث)</string>
+    <string name="editor_reconnect_secs">إعادة الاتصال (ث)</string>
+    <string name="editor_tls_groups">مجموعات TLS</string>
+    <string name="editor_tls_groups_hint">ترتيب المجموعات مثل X25519MLKEM768:X25519:P-256:P-384:P-521</string>
+    <string name="editor_ech_dns">مُحلِّل ECH</string>
+    <string name="editor_zero_default">0 = افتراضي النواة</string>
+    <string name="editor_wiw_outer">القفزة الخارجية (ip:port)</string>
+    <string name="editor_wiw_inner">القفزة الداخلية (ip:port)</string>
+    <string name="editor_mim_outer">خارجي MiM (ip:port)</string>
+    <string name="editor_mim_inner">داخلي MiM (ip:port)</string>
+    <string name="editor_ip_version">إصدار IP</string>
+    <string name="ip_v4">IPv4 فقط</string>
+    <string name="ip_v4_hint">المسح والاتصال عبر IPv4 (افتراضي)</string>
+    <string name="ip_v6">IPv6 فقط</string>
+    <string name="ip_v6_hint">للمشغلين ذوي IPv6 السليم</string>
+    <string name="ip_both">مزدوج (v4 + v6)</string>
+    <string name="ip_both_hint">يمسح المكدّسين ويتصل بأيهما أجاب</string>
+    <string name="editor_opener">بادئ المصافحة</string>
+    <string name="opener_auto">تلقائي</string>
+    <string name="opener_auto_hint">تجرّب النواة كلي البادئين</string>
+    <string name="opener_stun">طلب STUN</string>
+    <string name="opener_stun_hint">حزمة STUN تسبق مصافحة QUIC</string>
+    <string name="opener_quicv2">حزمة QUIC v2</string>
+    <string name="opener_quicv2_hint">يفتح بحزمة إصدار QUIC v2</string>
+    <string name="opener_off">معطّل</string>
+    <string name="opener_off_hint">لا شيء يسبق المصافحة</string>
+    <string name="editor_tunnel_dns">DNS النفق</string>
+    <string name="editor_tunnel_dns_hint">محلّلات داخل النفق مثل 1.1.1.1,8.8.8.8 — الفارغ يعني افتراضي النواة</string>
+
+    <!-- لوحة بلد الخروج -->
+    <string name="exit_loc_foreign">مخرج خارجي</string>
+    <string name="exit_loc_foreign_hint">أي بلد عدا إيران</string>
+    <string name="exit_loc_foreign_short">خارجي (!IR)</string>
+    <string name="exit_loc_multi_hint">اختر بلدًا أو أكثر — يستخدم النفق أول بلد يجيب</string>
+    <!-- v1.0.18: لا يعرض المُنتقي سوى البلدان التي يمكن للوضع الوصول إليها
+         فعلًا (بحسب مستندات النواة). -->
+    <string name="exit_loc_hint_masque">جميع البلدان قابلة للاختيار. تخبرك شارة كل بلد بالبروتوكول الذي يصل إليه فعلًا؛ MASQUE وMiM يصلان إلى ألمانيا (DE) عبر مساعد المصافحة. وإذا لم يكن أي اختيار في المتناول فسيُرفض الاتصال برسالة واضحة.</string>
+    <string name="exit_loc_hint_gool">جميع البلدان قابلة للاختيار. يصل gool إلى بلدانه المُوشّحة (هولندا وبريطانيا وفنلندا وأمريكا) عبر خوادم NAT64 العامة. وإذا لم يكن أي اختيار في المتناول فسيُرفض الاتصال برسالة واضحة.</string>
+    <string name="error_exit_unsupported">لا يمكن الوصول إلى هذا البلد في هذا الوضع</string>
+    <string name="hint_exit_unsupported_masque">في MASQUE وMiM لا يأتي الخروج الأجنبي إلا عبر مساعد المصافحة في ألمانيا (DE). اختر DE أو «أجنبي» أو «تلقائي».</string>
+    <string name="hint_exit_unsupported_gool">في gool لا يأتي الخروج الأجنبي إلا عبر خوادم NAT64 العامة: هولندا أو بريطانيا أو فنلندا أو أمريكا. اختر أحدها أو «أجنبي» أو «تلقائي».</string>
+    <string name="error_exit_policy">لا يمكن الوصول إلى موقع الخروج المختار</string>
+    <string name="hint_exit_policy_masque">مساعد ألمانيا (DE) لا يقدّم خروجًا الآن. اختر «أجنبي» أو «تلقائي» أو أعد المحاولة لاحقًا.</string>
+    <string name="hint_exit_policy_gool">خادم NAT64 للبلد المختار لا يستجيب الآن. جرّب «تلقائي» أو أحد NL/GB/FI/US أو أعد المحاولة لاحقًا.</string>
+
+    <!-- أدوات الشاشة الرئيسية -->
+    <string name="tool_logs">سجل النواة</string>
+    <string name="tool_logs_hint">مخرجات محرك النفق الحية</string>
+
+    <!-- v1.0.11 -->
+    <string name="tunnel_latency">زمن النفق</string>
+    <string name="stats_totals_fmt">الجلسة · %1$s تنزيل · %2$s رفع</string>
+    <string name="stats_totals_separator">·</string>
+    <string name="leak_label">فحص التسريب</string>
+    <string name="leak_protected_short">محمي</string>
+    <string name="leak_detected_short">تسريب!</string>
+    <string name="error_tunnel_dead">توقف النفق عن نقل البيانات؛ أعيد تشغيل النواة</string>
+    <string name="group_advanced">إعدادات متقدمة</string>
+    <string name="adv_quick_reconnect">استخدام آخر بوابة عاملة</string>
+    <string name="adv_quick_reconnect_hint">بدل الفحص من جديد، يُعاد التحقق من آخر نقطة نهاية أجابت فعلاً (--quick-reconnect)</string>
+    <string name="adv_data_check">فحص صارم لمرور البيانات</string>
+    <string name="adv_data_check_hint">لا تُقبل البوابة إلا بعد أن يمر طلب حقيقي. الإيقاف أسرع لكنه أقل موثوقية.</string>
+    <string name="adv_h2_fallback">التحويل التلقائي إلى HTTP/2</string>
+    <string name="adv_h2_fallback_hint">عندما يُحجب UDP ويفشل MASQUE، تُجرَّب محاولة واحدة عبر HTTP/2 (TCP) قبل الفشل</string>
+    <string name="adv_health">فحص صحة النفق</string>
+    <string name="adv_health_hint">يُرسل طلب حقيقي عبر النفق بهذه الفواصل؛ فشلان متتاليان يعيدان تشغيل النواة</string>
+    <string name="adv_health_off">إيقاف</string>
+    <string name="adv_health_secs">%1$d ثانية</string>
+    <string name="adv_startup">المهلة القصوى لرفع النفق</string>
+    <string name="adv_startup_hint">كم من الوقت تملكه النواة لرفع النفق قبل التخلي عن المحاولة (--startup-secs)</string>
+    <string name="adv_startup_core">الافتراضي</string>
+    <string name="adv_cooldown">تهدئة نقطة النهاية المعطوبة</string>
+    <string name="adv_cooldown_hint">المدة التي تُستبعد فيها نقطة النهاية الفاشلة مرتين من الفحص</string>
+    <string name="adv_cooldown_core">الافتراضي</string>
+    <string name="adv_cooldown_secs">%1$d دقيقة</string>
+    <string name="adv_tls_fp">بصمة TLS</string>
+    <string name="adv_tls_fp_hint">مجموعات المفاتيح في المصافحة؛ ما بعد الكم أقوى على الخطوط الخاضعة للرقابة</string>
+    <string name="adv_tls_default">الافتراضي</string>
+    <string name="adv_tls_chrome">كروم</string>
+    <string name="adv_tls_pq">ما بعد الكم</string>
+    <string name="advisor_loc_section">أفضل موقع خروج</string>
+    <string name="advisor_loc_intro">يُرفع كل مسار فعلاً ويُقاس على هذه الشبكة؛ أسرع خروج خارجي حقيقي هو الفائز.</string>
+    <string name="advisor_loc_start">اختبار مواقع الخروج</string>
+    <string name="advisor_loc_stop">إيقاف اختبار المواقع</string>
+    <string name="advisor_loc_pending">في الانتظار…</string>
+    <string name="advisor_loc_steady">ثابت %1$dms</string>
+    <string name="advisor_loc_unstable">أجاب النفق مرة ثم صمت</string>
+    <string name="advisor_skip_udp">تم تخطيه: لا يستجيب UDP على هذه الشبكة</string>
+    <string name="advisor_notif_loc_title">تم العثور على أفضل موقع خروج</string>
+    <string name="advisor_notif_rec_title">تم العثور على أفضل إعداد اتصال</string>
+    <string name="advisor_notif_none_title">لا يوجد مسار يعمل</string>
+    <string name="advisor_notif_body_fmt">%1$s · خروج %2$s في %3$s ثانية</string>
+    <string name="advisor_notif_none_body">فشلت جميع المسارات المختبرة على هذه الشبكة</string>
+    <string name="advisor_notif_skip_udp_body">UDP ميت على هذا الخط؛ كل المسارات المرشحة تحتاجه</string>
+    <string name="advisor_loc_running">يجري التفاوض على نفق حقيقي…</string>
+    <string name="advisor_loc_exit_fmt">خروج %2$s في %1$s</string>
+    <string name="advisor_loc_time_fmt">%1$s ثانية</string>
+    <string name="advisor_loc_best">أفضل موقع خروج</string>
+    <string name="advisor_loc_apply">تطبيق</string>
+    <string name="advisor_loc_applied">تم تطبيق الموقع على الإعداد النشط</string>
+    <string name="advisor_loc_none">لم يصل أي مسار إلى خروج خارجي على هذه الشبكة.</string>
+    <string name="advisor_loc_hv">MASQUE + مساعد %1$s</string>
+    <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
+    <string name="editor_handshake_h2">المساعد الخارجي يعمل على HTTP/3 فقط — أطفئ H2 لاستخدامه.</string>
+    <string name="editor_handshake_v6">المساعد الخارجي يحتاج بوابة IPv4 — غيّر نسخة IP.</string>
+    <string name="appearance_font_size">حجم الخط</string>
+    <string name="font_scale_pct_fmt">٪%1$d</string>
+    <string name="font_scale_hint">اضبط نص التطبيق كله بين ٪٨٥ و ٪١٣٠ من حجم النظام</string>
+    <string name="appearance_reduce_motion">تقليل الحركة</string>
+    <string name="appearance_reduce_motion_hint">تهدئة الحركات التزيينية</string>
+    <string name="appearance_keep_screen_on">إبقاء الشاشة مضاءة أثناء الاتصال</string>
+    <string name="appearance_keep_screen_on_hint">تبقى الشاشة مضاءة حتى تقطع الاتصال</string>
+    <string name="appearance_aurora">خلفية الشفق</string>
+    <string name="appearance_aurora_hint">الضوء الناعم خلف التطبيق</string>
+    <!-- v1.0.25: منتقي نمط شريط التنقل (ستة أنماط منقولة من ZedSecure). -->
+    <string name="nav_style_label">شريط التنقل</string>
+    <string name="nav_style_expressive">تعبيري</string>
+    <string name="nav_style_floating">عائم</string>
+    <string name="nav_style_compact">مضغوط</string>
+    <string name="nav_style_full">كامل</string>
+    <string name="nav_style_underline">خط سفلي</string>
+    <string name="nav_style_minimal">بسيط</string>
+    <string name="nav_style_preview_hint">اضغط على التبويبات للمعاينة</string>
+    <!-- v1.0.26: اختبار السرعة الحقيقي (Cloudflare، عبر النفق النشط). -->
+    <string name="speed_test_title">اختبار السرعة الحقيقي</string>
+    <string name="speed_test_hint">قياس حقيقي للتنزيل والرفع عبر النفق الحالي</string>
+    <string name="speed_test_start">بدء الاختبار</string>
+    <string name="speed_test_stop">إيقاف الاختبار</string>
+    <string name="speed_test_phase_ping">البينغ</string>
+    <string name="speed_test_phase_down">التنزيل</string>
+    <string name="speed_test_phase_up">الرفع</string>
+    <string name="speed_test_done">اكتمل الاختبار</string>
+    <string name="speed_test_failed">لم يتمكن الاختبار من الوصول إلى خادم القياس</string>
+    <string name="aurora_mode_animated">متحرك</string>
+    <string name="aurora_mode_static">ثابت</string>
+    <string name="aurora_mode_off">معطل</string>
+    <string name="appearance_haptics">اللمس الاهتزازي</string>
+    <string name="appearance_haptics_hint">سكّت اهتزاز كل الأزرار مرة واحدة</string>
+    <string name="appearance_two_column">العرض بعمودين</string>
+    <string name="appearance_two_column_hint">تُعرض قائمة التهيئات في عمودين ليظهر محتوى أكثر على الشاشة</string>
+    <string name="accent_violet">بنفسجي</string>
+    <string name="accent_gold">ذهبي</string>
+    <string name="accent_cyan">سماوي</string>
+    <!-- v1.0.22: the six new ready-made palette combinations. -->
+    <string name="accent_cherry">كرزي</string>
+    <string name="accent_mint">نعناعي</string>
+    <string name="accent_sapphire">ياقوت</string>
+    <string name="accent_lavender">لافندر</string>
+    <string name="accent_tangerine">برتقالي</string>
+    <string name="accent_onyx">عقيق أسود</string>
+    <!-- v1.0.20: نواة Xray (من PattNG) -->
+    <string name="method_vless">VLESS</string>
+    <string name="method_vless_hint">خادم حقيقي (نواة Xray): ألصق الرابط أو عبّئ الحقول</string>
+    <string name="method_trojan">Trojan</string>
+    <string name="method_trojan_hint">خادم حقيقي (نواة Xray): كلمة سر + TLS، كلاسيكي وثابت</string>
+    <string name="method_vmess">VMess</string>
+    <string name="method_ss">Shadowsocks</string>
+    <string name="method_hysteria2">Hysteria2</string>
+    <string name="ss_method_label">طريقة التشفير</string>
+    <string name="hy2_obfs_note">محفوظ من الرابط: تعتيم %1$s. النواة المرفقة لا تدعم salamander بعد - يجب أن يقبل الخادم Hysteria2 سادة.</string>
+    <string name="auto_test_on_import">اختبار تلقائي للإعدادات الجديدة</string>
+    <string name="method_vmess_hint">خادم حقيقي (نواة Xray): V2Ray الكلاسيكي، معرّف + تشفير</string>
+    <string name="group_editor_xray">الخادم</string>
+    <!-- v1.0.22: خيار دمج البروتوكولات بالطريقة القياسية -->
+    <string name="editor_chain_label">دمج البروتوكولات (سلسلة)</string>
+    <string name="editor_chain_none">مباشر — بلا سلسلة</string>
+    <string name="editor_chain_none_hint">اتصال مباشر إلى هذا الخادم</string>
+    <string name="editor_chain_hint">سلسلة قياسية: يمرّ الترافيق أولاً عبر الإعداد المختار ثم يصل إلى خادم هذا الإعداد (proxySettings القياسية في Xray). تُدرج الإعدادات التي تستطيع السلسلة حملها فقط.</string>
+    <string name="xray_server">عنوان الخادم</string>
+    <string name="xray_server_hint">النطاق أو IP الذي يتصل به النفق، مثل cdn.example.com</string>
+    <string name="xray_port">منفذ الخادم</string>
+    <string name="xray_id">معرّف المستخدم (UUID)</string>
+    <string name="xray_password">كلمة السر</string>
+    <string name="xray_id_hint">من الرابط الذي أعطاك إياه المزوّد</string>
+    <string name="xray_flow">Flow</string>
+    <string name="xray_flow_hint">غالباً فارغ؛ xtls-rprx-vision على خوادم vision</string>
+    <string name="xray_cipher">التشفير</string>
+    <string name="xray_cipher_hint">أبقِه على auto إن لم يذكر المزوّد خلاف ذلك</string>
+    <string name="xray_security">أمان الجريان</string>
+    <string name="xray_sec_auto">تلقائي</string>
+    <string name="xray_sec_auto_hint">TLS عند وجود اسم خادم أو مفتاح، وإلا بدون تشفير</string>
+    <string name="xray_sec_tls">TLS</string>
+    <string name="xray_sec_tls_hint">مصافحة مشفّرة قياسية</string>
+    <string name="xray_sec_reality">REALITY</string>
+    <string name="xray_sec_reality_hint">يستعير مصافحة موقع حقيقي؛ يحتاج المفتاح العام للخادم</string>
+    <string name="xray_sec_none">بلا تشفير</string>
+    <string name="xray_sec_none_hint">بدون تشفير: للعناوين العامة فقط، مثل إعدادات PattNG السهلة</string>
+    <string name="xray_transport">النقل</string>
+    <string name="xray_trans_tcp">TCP</string>
+    <string name="xray_trans_tcp_hint">مباشر بلا غلاف</string>
+    <string name="xray_trans_ws">WebSocket</string>
+    <string name="xray_trans_ws_hint">يمر عبر مسار ويب، يعمل خلف CDN</string>
+    <string name="xray_trans_grpc">gRPC</string>
+    <string name="xray_trans_grpc_hint">جريان خدمة مُتعدّد</string>
+    <string name="xray_sni">اسم الخادم (SNI)</string>
+    <string name="xray_host">ترويسة Host</string>
+    <string name="xray_host_hint">بديل هاست WebSocket؛ فارغاً يُرسل SNI</string>
+    <string name="xray_path">المسار / الخدمة</string>
+    <string name="xray_path_hint">مسار WS (/path?ed=2560) أو serviceName لـ gRPC</string>
+    <string name="xray_fp">بصمة TLS</string>
+    <string name="xray_fp_none">بلا (Go السادة)</string>
+    <string name="xray_fp_none_hint">وضع \u201cغير الآمن\u201d من إعدادات PattNG</string>
+    <string name="xray_fp_random">عشوائي</string>
+    <string name="xray_fp_randomized">عشوائي مُوزّع</string>
+    <string name="xray_alpn">ALPN</string>
+    <string name="xray_alpn_hint">قائمة بفواصل، مثل h2,http/1.1 — فارغاً يبقى الافتراضي</string>
+    <string name="xray_insecure">قبول أي شهادة</string>
+    <string name="xray_insecure_hint">للخوادم بشهادة موقّعة ذاتياً فقط؛ أبقِه مطفأ غير ذلك</string>
+    <string name="xray_pbk">المفتاح العام REALITY</string>
+    <string name="xray_sid">المعرّف القصير REALITY</string>
+    <string name="xray_spx">spiderX</string>
+    <string name="import_links_done">أُضيفت %1$d إعدادات من روابط المشاركة</string>
+    <string name="advisor_verdicts_title">البروتوكولات التي تتصل على هذا الخط</string>
+    <string name="advisor_verdict_connects">%1$s يتصل</string>
+    <string name="advisor_verdict_no">%1$s لم يتصل</string>
+    <string name="advisor_verdict_testing">%1$s قيد الاختبار…</string>
+    <string name="advisor_verdicts_hint">كل شارة أعلاه نفق حقيقي حملهه هذا الخط، ليس تخميناً.</string>
+    <string name="advisor_loc_psiphon">خروج Psiphon في %1$s</string>
+    <string name="general_notif_blocked_title">إشعارات التطبيق مطفأة</string>
+    <string name="general_notif_blocked_hint">النظام يخفي كل إشعارات التطبيق — بما فيها خط السرعة الحية في الإشعار. اضغط للسماح.</string>
+
+    <!-- v1.0.20: صف السرعة أصبح عرضاً مخصصاً في الإشعار -->
+    <string name="notif_speed_row_fmt">\u2193 %1$s   \u2191 %2$s</string>
+    <string name="general_notif_blocked_action">السماح بالإشعارات</string>
+    <!-- v1.0.20: صدق بلد الخروج -->
+    <string name="exit_mismatch_fmt">المطلوب %1$s \u00b7 الخروج %2$s</string>
+    <string name="exit_mismatch_hint">لا يمنح كلودفلر البلد المطلوب دائماً على هذا الخط؛ الوضع التلقائي يبقى متصلاً.</string>
+    <!-- v1.0.20: الاقتراح المقاس -->
+    <string name="suggest_title">الإعداد الذي استجاب فعلاً على هذه الشبكة</string>
+    <string name="suggest_apply">تطبيق</string>
+    <string name="suggest_body_fmt">%1$s \u00b7 الخروج %2$s \u00b7 %3$s</string>
+    <!-- v1.0.20: شارات الاتصال -->
+    <string name="reach_ok">يمكن الاتصال</string>
+    <string name="reach_fail">لا اتصال</string>
+    <string name="reach_unknown">غير مُختبَر</string>
+    <!-- v1.0.20 (PattNG): مجموعات تشفير TLS -->
+    <string name="xray_cipher_suites">مجموعات التشفير</string>
+    <string name="xray_cipher_suites_hint">قائمة تشفير TLS مفصولة بفواصل (cipherSuites من PattNG)؛ الفارغ يبقي الافتراضي</string>
+    <!-- v1.0.21: تخطيط الإشعار (خليتا سرعة + مدة الجلسة) -->
+    <string name="notif_down_label">تنزيل</string>
+    <string name="notif_up_label">تحميل</string>
+    <!-- v1.0.21: شريط الإحصاء في الرئيسية -->
+    <string name="telemetry_min_fmt">الأدنى %1$dms</string>
+    <!-- v1.0.21: التبديل السريع -->
+    <string name="quick_switcher_title">تبديل سريع</string>
+    <string name="quick_switch_hold_hint">اضغط مطولاً = اختبار</string>
+    <string name="quick_switcher_more">+%1$d</string>
+    <string name="quick_switch_untested">غير مختبر</string>
+    <string name="quick_switch_tap_hint">المس لتبديل الإعداد النشط</string>
+    <string name="quick_switch_hint">اختر إعدادًا للتبديل \u00b7 أيقونة السرعة تختبره</string>
+    <string name="quick_switch_test_cd">اختبار هذا الإعداد</string>
+    <string name="method_ss_hint">خادم حقيقي (نواة Xray): تشفير AEAD أو 2022 + كلمة مرور</string>
+    <string name="method_hysteria2_hint">خادم حقيقي (نواة Xray): QUIC + TLS، مصادقة بكلمة مرور، سريع على الخطوط المزدحمة</string>
+    <string name="ss_method_hint">يجب أن يطابق الخادم؛ تشفيرات 2022 تتطلب مفتاح base64 ككلمة مرور</string>
+    <string name="exit_loc_supported">يتصل مباشرة مع %1$s</string>
+    <string name="exit_loc_others">بقية الدول</string>
+    <string name="psiphon_region_auto">تلقائي (أقرب خادم)</string>
+    <string name="aurora_intensity">شدة الشفق</string>
+    <string name="aurora_intensity_hint">من الناعم إلى القوي، ٦٠ إلى ١٤٠٪ من السماء المرسومة</string>
+    <string name="auto_test_on_import_hint">يمسح الإعدادات المستوردة حديثًا باختبار TCP لتجهيز الشارات</string>
+    <!-- v1.0.21: صفحة تفاصيل الاتصال -->
+    <string name="details_title">تفاصيل الاتصال</string>
+    <string name="details_core_aether">نواة aether %1$s</string>
+    <string name="details_core_xray">نواة Xray %1$s</string>
+    <string name="details_idle">غير متصل — اتصل لرؤية التفاصيل الحية.</string>
+    <string name="details_chain_device">الجهاز</string>
+    <string name="details_chain_exit_auto">مخرج حر</string>
+    <string name="details_row_session">مدة الجلسة</string>
+    <string name="details_row_endpoint">نقطة الاتصال</string>
+    <string name="details_row_sni">SNI</string>
+    <string name="details_row_tls">بصمة TLS</string>
+    <string name="details_row_exit_ip">IP الخروج</string>
+    <string name="details_tls_pq">ما بعد الكم</string>
+    <string name="details_latency_min_fmt">الأدنى %1$dms</string>
+    <string name="details_latency_empty">لا قياسات حقيقية كافية بعد — ستملأها مراقبة الصحة.</string>
+    <string name="details_routing_title">ملخص التوجيه</string>
+    <string name="details_routing_direct_apps">التطبيقات المباشرة</string>
+    <string name="details_routing_all_through">لا قواعد — كل الترافيك يمر عبر النفق</string>
+    <string name="details_routing_blacklist_note">التطبيقات المدرجة تبقى خارج النفق؛ والبقية تمر عبره</string>
+    <string name="details_routing_whitelist_note">التطبيقات المدرجة فقط تستخدم النفق</string>
+    <string name="details_routing_mode_blacklist">القائمة السوداء</string>
+    <string name="details_routing_mode_whitelist">القائمة البيضاء</string>
+    <string name="details_routing_apps_in_tunnel">تطبيقات داخل النفق</string>
+    <string name="details_routing_direct_domains">النطاقات المباشرة</string>
+    <string name="details_routing_block_rules">قواعد الحجب</string>
+    <string name="details_action_copy_all">نسخ كل التفاصيل</string>
+    <string name="details_action_save">حفظ التقرير</string>
+    <!-- v1.0.21: الاشتراكات -->
+    <string name="sub_import_title">الاشتراك والتكوينات</string>
+    <string name="sub_import_hint">رابط اشتراك أو روابط جاهزة (vless، vmess، ss، hysteria2)</string>
+    <string name="sub_import_placeholder">https://...  أو  vless://...</string>
+    <string name="sub_import_action">استيراد</string>
+    <string name="sub_import_done">أُضيف %1$d · حُدّث %2$d · حُذف %3$d</string>
+    <string name="sub_import_invalid">لم يُعثر على رابط صالح في هذا النص</string>
+    <string name="sub_import_failed">تعذر الجلب؛ فعّل الاتصال ثم أعد المحاولة</string>
+    <string name="sub_group_title">الاشتراكات</string>
+    <string name="sub_group_refresh">تحديث</string>
+    <string name="sub_group_remove">إزالة الاشتراك</string>
+    <string name="sub_removed">أُزيل الاشتراك</string>
+    <!-- v1.0.21: الاختبار الدفعي -->
+    <string name="batch_title">اختبار دفعة · TCP</string>
+    <string name="batch_run">اختبار الكل</string>
+    <string name="batch_cancel">إيقاف</string>
+    <string name="batch_progress_fmt">%1$d من %2$d · %3$d سليم</string>
+    <string name="batch_idle_hint">%1$d إعداد · العتبة 150/300 ms</string>
+    <string name="batch_dead">لا يستجيب</string>
+    <string name="batch_unknown">تُوجد نقطة النهاية عند الاتصال</string>
+    <!-- v1.0.21: الترتيب حسب الاستجابة -->
+    <string name="profile_sort_latency">حسب الاستجابة</string>
+
+    <!-- ===== v1.0.23 ===== -->
+    <string name="home_advisor_title">فحص الاتصال</string>
+    <string name="home_advisor_idle">قِس هذه الشبكة واعثر على أفضل مسار</string>
+    <string name="home_advisor_running">الفحص قيد التشغيل…</string>
+    <string name="home_advisor_open">فتح صفحة الفحص</string>
+    <string name="home_advisor_open_hint">بصمة كاملة و MTU والتركيبات وأفضل إعداد مقاس</string>
+    <string name="home_advisor_quick">فحص سريع لهذه الشبكة</string>
+    <string name="home_advisor_quick_hint">تشغيل واحد الآن؛ النتيجة هنا وفي الإشعار</string>
+    <string name="advisor_started_hint">بدأ الفحص؛ ستظهر النتيجة هنا وفي الإشعار</string>
+    <string name="error_port_busy">بقي منفذ البروكسي المحلي مشغولاً فلم يتمكن المحرك من البدء</string>
+    <string name="editor_chain_manual">تركيب يدوي</string>
+    <string name="editor_chain_manual_hint">اكتب الهاوِ يدويًا — نفس التسلسل القياسي</string>
+    <string name="editor_chain_manual_proto">بروتوكول الهاوِ</string>
+    <string name="editor_chain_manual_addr">عنوان الخادم</string>
+    <string name="editor_chain_manual_port">المنفذ</string>
+    <string name="editor_chain_manual_id">UUID / كلمة السر</string>
+    <string name="editor_chain_manual_sni">SNI (اختياري)</string>
+    <string name="editor_chain_manual_name">هاوِ · %1$s</string>
+    <string name="editor_chain_manual_apply">إنشاء الهاوِ وتطبيقه</string>
+    <string name="battery_saver_motion">توفير البطارية في الحركات</string>
+    <string name="battery_saver_motion_hint">تتجمد الحركات الخلفية تلقائيًا عند انخفاض البطارية أو وضع التوفير</string>
+    <string name="resume_on_link">الاستئناف عند عودة الإنترنت</string>
+    <string name="resume_on_link_hint">بعد انقطاع الإنترنت يُعاد الاتصال بالجلسة الفاشلة مرة واحدة (مع إعادة الاتصال التلقائية)</string>
+    <string name="plain_title">بالكلمات البسيطة</string>
+    <string name="plain_empty">لا شيء يُذكر بعد — اتصل وسيروي هذا الصندوق ما يحدث بلغة بسيطة.</string>
+    <string name="plain_state_connected">متصل — البيانات تمر عبر النفق.</string>
+    <string name="plain_state_connecting">جارٍ الاتصال — الخطوات أدناه تقول أين وصل.</string>
+    <string name="plain_state_disconnecting">جارٍ القطع…</string>
+    <string name="plain_state_error">فشلت المحاولة الأخيرة — السبب أدناه.</string>
+    <string name="plain_state_off">قطع — لا شيء يعمل بعد.</string>
+    <string name="plain_phase_starting">المحرك يبدأ العمل…</string>
+    <string name="plain_phase_scanning">البحث عن نقطة سليمة على شبكتك…</string>
+    <string name="plain_phase_registering">تسجيل جهازك لدى البوابة…</string>
+    <string name="plain_phase_handshake">مصافحة مع نقطة الاتصال…</string>
+    <string name="plain_phase_ready">النفق جاهز.</string>
+    <string name="plain_no_gateway">لم تُوجد نقطة سليمة على هذه الشبكة؛ سيعيد الفحص تلقائيًا.</string>
+    <string name="plain_port_busy">المحرك السابق كان ما يزال يغلق منفذه؛ الانتظار القصير حله.</string>
+    <string name="plain_force_stop">مُحرك متبقٍ من الجلسة السابقة أُغلق أولًا.</string>
+    <string name="plain_reaped">مُحرك تائه تركه تطبيق مغلق جُمِّع ونُظّف.</string>
+    <string name="plain_peer_fallback">النقطة المثبتة يدويًا لم تجب إطلاقًا؛ جرّت مرة بفحص تلقائي.</string>
+    <string name="plain_exit_ir">وصل المخرج إلى بلدك؛ يعيد Aether الفحص بحثًا عن مخرج أجنبي.</string>
+    <string name="plain_no_foreign">لم يُوجد مخرج أجنبي على هذا الخط — عادةً ينقله Psiphon أو gool للخارج.</string>
+    <string name="plain_health_miss">فحص صحة لم يحصل على رد عبر النفق.</string>
+    <string name="plain_tunnel_dead">توقف النفق عن نقل البيانات؛ يجري إعادة تشغيل المحرك.</string>
+    <string name="plain_watchdog">أعاد الحارس التلقائي تشغيل المحرك.</string>
+    <string name="plain_net_switch">تغيّرت الشبكة (واي فاي ↔ بيانات الجوال) وتُستعاد الجلسة.</string>
+    <string name="plain_core_exit">خرجت عملية المحرك؛ يعيدها Aether.</string>
+    <string name="plain_resumed">عاد الإنترنت — يعاد الاتصال بالجلسة الفاشلة.</string>
+    <string name="hotspot_guide_android_title">أندرويد — خطوة بخطوة</string>
+    <string name="hotspot_guide_ios_title">آيفون / آيباد — خطوة بخطوة</string>
+    <string name="hotspot_guide_pc_title">ويندوز / ماك — خطوة بخطوة</string>
+    <string name="hotspot_guide_steps_fmt">%1$d خطوات</string>
+    <string name="hotspot_steps_android">١. افتح الإعدادات في الهاتف الثاني واذهب إلى Wi-Fi\n٢. فعّل نقطة اتصال هذا الهاتف ووصّل الهاتف الثاني بها\n٣. انقر اسم هذه الشبكة مرة في الهاتف الثاني لفتح تفاصيلها\n٤. افتح Advanced / عرض المزيد واضبط Proxy على Manual\n٥. اكتب العنوان أعلاه في Host والرقم %1$d في Port ثم احفظ — بيانات ذلك الهاتف ستمر عبر النفق</string>
+    <string name="hotspot_steps_ios">١. افتح الإعدادات في الآيفون/الآيباد واضغط Wi-Fi\n٢. اتصل بشبكة نقطة اتصال هذا الهاتف واضغط زر (i) بجانب اسمها\n٣. انزل إلى الأسفل واضبط Configure Proxy على Manual\n٤. اكتب العنوان أعلاه في Server والرقم %1$d في Port ثم احفظ\n٥. سفاري والمتصفحات ستمر عبر النفق؛ لاحظ أن بعض التطبيقات تتجاهل بروكسي النظام</string>
+    <string name="hotspot_steps_pc">١. وصّل الحاسوب بنقطة اتصال هذا الهاتف\n٢. في فايرفوكس: Settings ← Network Settings ← Manual proxy configuration\n٣. ضع العنوان أعلاه في SOCKS Host والرقم %1$d في Port واختر SOCKS v5\n٤. فعّل «Proxy DNS when using SOCKS v5» واضغط OK — المتصفح كله سيمر عبر النفق\n٥. باقي التطبيقات تحتاج أداة SOCKS مثل Proxifier تشير إلى العنوان والمنفذ نفسيهما\n٦. على مستوى النظام: إعدادات الشبكة في ويندوز/ماك ← Proxies ← تفعيل SOCKS proxy بالعنوان والمنفذ نفسيهما</string>
+
+    <!-- v1.0.25: the built-in trio dropdown (manual combination included). -->
+    <string name="builtin_picker_label">Psiphon / Tor / WARP</string>
+    <string name="builtin_follow">حسب طريقة الاتصال</string>
+    <string name="builtin_follow_hint">يُضبط من قائمة الطريقة أعلاه</string>
+    <string name="builtin_warp_label">WARP</string>
+    <string name="builtin_warp_hint">Cloudflare WARP</string>
+    <string name="builtin_tor_label">Tor + WARP</string>
+    <string name="builtin_tor_hint">تور عبر WARP</string>
+    <string name="builtin_psiphon_warp_label">Psiphon + WARP</string>
+    <string name="builtin_psiphon_warp_hint">سايفون عبر WARP</string>
+    <string name="builtin_psiphon_label">Psiphon</string>
+    <string name="builtin_psiphon_hint">بدون WARP</string>
+    <string name="builtin_manual_label">تركيب يدوي</string>
+    <string name="builtin_manual_hint">ادمج طريقة مع طريقة أخرى</string>
+    <string name="builtin_base_label">الطريقة الأولى</string>
+    <string name="builtin_second_label">الطريقة الثانية</string>
+    <string name="builtin_layer_none">لا شيء</string>
+    <string name="builtin_layer_tor">Tor</string>
+    <string name="builtin_layer_psiphon">Psiphon</string>
+    <string name="builtin_layer_gool">gool</string>
+    <string name="builtin_layer_mim">MiM</string>
+    <string name="builtin_layer_wg">WireGuard</string>
+    <string name="builtin_result_label">النتيجة:</string>
+    <string name="builtin_result_gool">gool + WARP</string>
+    <string name="builtin_result_mim">MiM + WARP</string>
+    <string name="builtin_result_wg">WireGuard (WARP)</string>
+    <string name="builtin_psiphon_alone">يعمل سايفون وحده — دون طبقة ثانية</string>
+
+    <!-- v1.1.0: بطاقة سلامة الاتصال + تنبيه انخفاض الجودة -->
+    <string name="health_card_title">سلامة الاتصال</string>
+    <string name="health_window_24h">٢٤ ساعة</string>
+    <string name="health_window_7d">٧ أيام</string>
+    <string name="health_uptime">مدة التشغيل</string>
+    <string name="health_drops">الانقطاعات</string>
+    <string name="health_avg_ping">متوسط البينغ</string>
+    <string name="health_no_data">لا شيء مسجل بعد — يكفي اتصال واحد لتبدأ السجل</string>
+    <string name="health_timeline_desc">خط زمني لسلامة الاتصال بالساعة</string>
+    <string name="health_channel_name">تنبيهات سلامة الاتصال</string>
+    <string name="health_channel_desc">إشعار صامت عند انخفاض جودة الاتصال</string>
+    <string name="health_alert_title">انخفضت جودة الاتصال</string>
+    <string name="health_alert_text">زمن البينغ الآن %1$d م.ث</string>
+    <string name="settings_health_alerts">تنبيهات جودة الاتصال</string>
+    <string name="settings_health_alerts_hint">إشعار صامت لمرة واحدة حين يبقى البينغ فوق ٤٠٠ م.ث لثلاث دقائق متواصلة</string>
+    <!-- v1.1.0: تذكير الدعم لإنستغرام (٥ ثوان) -->
+    <string name="support_channel_name">الدعم</string>
+    <string name="support_channel_desc">تذكير لطيف حول صفحتنا بين الحين والآخر</string>
+    <string name="support_notif_text">إذا أعجبك سماء Aether، تابع صفحتنا</string>
+
+    <!-- v1.1.0: حزمة أدوات الشاشة الرئيسية -->
 </resources>

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,57 +13,77 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.FileCopy
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
-
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -70,22 +91,42 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.Method
-import com.aethergui.app.core.Noize
-import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ScanMode
+import com.aethergui.app.core.ProfileTester
+import com.aethergui.app.core.Subscriptions
+import com.aethergui.app.ui.motion.livelyOrbit
+import com.aethergui.app.core.Profile
+import com.aethergui.app.core.ProfileSort
+import com.aethergui.app.core.chainLabel
+import com.aethergui.app.core.xrayFamily
+import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.components.EmptyState
+import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.ExpressiveHaptic
+import com.aethergui.app.ui.motion.SoftIconButton
+import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.SwipeToRevealRow
+import com.aethergui.app.ui.motion.livelyBounceIn
+import com.aethergui.app.ui.motion.predictiveBack
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.rememberPredictiveBackProgress
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softListItem
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.util.Qr
 import kotlinx.coroutines.launch
 
 /**
- * Profiles tab: search, grouped list (favourites first), swipe-to-reveal
- * delete, add/edit sheet, QR import/export and file backup.
+ * Profiles tab, v1.0.19: search that finally says what it searches (the old
+ * placeholder said "search installed apps" - split-tunneling's label - and
+ * nobody could tell what the box was for), a sort pick, optional two-column
+ * grid, an optional second confirmation before deleting, and a one-tap
+ * duplicate action. QR import/export and file backup stay as they were.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -95,7 +136,8 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     val haptic = rememberHaptics()
     val clipboard = LocalClipboardManager.current
     val profiles by ConnectionManager.profiles.profiles.collectAsStateWithLifecycle()
-    val activeId = ConnectionManager.settings.settings.collectAsStateWithLifecycle().value.activeProfileId
+    val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
+    val activeId = settings.activeProfileId
     var search by remember { mutableStateOf("") }
     var editorFor by remember { mutableStateOf<Profile?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -103,13 +145,36 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     var scanning by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Profile?>(null) }
     var deleteFor by remember { mutableStateOf<Profile?>(null) }
+    var sortMenu by remember { mutableStateOf(false) }
+    // v1.0.21, Feature A: the subscription import card's state.
+    var subUrl by remember { mutableStateOf("") }
+    var subBusy by remember { mutableStateOf(false) }
+    var subMenuFor by remember { mutableStateOf<String?>(null) }
+    // v1.0.24: the import and batch cards fold away by default, so the
+    // configs list owns the screen until they are needed.
+    var subCardOpen by rememberSaveable { mutableStateOf(false) }
+    var batchCardOpen by rememberSaveable { mutableStateOf(false) }
+    // v1.0.21, Feature C: the tester's verdicts and progress.
+    val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
+    val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
 
     val filtered = profiles.filter {
         search.isBlank() || it.name.contains(search, ignoreCase = true) ||
             it.methodLabel.contains(search, ignoreCase = true)
     }
-    val favourites = filtered.filter { it.favorite }
-    val others = filtered.filterNot { it.favorite }
+    // v1.0.21: the LATENCY order - the batch test's verdicts, unknowns last.
+    val comparator = when (settings.profileSort) {
+        ProfileSort.NEWEST -> compareByDescending<Profile> { it.createdAt }
+        ProfileSort.NAME -> compareBy<Profile> { it.name.lowercase() }
+        ProfileSort.LATENCY -> compareBy<Profile> {
+            healthMap[it.id]?.latencyMs ?: Long.MAX_VALUE
+        }
+    }
+    val favourites = filtered.filter { it.favorite }.sortedWith(comparator)
+    // v1.0.21, Feature A: the list splits by source once subscriptions exist.
+    val subs = filtered.filter { it.subscriptionId.isNotEmpty() && !it.favorite }.sortedWith(comparator)
+    val others = filtered.filter { it.favorite.not() && it.subscriptionId.isEmpty() }.sortedWith(comparator)
+    val subscriptions by ConnectionManager.subscriptions.subscriptions.collectAsStateWithLifecycle()
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -122,7 +187,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 scope.launch {
                     snackbar.showSnackbar(
                         if (ok) context.getString(R.string.import_done)
-                        else context.getString(R.string.qr_invalid),
+                        else context.getString(R.string.sub_import_invalid),
                     )
                 }
             } else {
@@ -141,48 +206,362 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         }
     }
 
-    fun importPayload(text: String?) {
-        if (text.isNullOrBlank()) return
-        val added = ConnectionManager.profiles.importJson(text)
+    /** v1.0.19: the delete path; the second confirmation is optional. */
+    fun performDelete(profile: Profile) {
+        ConnectionManager.profiles.delete(profile.id)
+        ProfileTester.forget(profile.id)
+        if (ConnectionManager.settings.settings.value.activeProfileId == profile.id) {
+            ConnectionManager.setActiveProfile(null)
+        }
+        haptic(ExpressiveHaptic.Confirm)
+        scope.launch { snackbar.showSnackbar(context.getString(R.string.profile_deleted_snackbar)) }
+    }
+
+    /**
+     * v1.0.21, Feature A: the subscription import. The URL is fetched OUTSIDE
+     * the tunnel (plain HttpURLConnection), every healthy link lands as a
+     * profile of that subscription, and the snackbar reports exactly what
+     * happened - added, updated, removed. Nothing is left half-applied.
+     */
+    /**
+     * v1.0.22: the new General option - sweep the fresh configs with the TCP
+     * tester right after they land (the batch owns its own scope, so a tab
+     * switch mid-run can never wedge the button).
+     */
+    fun maybeAutoTest() {
+        if (!settings.autoTestOnImport) return
+        val fresh = ConnectionManager.profiles.profiles.value
+        if (fresh.isEmpty()) return
+        ProfileTester.testAll(
+            scope,
+            fresh,
+            settings.activeProfileId,
+            ConnectionManager.latencyMs.value,
+        )
+    }
+
+    fun importSubscription(urlRaw: String) {
+        val url = urlRaw.trim()
+        if (url.isBlank() || subBusy) return
+        subBusy = true
         scope.launch {
-            snackbar.showSnackbar(
-                if (added != null) context.getString(R.string.import_done)
-                else context.getString(R.string.qr_invalid),
+            val outcome = runCatching {
+                val body = Subscriptions.fetchBody(url)
+                // v1.0.22 honesty fix: the subscription is SAVED only when its
+                // body actually parses. Until now an unusable body still left
+                // an empty subscription row behind, which read as a broken
+                // import on every later screen.
+                if (Subscriptions.parseSubscriptionBody(body).isEmpty()) {
+                    return@runCatching Subscriptions.RefreshResult(
+                        0, 0, 0, Subscriptions.countFailedLines(body), error = "no-valid-links",
+                    )
+                }
+                val name = runCatching { java.net.URI(url).host ?: "" }.getOrDefault("")
+                    .ifBlank { "Subscription" }
+                val sub = ConnectionManager.subscriptions.add(name = name, url = url)
+                val res = Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+                ConnectionManager.subscriptions.markRefreshed(sub.id)
+                res
+            }
+            subBusy = false
+            subUrl = ""
+            outcome.fold(
+                onSuccess = { res ->
+                    if (res.error != null) {
+                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
+                    } else {
+                        haptic(ExpressiveHaptic.Confirm)
+                        snackbar.showSnackbar(
+                            context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
+                        )
+                        // v1.0.22: the auto-test option - the fresh batch is
+                        // TCP-swept immediately, badges ready on the rows.
+                        maybeAutoTest()
+                    }
+                },
+                onFailure = {
+                    snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
+                },
             )
         }
     }
 
+    /** Refresh one saved subscription through the same honest path. */
+    fun refreshSubscription(sub: Subscriptions.Subscription) {
+        if (subBusy) return
+        subBusy = true
+        scope.launch {
+            val outcome = runCatching {
+                val body = Subscriptions.fetchBody(sub.url)
+                Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+            }
+            subBusy = false
+            outcome.fold(
+                onSuccess = { res ->
+                    if (res.error != null) {
+                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
+                    } else {
+                        ConnectionManager.subscriptions.markRefreshed(sub.id)
+                        haptic(ExpressiveHaptic.Confirm)
+                        snackbar.showSnackbar(
+                            context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
+                        )
+                        maybeAutoTest()
+                    }
+                },
+                onFailure = {
+                    snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
+                },
+            )
+        }
+    }
+
+    fun removeSubscription(sub: Subscriptions.Subscription) {
+        ConnectionManager.profiles.profiles.value
+            .filter { it.subscriptionId == sub.id }
+            .forEach {
+                ConnectionManager.profiles.delete(it.id)
+                ProfileTester.forget(it.id)
+            }
+        ConnectionManager.subscriptions.remove(sub.id)
+        haptic(ExpressiveHaptic.Confirm)
+        scope.launch { snackbar.showSnackbar(context.getString(R.string.sub_removed)) }
+    }
+
+    fun importPayload(text: String?, invalidRes: Int = R.string.sub_import_invalid) {
+        if (text.isNullOrBlank()) return
+        // v1.0.21, Feature A: a pasted or scanned subscription URL goes to the
+        // SAME honest path as the card - fetch outside the tunnel, one group,
+        // full replace of that group on refresh.
+        val trimmed = text.trim()
+        if ((trimmed.startsWith("http://") || trimmed.startsWith("https://")) &&
+            !com.aethergui.app.core.XrayConfig.isXrayLink(trimmed)
+        ) {
+            importSubscription(trimmed)
+            return
+        }
+        // v1.0.20, injected from PattNG: vless:// / trojan:// / vmess:// share
+        // links land as ready-to-connect configs; a line can carry SEVERAL
+        // links (subscriptions pasted as text) - import them all.
+        val links = text.split('\n')
+            .map { it.trim() }
+            .filter { com.aethergui.app.core.XrayConfig.isXrayLink(it) }
+        if (links.isNotEmpty()) {
+            val profiles = links.mapNotNull { com.aethergui.app.core.XrayConfig.parseLink(it) }
+            if (profiles.isNotEmpty()) {
+                profiles.forEach { ConnectionManager.profiles.upsert(it) }
+                scope.launch {
+                    snackbar.showSnackbar(
+                        context.getString(
+                            R.string.import_links_done,
+                            profiles.size,
+                        ),
+                    )
+                }
+                // v1.0.22: freshly pasted share links ride the auto-test too.
+                maybeAutoTest()
+                return
+            }
+        }
+        val added = ConnectionManager.profiles.importJson(text)
+        scope.launch {
+            snackbar.showSnackbar(
+                // v1.0.24: pasted text gets the honest "nothing usable in
+                // this text" line; the QR path still says its own sentence.
+                if (added != null) context.getString(R.string.import_done)
+                else context.getString(invalidRes),
+            )
+        }
+    }
+
+
+    fun requestDelete(profile: Profile) {
+        if (settings.confirmDelete) {
+            deleteFor = profile
+        } else {
+            performDelete(profile)
+        }
+    }
+
+    /** v1.0.19: a one-tap working copy with a fresh identity, off by default
+     *  a favourite - same protocol, same endpoint, its own registration. */
+    fun duplicate(profile: Profile) {
+        ConnectionManager.profiles.add(
+            profile.copy(id = "", favorite = false, createdAt = System.currentTimeMillis()),
+        )
+        haptic(ExpressiveHaptic.Confirm)
+        scope.launch { snackbar.showSnackbar(context.getString(R.string.profile_duplicated)) }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                title = { Text(stringResource(R.string.profiles_title), style = MaterialTheme.typography.headlineSmall) },
+            // v1.0.19: the round floating title bar - the same slab language
+            // as the bottom bar, carrying the page's actions at its end.
+            FloatingTitleBar(
+                title = stringResource(R.string.profiles_title),
                 actions = {
-                    IconButton(onClick = { scanning = true }) {
-                        Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.qr_import))
-                    }
-                    IconButton(onClick = {
-                        importPayload(clipboard.getText()?.toString())
-                    }) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.clipboard_import))
-                    }
-                    IconButton(onClick = { filePicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) {
-                        Icon(Icons.Filled.FileOpen, contentDescription = stringResource(R.string.file_import))
-                    }
-                    IconButton(onClick = { fileSaver.launch("aethergui-profiles.json") }) {
-                        Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.file_export))
+                    Row {
+                        SoftIconButton(
+                            onClick = { scanning = true },
+                            icon = Icons.Filled.QrCodeScanner,
+                            contentDescription = stringResource(R.string.qr_import),
+                        )
+                        SoftIconButton(
+                            onClick = { importPayload(clipboard.getText()?.toString()) },
+                            icon = Icons.Filled.ContentCopy,
+                            contentDescription = stringResource(R.string.clipboard_import),
+                        )
+                        SoftIconButton(
+                            onClick = { filePicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                            icon = Icons.Filled.FileOpen,
+                            contentDescription = stringResource(R.string.file_import),
+                        )
+                        SoftIconButton(
+                            onClick = { fileSaver.launch("aethergui-profiles.json") },
+                            icon = Icons.Filled.Save,
+                            contentDescription = stringResource(R.string.file_export),
+                        )
                     }
                 },
             )
 
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                placeholder = { Text(stringResource(R.string.split_search)) },
-                modifier = Modifier
+            Row(
+                Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // v1.0.19: the search box finally says what it searches - the
+                // old placeholder borrowed split-tunneling's "search installed
+                // apps" line and made a useful feature look pointless.
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    placeholder = { Text(stringResource(R.string.profiles_search)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    modifier = Modifier.weight(1f),
+                )
+                Box {
+                    SoftIconButton(
+                        onClick = { sortMenu = true },
+                        icon = Icons.Filled.Sort,
+                        contentDescription = stringResource(R.string.profile_sort_cd),
+                        modifier = Modifier.softPopOnChange(key = settings.profileSort),
+                    )
+                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.profile_sort_newest)) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Schedule,
+                                    contentDescription = null,
+                                    tint = if (settings.profileSort == ProfileSort.NEWEST) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            },
+                            onClick = {
+                                sortMenu = false
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NEWEST) }
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.profile_sort_name)) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.SortByAlpha,
+                                    contentDescription = null,
+                                    tint = if (settings.profileSort == ProfileSort.NAME) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            },
+                            onClick = {
+                                sortMenu = false
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NAME) }
+                            },
+                        )
+                        // v1.0.21: the latency order - the batch test's verdicts.
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.profile_sort_latency)) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Speed,
+                                    contentDescription = null,
+                                    tint = if (settings.profileSort == ProfileSort.LATENCY) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            },
+                            onClick = {
+                                sortMenu = false
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.LATENCY) }
+                            },
+                        )
+                    }
+                }
+            }
+
+            // v1.0.21, Feature A: the subscription import card - dashed frame,
+            // mono LTR field, one honest button. Fetch happens OUTSIDE the
+            // tunnel; the snackbar reports added/updated/removed exactly.
+            SubscriptionImportCard(
+                url = subUrl,
+                busy = subBusy,
+                expanded = subCardOpen,
+                onToggle = {
+                    haptic(ExpressiveHaptic.Tap)
+                    subCardOpen = !subCardOpen
+                },
+                onUrlChange = { subUrl = it },
+                // v1.0.24, the user's report: pasting a vless:// (or any share
+                // link) into this card called the SUBSCRIPTION fetcher, which
+                // can only read http(s) - so every manual config landed as
+                // "یافته نشد". The card now routes through the SAME import
+                // path as the clipboard/QR buttons: http(s) = subscription,
+                // share links = ready configs, JSON = a backup. One field,
+                // every shape it advertises actually works.
+                onImport = { importPayload(subUrl) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+
+            // v1.0.21, Feature C: the batch tester - a TCP handshake sweep over
+            // every config, real progress, persisted verdicts. The tunnel, if
+            // live, is never touched (no second core is spawned).
+            // v1.0.24: the card is collapsible like the import card, and it
+            // opens ITSELF while a sweep is running so the progress is always
+            // visible; collapse again to give the list room.
+            BatchTestCard(
+                progress = testProgress,
+                totalCount = profiles.size,
+                expanded = batchCardOpen || testProgress.running,
+                onToggle = {
+                    haptic(ExpressiveHaptic.Tap)
+                    batchCardOpen = !batchCardOpen
+                },
+                onRun = {
+                    haptic(ExpressiveHaptic.Confirm)
+                    ProfileTester.testAll(
+                        scope,
+                        profiles,
+                        activeId,
+                        ConnectionManager.latencyMs.value,
+                    )
+                },
+                onCancel = { ProfileTester.cancel() },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
 
             if (profiles.isEmpty()) {
@@ -196,60 +575,257 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         }
                     },
                 )
+            } else if (settings.twoColumnProfiles) {
+                // v1.0.19: the two-column grid - more configs per screen on
+                // request, with the same grouped headers as the list.
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (favourites.isNotEmpty()) {
+                        item(key = "fav-header", span = { GridItemSpan(2) }) {
+                            SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp))
+                        }
+                        items(favourites, key = { "fav" + it.id }) { profile ->
+                            Box(Modifier.softListItem(favourites.indexOf(profile))) {
+                                ProfileGridCell(
+                                    profile = profile,
+                                    active = profile.id == activeId,
+                                    health = healthMap[profile.id],
+                                    menuOpen = menuFor?.id == profile.id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = {
+                                        haptic(ExpressiveHaptic.Confirm)
+                                        ConnectionManager.setActiveProfile(profile.id)
+                                    },
+                                    onEdit = { editorFor = profile; showEditor = true },
+                                    onDuplicate = { duplicate(profile) },
+                                    onQr = { qrProfile = profile },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(profile),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
+                                    onDelete = { requestDelete(profile) },
+                                )
+                            }
+                        }
+                    }
+                    if (subs.isNotEmpty()) {
+                        item(key = "sub-header", span = { GridItemSpan(2) }) {
+                            SubscriptionGroupHeader(
+                                subscriptions = subscriptions,
+                                menuFor = subMenuFor,
+                                onMenuToggle = { subMenuFor = if (subMenuFor == it) null else it },
+                                onMenuDismiss = { subMenuFor = null },
+                                onRefresh = ::refreshSubscription,
+                                onRemove = ::removeSubscription,
+                            )
+                        }
+                        items(subs, key = { "sub" + it.id }) { profile ->
+                            Box(Modifier.softListItem(1)) {
+                                ProfileGridCell(
+                                    profile = profile,
+                                    active = profile.id == activeId,
+                                    health = healthMap[profile.id],
+                                    menuOpen = menuFor?.id == profile.id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = {
+                                        haptic(ExpressiveHaptic.Confirm)
+                                        ConnectionManager.setActiveProfile(profile.id)
+                                    },
+                                    onEdit = { editorFor = profile; showEditor = true },
+                                    onDuplicate = { duplicate(profile) },
+                                    onQr = { qrProfile = profile },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(profile),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
+                                    onDelete = { requestDelete(profile) },
+                                )
+                            }
+                        }
+                    }
+                    item(key = "all-header", span = { GridItemSpan(2) }) {
+                        SectionEyebrow(
+                            stringResource(R.string.tab_profiles).uppercase(),
+                            Modifier.padding(top = if (favourites.isEmpty() && subs.isEmpty()) 16.dp else 24.dp),
+                        )
+                    }
+                    items(others, key = { "all" + it.id }) { profile ->
+                        Box(Modifier.softListItem(others.indexOf(profile) + (if (favourites.isEmpty()) 0 else 3))) {
+                            ProfileGridCell(
+                                profile = profile,
+                                active = profile.id == activeId,
+                                health = healthMap[profile.id],
+                                menuOpen = menuFor?.id == profile.id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = {
+                                        haptic(ExpressiveHaptic.Confirm)
+                                        ConnectionManager.setActiveProfile(profile.id)
+                                    },
+                                    onEdit = { editorFor = profile; showEditor = true },
+                                    onDuplicate = { duplicate(profile) },
+                                    onQr = { qrProfile = profile },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(profile),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
+                                    onDelete = { requestDelete(profile) },
+                                )
+                            }
+                        }
+                    item(key = "grid-tail", span = { GridItemSpan(2) }) { Spacer(Modifier.height(118.dp)) }
+                }
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    // v1.0.22: the cards used to sit 2dp apart - the crammed
+                    // stack the user flagged on the Locations screenshot. A
+                    // full 8dp gutter lets every card breathe on its own.
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (favourites.isNotEmpty()) {
                         item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp)) }
                         items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
-                            ProfileRow(
-                                profile = favourites[i],
-                                active = favourites[i].id == activeId,
-                                menuOpen = menuFor?.id == favourites[i].id,
-                                onMenuToggle = { menuFor = if (menuFor?.id == favourites[i].id) null else favourites[i] },
-                                onMenuDismiss = { menuFor = null },
-                                onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(favourites[i].id) },
-                                onEdit = { editorFor = favourites[i]; showEditor = true },
-                                onQr = { qrProfile = favourites[i] },
-                                onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(favourites[i].id) },
-                                onDelete = { deleteFor = favourites[i] },
+                            Box(Modifier.softListItem(i)) {
+                                ProfileRow(
+                                    profile = favourites[i],
+                                    active = favourites[i].id == activeId,
+                                    health = healthMap[favourites[i].id],
+                                    menuOpen = menuFor?.id == favourites[i].id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == favourites[i].id) null else favourites[i] },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(favourites[i].id) },
+                                    onEdit = { editorFor = favourites[i]; showEditor = true },
+                                    onDuplicate = { duplicate(favourites[i]) },
+                                    onQr = { qrProfile = favourites[i] },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(favourites[i]),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(favourites[i].id) },
+                                    onDelete = { requestDelete(favourites[i]) },
+                                )
+                            }
+                        }
+                    }
+                    if (subs.isNotEmpty()) {
+                        item(key = "sub-header-list") {
+                            SubscriptionGroupHeader(
+                                subscriptions = subscriptions,
+                                menuFor = subMenuFor,
+                                onMenuToggle = { subMenuFor = if (subMenuFor == it) null else it },
+                                onMenuDismiss = { subMenuFor = null },
+                                onRefresh = ::refreshSubscription,
+                                onRemove = ::removeSubscription,
+                                modifier = Modifier.padding(top = 16.dp),
                             )
+                        }
+                        items(subs.size, key = { "sub" + subs[it].id }) { i ->
+                            Box(Modifier.softListItem(1)) {
+                                ProfileRow(
+                                    profile = subs[i],
+                                    active = subs[i].id == activeId,
+                                    health = healthMap[subs[i].id],
+                                    menuOpen = menuFor?.id == subs[i].id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == subs[i].id) null else subs[i] },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(subs[i].id) },
+                                    onEdit = { editorFor = subs[i]; showEditor = true },
+                                    onDuplicate = { duplicate(subs[i]) },
+                                    onQr = { qrProfile = subs[i] },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(subs[i]),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(subs[i].id) },
+                                    onDelete = { requestDelete(subs[i]) },
+                                )
+                            }
                         }
                     }
                     if (others.isNotEmpty()) {
                         item(key = "all-header") {
                             SectionEyebrow(
                                 stringResource(R.string.tab_profiles).uppercase(),
-                                Modifier.padding(top = if (favourites.isEmpty()) 16.dp else 24.dp),
+                                Modifier.padding(top = if (favourites.isEmpty() && subs.isEmpty()) 16.dp else 24.dp),
                             )
                         }
                         items(others.size, key = { "all" + others[it].id }) { i ->
-                            ProfileRow(
-                                profile = others[i],
-                                active = others[i].id == activeId,
-                                menuOpen = menuFor?.id == others[i].id,
-                                onMenuToggle = { menuFor = if (menuFor?.id == others[i].id) null else others[i] },
-                                onMenuDismiss = { menuFor = null },
-                                onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(others[i].id) },
-                                onEdit = { editorFor = others[i]; showEditor = true },
-                                onQr = { qrProfile = others[i] },
-                                onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(others[i].id) },
-                                onDelete = { deleteFor = others[i] },
-                            )
+                            Box(Modifier.softListItem(i + (if (favourites.isEmpty()) 0 else 3))) {
+                                ProfileRow(
+                                    profile = others[i],
+                                    active = others[i].id == activeId,
+                                    health = healthMap[others[i].id],
+                                    menuOpen = menuFor?.id == others[i].id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == others[i].id) null else others[i] },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(others[i].id) },
+                                    onEdit = { editorFor = others[i]; showEditor = true },
+                                    onDuplicate = { duplicate(others[i]) },
+                                    onQr = { qrProfile = others[i] },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(others[i]),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(others[i].id) },
+                                    onDelete = { requestDelete(others[i]) },
+                                )
+                            }
                         }
                     }
-                    item { Spacer(Modifier.height(96.dp)) }
+                    // v1.0.22: taller tail so the floating bar and the FAB
+                    // never shade the last card.
+                    item { Spacer(Modifier.height(118.dp)) }
                 }
             }
         }
 
+        val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         ExtendedFloatingActionButton(
             onClick = { editorFor = null; showEditor = true },
+            interactionSource = fabInteraction,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(24.dp),
+                .padding(24.dp)
+                // v1.0.24: the builder button arrives with the soft bounce the
+                // cards use, and keeps its pressed scale under the finger.
+                .livelyBounceIn(key = profiles.size == 0)
+                .softPressed(fabInteraction, pressedScale = 0.95f),
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
@@ -257,11 +833,21 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         }
 
         if (scanning) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            // v1.1.0: the scanner is a full-screen sub-page, so it rides the
+            // motion kit's predictive back pattern now - the page shrinks
+            // and rounds under the finger, and back CLOSES the scanner
+            // instead of leaving the app.
+            val scanBack = rememberPredictiveBackProgress(enabled = true) { scanning = false }
+            Surface(
+                Modifier
+                    .fillMaxSize()
+                    .predictiveBack(scanBack.value),
+                color = MaterialTheme.colorScheme.background,
+            ) {
                 QrScanScreen(
                     onResult = { text ->
                         scanning = false
-                        importPayload(text)
+                        importPayload(text, invalidRes = R.string.qr_invalid)
                     },
                     onDismiss = { scanning = false },
                 )
@@ -272,12 +858,16 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     if (showEditor) {
         ProfileEditorSheet(
             initial = editorFor,
+            // v1.0.22, the protocol-combination option: the live list feeds the
+            // chain-hop picker and validates the pick at save time.
+            profiles = profiles,
             onDismiss = { showEditor = false },
             onSave = { profile ->
                 ConnectionManager.profiles.upsert(profile)
-                if (ConnectionManager.profiles.profiles.value.size == 1) {
-                    ConnectionManager.setActiveProfile(profile.id)
-                }
+                // A saved profile must become the active one, otherwise Connect
+                // keeps using the previous profile and a hand-made profile
+                // silently never runs - the "manual config won't connect" bug.
+                ConnectionManager.setActiveProfile(profile.id)
                 showEditor = false
             },
         )
@@ -285,46 +875,114 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
     qrProfile?.let { profile ->
         QrDialog(
-            text = com.aethergui.app.core.ProfileStore.encodePayload(profile),
+            // v1.0.20: Xray profiles share as REAL links (PattNG-compatible,
+            // importable anywhere); the aether family keeps its own payload.
+            text = if (profile.method.xrayFamily) {
+                com.aethergui.app.core.XrayConfig.shareLink(profile)
+                    .ifBlank { com.aethergui.app.core.ProfileStore.encodePayload(profile) }
+            } else {
+                com.aethergui.app.core.ProfileStore.encodePayload(profile)
+            },
             title = profile.name,
             onDismiss = { qrProfile = null },
         )
     }
 
+    // v1.0.19: the confirmation dialog only appears when its switch is on;
+    // with the switch off the delete is immediate and the snackbar confirms.
     deleteFor?.let { profile ->
         AlertDialog(
             onDismissRequest = { deleteFor = null },
             title = { Text(stringResource(R.string.delete_profile)) },
             text = { Text(stringResource(R.string.delete_confirm, profile.name)) },
             confirmButton = {
-                TextButton(onClick = {
-                    ConnectionManager.profiles.delete(profile.id)
-                    if (ConnectionManager.settings.settings.value.activeProfileId == profile.id) {
-                        ConnectionManager.setActiveProfile(null)
-                    }
+                SoftTextButton(onClick = {
+                    performDelete(profile)
                     deleteFor = null
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.cancel)) }
+                SoftTextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
 }
 
+/** The shared action menu of a config row: edit, duplicate, copy, QR, favourite, delete. */
+@Composable
+private fun ProfileMenuItems(
+    profile: Profile,
+    onMenuDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onCopy: () -> Unit,
+    onQr: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.edit_profile)) },
+        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+        onClick = { onMenuDismiss(); onEdit() },
+    )
+    // v1.0.19: one tap makes a working copy with its own identity - the
+    // "same protocol, different location" workflow no longer needs a full
+    // manual re-entry.
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.profile_duplicate)) },
+        leadingIcon = { Icon(Icons.Filled.FileCopy, contentDescription = null) },
+        onClick = { onMenuDismiss(); onDuplicate() },
+    )
+    // v1.0.13: copy the config as an aether:// link with one standard
+    // action, the same payload the QR shows.
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.copy_config)) },
+        leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+        onClick = { onMenuDismiss(); onCopy() },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.qr_export)) },
+        leadingIcon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
+        onClick = { onMenuDismiss(); onQr() },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.profile_favorite)) },
+        leadingIcon = {
+            Icon(
+                if (profile.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = null,
+                modifier = Modifier.softPopOnChange(key = profile.favorite, scale = 1.25f),
+            )
+        },
+        onClick = { onMenuDismiss(); onToggleFavorite() },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+        onClick = { onMenuDismiss(); onDelete() },
+    )
+}
+
+/** One config row: swipe-to-reveal delete, tap to activate, menu for the rest. */
 @Composable
 private fun ProfileRow(
     profile: Profile,
     active: Boolean,
+    health: ProfileTester.ProfileHealth?,
     menuOpen: Boolean,
     onMenuToggle: () -> Unit,
     onMenuDismiss: () -> Unit,
     onActivate: () -> Unit,
     onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
     onQr: () -> Unit,
+    onCopy: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // v1.0.15: the active profile's globe spins while the handshake runs.
+    val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
+    val negotiating = active && tunnelState == ConnectionState.CONNECTING
     SwipeToRevealRow(
         onDelete = onDelete,
         action = {
@@ -345,11 +1003,19 @@ private fun ProfileRow(
             onClick = onActivate,
         ) {
             Row(
-                Modifier.padding(12.dp),
+                // v1.0.22: 14dp inner padding left the status lines glued to
+                // the card edges on the screenshot - the airy 16dp the home
+                // modules already use.
+                Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                MethodAvatar(profile.method, 44.dp)
+                // v1.0.16: a satellite circles the negotiating avatar instead
+                // of spinning the whole globe - the face stays readable and the
+                // motion reads as "reaching the network", not a loading wheel.
+                Box(Modifier.livelyOrbit(negotiating)) {
+                    MethodAvatar(profile.method, 44.dp, active = active)
+                }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(profile.name, style = MaterialTheme.typography.titleMediumEmphasized)
@@ -362,10 +1028,19 @@ private fun ProfileRow(
                         }
                     }
                     Text(
-                        text = profile.methodLabel + " · " +
+                        // v1.0.22: the protocol-combination badge - "VLESS → Trojan"
+                        // when this config tunnels through another saved one.
+                        text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
                             profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + profile.scanMode.name.lowercase() },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // v1.0.21: the batch tester's verdict pill on every row -
+                    // real TCP milliseconds, or the honest UNKNOWN wording.
+                    HealthBadge(
+                        health = health,
+                        activeLive = active && tunnelState == ConnectionState.CONNECTED,
+                        modifier = Modifier.padding(top = 3.dp),
                     )
                 }
                 Box {
@@ -373,34 +1048,103 @@ private fun ProfileRow(
                         Icon(Icons.Filled.MoreVert, contentDescription = null)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.edit_profile)) },
-                            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                            onClick = { onMenuDismiss(); onEdit() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.qr_export)) },
-                            leadingIcon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
-                            onClick = { onMenuDismiss(); onQr() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.profile_favorite)) },
-                            leadingIcon = {
-                                Icon(
-                                    if (profile.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = { onMenuDismiss(); onToggleFavorite() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                            onClick = { onMenuDismiss(); onDelete() },
+                        ProfileMenuItems(
+                            profile = profile,
+                            onMenuDismiss = onMenuDismiss,
+                            onEdit = onEdit,
+                            onDuplicate = onDuplicate,
+                            onCopy = onCopy,
+                            onQr = onQr,
+                            onToggleFavorite = onToggleFavorite,
+                            onDelete = onDelete,
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * One config tile for the two-column grid, v1.0.19: a compact stack (avatar
+ * and menu on the top line, name and method under it) that keeps every
+ * action of the full row - swipe-delete is the one thing a grid cell cannot
+ * offer, so delete stays in the menu there.
+ */
+@Composable
+private fun ProfileGridCell(
+    profile: Profile,
+    active: Boolean,
+    health: ProfileTester.ProfileHealth?,
+    menuOpen: Boolean,
+    onMenuToggle: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onActivate: () -> Unit,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onQr: () -> Unit,
+    onCopy: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
+    val negotiating = active && tunnelState == ConnectionState.CONNECTING
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Surface(
+        shape = MaterialTheme.shapes.largeIncreased,
+        color = if (active) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        interactionSource = interaction,
+        modifier = Modifier
+            .fillMaxWidth()
+            .softPressed(interaction, pressedScale = 0.96f),
+        onClick = onActivate,
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.livelyOrbit(negotiating)) {
+                    MethodAvatar(profile.method, 38.dp, active = active)
+                }
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = onMenuToggle) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+                        ProfileMenuItems(
+                            profile = profile,
+                            onMenuDismiss = onMenuDismiss,
+                            onEdit = onEdit,
+                            onDuplicate = onDuplicate,
+                            onCopy = onCopy,
+                            onQr = onQr,
+                            onToggleFavorite = onToggleFavorite,
+                            onDelete = onDelete,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = profile.name,
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+            Text(
+                // v1.0.22: the protocol-combination badge on the grid cell too.
+                text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
+                    profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+            HealthBadge(
+                health = health,
+                activeLive = active && tunnelState == ConnectionState.CONNECTED,
+                modifier = Modifier.padding(start = 2.dp, top = 2.dp),
+            )
         }
     }
 }
@@ -419,7 +1163,9 @@ fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
                     androidx.compose.foundation.Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = title,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .softAppear(rise = 6.dp),
                     )
                 } else {
                     Text(stringResource(R.string.error_generic))
@@ -427,11 +1173,12 @@ fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            SoftTextButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND)
                     .putExtra(Intent.EXTRA_TEXT, text)
                     .setType("text/plain")
-                context.startActivity(Intent.createChooser(send, null))
+                // v1.1.1: guarded - some OEM skins strip the chooser.
+                runCatching { context.startActivity(Intent.createChooser(send, null)) }
             }) {
                 Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.width(20.dp))
                 Spacer(Modifier.width(6.dp))
@@ -439,7 +1186,394 @@ fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+            SoftTextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         },
     )
+}
+
+/**
+ * v1.0.21: the verdict pill every config row wears - the batch tester's last
+ * honest answer. Green/amber/red thresholds (150/300 ms), a timeout is DEAD,
+ * and a profile with no fixed endpoint says "endpoint is found at connect"
+ * instead of carrying an invented number. The live active profile shows the
+ * health monitor's REAL end-to-end round trip.
+ */
+@Composable
+private fun HealthBadge(
+    health: ProfileTester.ProfileHealth?,
+    activeLive: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val liveLatencyState = ConnectionManager.latencyMs.collectAsStateWithLifecycle()
+    val liveLatency = liveLatencyState.value
+    val ms = when {
+        activeLive && liveLatency != null -> liveLatency
+        else -> health?.latencyMs
+    }
+    val state = when {
+        activeLive && liveLatency != null -> ProfileTester.bucket(liveLatency)
+        health == null -> null
+        else -> health.healthState
+    }
+    val text = when (state) {
+        null -> null
+        ProfileTester.HealthState.OK, ProfileTester.HealthState.SLOW -> "${ms}ms"
+        ProfileTester.HealthState.DEAD -> stringResource(R.string.batch_dead)
+        ProfileTester.HealthState.UNKNOWN -> stringResource(R.string.batch_unknown)
+    }
+    if (text == null) return
+    val color = when (state) {
+        ProfileTester.HealthState.OK -> MaterialTheme.colorScheme.primary
+        ProfileTester.HealthState.SLOW -> com.aethergui.app.ui.theme.Aether.extended.highlight
+        ProfileTester.HealthState.DEAD -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(
+            Modifier
+                .size(5.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(color),
+        )
+        Text(
+            text = text,
+            style = AetherTextStyles.dataSmall,
+            color = color,
+        )
+    }
+}
+
+
+/**
+ * v1.0.21, Feature A: the subscription import card. A dashed aurora frame, a
+ * mono LTR field for the URL (or share links), one button - the entry the
+ * mockup asked for at the top of the configs list.
+ *
+ * v1.0.24, the user's ask: the card FOLDS to its header line so the configs
+ * list keeps the screen; open it (animated height + spinning chevron) when
+ * something needs importing. The field accepts BOTH a subscription URL and
+ * ready share links - the import path routes each shape to its own reader.
+ */
+@Composable
+private fun SubscriptionImportCard(
+    url: String,
+    busy: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onUrlChange: (String) -> Unit,
+    onImport: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
+    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+    val headerInteraction = remember { MutableInteractionSource() }
+    val chevron by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(220),
+        label = "subChevron",
+    )
+    Column(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.14f))
+            .drawBehind {
+                val path = Path().apply {
+                    addOutline(RoundedCornerShape(24.dp).createOutline(size, layoutDirection, this@drawBehind))
+                }
+                drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
+            }
+            .animateContentSize(
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.9f,
+                    stiffness = 380f,
+                ),
+            )
+            // v1.0.22: the cramped 12dp box the user flagged - the import
+            // card now carries the same 16dp breathing room as every other
+            // card on the page.
+            .padding(16.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(headerInteraction, pressedScale = 0.975f)
+                .clickable(interactionSource = headerInteraction, indication = null, onClick = onToggle),
+        ) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Link,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.sub_import_title),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                if (expanded) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.sub_import_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = chevron },
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.expandVertically(tween(220)) +
+                androidx.compose.animation.fadeIn(tween(180)),
+            exit = androidx.compose.animation.shrinkVertically(tween(180)) +
+                androidx.compose.animation.fadeOut(tween(120)),
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = onUrlChange,
+                        singleLine = true,
+                        enabled = !busy,
+                        shape = RoundedCornerShape(13.dp),
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.sub_import_placeholder),
+                                style = AetherTextStyles.dataSmall,
+                            )
+                        },
+                        textStyle = AetherTextStyles.dataSmall.copy(
+                            textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = onImport,
+                        enabled = !busy && url.isNotBlank(),
+                        shape = RoundedCornerShape(13.dp),
+                    ) {
+                        Text(stringResource(R.string.sub_import_action))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The subscription group's header row: title + per-subscription refresh menu. */
+@Composable
+private fun SubscriptionGroupHeader(
+    subscriptions: List<Subscriptions.Subscription>,
+    menuFor: String?,
+    onMenuToggle: (String) -> Unit,
+    onMenuDismiss: () -> Unit,
+    onRefresh: (Subscriptions.Subscription) -> Unit,
+    onRemove: (Subscriptions.Subscription) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionEyebrow(
+            stringResource(R.string.sub_group_title),
+            Modifier.weight(1f).padding(bottom = 0.dp),
+        )
+        Box {
+            IconButton(onClick = { onMenuToggle(subscriptions.firstOrNull()?.id ?: "") }) {
+                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.sub_group_refresh))
+            }
+            DropdownMenu(expanded = menuFor != null, onDismissRequest = onMenuDismiss) {
+                subscriptions.forEach { sub ->
+                    DropdownMenuItem(
+                        text = { Text(sub.name, maxLines = 1) },
+                        leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                        onClick = { onMenuDismiss(); onRefresh(sub) },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(R.string.sub_group_remove),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Filled.DeleteForever, contentDescription = null)
+                        },
+                        onClick = { onMenuDismiss(); onRemove(sub) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * v1.0.21, Feature C: the batch test card - gradient progress, the honest
+ * "X of Y · Z healthy" counter, and one button that starts or stops the
+ * sweep. The label says TCP so nobody mistakes it for a tunnel test.
+ * v1.0.24: folds to its header like the import card, and pops itself open
+ * while a sweep runs (the parent passes expanded = open || running).
+ */
+@Composable
+private fun BatchTestCard(
+    progress: ProfileTester.Progress,
+    totalCount: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onRun: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val headerInteraction = remember { MutableInteractionSource() }
+    val chevron by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(220),
+        label = "batchChevron",
+    )
+    Column(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .animateContentSize(
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = 0.9f,
+                    stiffness = 380f,
+                ),
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        // v1.0.22: the title, the hint and the button used to share ONE row,
+        // so on a narrow screen the Persian words shattered letter by letter
+        // (the worst defect on the Locations screenshot). The card now splits
+        // in two rows: the headline keeps its full width, the hint wraps
+        // freely beside the button.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .softPressed(headerInteraction, pressedScale = 0.975f)
+                .clickable(interactionSource = headerInteraction, indication = null, onClick = onToggle),
+        ) {
+            Text(
+                text = stringResource(R.string.batch_title),
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                modifier = Modifier.weight(1f),
+            )
+            if (progress.running) {
+                Text(
+                    text = stringResource(
+                        R.string.batch_progress_fmt,
+                        progress.done,
+                        progress.total,
+                        progress.okCount,
+                    ),
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = chevron },
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.expandVertically(tween(220)) +
+                androidx.compose.animation.fadeIn(tween(180)),
+            exit = androidx.compose.animation.shrinkVertically(tween(180)) +
+                androidx.compose.animation.fadeOut(tween(120)),
+        ) {
+            Column {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (progress.running) {
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = onCancel, shape = RoundedCornerShape(14.dp)) {
+                            Text(stringResource(R.string.batch_cancel))
+                        }
+                    } else {
+                        if (totalCount > 0) {
+                            Text(
+                                text = stringResource(R.string.batch_idle_hint, totalCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Button(
+                            onClick = onRun,
+                            enabled = totalCount > 0,
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text(stringResource(R.string.batch_run))
+                        }
+                    }
+                }
+                if (progress.running && progress.total > 0) {
+                    Spacer(Modifier.height(10.dp))
+                    // The gradient progress bar: primary into tertiary over the
+                    // surface track, 6dp tall with 3dp corners. v1.0.24: the
+                    // fill GLIDES to its new width instead of stepping.
+                    val fraction by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = (progress.done.toFloat() / progress.total.toFloat()).coerceIn(0.02f, 1f),
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 1f,
+                            stiffness = 220f,
+                        ),
+                        label = "batchFill",
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(fraction)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primary,
+                                            MaterialTheme.colorScheme.tertiary,
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

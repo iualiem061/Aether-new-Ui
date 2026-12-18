@@ -13,6 +13,10 @@ data class Settings(
     val socksPort: Int = 1819,
     val socksBindAll: Boolean = false,
     val dnsServers: String = "1.1.1.1,8.8.8.8",
+    /** MTU of the VPN's virtual interface; hev re-originates every flow, so
+     * this only shapes the app-to-tun hop. Large = fewer syscalls (default
+     * 8500); lossy paths may prefer ~1400 to shrink per-packet stakes. */
+    val tunMtu: Int = 8500,
     val autoReconnect: Boolean = true,
     val autoConnectBoot: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -23,9 +27,90 @@ data class Settings(
     val splitMode: SplitMode = SplitMode.BLACKLIST,
     val splitPackages: Set<String> = emptySet(),
     val argsExtra: String = "",
-    val floatingStats: Boolean = false,
-    val appLock: Boolean = false,
     val activeProfileId: String? = null,
+    // -- v1.0.11 advanced settings ------------------------------------------
+    /** Tunnel startup deadline handed to --startup-secs; 0 = the core's own 30s. */
+    val startupSecs: Int = 120,
+    /** AETHER_WG_ENDPOINT_COOLDOWN_SECS: how long a twice-failed endpoint is
+     *  benched; 0 = the core's default (300s). */
+    val endpointCooldownSecs: Int = 0,
+    /** Reuse the last known-good gateway instead of scanning fresh. */
+    val quickReconnect: Boolean = true,
+    /** Global --tls-groups preset when the profile carries none of its own. */
+    val tlsFingerprint: TlsFingerprint = TlsFingerprint.DEFAULT,
+    /** Keep the end-to-end data-plane probe (recommended). Off passes
+     *  --no-data-check: faster connects, but a gateway may be accepted that
+     *  answers the handshake and then silently drops data. */
+    val strictDataCheck: Boolean = true,
+    /** Seconds between live tunnel health polls while connected; 0 = off. */
+    val healthCheckSecs: Int = 30,
+    /** On a UDP-blocked line, retry MASQUE once over HTTP/2 before failing. */
+    val autoH2Fallback: Boolean = true,
+    // -- v1.0.15 general settings --------------------------------------------
+    /** v1.0.19: live download/upload speeds in the status notification, plus
+     *  the proxy-vs-direct verdict line. Replaces the v1.0.15 stats line
+     *  (ping/speed/exit) on request - the notification now speaks about
+     *  speed only, and the exit address stays on the home card. */
+    val notifSpeed: Boolean = true,
+    /** v1.0.19: ask for a second confirmation before a config is deleted. */
+    val confirmDelete: Boolean = true,
+    /** Warn on the home card when the internet is offline or the line is weak. */
+    val linkAlerts: Boolean = true,
+    /** Ask before a manual disconnect. */
+    val confirmDisconnect: Boolean = false,
+    /** Connect as soon as the app opens (needs a saved profile). */
+    val autoConnectOpen: Boolean = false,
+    // -- v1.0.15 appearance settings -----------------------------------------
+    /** v1.0.16: manual font size as a percent of the system scale (85..130),
+     *  set with a stepped slider in Appearance. */
+    val fontScalePct: Int = 100,
+    /** Freeze ambient/decorative motion (accessibility). */
+    val reduceMotion: Boolean = false,
+    /** Keep the screen awake while the tunnel is up. */
+    val keepScreenOn: Boolean = false,
+    /** v1.0.16: the backdrop as a living glow, a still frame, or off. */
+    val auroraMode: AuroraMode = AuroraMode.ANIMATED,
+    /** v1.0.25: the bottom navigation style (ZedSecure-ported six-set). */
+    val navStyle: NavStyle = NavStyle.EXPRESSIVE,
+    /** v1.0.16: silence every soft touch answer at once. */
+    val hapticFeedback: Boolean = true,
+    /** v1.0.19: the config list in two columns, so more content fits on screen. */
+    val twoColumnProfiles: Boolean = false,
+    /** v1.0.19: how the config list is ordered. */
+    val profileSort: ProfileSort = ProfileSort.NEWEST,
+    // -- v1.0.15 smart Iranian bypass ----------------------------------------
+    /** Re-detect installed Iranian apps at connect and keep them out of the tunnel. */
+    val smartIranianBypass: Boolean = false,
+    // -- v1.0.22 new options (the user's "add new options") -------------------
+    /** How strong the aurora backdrop paints (60..140 percent of the design
+     *  alphas) - the soft/loud dial the Appearance section owns. 100 = the
+     *  v1.0.22 painted-sky default. */
+    val auroraIntensityPct: Int = 100,
+    /** After a subscription import/refresh or a link paste lands new configs,
+     *  sweep them with the TCP batch tester automatically - the badges are on
+     *  the rows before the person ever looks for the test button. */
+    val autoTestOnImport: Boolean = true,
+    // -- v1.0.23 new options (the user's "add new useful options" + battery) --
+    /** Freeze every ambient animation automatically when the battery is low
+     *  or the system power saver is on - the aurora, the wave and the sparkles
+     *  go still, the data plane keeps running at full speed. */
+    val batterySaver: Boolean = true,
+    /** When the internet returns after an outage while the last session
+     *  failed with an error, reconnect once instead of waiting for a tap. */
+    val resumeOnLink: Boolean = false,
+    /** v1.1.0: the quiet "connection quality dropped" notification when
+     *  the ping stays above 400 ms for three straight minutes. */
+    val healthAlerts: Boolean = true,
+    // -- v1.1.2 privacy (the "nothing stored" request) ------------------------
+    /** Zero-trace mode: while on, nothing about the person's activity is
+     *  written to this device - no health journal, no usage counters, no
+     *  crash reports, no test caches. The live session keeps working; only
+     *  the disk stays silent. Turning it on wipes the existing records. */
+    val zeroTrace: Boolean = false,
+    /** Show the exit address on the home card: off means no third-party IP
+     *  service is ever asked (Cloudflare trace / ipify / ipinfo) and the
+     *  real-IP leak probe stays off too. The tunnel itself is untouched. */
+    val ipLookup: Boolean = true,
 )
 
 /**
@@ -46,16 +131,46 @@ class SettingsStore(context: Context) {
         if (settingsVersion < 2) {
             prefs.edit().remove("dynamic_color").putInt("settings_version", 2).apply()
         }
+        // Runs before the first read(): folds the retired switches into their
+        // v1.0.16 replacements so upgrades keep the person's choices.
+        migrate()
     }
 
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    /** v1.0.16 migrations, each runs exactly once:
+     *  - the old 3-step font switch folds into the manual 85..130% slider;
+     *  - the aurora on/off switch becomes animated / static / off;
+     *  - the removed floating-bubble switch is cleared away. */
+    private fun migrate() {
+        val editor = prefs.edit()
+        if (!prefs.contains("font_scale_pct")) {
+            val pct = when (prefs.getString("font_scale", null)) {
+                "COMPACT" -> 90
+                "LARGE" -> 115
+                else -> 100
+            }
+            editor.putInt("font_scale_pct", pct).remove("font_scale")
+        }
+        if (!prefs.contains("aurora_mode")) {
+            val mode = if (prefs.getBoolean("aurora_background", true)) "ANIMATED" else "OFF"
+            editor.putString("aurora_mode", mode).remove("aurora_background")
+        }
+        // v1.0.19: the retired notification-stats switch folds into the new
+        // speed switch, and the floating bubble's flag stays cleared forever.
+        if (!prefs.contains("notif_speed")) {
+            editor.putBoolean("notif_speed", prefs.getBoolean("notif_stats", true))
+        }
+        editor.remove("notif_stats").remove("floating_stats").apply()
+    }
 
     private fun read(): Settings = Settings(
         defaultMode = enumOr("default_mode", TrafficMode.VPN),
         socksPort = prefs.getInt("socks_port", 1819),
         socksBindAll = prefs.getBoolean("socks_bind_all", false),
         dnsServers = prefs.getString("dns_servers", "1.1.1.1,8.8.8.8") ?: "1.1.1.1,8.8.8.8",
+        tunMtu = prefs.getInt("tun_mtu", 8500),
         autoReconnect = prefs.getBoolean("auto_reconnect", true),
         autoConnectBoot = prefs.getBoolean("auto_connect_boot", false),
         themeMode = enumOr("theme_mode", ThemeMode.SYSTEM),
@@ -66,9 +181,35 @@ class SettingsStore(context: Context) {
         splitMode = enumOr("split_mode", SplitMode.BLACKLIST),
         splitPackages = prefs.getStringSet("split_packages", emptySet())?.toSet() ?: emptySet(),
         argsExtra = prefs.getString("args_extra", "") ?: "",
-        floatingStats = prefs.getBoolean("floating_stats", false),
-        appLock = prefs.getBoolean("app_lock", false),
         activeProfileId = prefs.getString("active_profile_id", null),
+        startupSecs = prefs.getInt("startup_secs", 120),
+        endpointCooldownSecs = prefs.getInt("endpoint_cooldown_secs", 0),
+        quickReconnect = prefs.getBoolean("quick_reconnect", true),
+        tlsFingerprint = enumOr("tls_fingerprint", TlsFingerprint.DEFAULT),
+        strictDataCheck = prefs.getBoolean("strict_data_check", true),
+        healthCheckSecs = prefs.getInt("health_check_secs", 30),
+        autoH2Fallback = prefs.getBoolean("auto_h2_fallback", true),
+        notifSpeed = prefs.getBoolean("notif_speed", true),
+        confirmDelete = prefs.getBoolean("confirm_delete", true),
+        linkAlerts = prefs.getBoolean("link_alerts", true),
+        confirmDisconnect = prefs.getBoolean("confirm_disconnect", false),
+        autoConnectOpen = prefs.getBoolean("auto_connect_open", false),
+        fontScalePct = prefs.getInt("font_scale_pct", 100).coerceIn(85, 130),
+        reduceMotion = prefs.getBoolean("reduce_motion", false),
+        keepScreenOn = prefs.getBoolean("keep_screen_on", false),
+        auroraMode = enumOr("aurora_mode", AuroraMode.ANIMATED),
+        navStyle = enumOr("nav_style", NavStyle.EXPRESSIVE),
+        hapticFeedback = prefs.getBoolean("haptic_feedback", true),
+        twoColumnProfiles = prefs.getBoolean("two_column_profiles", false),
+        profileSort = enumOr("profile_sort", ProfileSort.NEWEST),
+        smartIranianBypass = prefs.getBoolean("smart_iranian_bypass", false),
+        auroraIntensityPct = prefs.getInt("aurora_intensity_pct", 100).coerceIn(60, 140),
+        autoTestOnImport = prefs.getBoolean("auto_test_on_import", true),
+        batterySaver = prefs.getBoolean("battery_saver", true),
+        resumeOnLink = prefs.getBoolean("resume_on_link", false),
+        healthAlerts = prefs.getBoolean("health_alerts", true),
+        zeroTrace = prefs.getBoolean("zero_trace", false),
+        ipLookup = prefs.getBoolean("ip_lookup", true),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -81,6 +222,7 @@ class SettingsStore(context: Context) {
             putInt("socks_port", next.socksPort)
             putBoolean("socks_bind_all", next.socksBindAll)
             putString("dns_servers", next.dnsServers)
+            putInt("tun_mtu", next.tunMtu)
             putBoolean("auto_reconnect", next.autoReconnect)
             putBoolean("auto_connect_boot", next.autoConnectBoot)
             putString("theme_mode", next.themeMode.name)
@@ -91,9 +233,35 @@ class SettingsStore(context: Context) {
             putString("split_mode", next.splitMode.name)
             putStringSet("split_packages", next.splitPackages)
             putString("args_extra", next.argsExtra)
-            putBoolean("floating_stats", next.floatingStats)
-            putBoolean("app_lock", next.appLock)
             putString("active_profile_id", next.activeProfileId)
+            putInt("startup_secs", next.startupSecs)
+            putInt("endpoint_cooldown_secs", next.endpointCooldownSecs)
+            putBoolean("quick_reconnect", next.quickReconnect)
+            putString("tls_fingerprint", next.tlsFingerprint.name)
+            putBoolean("strict_data_check", next.strictDataCheck)
+            putInt("health_check_secs", next.healthCheckSecs)
+            putBoolean("auto_h2_fallback", next.autoH2Fallback)
+            putBoolean("notif_speed", next.notifSpeed)
+            putBoolean("confirm_delete", next.confirmDelete)
+            putBoolean("link_alerts", next.linkAlerts)
+            putBoolean("confirm_disconnect", next.confirmDisconnect)
+            putBoolean("auto_connect_open", next.autoConnectOpen)
+            putInt("font_scale_pct", next.fontScalePct.coerceIn(85, 130))
+            putBoolean("reduce_motion", next.reduceMotion)
+            putBoolean("keep_screen_on", next.keepScreenOn)
+            putString("aurora_mode", next.auroraMode.name)
+            putString("nav_style", next.navStyle.name)
+            putBoolean("haptic_feedback", next.hapticFeedback)
+            putBoolean("two_column_profiles", next.twoColumnProfiles)
+            putString("profile_sort", next.profileSort.name)
+            putBoolean("smart_iranian_bypass", next.smartIranianBypass)
+            putInt("aurora_intensity_pct", next.auroraIntensityPct.coerceIn(60, 140))
+            putBoolean("auto_test_on_import", next.autoTestOnImport)
+            putBoolean("battery_saver", next.batterySaver)
+            putBoolean("resume_on_link", next.resumeOnLink)
+            putBoolean("health_alerts", next.healthAlerts)
+            putBoolean("zero_trace", next.zeroTrace)
+            putBoolean("ip_lookup", next.ipLookup)
             apply()
         }
         _settings.update { next }
