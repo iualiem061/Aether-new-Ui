@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aether Orbit 2x2 - creative dial preview -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="110dp"
+    android:height="110dp"
+    android:viewportWidth="110"
+    android:viewportHeight="110">
+    <path android:fillColor="#0F0F11" android:pathData="M28,0 L82,0 Q110,0 110,28 L110,82 Q110,110 82,110 L28,110 Q0,110 0,82 L0,28 Q0,0 28,0 Z" />
+    <path android:fillColor="#B7C4FF" android:fillType="evenOdd" android:pathData="M19,48 A36,36 0 1,0 91,48 A36,36 0 1,0 19,48 Z M25,48 A30,30 0 1,0 85,48 A30,30 0 1,0 25,48 Z" />
+    <path android:fillColor="#B7C4FF" android:pathData="M31,48 A24,24 0 1,0 79,48 A24,24 0 1,0 31,48 Z" />
+    <path android:fillColor="#0F0F11" android:pathData="M45,48 A10,10 0 1,0 65,48 A10,10 0 1,0 45,48 Z" />
+    <path android:fillColor="#D9D9DE" android:pathData="M33,92 L77,92 Q80,92 80,95 L80,95 Q80,98 77,98 L33,98 Q30,98 30,95 L30,95 Q30,92 33,92 Z" />
+</vector>

@@ -284,6 +284,15 @@ object ConnectionManager {
     private const val SWITCH_DEBOUNCE_MS = 900L
     private const val SWITCH_READY_TIMEOUT_MS = 150_000L
 
+    // v1.1.0: the quality alert's thresholds - a ping above 400 ms for three
+    // straight minutes says so once, quietly, then goes quiet for half an
+    // hour (see startHealthMonitor).
+    private const val QUALITY_PING_MS = 400L
+    private const val QUALITY_STREAK_MS = 180_000L
+    private const val QUALITY_ALERT_COOLDOWN_MS = 30 * 60_000L
+
+    private fun nowMs(): Long = System.currentTimeMillis()
+
     /**
      * v1.0.21, Feature B: the quick switcher's engine. Disconnected, it only
      * selects the profile - connecting stays the user's explicit move. In a
@@ -450,6 +459,13 @@ object ConnectionManager {
         // v1.0.21: a fresh session opens a fresh latency page - the previous
         // session's samples stay readable until this moment (Details sheet).
         com.aethergui.app.core.LatencyHistory.onSessionStart()
+        // v1.1.0: the health journal opens a new session event, and the
+        // (throttled) support reminder gets its "third successful connect"
+        // tick. Both are fire-and-forget on the app scope.
+        scope.launch {
+            runCatching { HealthLog.onConnected(appContext) }
+            runCatching { com.aethergui.app.service.SupportNotifier.onConnected(appContext) }
+        }
         val mode = activeMode ?: settings.settings.value.defaultMode
         stats.start(scope, vpnActive = mode == TrafficMode.VPN, statsPort = port)
         startHealthMonitor(port)
@@ -550,6 +566,8 @@ object ConnectionManager {
         healthJob = scope.launch(Dispatchers.IO) {
             var misses = 0
             var ticks = 0
+            var highStreakMs = 0L
+            var lastQualityAlertAt = 0L
             while (isActive && _state.value == ConnectionState.CONNECTED) {
                 delay(interval * 1000L)
                 if (_state.value != ConnectionState.CONNECTED) break
@@ -562,6 +580,30 @@ object ConnectionManager {
                     // v1.0.21: every real measurement lands in the ring
                     // buffer the Details sheet draws.
                     com.aethergui.app.core.LatencyHistory.record(rtt)
+                    // v1.1.0: ... and into the 5-minute buckets of the
+                    // health journal the Stats card and the Pulse widget
+                    // read from.
+                    runCatching { HealthLog.recordPing(appContext, rtt) }
+                    // v1.1.0: the quality alert - a persistently high ping
+                    // (above 400 ms for 3 straight minutes) says so once,
+                    // quietly, at most every 30 minutes, only while the
+                    // user's "connection quality alerts" switch is on.
+                    if (rtt > QUALITY_PING_MS) {
+                        highStreakMs += interval * 1000L
+                        if (highStreakMs >= QUALITY_STREAK_MS &&
+                            nowMs() - lastQualityAlertAt >= QUALITY_ALERT_COOLDOWN_MS &&
+                            settings.settings.value.healthAlerts
+                        ) {
+                            lastQualityAlertAt = nowMs()
+                            highStreakMs = 0
+                            runCatching {
+                                com.aethergui.app.service.NotificationHelper
+                                    .healthAlert(appContext, rtt)
+                            }
+                        }
+                    } else {
+                        highStreakMs = 0
+                    }
                     // Keep the exit card honest: handshake-via can move the
                     // exit mid-session and the trace tells where we ride now.
                     val ipStale = _ip.value == null || _ip.value?.loc.isNullOrBlank()
@@ -625,6 +667,11 @@ object ConnectionManager {
         watchdog?.cancel()
         healthJob?.cancel()
         healthJob = null
+        // v1.1.0: the session event closes with the banner's own reason when
+        // the stop was a failure, so the health timeline can count drops.
+        scope.launch {
+            runCatching { HealthLog.onDisconnected(appContext, _error.value) }
+        }
         activeMode = null
         _ip.value = null
         _ipProtected.value = null

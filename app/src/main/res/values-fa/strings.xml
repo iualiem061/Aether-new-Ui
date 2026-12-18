@@ -204,7 +204,7 @@
     <!-- v1.0.15: بخش تنظیمات عمومی -->
     <string name="group_general">عمومی</string>
     <string name="general_notif_speed">نمایش سرعت</string>
-    <string name="general_notif_speed_hint">سرعت‌های فعلی را در اعلان نشان می‌دهد؛ نشان می‌گوید ترافیک پروکسی بیشتر است یا ترافیک مستقیم</string>
+    <string name="general_notif_speed_hint">روشن: نمایش سرعت لحظه‌ای و حکم مسیر در اعلان. خاموش: فقط وضعیت اتصال و زمان جلسه</string>
     <string name="general_confirm_delete">تأیید حذف کانفیگ</string>
     <string name="general_confirm_delete_hint">برای حذف کانفیگ، تأیید دوم از کاربر گرفته شود یا نه</string>
     <string name="general_link_alerts">هشدار اینترنت</string>
@@ -266,6 +266,7 @@
     <string name="speed_test_phase_ping">پینگ</string>
     <string name="speed_test_phase_down">دانلود</string>
     <string name="speed_test_phase_up">آپلود</string>
+    <string name="speed_test_done">تست تکمیل شد</string>
     <string name="speed_test_failed">تست نتوانست به سرور اندازه‌گیری دسترسی پیدا کند</string>
     <string name="aurora_mode_animated">متحرک</string>
     <string name="aurora_mode_static">ثابت</string>
@@ -904,4 +905,39 @@
     <string name="builtin_result_mim">MiM + WARP</string>
     <string name="builtin_result_wg">WireGuard (WARP)</string>
     <string name="builtin_psiphon_alone">سایفون تنها کار می‌کند — لایهٔ دوم ندارد</string>
+
+    <!-- v1.1.0: کارت سلامت اتصال + هشدار افت کیفیت -->
+    <string name="health_card_title">سلامت اتصال</string>
+    <string name="health_window_24h">۲۴ ساعت</string>
+    <string name="health_window_7d">۷ روز</string>
+    <string name="health_uptime">آپ‌تایم</string>
+    <string name="health_drops">قطعی‌ها</string>
+    <string name="health_avg_ping">میانگین پینگ</string>
+    <string name="health_no_data">هنوز چیزی ثبت نشده — یک اتصال کافی است تا دفتر سلامت پر شود</string>
+    <string name="health_timeline_desc">خط زمانی ساعتی سلامت اتصال</string>
+    <string name="health_channel_name">هشدار سلامت اتصال</string>
+    <string name="health_channel_desc">خبر بی‌صدا از افت کیفیت اتصال</string>
+    <string name="health_alert_title">کیفیت اتصال افت کرده</string>
+    <string name="health_alert_text">پینگ همین حالا %1$d میلی‌ثانیه است</string>
+    <string name="settings_health_alerts">هشدار افت کیفیت اتصال</string>
+    <string name="settings_health_alerts_hint">وقتی پینگ بیش از ۴۰۰ میلی‌ثانیه و برای سه دقیقه پیوسته بالا بماند، یک‌بار بی‌صدا خبر می‌دهد</string>
+    <!-- v1.1.0: یادآور ۵ ثانیه‌ای حمایت اینستاگرام -->
+    <string name="support_channel_name">حمایت</string>
+    <string name="support_channel_desc">یادآور گاه‌به‌گاه درباره صفحه ما</string>
+    <string name="support_notif_text">اگر آسمانِ Aether به کارت آمد، صفحه‌ی ما را دنبال کن</string>
+
+    <!-- v1.1.0: پک ویجت‌های صفحه خانه -->
+    <string name="widget_nano_label">Aether Nano</string>
+    <string name="widget_nano_desc">نوار باریک اتصال — وضعیت، پروفایل، ساعت زنده و دکمه قطع/وصل</string>
+    <string name="widget_pill_label">Aether Pill</string>
+    <string name="widget_pill_desc">قطع/وصل خالص — یک دکمه و یک کلمه</string>
+    <string name="widget_orbit_label">Aether Orbit</string>
+    <string name="widget_orbit_desc">دکمه دایره‌ای خلاقانه با حلقه اکسنت و ساعت زنده</string>
+    <string name="widget_board_label">Aether Board</string>
+    <string name="widget_board_desc">داشبورد کامل — وضعیت، IP، پینگ، مصرف و نوار اتصال</string>
+    <string name="widget_pulse_label">Aether Pulse</string>
+    <string name="widget_pulse_desc">مرکز فرمانده — داشبورد به‌همراه سلامت ۲۴ ساعته و حکم مسیر</string>
+    <string name="widget_session">جلسه</string>
+    <string name="widget_usage_label">مصرف</string>
+    <string name="widget_usage">%1$s / %2$s</string>
 </resources>

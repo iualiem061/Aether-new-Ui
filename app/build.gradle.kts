@@ -27,8 +27,8 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 27
-        versionName = "1.0.26"
+        versionCode = 28
+        versionName = "1.1.0"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
@@ -150,6 +150,14 @@ dependencies {
     // Persistence
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    // v1.1.0: the home-screen widget pack - Glance ONLY (no WorkManager, no
+    // Room): Nano 4x1, Pill 2x1, Orbit 2x2, Board 4x2, Pulse 4x3.
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-material3:1.1.1")
+    // v1.1.0 (motion section): baseline-profile installer for faster cold start
+    // on every GPU/generation pair.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     // v1.0.21: the pure-logic unit tests (subscription parsing, health
     // thresholds, latency ring buffer) - plain JVM, no Robolectric.

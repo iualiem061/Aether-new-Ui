@@ -25,26 +25,41 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.DayUsage
+import com.aethergui.app.core.HealthLog
 import com.aethergui.app.core.SessionUsage
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
@@ -220,6 +235,13 @@ fun StatsScreen(snackbar: SnackbarHostState) {
             }
         }
 
+        // 3.5 Connection health (v1.1.0) ---------------------------------------------
+        SectionEyebrow(
+            stringResource(R.string.health_card_title),
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+        ConnectionHealthCard(Modifier.padding(horizontal = 16.dp))
+
         // 4. Daily history --------------------------------------------------------------
         SectionEyebrow(
             stringResource(R.string.stats_week),
@@ -306,6 +328,165 @@ fun StatsScreen(snackbar: SnackbarHostState) {
         )
     }
 }
+
+/**
+ * v1.1.0: the connection health card. Everything it draws comes from the
+ * HealthLog journal - real session boundaries and real aggregated TCP
+ * pings, nothing inferred. The timeline is one hour per cell (24 or 168
+ * cells), coloured by the honest uptime fraction of that hour; the spark
+ * line is the hourly mean ping. Segmented 24 hours / 7 days control on top,
+ * numbers under, LTR grid like every other chart in the app.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ConnectionHealthCard(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val state by ConnectionManager.state.collectAsStateWithLifecycle()
+    var window by rememberSaveable { mutableStateOf(24) }
+    var snap by remember { mutableStateOf<HealthLog.HealthSnapshot?>(null) }
+    // Refresh on open, on window change, and whenever the connection state
+    // moves (a fresh connect/disconnect is exactly when the journal grew).
+    LaunchedEffect(window, state) {
+        snap = runCatching { HealthLog.snapshot(context, window) }.getOrNull()
+    }
+    val scheme = MaterialTheme.colorScheme
+    val extended = com.aethergui.app.ui.theme.Aether.extended
+
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = scheme.surfaceContainerLow,
+        modifier = modifier
+            .fillMaxWidth()
+            .softAppear(delayMillis = 100, rise = 10.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            // Header + the 24h/7d segmented control.
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.health_uptime) +
+                        " " + pct(snap?.uptimeFraction),
+                    style = AetherTextStyles.dataSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                SingleChoiceSegmentedButtonRow {
+                    SegmentedButton(
+                        selected = window == 24,
+                        onClick = { window = 24 },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    ) {
+                        Text(stringResource(R.string.health_window_24h), maxLines = 1)
+                    }
+                    SegmentedButton(
+                        selected = window == 168,
+                        onClick = { window = 168 },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    ) {
+                        Text(stringResource(R.string.health_window_7d), maxLines = 1)
+                    }
+                }
+            }
+
+            val data = snap
+            if (data == null || !data.hasData) {
+                Text(
+                    text = stringResource(R.string.health_no_data),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+                return@Column
+            }
+
+            // The hourly timeline. Data grid: LTR like every chart, newest on
+            // the right; each cell says its own truth by colour.
+            val desc = stringResource(R.string.health_timeline_desc)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Canvas(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .semantics { contentDescription = desc },
+                ) {
+                    val count = data.slots.size
+                    val gap = 2.dp.toPx()
+                    val cellW = (size.width - gap * (count - 1)) / count
+                    val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    val empty = scheme.surfaceContainerHighest.copy(alpha = 0.5f)
+                    data.slots.forEachIndexed { i, slot ->
+                        val color = when {
+                            !slot.hadSession -> empty
+                            slot.uptime >= 0.95f -> extended.positive
+                            slot.uptime >= 0.5f -> extended.highlight
+                            else -> scheme.error
+                        }
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(i * (cellW + gap), 0f),
+                            size = Size(cellW, size.height),
+                            cornerRadius = radius,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Metrics row: drops in the window + the mean ping.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatTile(
+                    value = data.drops.toString(),
+                    label = stringResource(R.string.health_drops),
+                    modifier = Modifier.weight(1f),
+                    appearDelayMillis = 40,
+                )
+                StatTile(
+                    value = data.avgPing?.let { "$it ms" } ?: "-",
+                    label = stringResource(R.string.health_avg_ping),
+                    modifier = Modifier.weight(1f),
+                    appearDelayMillis = 80,
+                )
+            }
+
+            // The hourly mean-ping spark line, drawn only where data exists.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Canvas(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .padding(top = 6.dp),
+                ) {
+                    val points = data.slots.mapIndexedNotNull { i, slot ->
+                        slot.ping?.let { ping ->
+                            Offset(
+                                x = size.width * i / (data.slots.size - 1).coerceAtLeast(1),
+                                y = size.height * (1f - (ping.toFloat() / 800f).coerceIn(0f, 1f)),
+                            )
+                        }
+                    }
+                    if (points.size < 2) return@Canvas
+                    for (i in 0 until points.size - 1) {
+                        drawLine(
+                            color = scheme.primary,
+                            start = points[i],
+                            end = points[i + 1],
+                            strokeWidth = 2.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 63 -> "63%"; null -> "-" (locale-stable digits for the LTR mono line). */
+private fun pct(fraction: Float?): String =
+    if (fraction == null) "-" else "${Math.round(fraction * 100)}%"
 
 /** Breathing live indicator; a plain quiet dot when the tunnel is off. */
 @Composable

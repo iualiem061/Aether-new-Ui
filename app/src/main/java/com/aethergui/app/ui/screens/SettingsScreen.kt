@@ -270,6 +270,18 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { it.copy(linkAlerts = checked) }
                         }
                     }
+                    // v1.1.0: the quiet quality-drop alert (ping above 400 ms
+                    // for three straight minutes) - its own opt-out switch,
+                    // next to its link-alert sibling.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.settings_health_alerts),
+                            hint = stringResource(R.string.settings_health_alerts_hint),
+                            checked = settings.healthAlerts,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(healthAlerts = checked) }
+                        }
+                    }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SettingSwitch(
                             label = stringResource(R.string.general_confirm_disconnect),
@@ -1071,8 +1083,8 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ContactRow(
                                 icon = InstagramIcon,
                                 label = stringResource(R.string.about_instagram),
-                                handle = "Aliem061",
-                                url = "https://instagram.com/Aliem061",
+                                handle = "aliem061",
+                                url = "https://instagram.com/aliem061",
                             )
                         }
                     }

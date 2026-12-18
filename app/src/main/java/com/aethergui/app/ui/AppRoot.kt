@@ -1,7 +1,6 @@
 package com.aethergui.app.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -10,12 +9,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,10 +67,11 @@ import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.components.AetherNavBar
-import com.aethergui.app.ui.components.DynamicIsland
 import com.aethergui.app.ui.components.barHeight
 import com.aethergui.app.ui.motion.ExpressiveHaptic
+import com.aethergui.app.ui.motion.predictiveBack
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.rememberPredictiveBackProgress
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.screens.AdvisorScreen
 import com.aethergui.app.ui.screens.HomeScreen
@@ -178,11 +174,22 @@ fun AppRoot() {
             if (advisorOpen) {
                 // The detection sub-page: full-bleed, with its own back arrow
                 // and the system back gesture wired to the same close.
-                androidx.activity.compose.BackHandler(enabled = true) { advisorOpen = false }
-                AdvisorScreen(
-                    snackbar = snackbar,
-                    onBack = { advisorOpen = false },
-                )
+                // v1.1.0: the gesture is PREDICTIVE now - the page shrinks,
+                // nudges and rounds while the finger drags, springs back on
+                // cancel, closes on commit (the motion kit's own pattern).
+                val advisorBack = rememberPredictiveBackProgress(enabled = true) {
+                    advisorOpen = false
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .predictiveBack(advisorBack.value),
+                ) {
+                    AdvisorScreen(
+                        snackbar = snackbar,
+                        onBack = { advisorOpen = false },
+                    )
+                }
             } else {
                 AnimatedContent(
                 targetState = tab,
@@ -255,58 +262,10 @@ fun AppRoot() {
                     .align(Alignment.BottomCenter)
                     .padding(bottom = navBarFootprint),
             )
-            // v1.0.26: the Dynamic Island - the live session pill that
-            // floats just above the bar whenever the tunnel is up but the
-            // person is somewhere other than Home, so the speeds never
-            // leave the screen (the ZedSecure NoirStatusPill pattern). One
-            // soft spring arrival, a gentle scale-settle on exit, and the
-            // same measured footprint keeps it clearing the bar exactly.
-            AnimatedVisibility(
-                visible = state == ConnectionState.CONNECTED && tab != Tab.HOME && !advisorOpen,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = navBarFootprint),
-                enter = if (reduced) {
-                    fadeIn(tween(150))
-                } else {
-                    fadeIn(tween(220)) +
-                        scaleIn(
-                            initialScale = 0.86f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy * 0.85f,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
-                        ) +
-                        slideInVertically(
-                            initialOffsetY = { it / 2 },
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
-                        )
-                },
-                exit = if (reduced) {
-                    fadeOut(tween(120))
-                } else {
-                    fadeOut(tween(180)) +
-                        scaleOut(
-                            targetScale = 0.86f,
-                            animationSpec = tween(220),
-                        ) +
-                        slideOutVertically(
-                            targetOffsetY = { it / 2 },
-                            animationSpec = tween(220),
-                        )
-                },
-            ) {
-                DynamicIsland(
-                    onOpenHome = {
-                        haptic(ExpressiveHaptic.Tap)
-                        tab = Tab.HOME
-                    },
-                )
-            }
+            // v1.1.0: the floating Dynamic Island is gone on the user's
+            // ask - nothing floats above the bar on ANY tab now. The live
+            // numbers stay where they belong: the Home card, the shade's
+            // own status notification and the new home-screen widgets.
             AetherNavBar(
                 style = settings.navStyle,
                 tabs = Tab.entries.map { it.icon to it.labelRes },

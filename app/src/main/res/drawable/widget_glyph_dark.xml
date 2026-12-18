@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.1.0: the dark twin of the Aether brand glyph - the same vector with
+     a near-black ink, so the widget connect knob stays legible over light
+     surfaces (the amber connecting state, the outline off state, the light
+     shade's onPrimary). Glance cannot tint vectors at tap time, so the two
+     pre-tinted glyphs swap by state + system shade. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M1.9,15.7 C6.1,11.7 18.1,11.5 22.1,10.2"
+        android:strokeColor="#FF101014"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:fillColor="#FF101014"
+        android:fillType="evenOdd"
+        android:pathData="M12,2.6 L20.3,21.4 L17.1,21.4 L15.4,17.2 L8.6,17.2 L6.9,21.4 L3.7,21.4 Z M12,6.8 L14.5,14.4 L9.5,14.4 Z" />
+</vector>

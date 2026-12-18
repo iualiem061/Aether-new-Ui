@@ -204,7 +204,7 @@
     <!-- v1.0.15: قسم الإعدادات العامة -->
     <string name="group_general">عام</string>
     <string name="general_notif_speed">عرض السرعة</string>
-    <string name="general_notif_speed_hint">يعرض السرعات الحالية في الإشعار، ويشير إلى أيهما أكبر: حركة البروكسي أم المباشرة</string>
+    <string name="general_notif_speed_hint">مفعّل: يعرض السرعات اللحظية وحكم المسار في الإشعار. معطّل: حالة الاتصال ومدة الجلسة فقط</string>
     <string name="general_confirm_delete">تأكيد حذف التهيئة</string>
     <string name="general_confirm_delete_hint">هل يتطلب حذف التهيئة تأكيدًا ثانيًا من المستخدم</string>
     <string name="general_link_alerts">تنبيهات الإنترنت</string>
@@ -636,6 +636,7 @@
     <string name="speed_test_phase_ping">البينغ</string>
     <string name="speed_test_phase_down">التنزيل</string>
     <string name="speed_test_phase_up">الرفع</string>
+    <string name="speed_test_done">اكتمل الاختبار</string>
     <string name="speed_test_failed">لم يتمكن الاختبار من الوصول إلى خادم القياس</string>
     <string name="aurora_mode_animated">متحرك</string>
     <string name="aurora_mode_static">ثابت</string>
@@ -897,4 +898,39 @@
     <string name="builtin_result_mim">MiM + WARP</string>
     <string name="builtin_result_wg">WireGuard (WARP)</string>
     <string name="builtin_psiphon_alone">يعمل سايفون وحده — دون طبقة ثانية</string>
+
+    <!-- v1.1.0: بطاقة سلامة الاتصال + تنبيه انخفاض الجودة -->
+    <string name="health_card_title">سلامة الاتصال</string>
+    <string name="health_window_24h">٢٤ ساعة</string>
+    <string name="health_window_7d">٧ أيام</string>
+    <string name="health_uptime">مدة التشغيل</string>
+    <string name="health_drops">الانقطاعات</string>
+    <string name="health_avg_ping">متوسط البينغ</string>
+    <string name="health_no_data">لا شيء مسجل بعد — يكفي اتصال واحد لتبدأ السجل</string>
+    <string name="health_timeline_desc">خط زمني لسلامة الاتصال بالساعة</string>
+    <string name="health_channel_name">تنبيهات سلامة الاتصال</string>
+    <string name="health_channel_desc">إشعار صامت عند انخفاض جودة الاتصال</string>
+    <string name="health_alert_title">انخفضت جودة الاتصال</string>
+    <string name="health_alert_text">زمن البينغ الآن %1$d م.ث</string>
+    <string name="settings_health_alerts">تنبيهات جودة الاتصال</string>
+    <string name="settings_health_alerts_hint">إشعار صامت لمرة واحدة حين يبقى البينغ فوق ٤٠٠ م.ث لثلاث دقائق متواصلة</string>
+    <!-- v1.1.0: تذكير الدعم لإنستغرام (٥ ثوان) -->
+    <string name="support_channel_name">الدعم</string>
+    <string name="support_channel_desc">تذكير لطيف حول صفحتنا بين الحين والآخر</string>
+    <string name="support_notif_text">إذا أعجبك سماء Aether، تابع صفحتنا</string>
+
+    <!-- v1.1.0: حزمة أدوات الشاشة الرئيسية -->
+    <string name="widget_nano_label">Aether Nano</string>
+    <string name="widget_nano_desc">شريط اتصال نحيف — الحالة والملف والساعة الحية وزر التشغيل</string>
+    <string name="widget_pill_label">Aether Pill</string>
+    <string name="widget_pill_desc">التشغيل الخالص — زر واحد وكلمة واحدة</string>
+    <string name="widget_orbit_label">Aether Orbit</string>
+    <string name="widget_orbit_desc">القرص الإبداعي — زر دائري بحلقة اللون وساعة حية</string>
+    <string name="widget_board_label">Aether Board</string>
+    <string name="widget_board_desc">لوحة كاملة — الحالة وIP والبينغ والاستخدام وشريط الاتصال</string>
+    <string name="widget_pulse_label">Aether Pulse</string>
+    <string name="widget_pulse_desc">مركز القيادة — اللوحة مع صحة ٢٤ ساعة وحكم المسار</string>
+    <string name="widget_session">الجلسة</string>
+    <string name="widget_usage_label">الاستخدام</string>
+    <string name="widget_usage">%1$s / %2$s</string>
 </resources>

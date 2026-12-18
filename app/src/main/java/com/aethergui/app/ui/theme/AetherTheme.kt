@@ -31,7 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aethergui.app.R
+import android.content.Context
 import com.aethergui.app.core.Accent
+import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.ThemeMode
 
@@ -246,6 +248,51 @@ private fun ColorScheme.toAmoledBlack(): ColorScheme = copy(
     scrim = Color.Black,
 )
 
+/**
+ * v1.1.0: one colour, hue-stripped to pure neutral grey, HSL lightness kept.
+ * The reference maths: in HSL a grey of value V has lightness V, so mapping
+ * any tinted colour to the grey of ITS OWN lightness is a lossless
+ * desaturation - the depth ladder of a palette survives untouched, only
+ * the hue family goes. Used by [toNeutralDarkSurfaces].
+ */
+private fun Color.toNeutralGrey(): Color {
+    val max = maxOf(red, green, blue)
+    val min = minOf(red, green, blue)
+    val l = ((max + min) / 2f).coerceIn(0f, 1f)
+    val v = (l * 255f).toInt().coerceIn(0, 255)
+    return Color(v, v, v, (alpha * 255f).toInt().coerceIn(0, 255))
+}
+
+/**
+ * v1.1.0, the user's "standard black, not blue-tinted" dark mode: every
+ * SURFACE and NEUTRAL role of a dark scheme loses its hue (chroma -> 0) at
+ * the same lightness, whatever its source - the 17 fixed palettes AND the
+ * Material You dynamic scheme. The accents (primary/secondary/tertiary and
+ * their containers) pass through untouched, so the connect button, the
+ * gauges and the chips keep their colour; only the room the app lives in
+ * turns into the standard neutral black the user asked for. AMOLED lands
+ * on top of the result, as before.
+ */
+private fun ColorScheme.toNeutralDarkSurfaces(): ColorScheme = copy(
+    background = background.toNeutralGrey(),
+    surface = surface.toNeutralGrey(),
+    surfaceDim = surfaceDim.toNeutralGrey(),
+    surfaceBright = surfaceBright.toNeutralGrey(),
+    surfaceContainerLowest = surfaceContainerLowest.toNeutralGrey(),
+    surfaceContainerLow = surfaceContainerLow.toNeutralGrey(),
+    surfaceContainer = surfaceContainer.toNeutralGrey(),
+    surfaceContainerHigh = surfaceContainerHigh.toNeutralGrey(),
+    surfaceContainerHighest = surfaceContainerHighest.toNeutralGrey(),
+    onSurface = onSurface.toNeutralGrey(),
+    onBackground = onBackground.toNeutralGrey(),
+    onSurfaceVariant = onSurfaceVariant.toNeutralGrey(),
+    outline = outline.toNeutralGrey(),
+    outlineVariant = outlineVariant.toNeutralGrey(),
+    inverseSurface = inverseSurface.toNeutralGrey(),
+    inverseOnSurface = inverseOnSurface.toNeutralGrey(),
+    scrim = scrim.toNeutralGrey(),
+)
+
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
@@ -257,7 +304,8 @@ private val ExpressiveShapes = Shapes(
     extraExtraLarge = RoundedCornerShape(48.dp),
 )
 
-private fun schemes(accent: Accent): Pair<ColorScheme, ColorScheme> = when (accent) {
+/** The palette pair (light, dark) behind [accent] - shared with the widget pack. */
+fun schemes(accent: Accent): Pair<ColorScheme, ColorScheme> = when (accent) {
     Accent.AETHER -> AetherSchemes
     Accent.OCEAN -> OceanSchemes
     Accent.FOREST -> ForestSchemes
@@ -276,6 +324,29 @@ private fun schemes(accent: Accent): Pair<ColorScheme, ColorScheme> = when (acce
     // v1.0.26: the ZedSecure-ported palette (its BrandDark/BrandLight
     // pairs, mapped onto Material roles).
     Accent.ZED -> ZedSchemes
+}
+
+/**
+ * v1.1.0: the home-screen widget pack's colours. The widget surface follows
+ * the SYSTEM dark/light (widgets live on the launcher, not inside the app):
+ * above API 31 the Material You dynamic schemes, below it the app's active
+ * palette. The dark side ALWAYS runs through the same toNeutralDarkSurfaces()
+ * choke point as the app itself, so a neutral-black dark mode is what the
+ * widgets wear too - never a blue-tinted relic.
+ */
+fun widgetColorProviders(context: Context): androidx.glance.color.ColorProviders {
+    val accent = ConnectionManager.settings.settings.value.accent
+    val light: ColorScheme
+    val dark: ColorScheme
+    if (android.os.Build.VERSION.SDK_INT >= 31) {
+        light = dynamicLightColorScheme(context)
+        dark = dynamicDarkColorScheme(context).toNeutralDarkSurfaces()
+    } else {
+        val pair = schemes(accent)
+        light = pair.first
+        dark = pair.second.toNeutralDarkSurfaces()
+    }
+    return androidx.glance.material3.ColorProviders(light, dark)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -302,9 +373,13 @@ fun AetherTheme(
     val amoled = darkTheme && amoledBlack
     // Solid surfaces: the original Aether language. The Aurora backdrop is a
     // drawn glow BEHIND the layout, so containers stay opaque and legible.
-    // AMOLED keeps true-black surfaces (battery, pure black).
+    // v1.1.0: every dark path - fixed palette AND Material You - passes
+    // through toNeutralDarkSurfaces() first, so dark mode is the standard
+    // neutral black the user asked for, never blue-tinted. AMOLED keeps its
+    // true-black surfaces (battery, pure black) on top of the result.
     val colorScheme = remember(base, amoled) {
-        if (amoled) base.toAmoledBlack() else base
+        val dark = if (darkTheme) base.toNeutralDarkSurfaces() else base
+        if (amoled) dark.toAmoledBlack() else dark
     }
     CompositionLocalProvider(
         LocalExtendedColors provides if (darkTheme) DarkExtended else LightExtended,
@@ -380,24 +455,27 @@ private val AetherSchemes = Pair(
         onTertiary = Color(0xFF46205A),
         tertiaryContainer = Color(0xFF5B3A6C),
         onTertiaryContainer = Color(0xFFF3DAFF),
-        surface = Color(0xFF11131C),
-        onSurface = Color(0xFFE2E1EC),
-        onSurfaceVariant = Color(0xFFC5C4D4),
-        inverseSurface = Color(0xFFE2E1EC),
-        inverseOnSurface = Color(0xFF2F3040),
+        // v1.1.0: the surfaces are the standard neutral black the user asked
+        // for (hue = 0, same lightness ladder), no blue tint left anywhere;
+        // the accents above stay exactly as they were.
+        surface = Color(0xFF0F0F11),
+        onSurface = Color(0xFFE7E7E9),
+        onSurfaceVariant = Color(0xFFB5B5BB),
+        inverseSurface = Color(0xFFE7E7E9),
+        inverseOnSurface = Color(0xFF3A3A3E),
         error = Color(0xFFFFB4AB),
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF93000A),
         onErrorContainer = Color(0xFFFFDAD6),
-        outline = Color(0xFF8F90A3),
-        outlineVariant = Color(0xFF46485C),
-        surfaceContainerLowest = Color(0xFF0B0D14),
-        surfaceContainerLow = Color(0xFF191C27),
-        surfaceContainer = Color(0xFF1D2030),
-        surfaceContainerHigh = Color(0xFF272A3A),
-        surfaceContainerHighest = Color(0xFF32354A),
-        background = Color(0xFF11131C),
-        onBackground = Color(0xFFE2E1EC),
+        outline = Color(0xFF8B8B92),
+        outlineVariant = Color(0xFF404046),
+        surfaceContainerLowest = Color(0xFF060607),
+        surfaceContainerLow = Color(0xFF151518),
+        surfaceContainer = Color(0xFF1A1A1E),
+        surfaceContainerHigh = Color(0xFF232327),
+        surfaceContainerHighest = Color(0xFF2D2D32),
+        background = Color(0xFF0F0F11),
+        onBackground = Color(0xFFE7E7E9),
         scrim = Color(0x8F000000),
     ),
 )

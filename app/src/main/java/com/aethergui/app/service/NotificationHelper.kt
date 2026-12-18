@@ -18,8 +18,13 @@ object NotificationHelper {
 
     const val NOTIF_ID = 4211
     const val NOTIF_RESULTS_ID = 4212
+    const val NOTIF_HEALTH_ID = 4213
     const val CHANNEL_STATUS = "connection_status"
     const val CHANNEL_RESULTS = "advisor_results"
+
+    // v1.1.0: the quiet home of the "connection quality dropped" alert -
+    // IMPORTANCE_LOW, no sound, no badge, tap just opens the app.
+    const val CHANNEL_HEALTH = "health_alerts"
 
     const val STATE_CONNECTING = 0
     const val STATE_CONNECTED = 1
@@ -55,6 +60,18 @@ object NotificationHelper {
         results.description = context.getString(R.string.notif_channel_results_desc)
         results.setShowBadge(true)
         manager.createNotificationChannel(results)
+
+        // v1.1.0: the health alert channel - silent, badgeless, opt-out-able
+        // from Settings ("connection quality alerts").
+        val health = NotificationChannel(
+            CHANNEL_HEALTH,
+            context.getString(R.string.health_channel_name),
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        health.description = context.getString(R.string.health_channel_desc)
+        health.setSound(null, null)
+        health.setShowBadge(false)
+        manager.createNotificationChannel(health)
     }
 
     /**
@@ -188,17 +205,17 @@ object NotificationHelper {
     }.getOrDefault(true)
 
     /**
-     * v1.0.23: the two full ink sets of the status view. Dark keeps the
-     * v1.0.21 look (the Aether periwinkle captions over translucent white
-     * cells); light flips to deep ink over translucent dark cells, so the
-     * numbers stay readable on a light decorated backdrop.
+     * v1.0.23: the two full ink sets of the status view. v1.1.0: the dark
+     * set is neutral now - the user's "standard black, not blue" reaches the
+     * shade too: pure grey-inks over the translucent white cells, no
+     * periwinkle left. Light keeps the deep ink set untouched.
      */
     private fun applyInk(views: RemoteViews, dark: Boolean) {
-        val body = if (dark) 0xFFE7E8F4.toInt() else 0xFF22263D.toInt()
+        val body = if (dark) 0xFFECECEE.toInt() else 0xFF22263D.toInt()
         val value = if (dark) 0xFFFFFFFF.toInt() else 0xFF2A2E43.toInt()
-        val caption = if (dark) 0xFFB7BEEE.toInt() else 0xFF6B72A0.toInt()
-        val clock = if (dark) 0xFFC9CFF6.toInt() else 0xFF3A4166.toInt()
-        val verdict = if (dark) 0xFFB7BEEE.toInt() else 0xFF6B72A0.toInt()
+        val caption = if (dark) 0xFFABABB4.toInt() else 0xFF6B72A0.toInt()
+        val clock = if (dark) 0xFFBEBEC6.toInt() else 0xFF3A4166.toInt()
+        val verdict = if (dark) 0xFFABABB4.toInt() else 0xFF6B72A0.toInt()
         views.setTextColor(R.id.notif_body, body)
         views.setTextColor(R.id.notif_speed_down, value)
         views.setTextColor(R.id.notif_speed_up, value)
@@ -212,6 +229,35 @@ object NotificationHelper {
         runCatching {
             views.setInt(R.id.notif_cell_down, "setBackgroundResource", cell)
             views.setInt(R.id.notif_cell_up, "setBackgroundResource", cell)
+        }
+    }
+
+    /**
+     * v1.1.0: the one-shot "connection quality dropped" alert - fired by the
+     * health monitor when the ping stayed above 400 ms for three straight
+     * minutes, at most every 30 minutes, silent, auto-cancelling, tappable
+     * straight into the app. Gated by the user's Settings switch.
+     */
+    fun healthAlert(context: Context, pingMs: Long) {
+        val open = PendingIntent.getActivity(
+            context, 3,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val body = context.getString(R.string.health_alert_text, pingMs.toInt())
+        val notification = NotificationCompat.Builder(context, CHANNEL_HEALTH)
+            .setSmallIcon(R.drawable.ic_aether_glyph)
+            .setContentTitle(context.getString(R.string.health_alert_title))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIF_HEALTH_ID, notification)
         }
     }
 

@@ -111,7 +111,9 @@ import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.SwipeToRevealRow
 import com.aethergui.app.ui.motion.livelyBounceIn
+import com.aethergui.app.ui.motion.predictiveBack
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.rememberPredictiveBackProgress
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softListItem
 import com.aethergui.app.ui.motion.softPopOnChange
@@ -831,7 +833,17 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         }
 
         if (scanning) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            // v1.1.0: the scanner is a full-screen sub-page, so it rides the
+            // motion kit's predictive back pattern now - the page shrinks
+            // and rounds under the finger, and back CLOSES the scanner
+            // instead of leaving the app.
+            val scanBack = rememberPredictiveBackProgress(enabled = true) { scanning = false }
+            Surface(
+                Modifier
+                    .fillMaxSize()
+                    .predictiveBack(scanBack.value),
+                color = MaterialTheme.colorScheme.background,
+            ) {
                 QrScanScreen(
                     onResult = { text ->
                         scanning = false

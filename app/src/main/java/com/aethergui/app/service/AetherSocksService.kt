@@ -33,6 +33,11 @@ class AetherSocksService : LifecycleService() {
     )
     private var liveNotifJob: kotlinx.coroutines.Job? = null
 
+    // v1.1.0: the settings watcher - the moment the "speed display" switch
+    // flips in Settings, the shade republishes instantly instead of waiting
+    // for the next tick of the live loop.
+    private var settingsWatchJob: kotlinx.coroutines.Job? = null
+
     override fun onCreate() {
         super.onCreate()
         NotificationHelper.ensureChannels(this)
@@ -191,6 +196,7 @@ class AetherSocksService : LifecycleService() {
     private fun startLiveNotification() {
         liveNotifJob?.cancel()
         liveNotifJob = serviceScope.launch(Dispatchers.IO) {
+            var widgetDataTicks = 0
             while (isActive && started && !stopping) {
                 val connected = ConnectionManager.state.value == com.aethergui.app.core.ConnectionState.CONNECTED
                 // v1.0.20: the state alone decides - NotificationStats.content
@@ -199,7 +205,31 @@ class AetherSocksService : LifecycleService() {
                 updateNotification(
                     if (connected) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
                 )
-                kotlinx.coroutines.delay(if (connected) 1_000 else 3_000)
+                if (connected) {
+                    // v1.1.0: the Board/Pulse widgets' 15-minute data refresh
+                    // rides this same loop - no WorkManager, no polling.
+                    widgetDataTicks++
+                    if (widgetDataTicks >= 900) {
+                        widgetDataTicks = 0
+                        runCatching {
+                            com.aethergui.app.widget.WidgetKit.pushBoards(this@AetherSocksService)
+                        }
+                    }
+                    kotlinx.coroutines.delay(1_000)
+                } else {
+                    kotlinx.coroutines.delay(3_000)
+                }
+            }
+        }
+        settingsWatchJob?.cancel()
+        settingsWatchJob = serviceScope.launch(Dispatchers.IO) {
+            ConnectionManager.settings.settings.collect {
+                if (started && !stopping) {
+                    val up = ConnectionManager.state.value == com.aethergui.app.core.ConnectionState.CONNECTED
+                    updateNotification(
+                        if (up) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
+                    )
+                }
             }
         }
     }
@@ -224,6 +254,7 @@ class AetherSocksService : LifecycleService() {
         stopping = true
         started = false
         liveNotifJob?.cancel()
+        settingsWatchJob?.cancel()
         ConnectionManager.onServiceStopped(TrafficMode.SOCKS)
         ConnectionManager.afterEngineTeardown()
         stopForegroundCompat()

@@ -204,7 +204,7 @@
     <!-- v1.0.15: General settings group -->
     <string name="group_general">General</string>
     <string name="general_notif_speed">Speed display</string>
-    <string name="general_notif_speed_hint">Shows the current speeds in the notification; the badge says whether proxy traffic or direct traffic is greater</string>
+    <string name="general_notif_speed_hint">On: live speeds and the proxy/direct badge in the notification. Off: only the connection state and the session clock</string>
     <string name="general_confirm_delete">Confirm config deletion</string>
     <string name="general_confirm_delete_hint">Whether deleting a config needs a second confirmation by the user</string>
     <string name="general_link_alerts">Internet alerts</string>
@@ -266,6 +266,7 @@
     <string name="speed_test_phase_ping">Ping</string>
     <string name="speed_test_phase_down">Download</string>
     <string name="speed_test_phase_up">Upload</string>
+    <string name="speed_test_done">Test finished</string>
     <string name="speed_test_failed">The test could not reach the measuring server</string>
     <string name="aurora_mode_animated">Animated</string>
     <string name="aurora_mode_static">Static</string>
@@ -906,4 +907,39 @@
     <string name="builtin_result_mim">MiM + WARP</string>
     <string name="builtin_result_wg">WireGuard (WARP)</string>
     <string name="builtin_psiphon_alone">Psiphon works alone — no second layer</string>
+
+    <!-- v1.1.0: connection health card + quality alert -->
+    <string name="health_card_title">Connection health</string>
+    <string name="health_window_24h">24 hours</string>
+    <string name="health_window_7d">7 days</string>
+    <string name="health_uptime">Uptime</string>
+    <string name="health_drops">Drops</string>
+    <string name="health_avg_ping">Average ping</string>
+    <string name="health_no_data">Nothing recorded yet - one connect is enough to start the journal</string>
+    <string name="health_timeline_desc">Hourly connection health timeline</string>
+    <string name="health_channel_name">Connection health alerts</string>
+    <string name="health_channel_desc">A quiet heads-up when the connection quality drops</string>
+    <string name="health_alert_title">Connection quality dropped</string>
+    <string name="health_alert_text">The ping is %1$d ms right now</string>
+    <string name="settings_health_alerts">Connection quality alerts</string>
+    <string name="settings_health_alerts_hint">A silent one-time notice when the ping stays above 400 ms for three straight minutes</string>
+    <!-- v1.1.0: the five-second Instagram support reminder -->
+    <string name="support_channel_name">Support</string>
+    <string name="support_channel_desc">The occasional gentle reminder about our page</string>
+    <string name="support_notif_text">If Aether worked for you, follow our page</string>
+
+    <!-- v1.1.0: the home-screen widget pack -->
+    <string name="widget_nano_label">Aether Nano</string>
+    <string name="widget_nano_desc">Slim connection bar - status, profile, live clock and a toggle knob</string>
+    <string name="widget_pill_label">Aether Pill</string>
+    <string name="widget_pill_desc">The pure toggle - one knob and one word</string>
+    <string name="widget_orbit_label">Aether Orbit</string>
+    <string name="widget_orbit_desc">The creative dial - round knob with an accent ring and live clock</string>
+    <string name="widget_board_label">Aether Board</string>
+    <string name="widget_board_desc">Full dashboard - status, IP, ping, usage and the connect bar</string>
+    <string name="widget_pulse_label">Aether Pulse</string>
+    <string name="widget_pulse_desc">Command centre - the dashboard plus 24-hour health and the route verdict</string>
+    <string name="widget_session">Session</string>
+    <string name="widget_usage_label">Usage</string>
+    <string name="widget_usage">%1$s / %2$s</string>
 </resources>

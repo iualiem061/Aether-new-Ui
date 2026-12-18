@@ -12,6 +12,7 @@ import com.aethergui.app.service.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Application holder: singletons, notification channels and saved language. */
 class App : Application(), coil.ImageLoaderFactory {
@@ -28,6 +29,15 @@ class App : Application(), coil.ImageLoaderFactory {
         // reachability) before any screen that badges them renders.
         com.aethergui.app.core.Availability.init(this)
         NotificationHelper.ensureChannels(this)
+        // v1.1.0: the widget pack's event pump - every connection state
+        // change repaints all five home-screen widgets (and once per process
+        // start, which doubles as the cold-boot refresh of stale frames).
+        // Nothing else ever wakes them: updatePeriodMillis stays 0.
+        appScope.launch {
+            ConnectionManager.state.collect {
+                runCatching { com.aethergui.app.widget.WidgetKit.pushAll(this@App) }
+            }
+        }
         // Restore the saved language before any activity renders.
         when (ConnectionManager.settings.settings.value.language) {
             LanguageMode.FA -> AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("fa"))

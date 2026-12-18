@@ -98,6 +98,10 @@ object SpeedTest {
                     null
                 }
                 val ping = ping(proxy)
+                // v1.1.0 fix: a cancel during the ping must not let its last
+                // result overwrite the settled IDLE/DONE state the cancel
+                // already wrote - re-check liveness before anything lands.
+                currentCoroutineContext().ensureActive()
                 _state.update { it.copy(pingMs = ping, progress = 0.10f) }
 
                 // Warm-up (ignored), then the measured passes.

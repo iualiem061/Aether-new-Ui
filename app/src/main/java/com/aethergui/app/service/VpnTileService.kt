@@ -32,17 +32,11 @@ class VpnTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val state = ConnectionManager.state.value
-        if (state == ConnectionState.CONNECTED || state == ConnectionState.CONNECTING) {
-            ConnectionManager.disconnect(applicationContext)
-            refresh()
-            return
-        }
-        if (!ConnectionManager.vpnPrepared(applicationContext)) {
-            // Consent has to come from a normal activity; hand off to the app.
-            val intent = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("connect", true)
+        // v1.1.0: the toggle logic lives in ToggleControl now - the tile and
+        // the five home-screen widgets run the exact same path. The tile keeps
+        // its own consent hand-off: startActivityAndCollapse, the
+        // API-36-safe PendingIntent flavour on 34+.
+        ToggleControl.toggle(applicationContext) { context, intent ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startActivityAndCollapse(
                     PendingIntentCompat.getActivity(this, intent),
@@ -51,9 +45,7 @@ class VpnTileService : TileService() {
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(intent)
             }
-            return
         }
-        ConnectionManager.connect(applicationContext)
         refresh()
     }
 

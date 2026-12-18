@@ -288,9 +288,16 @@ class AetherVpnService : VpnService() {
      */
     private var liveNotifJob: kotlinx.coroutines.Job? = null
 
+    // v1.1.0: the settings watcher - the moment the "speed display" switch
+    // flips in Settings, the shade republishes instantly instead of waiting
+    // for the next tick of the live loop. This is what makes the switch
+    // actually DO something the person can see.
+    private var settingsWatchJob: kotlinx.coroutines.Job? = null
+
     private fun startLiveNotification() {
         liveNotifJob?.cancel()
         liveNotifJob = serviceScope.launch(Dispatchers.IO) {
+            var widgetDataTicks = 0
             while (isActive && started && !stopping) {
                 val connected = ConnectionManager.state.value == ConnectionState.CONNECTED
                 // v1.0.20: the state alone decides - NotificationStats.content
@@ -303,7 +310,32 @@ class AetherVpnService : VpnService() {
                 // user asked for a real live speed readout outside the app,
                 // and one notify() per second on an existing notification is
                 // exactly what the system expects a metering service to do.
-                if (connected) delay(1_000) else delay(3_000)
+                if (connected) {
+                    // v1.1.0: while connected the Board/Pulse widgets get a
+                    // data refresh at most once every 15 minutes from this
+                    // same loop - never a WorkManager, never a wakelock.
+                    widgetDataTicks++
+                    if (widgetDataTicks >= 900) {
+                        widgetDataTicks = 0
+                        runCatching {
+                            com.aethergui.app.widget.WidgetKit.pushBoards(this@AetherVpnService)
+                        }
+                    }
+                    delay(1_000)
+                } else {
+                    delay(3_000)
+                }
+            }
+        }
+        settingsWatchJob?.cancel()
+        settingsWatchJob = serviceScope.launch(Dispatchers.IO) {
+            ConnectionManager.settings.settings.collect {
+                if (started && !stopping) {
+                    val up = ConnectionManager.state.value == ConnectionState.CONNECTED
+                    updateNotification(
+                        if (up) NotificationHelper.STATE_CONNECTED else NotificationHelper.STATE_CONNECTING,
+                    )
+                }
             }
         }
     }
@@ -413,6 +445,8 @@ class AetherVpnService : VpnService() {
         started = false
         liveNotifJob?.cancel()
         liveNotifJob = null
+        settingsWatchJob?.cancel()
+        settingsWatchJob = null
         // 1. Cut the stats source and stop the sampler first; the join is
         //    bounded inside StatsCollector so this returns almost at once.
         StatsBridge.tunnelStats = null

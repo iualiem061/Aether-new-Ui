@@ -98,6 +98,9 @@ data class Settings(
     /** When the internet returns after an outage while the last session
      *  failed with an error, reconnect once instead of waiting for a tap. */
     val resumeOnLink: Boolean = false,
+    /** v1.1.0: the quiet "connection quality dropped" notification when
+     *  the ping stays above 400 ms for three straight minutes. */
+    val healthAlerts: Boolean = true,
 )
 
 /**
@@ -194,6 +197,7 @@ class SettingsStore(context: Context) {
         autoTestOnImport = prefs.getBoolean("auto_test_on_import", true),
         batterySaver = prefs.getBoolean("battery_saver", true),
         resumeOnLink = prefs.getBoolean("resume_on_link", false),
+        healthAlerts = prefs.getBoolean("health_alerts", true),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -243,6 +247,7 @@ class SettingsStore(context: Context) {
             putBoolean("auto_test_on_import", next.autoTestOnImport)
             putBoolean("battery_saver", next.batterySaver)
             putBoolean("resume_on_link", next.resumeOnLink)
+            putBoolean("health_alerts", next.healthAlerts)
             apply()
         }
         _settings.update { next }
