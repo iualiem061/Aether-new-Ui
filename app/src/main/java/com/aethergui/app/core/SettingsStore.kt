@@ -298,7 +298,8 @@ class SettingsStore(context: Context) {
      *  - The active profile selection survives (deselecting it would be a
      *    surprise, not a reset).
      *  - One-time session flags survive (the notification prompt, the
-     *    Instagram page) so a reset does not resurrect old popups.
+     *    Instagram page's daily show counter) so a reset does not resurrect
+     *    old popups or hand out extra shows.
      *  - The zero-trace / IP-lookup switches land back on their defaults too,
      *    exactly like every other switch - they are settings.
      */
@@ -306,7 +307,8 @@ class SettingsStore(context: Context) {
         val keep = setOf(
             "settings_version",
             "notif_prompted",
-            "insta_page_seen",
+            "insta_shows_date",
+            "insta_shows_count",
             "active_profile_id",
         )
         prefs.edit().apply {

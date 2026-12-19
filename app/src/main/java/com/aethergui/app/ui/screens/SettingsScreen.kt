@@ -77,7 +77,6 @@ import com.aethergui.app.core.PrivacySweep
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.TrafficMode
-import com.aethergui.app.core.UiStyle
 import com.aethergui.app.ui.components.AetherNavBar
 import com.aethergui.app.ui.components.DropdownOption
 import com.aethergui.app.ui.components.FloatingTitleBar
@@ -377,27 +376,9 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    // v1.1.4: the NEW interface option (the user's «آپشن
-                    // رابط کاربری جدید») - NEO paints the glass wallpaper and
-                    // turns every module translucent; CLASSIC keeps the
-                    // aurora sky exactly as it was.
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SelectionField(
-                            label = stringResource(R.string.setting_new_ui),
-                            selectedKey = settings.uiStyle.name,
-                            options = listOf(
-                                DropdownOption(UiStyle.NEO.name, stringResource(R.string.on)),
-                                DropdownOption(UiStyle.CLASSIC.name, stringResource(R.string.off)),
-                            ),
-                            onSelect = { key ->
-                                haptic(ExpressiveHaptic.Tap)
-                                ConnectionManager.settings.update {
-                                    it.copy(uiStyle = UiStyle.valueOf(key))
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    // v1.1.5: the NEW interface option is gone - the glass
+                    // look IS the app's look now, so Appearance keeps only
+                    // the choices that really change something.
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
                             // v1.0.25: the navigation style, ported from the

@@ -268,21 +268,23 @@
     <string name="speed_test_phase_up">آپلود</string>
     <string name="speed_test_done">تست تکمیل شد</string>
     <string name="speed_test_failed">تست نتوانست به سرور اندازه‌گیری دسترسی پیدا کند</string>
-    <!-- v1.1.4: IP ثابت، رابط کاربری جدید، ممنوعیت اسکرین‌شات، بازگشت به پیش‌فرض و صفحه‌ی اینستاگرام. -->
+    <!-- v1.1.4: IP ثابت، ممنوعیت اسکرین‌شات، بازگشت به پیش‌فرض و صفحه‌ی اینستاگرام. v1.1.5: صفحه‌ی Aliem با چیپ‌ها و ریتم روزانه. -->
     <string name="exit_ip_pinned">IP ثابت</string>
     <string name="setting_static_ip">IP ثابت</string>
     <string name="setting_static_ip_hint">همان گیت‌وی و ثبت‌نام قبلی در هر اتصال دوباره استفاده می‌شود تا IP خروجی تغییر نکند؛ فقط وقتی آن مسیر از کار بیفتد مسیر تازه‌ای جست‌وجو می‌شود</string>
-    <string name="setting_new_ui">رابط کاربری جدید</string>
-    <string name="setting_new_ui_hint">کارت‌های شیشه‌ای روی پس‌زمینه‌ی جدید؛ خاموش کنید تا ظاهر قبلی برگردد</string>
     <string name="privacy_screen">ممنوعیت اسکرین‌شات</string>
     <string name="privacy_screen_hint">ضبط صفحه و پیش‌نمایش برنامه در صفحه‌ی اخیر خالی نشان داده می‌شود</string>
     <string name="privacy_reset_defaults">بازگشت به حالت پیش‌فرض</string>
     <string name="privacy_reset_defaults_confirm">همه تنظیمات به مقدار اولیه‌ی خود برمی‌گردند. کانفیگ‌ها، هویت‌ها و اشتراک‌ها دست‌نخورده می‌مانند.</string>
     <string name="privacy_reset_defaults_done">تنظیمات به حالت پیش‌فرض برگشت</string>
-    <string name="insta_page_title">Aether را در اینستاگرام دنبال کنید</string>
-    <string name="insta_page_body">اخبار نسخه‌ها، آموزش و پشتیبانی در صفحه‌ی اینستاگرام منتشر می‌شود.</string>
+    <string name="insta_page_title">صفحه‌ی اینستاگرام Aliem را دنبال کنید</string>
+    <string name="insta_page_body">اخبار نسخه‌ها، آموزش و پشتیبانی در صفحه‌ی اینستاگرام Aliem منتشر می‌شود.</string>
     <string name="insta_follow">دنبال کردن</string>
     <string name="insta_later">بعداً</string>
+    <!-- v1.1.5: سه چیپ صادق زیر دعوت‌نامه. -->
+    <string name="insta_chip_news">اخبار</string>
+    <string name="insta_chip_guides">آموزش</string>
+    <string name="insta_chip_support">پشتیبانی</string>
     <string name="aurora_mode_animated">متحرک</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">خاموش</string>

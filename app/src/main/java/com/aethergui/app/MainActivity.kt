@@ -1,6 +1,7 @@
 package com.aethergui.app
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
@@ -10,16 +11,24 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -43,6 +52,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -149,14 +161,16 @@ class MainActivity : AppCompatActivity() {
                 onDispose { }
             }
 
-            // v1.1.4: the Instagram page the user asked for - shown once per
-            // install, right after the tree is up. Either button (follow or
-            // later) marks it seen; the About section keeps its permanent
-            // Instagram row for everyone who wants it later.
+            // v1.1.5: the Instagram page is a rhythm, not a one-time gate -
+            // it opens on every app entry while today's count is under the
+            // daily cap (three shows a day, counted per calendar day so the
+            // schedule survives restarts). Either button just closes it; the
+            // rhythm, not the user, decides when it returns.
             var showInstaPage by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-                if (!prefs.getBoolean("insta_page_seen", false)) {
+                if (InstaPageRhythm.mayShowToday(prefs)) {
+                    InstaPageRhythm.countShow(prefs)
                     showInstaPage = true
                 }
             }
@@ -181,7 +195,6 @@ class MainActivity : AppCompatActivity() {
                     if (showInstaPage) {
                         InstagramFollowPage(
                             onFollow = {
-                                markInstaPageSeen()
                                 showInstaPage = false
                                 runCatching {
                                     startActivity(
@@ -193,7 +206,6 @@ class MainActivity : AppCompatActivity() {
                                 }
                             },
                             onDismiss = {
-                                markInstaPageSeen()
                                 showInstaPage = false
                             },
                         )
@@ -208,14 +220,6 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         maybeAutoConnect(intent)
-    }
-
-    /** The Instagram page never comes back once either button is tapped. */
-    private fun markInstaPageSeen() {
-        getSharedPreferences("settings", MODE_PRIVATE)
-            .edit()
-            .putBoolean("insta_page_seen", true)
-            .apply()
     }
 
     /** Handles tile handoff and aethergui://connect deep links. */
@@ -236,17 +240,26 @@ class MainActivity : AppCompatActivity() {
 }
 
 /**
- * v1.1.4: the one-time Instagram follow page (the user's «صفحه‌ی دنبال کردن
- * صفحه اینستاگرام»). The brand gradient ring, the invitation, and exactly
- * two honest buttons - follow opens instagram.com/aliem061, later closes
- * the page forever. A soft rise answers the open; nothing here writes
- * anything to disk except the seen flag itself.
+ * v1.1.5: the Instagram page, rebuilt - the brand gradient as a full hero
+ * band, the glyph in a bright coin, the handle pill in the mono face,
+ * three honest chips (news / guides / support) and one gradient follow
+ * button, each element arriving a beat after the last. Follow opens
+ * instagram.com/aliem061; later just closes the page - the daily rhythm
+ * in [InstaPageRhythm] decides when it returns.
  */
 @Composable
 private fun InstagramFollowPage(
     onFollow: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val igGradient = Brush.linearGradient(
+        listOf(
+            Color(0xFFF58529),
+            Color(0xFFDD2A7B),
+            Color(0xFF8134AF),
+            Color(0xFF515BD4),
+        ),
+    )
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -256,84 +269,205 @@ private fun InstagramFollowPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 28.dp)
-                    .softAppear(rise = 12.dp),
+                    .softAppear(rise = 14.dp),
             ) {
-                // The Instagram gradient ring - the one brand colour the app
-                // paints by name, kept inside the ring only.
+                // The hero: the one place the app paints the Instagram
+                // gradient by name - a bright coin with the glyph and the
+                // handle pill in the mono face, riding the band together.
                 Box(
-                    Modifier
-                        .size(76.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFFF58529),
-                                    Color(0xFFDD2A7B),
-                                    Color(0xFF8134AF),
-                                    Color(0xFF515BD4),
-                                ),
-                            ),
-                        )
-                        .padding(3.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(igGradient)
+                        .padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = InstagramIcon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(34.dp),
-                        )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(86.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = InstagramIcon,
+                                    contentDescription = null,
+                                    tint = Color(0xFFDD2A7B),
+                                    modifier = Modifier.size(38.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.20f))
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AlternateEmail,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "aliem061",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
                 Text(
                     text = stringResource(R.string.insta_page_title),
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 20.dp, start = 22.dp, end = 22.dp)
+                        .softAppear(delayMillis = 90, rise = 8.dp),
                 )
-                Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.insta_page_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 7.dp, start = 22.dp, end = 22.dp)
+                        .softAppear(delayMillis = 150, rise = 8.dp),
                 )
-                Spacer(Modifier.height(20.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 16.dp)
+                        .softAppear(delayMillis = 210, rise = 8.dp),
+                ) {
+                    InstaChip(
+                        icon = Icons.Rounded.Newspaper,
+                        label = stringResource(R.string.insta_chip_news),
+                        modifier = Modifier.weight(1f),
+                    )
+                    InstaChip(
+                        icon = Icons.Rounded.School,
+                        label = stringResource(R.string.insta_chip_guides),
+                        modifier = Modifier.weight(1f),
+                    )
+                    InstaChip(
+                        icon = Icons.Rounded.SupportAgent,
+                        label = stringResource(R.string.insta_chip_support),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Button(
                     onClick = onFollow,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(26.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFDD2A7B),
+                        containerColor = Color.Transparent,
                         contentColor = Color.White,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 20.dp)
+                        .height(52.dp)
+                        .background(igGradient, RoundedCornerShape(26.dp))
+                        .softAppear(delayMillis = 280, rise = 8.dp),
                 ) {
                     Icon(
                         imageVector = InstagramIcon,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(text = stringResource(R.string.insta_follow))
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.softAppear(delayMillis = 340, rise = 6.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.insta_later),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
+}
+
+/** One honest chip in the invite row: icon + label on a quiet container. */
+@Composable
+private fun InstaChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 6.dp, vertical = 9.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * v1.1.5: the daily show counter for the Instagram page. One show is
+ * counted per app entry, at most three per calendar day - the page comes
+ * back with every fresh entry while today's count is under the cap, and a
+ * new day key resets it at midnight local time. Nothing else is stored;
+ * the old once-per-install seen flag is simply ignored.
+ */
+private object InstaPageRhythm {
+    private const val DAILY_CAP = 3
+    private const val KEY_DATE = "insta_shows_date"
+    private const val KEY_COUNT = "insta_shows_count"
+
+    /** True while today's counted shows are under the daily cap. */
+    fun mayShowToday(prefs: SharedPreferences): Boolean = todayCount(prefs) < DAILY_CAP
+
+    /** Counts one show for today. */
+    fun countShow(prefs: SharedPreferences) {
+        prefs.edit()
+            .putString(KEY_DATE, todayKey())
+            .putInt(KEY_COUNT, todayCount(prefs) + 1)
+            .apply()
+    }
+
+    private fun todayCount(prefs: SharedPreferences): Int =
+        if (prefs.getString(KEY_DATE, null) == todayKey()) prefs.getInt(KEY_COUNT, 0) else 0
+
+    private fun todayKey(): String =
+        java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
 }

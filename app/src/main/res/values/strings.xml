@@ -268,21 +268,23 @@
     <string name="speed_test_phase_up">Upload</string>
     <string name="speed_test_done">Test finished</string>
     <string name="speed_test_failed">The test could not reach the measuring server</string>
-    <!-- v1.1.4: static IP, new interface, screenshot block, reset-to-defaults, Instagram page. -->
+    <!-- v1.1.4: static IP, screenshot block, reset-to-defaults, Instagram page. v1.1.5: page follows Aliem with chips and a daily rhythm. -->
     <string name="exit_ip_pinned">Pinned exit IP</string>
     <string name="setting_static_ip">Static exit IP</string>
     <string name="setting_static_ip_hint">Every connect reuses the last working gateway and registration so the exit address stays the same; a fresh scan runs only if that path stops answering</string>
-    <string name="setting_new_ui">New interface (glass)</string>
-    <string name="setting_new_ui_hint">Translucent glass cards over the new backdrop; turn off for the classic look</string>
     <string name="privacy_screen">Block screenshots</string>
     <string name="privacy_screen_hint">Screen capture and the recents preview show nothing from the app</string>
     <string name="privacy_reset_defaults">Back to defaults</string>
     <string name="privacy_reset_defaults_confirm">Every setting returns to its factory value. Profiles, identities and subscriptions stay untouched.</string>
     <string name="privacy_reset_defaults_done">Settings are back to their defaults</string>
-    <string name="insta_page_title">Follow Aether on Instagram</string>
-    <string name="insta_page_body">Release news, guides and support are posted on the Instagram page.</string>
+    <string name="insta_page_title">Follow Aliem\'s page on Instagram</string>
+    <string name="insta_page_body">Release news, guides and support are posted on Aliem\'s Instagram page.</string>
     <string name="insta_follow">Follow</string>
     <string name="insta_later">Later</string>
+    <!-- v1.1.5: the three honest chips under the invitation. -->
+    <string name="insta_chip_news">News</string>
+    <string name="insta_chip_guides">Guides</string>
+    <string name="insta_chip_support">Support</string>
     <string name="aurora_mode_animated">Animated</string>
     <string name="aurora_mode_static">Static</string>
     <string name="aurora_mode_off">Off</string>

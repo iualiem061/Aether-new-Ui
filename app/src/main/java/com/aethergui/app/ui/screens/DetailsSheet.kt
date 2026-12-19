@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -299,7 +300,12 @@ private fun ChainRow(profile: com.aethergui.app.core.Profile, ip: com.aethergui.
         verticalAlignment = Alignment.CenterVertically,
         // v1.0.25: the whole chain pops softly when the profile behind it
         // changes - a new route reads as a new chain, not a relabel.
-        modifier = Modifier.softPopOnChange(key = profile.id + profile.method.name),
+        // v1.1.5: the row scrolls sideways - a long chain (device ->
+        // MASQUE -> WARP -> exit flag) can overflow one screen width, and
+        // nothing of it, the flag least of all, is allowed to clip off.
+        modifier = Modifier
+            .softPopOnChange(key = profile.id + profile.method.name)
+            .horizontalScroll(rememberScrollState()),
     ) {
         ChainChip(
             text = stringResource(R.string.details_chain_device),

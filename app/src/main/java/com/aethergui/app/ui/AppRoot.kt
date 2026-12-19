@@ -66,7 +66,6 @@ import com.aethergui.app.R
 import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
-import com.aethergui.app.core.UiStyle
 import com.aethergui.app.ui.components.AetherNavBar
 import com.aethergui.app.ui.components.barHeight
 import com.aethergui.app.ui.motion.ExpressiveHaptic
@@ -166,9 +165,10 @@ fun AppRoot() {
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
-    // v1.1.4: the NEO (glass) interface style, provided once for the whole
-    // tree - every aetherModule() card and the wallpaper below read it.
-    val neo = settings.uiStyle == UiStyle.NEO
+    // v1.1.5: the interface style picker is gone - the NEO (glass) look IS
+    // the app's look now, provided once for the whole tree - every
+    // aetherModule() card and the wallpaper below read it.
+    val neo = true
 
     androidx.compose.runtime.CompositionLocalProvider(LocalNeoUi provides neo) {
 

@@ -647,21 +647,23 @@
     <string name="speed_test_phase_up">الرفع</string>
     <string name="speed_test_done">اكتمل الاختبار</string>
     <string name="speed_test_failed">لم يتمكن الاختبار من الوصول إلى خادم القياس</string>
-    <!-- v1.1.4: IP ثابت، الواجهة الجديدة، منع لقطات الشاشة، العودة للإعدادات الافتراضية وصفحة إنستجرام. -->
+    <!-- v1.1.4: IP ثابت، منع لقطات الشاشة، العودة للإعدادات الافتراضية وصفحة إنستجرام. v1.1.5: صفحة Aliem مع الرقائق وإيقاع يومي. -->
     <string name="exit_ip_pinned">IP ثابت</string>
     <string name="setting_static_ip">IP ثابت</string>
     <string name="setting_static_ip_hint">يُعاد استخدام آخر بوابة وعملية تسجيل في كل اتصال كي يبقى عنوان IP الخارج كما هو؛ ولا يُبحث عن مسار جديد إلا إذا توقف ذلك المسار عن العمل</string>
-    <string name="setting_new_ui">الواجهة الجديدة</string>
-    <string name="setting_new_ui_hint">بطاقات زجاجية شفافة فوق الخلفية الجديدة؛ أطفئه للعودة إلى المظهر الكلاسيكي</string>
     <string name="privacy_screen">منع لقطات الشاشة</string>
     <string name="privacy_screen_hint">يظهر تسجيل الشاشة ومعاينة التطبيقات الأخيرة فارغة</string>
     <string name="privacy_reset_defaults">العودة إلى الإعدادات الافتراضية</string>
     <string name="privacy_reset_defaults_confirm">تعود كل الإعدادات إلى قيمها الأصلية. تبقى الإعدادات والهويات والاشتراكات كما هي.</string>
     <string name="privacy_reset_defaults_done">عادت الإعدادات إلى الوضع الافتراضي</string>
-    <string name="insta_page_title">تابع Aether على إنستجرام</string>
-    <string name="insta_page_body">أخبار الإصدارات والأدلة والدعم تُنشر على صفحة إنستجرام.</string>
+    <string name="insta_page_title">تابع صفحة Aliem على إنستجرام</string>
+    <string name="insta_page_body">أخبار الإصدارات والأدلة والدعم تُنشر على صفحة Aliem على إنستجرام.</string>
     <string name="insta_follow">متابعة</string>
     <string name="insta_later">لاحقاً</string>
+    <!-- v1.1.5: الرقائق الثلاث الصادقة تحت الدعوة. -->
+    <string name="insta_chip_news">الأخبار</string>
+    <string name="insta_chip_guides">الأدلة</string>
+    <string name="insta_chip_support">الدعم</string>
     <string name="aurora_mode_animated">متحرك</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">معطل</string>
