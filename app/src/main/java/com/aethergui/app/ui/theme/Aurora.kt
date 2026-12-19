@@ -50,6 +50,16 @@ import kotlin.math.sin
  * (60/30/20 fps by device tier) and weak phones drop the curtains, the
  * lattice and the third glow, so the eye sees the same soft sky for a third
  * of the draw cost.
+ *
+ * v1.1.9, the restoration: v1.1.5's "NEO is the look" hard-switch had left
+ * this sky unpainted for three releases - the static glass gradient took
+ * its seat and the Appearance dials (mode + intensity) went dead on the
+ * shelf, which the user rightly reported as an unwanted deletion
+ * ("انمیشین شفق توی بکگراند حذف شد، شدت شفق فیکس کن"). The sky is back as
+ * THE wallpaper for the glass interface too - the translucent cards show it
+ * through, the drifting curtains ride the frame-capped clock exactly as
+ * v1.0.22 tuned them, and the 60-140% intensity dial drives every glow and
+ * curtain again.
  */
 
 /** The two drift laps, in nanoseconds - coprime so the pair never loops. */

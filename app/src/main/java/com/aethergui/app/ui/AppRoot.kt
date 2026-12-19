@@ -83,7 +83,6 @@ import com.aethergui.app.ui.screens.HomeScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
-import com.aethergui.app.ui.theme.GlassWallpaper
 import com.aethergui.app.ui.theme.LocalNeoUi
 import com.aethergui.app.ui.theme.NAV_ROUNDNESS_COMPOSE
 import com.aethergui.app.ui.theme.auroraBackdrop
@@ -121,37 +120,35 @@ val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { 
 private val NAV_BAR_MARGIN = 12.dp
 
 /**
- * v1.1.4: the one wallpaper dispatch behind the new-UI switch. NEO paints
- * the glass wallpaper (vertical gradient + accent blooms - the backdrop the
- * glass modules were designed against); CLASSIC keeps the aurora sky with
- * its animated/static/off dial. One place, so both roots stay identical.
+ * v1.1.9, the aurora comes home. The v1.1.5 round retired the style picker
+ * and, with it, the whole CLASSIC branch below - which quietly took the
+ * aurora sky down with the flag: the Appearance dials (متحرک / ثابت /
+ * خاموش and شدت شفق) stayed on the shelf but stopped driving anything, and
+ * the backdrop froze into a static gradient. The user called it exactly
+ * what it was - a deleted thing nobody asked to delete ("انمیشین شفق حذف
+ * شد، شدت شفق فیکس کن"). One dispatch now, no style gate: ANIMATED paints
+ * the drifting sky, STATIC the same picture frozen, OFF the plain theme
+ * - every mode at the intensity the slider asks for, the glass cards
+ * floating above it either way. The translucent chrome reads best over
+ * something worth showing through it, and the painted sky IS that
+ * something; nothing sits behind the navigation island in any mode.
  */
 @Composable
 private fun Wallpaper(
-    neo: Boolean,
     auroraMode: AuroraMode,
     intensityPct: Int,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (neo) {
-        // GlassWallpaper paints behind its siblings - stack it as the first
-        // child, the real content on top.
-        Box(modifier) {
-            GlassWallpaper(Modifier.fillMaxSize())
-            content()
-        }
-    } else {
-        val backdrop = when (auroraMode) {
-            AuroraMode.ANIMATED -> Modifier.auroraBackdrop(boost = intensityPct / 100f)
-            AuroraMode.STATIC -> Modifier.auroraBackdrop(
-                animated = false,
-                boost = intensityPct / 100f,
-            )
-            AuroraMode.OFF -> Modifier
-        }
-        androidx.compose.foundation.layout.Box(modifier.then(backdrop)) { content() }
+    val backdrop = when (auroraMode) {
+        AuroraMode.ANIMATED -> Modifier.auroraBackdrop(boost = intensityPct / 100f)
+        AuroraMode.STATIC -> Modifier.auroraBackdrop(
+            animated = false,
+            boost = intensityPct / 100f,
+        )
+        AuroraMode.OFF -> Modifier
     }
+    Box(modifier.then(backdrop)) { content() }
 }
 
 @Composable
@@ -171,8 +168,10 @@ fun AppRoot() {
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
     // v1.1.5: the interface style picker is gone - the NEO (glass) look IS
-    // the app's look now, provided once for the whole tree - every
-    // aetherModule() card and the wallpaper below read it.
+    // the app's look now, provided once for the whole tree: every
+    // aetherModule() card reads it. v1.1.9 keeps the glass CARDS but hands
+    // the wallpaper back to the aurora sky - the style flip never meant to
+    // take the sky down, and the sky never belonged to one style.
     val neo = true
 
     androidx.compose.runtime.CompositionLocalProvider(LocalNeoUi provides neo) {
@@ -296,10 +295,10 @@ fun AppRoot() {
         }
     }
 
-    // v1.1.4: one wallpaper behind both layouts - the NEO glass backdrop or
-    // the classic aurora sky, per the Appearance switch.
+    // v1.1.9: one wallpaper behind both layouts - the aurora sky at the
+    // mode and intensity the Appearance section asks for, the glass cards
+    // above it, and nothing behind the navigation island either way.
     Wallpaper(
-        neo = neo,
         auroraMode = settings.auroraMode,
         intensityPct = settings.auroraIntensityPct,
         modifier = Modifier.fillMaxSize(),

@@ -31,11 +31,11 @@ with standard protocol chaining on top and a Persian-first, fully-RTL interface.
 
 | | |
 | --- | --- |
-| Latest release | **v1.1.8** — pick the build that fits the phone: |
-| Modern phones (2019+) | [`Aether-v1.1.8-arm64-v8a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-arm64-v8a.apk) — the slim one |
-| Older 32-bit phones | [`Aether-v1.1.8-armeabi-v7a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-armeabi-v7a.apk) |
-| Emulators / Intel phones | [`Aether-v1.1.8-x86_64.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-x86_64.apk) |
-| Not sure? | [`Aether-v1.1.8-universal.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-universal.apk) — all ABIs, like the old single APK |
+| Latest release | **v1.1.9** — pick the build that fits the phone: |
+| Modern phones (2019+) | [`Aether-v1.1.9-arm64-v8a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-arm64-v8a.apk) — the slim one |
+| Older 32-bit phones | [`Aether-v1.1.9-armeabi-v7a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-armeabi-v7a.apk) |
+| Emulators / Intel phones | [`Aether-v1.1.9-x86_64.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-x86_64.apk) |
+| Not sure? | [`Aether-v1.1.9-universal.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-universal.apk) — all ABIs, like the old single APK |
 | All releases | [github.com/iualiem061/Aether/releases](https://github.com/iualiem061/Aether/releases) |
 | Minimum Android | 6.0 (API 24) |
 | Architectures | arm64-v8a · armeabi-v7a · x86_64 (one APK per ABI since v1.1.1, plus the universal one) |
@@ -43,6 +43,8 @@ with standard protocol chaining on top and a Persian-first, fully-RTL interface.
 | Size | ~118 MB universal — the aether core, the Xray core and the Psiphon tunnel-core all ride inside; the per-ABI builds carry only their own core copies |
 
 The brand name **Aether** stays untranslated in every locale. v1.0.23 is signed with a **new release key** — uninstall any older build once before installing it (the in-app backup keeps your configs); from v1.0.23 on, updates upgrade in place. Every v1.1.x build carries the same versionCode, so an install can move between the per-ABI and universal builds freely.
+
+**v1.1.9, the aurora restored:** the aurora animation is back in the background — the painted sky with its three glows and drifting borealis curtains, now shining through the translucent glass cards; and the Aurora intensity dial (60–140%) really drives the sky again, after three releases of painting nothing (the v1.1.5 "NEO is the look" hard-switch had silently retired the sky — an unwanted deletion, reported and fixed). The متحرک / ثابت / خاموش mode dial is honored again too, and still nothing is ever painted behind the navigation island.
 
 **v1.1.8, the Aether Island:** the default navigation is renamed and rebuilt — a rounded Liquid-Glass island with irregular dashed stitch-seams between the tabs, a sliding selection pill that parts the stitches as it moves, breathing micro-animations and a live dot while the tunnel is up — still with NOTHING painted behind the bar. New through-tunnel patience dials for a steadier connection (connect patience + keep-alive beat, straight from the core's own env table), and the protocol × country verification round completed: the gool NAT64 map corrected with all four exits verified (GB's London NAT64 found — the missing piece), Psiphon's embedded server entries probed live (13/18 answer), 22 published regions confirmed, all 46 SNI names re-verified on the edge, 249/249 flags.
 
@@ -90,7 +92,7 @@ working whichever one you use — and switching configs mid-session relaunches t
 - Live speed chart, session volume, daily history; core logs with filtering, auto-follow, copy and share
 
 **The look**
-- Aurora design v2 (v1.0.22): solid tonal cards over a painted-sky backdrop — three glows and drifting curtains, visible on the light theme too — with a device-tier frame cap and an intensity dial (60–140%) so it stays smooth on 2-core phones
+- Aurora design v2 (v1.0.22, restored v1.1.9): the painted-sky backdrop — three glows and drifting curtains, visible on the light theme too — now behind the glass cards and shining through them, with a device-tier frame cap and a live intensity dial (60–140%) so it stays smooth on 2-core phones
 - The navigation rebuilt on the ZedSecure v3.3.0 reference (v1.0.25): six bar styles — the Expressive expanding pill (default), the Floating dock, the Compact dock, the Full Material bar, Underline and Minimal — each tappable-live in the Appearance picker, animating in place with built-in RTL mirroring so nothing can ever land on the wrong side, and the selected tab's name always shows in full
 - Material 3 Expressive, light/dark/AMOLED themes, Material You dynamic color, curated palettes that ride in settings, full RTL with the Vazirmatn font
 - A notification redesigned to say only what matters: live down/up speed cells, the session clock and the proxy-vs-direct verdict — no repeated app name, no redundant "connected" chip
