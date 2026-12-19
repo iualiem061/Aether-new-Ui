@@ -4,12 +4,8 @@
 
 package com.aethergui.app.ui.components
 
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -83,6 +79,7 @@ import com.aethergui.app.ui.motion.livelyShake
 import com.aethergui.app.ui.motion.rememberDeviceTier
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberBreathing
+import com.aethergui.app.ui.motion.rememberCappedPhase
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.sin01
 import com.aethergui.app.ui.motion.statePulse
@@ -171,19 +168,20 @@ fun ConnectControl(
     // v1.0.22: the lap stretches by the device tier - the same calm swell
     // reads smoother when the phone cannot push many frames.
     val tier = rememberDeviceTier()
-    val ambient = rememberInfiniteTransition(label = "connect-ambient")
-    val wavePhase by ambient.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (11_000 * tier.ambientPeriodScale).toInt(), easing = LinearEasing)),
-        label = "connect-wave-phase",
-    )
-    val shimmerX by ambient.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 5_600, easing = LinearEasing)),
-        label = "connect-shimmer",
-    )
+    // v1.1.6, the lightness pass: the wave and the shimmer no longer tick
+    // every vsync frame - they ride the frame-capped ambient clock (60/30/20
+    // fps by device tier), so the hero draws a fraction of the frames it
+    // used to while the eye sees the very same calm swell. This was a real
+    // part of the reported "گیر": during the advisor's probes the hidden
+    // 120 Hz frame storm competed with the analysis for the CPU.
+    val ambientFps = tier.ambientFps
+    val wavePhase = rememberCappedPhase(
+        (11_000 * tier.ambientPeriodScale).toInt(),
+        active = !reduced,
+        fps = ambientFps,
+    ) * (2f * PI).toFloat()
+    val shimmerT = rememberCappedPhase(5_600, active = !reduced, fps = ambientFps)
+    val shimmerX = -0.35f + 1.7f * shimmerT
     // v1.0.25, the user's removal: the indeterminate sweep (the blurred
     // white comet segment riding the wave and the slim bar dancing on the
     // card's foot line while connecting) is GONE - its clock is gone too.

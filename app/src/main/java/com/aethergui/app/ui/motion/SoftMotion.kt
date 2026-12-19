@@ -18,10 +18,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -235,22 +232,17 @@ fun Modifier.softTurnOnChange(key: Any?, degrees: Float = 120f): Modifier {
  * [rememberBreathing]: the connect glow, active avatars, live dots.
  * v1.0.22: the period stretches with the device tier, so the same breath
  * reads calm - not stepped - on weaker phones.
+ * v1.1.6: rides the frame-capped ambient clock - the same sway at a third
+ * of the per-second draw work.
  */
 @Composable
 fun rememberSoftBreathing(periodMillis: Int = 3200): Float {
     if (rememberReducedMotion()) return 0.5f
     val tier = rememberDeviceTier()
-    val transition = rememberInfiniteTransition(label = "softBreath")
-    val value by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(((periodMillis * tier.ambientPeriodScale).toInt()) / 2, easing = FastOutSlowInEasing),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "softBreath",
+    return rememberCappedBreath(
+        (periodMillis * tier.ambientPeriodScale).toInt(),
+        fps = tier.ambientFps,
     )
-    return value
 }
 
 /**
@@ -262,19 +254,11 @@ fun rememberSoftBreathing(periodMillis: Int = 3200): Float {
 fun Modifier.softFloat(amplitude: Dp = 5.dp, periodMillis: Int = 3000): Modifier {
     val reduced = rememberReducedMotion()
     val tier = rememberDeviceTier()
-    val transition = rememberInfiniteTransition(label = "softFloat")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(((periodMillis * tier.ambientPeriodScale).toInt()) / 2, easing = FastOutSlowInEasing),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "softFloatT",
-    )
     if (reduced) return this
     val px = with(LocalDensity.current) { amplitude.toPx() }
-    val value = 1f - 2f * t // 1 .. -1
+    // v1.1.6: frame-capped clock, same slow bob (cosine sway = no wrap snap).
+    val breath = rememberCappedBreath((periodMillis * tier.ambientPeriodScale).toInt(), fps = tier.ambientFps)
+    val value = 1f - 2f * breath // 1 .. -1, smooth
     return graphicsLayer { translationY = value * px * 0.5f }
 }
 

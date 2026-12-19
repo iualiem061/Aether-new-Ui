@@ -10,11 +10,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -50,6 +46,8 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import com.aethergui.app.ui.motion.rememberCappedBreath
+import com.aethergui.app.ui.motion.rememberCappedPhase
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import java.util.concurrent.Executors
 
@@ -130,19 +128,10 @@ fun QrScanScreen(
 private fun ScanFrameOverlay(modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val reduced = rememberReducedMotion()
-    val ambient = rememberInfiniteTransition(label = "qr-ambient")
-    val sweep by ambient.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 2_400, easing = LinearEasing)),
-        label = "qr-sweep",
-    )
-    val cornerBreath by ambient.animateFloat(
-        initialValue = 0.86f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else 1_800, easing = LinearEasing)),
-        label = "qr-breath",
-    )
+    // v1.1.6: frame-capped ambient clock - the same sweep and breath at a
+    // fraction of the per-second draw work.
+    val sweep = if (reduced) 0f else rememberCappedPhase(2_400)
+    val cornerBreath = if (reduced) 0.86f else 0.86f + 0.14f * rememberCappedBreath(1_800)
     val alpha by animateFloatAsState(if (reduced) 0.7f else 0.9f, label = "qr-alpha")
     Canvas(modifier) {
         val inset = size.minDimension * 0.06f

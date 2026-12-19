@@ -4,8 +4,9 @@ package com.aethergui.app.core
  * Curated SNI suggestions for --masque-sni.
  *
  * Every entry was re-verified on 2026-12-14 by a live automated check
- * (scripts/test_sni_v2.py): DNS resolves, TCP 443 answers and the TLS
- * handshake validates. Entries in the Cloudflare groups additionally sit on
+ * (scripts/test_sni_v2.py) and re-verified again on 2026-12-19 (the v1.1.6
+ * protocol audit): DNS resolves, TCP 443 answers and the TLS handshake
+ * validates. Entries in the Cloudflare groups additionally sit on
  * the Cloudflare edge (verified with /cdn-cgi/trace), which is what the WARP
  * MASQUE gateway needs: the handshake is sent to the WARP endpoint address
  * with this name inside the ClientHello, and only an edge that owns the name

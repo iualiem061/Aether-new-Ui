@@ -6,16 +6,10 @@ package com.aethergui.app.ui.motion
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -88,14 +82,9 @@ private fun rememberAmbientScale(): Float = rememberDeviceTier().ambientPeriodSc
 @Composable
 fun Modifier.livelyShimmer(enabled: Boolean = true, bandAlpha: Float = 0.10f): Modifier {
     if (!enabled) return this
-    val transition = rememberInfiniteTransition(label = "lively-shimmer")
+    // v1.1.6: frame-capped ambient clock - the same sweep, far less draw work.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val fraction by transition.animateFloat(
-        initialValue = -0.6f,
-        targetValue = 1.6f,
-        animationSpec = infiniteRepeatable(tween((1_650 * ambient).toInt(), easing = FastOutLinearInEasing)),
-        label = "lively-shimmer-x",
-    )
+    val fraction = -0.6f + 2.2f * rememberCappedPhase((1_650 * ambient).toInt())
     val band = MaterialTheme.colorScheme.onSurface
     return drawWithContent {
         drawContent()
@@ -221,17 +210,9 @@ fun Modifier.livelyGlowPulse(active: Boolean, color: Color? = null): Modifier {
     if (!active) return this
     val reduced = rememberReducedMotion()
     val glowColor = color ?: MaterialTheme.colorScheme.primary
-    val transition = rememberInfiniteTransition(label = "lively-glow")
+    // v1.1.6: frame-capped ambient clock - the same breathing rim, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val breath by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(if (reduced) 600_000 else (2_600 * ambient).toInt(), easing = FastOutSlowInEasing),
-            RepeatMode.Reverse,
-        ),
-        label = "lively-glow-b",
-    )
+    val breath = rememberCappedBreath((2_600 * ambient).toInt())
     val alpha = if (reduced) 0.18f else 0.16f + 0.14f * breath
     return drawWithContent {
         drawContent()
@@ -251,15 +232,9 @@ fun Modifier.livelyGlowPulse(active: Boolean, color: Color? = null): Modifier {
 fun Modifier.livelyHeartbeat(active: Boolean): Modifier {
     val reduced = rememberReducedMotion()
     if (!active || reduced) return this
-    val transition = rememberInfiniteTransition(label = "lively-heart")
+    // v1.1.6: frame-capped ambient clock - the same thump cycle, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val beat by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween((1_600 * ambient).toInt(), easing = LinearEasing)),
-        label = "lively-heart-b",
-    )
-    val scale = keyframeBeat(beat)
+    val scale = keyframeBeat(rememberCappedPhase((1_600 * ambient).toInt()))
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -288,14 +263,9 @@ fun Modifier.livelyRings(active: Boolean, color: Color? = null): Modifier {
     val reduced = rememberReducedMotion()
     if (!active) return this
     val ringColor = color ?: MaterialTheme.colorScheme.primary
-    val transition = rememberInfiniteTransition(label = "lively-rings")
+    // v1.1.6: frame-capped ambient clock - the same ripple, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (1_900 * ambient).toInt(), easing = LinearEasing)),
-        label = "lively-rings-t",
-    )
+    val t = if (reduced) 0f else rememberCappedPhase((1_900 * ambient).toInt())
     return drawWithContent {
         drawContent()
         val maxRadius = size.minDimension * 0.9f
@@ -373,21 +343,21 @@ fun TypingDots(
     color: Color = Color.Unspecified,
 ) {
     val reduced = rememberReducedMotion()
-    val transition = rememberInfiniteTransition(label = "lively-dots")
+    // v1.1.6: ONE frame-capped clock drives all three dots (the documented
+    // "pulse in sequence" stagger is now a true sustained offset, and the
+    // per-second recomposition count drops from ~120 to the ambient fps).
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
+    val elapsed = rememberCappedElapsed(rememberDeviceTier().ambientFps)
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
         Text(text = label, style = style, color = color)
         Spacer(Modifier.width(4.dp))
         repeat(3) { i ->
-            val phase by transition.animateFloat(
-                initialValue = 0.25f,
-                targetValue = 0.9f,
-                animationSpec = infiniteRepeatable(
-                    tween((560 * ambient).toInt(), delayMillis = i * 180, easing = FastOutSlowInEasing),
-                    RepeatMode.Reverse,
-                ),
-                label = "lively-dot-$i",
+            val dotLap = (560 * ambient).toInt()
+            val shifted = (elapsed - i * 180L).coerceAtLeast(0L)
+            val raw = 0.5f - 0.5f * kotlin.math.cos(
+                ((shifted % dotLap.toLong()).toFloat() / dotLap) * 2f * kotlin.math.PI.toFloat(),
             )
+            val phase = 0.25f + 0.65f * raw
             Box(
                 Modifier
                     .padding(horizontal = 1.5.dp)
@@ -415,14 +385,9 @@ fun Modifier.livelyOrbit(active: Boolean, color: Color? = null): Modifier {
     val reduced = rememberReducedMotion()
     if (!active) return this
     val orbitColor = color ?: MaterialTheme.colorScheme.primary
-    val transition = rememberInfiniteTransition(label = "lively-orbit")
+    // v1.1.6: frame-capped ambient clock - the same satellite loop, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (1_900 * ambient).toInt(), easing = LinearEasing)),
-        label = "lively-orbit-a",
-    )
+    val angle = if (reduced) 0f else 360f * rememberCappedPhase((1_900 * ambient).toInt())
     return drawWithContent {
         drawContent()
         val cx = size.width / 2f
@@ -476,14 +441,10 @@ fun Modifier.livelyOrbit(active: Boolean, color: Color? = null): Modifier {
 @Composable
 fun Modifier.livelySpin(active: Boolean): Modifier {
     val reduced = rememberReducedMotion()
-    val transition = rememberInfiniteTransition(label = "lively-spin")
+    // v1.1.6: frame-capped ambient clock, and the loop now exists only while
+    // active (the old transition kept ticking for parked spins too).
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (2_200 * ambient).toInt(), easing = LinearEasing)),
-        label = "lively-spin-a",
-    )
+    val angle = if (active && !reduced) 360f * rememberCappedPhase((2_200 * ambient).toInt()) else 0f
     if (!active) return this
     return graphicsLayer { rotationZ = if (reduced) 0f else angle }
 }
@@ -501,19 +462,14 @@ fun SpinningIcon(
     tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val reduced = rememberReducedMotion()
-    val spin = rememberInfiniteTransition(label = "lively-spin")
+    // v1.1.6: frame-capped ambient clock - the same slow spin, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val angle by spin.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(if (reduced) 600_000 else (2_200 * ambient).toInt(), easing = LinearEasing)),
-        label = "lively-spin-a",
-    )
+    val angle = if (active && !reduced) 360f * rememberCappedPhase((2_200 * ambient).toInt()) else 0f
     Icon(
         imageVector = icon,
         contentDescription = contentDescription,
         tint = tint,
-        modifier = modifier.graphicsLayer { rotationZ = if (active && !reduced) angle else 0f },
+        modifier = modifier.graphicsLayer { rotationZ = angle },
     )
 }
 
@@ -606,15 +562,12 @@ fun MarqueeText(
 fun Modifier.livelySheen(active: Boolean, bandAlpha: Float = 0.07f): Modifier {
     val reduced = rememberReducedMotion()
     val ambient = rememberAmbientScale()
-    val transition = rememberInfiniteTransition(label = "lively-sheen")
-    val fraction by transition.animateFloat(
-        initialValue = -0.7f,
-        targetValue = 1.7f,
-        animationSpec = infiniteRepeatable(
-            tween(if (reduced || !active) 600_000 else (7_000 * ambient).toInt(), easing = FastOutLinearInEasing),
-        ),
-        label = "lively-sheen-x",
-    )
+    // v1.1.6: frame-capped ambient clock, and no clock at all while parked.
+    val fraction = if (active && !reduced) {
+        -0.7f + 2.4f * rememberCappedPhase((7_000 * ambient).toInt())
+    } else {
+        -0.7f
+    }
     if (!active || reduced) return this
     val sheen = MaterialTheme.colorScheme.onSurface
     return drawWithContent {
@@ -644,15 +597,8 @@ fun Modifier.livelySheen(active: Boolean, bandAlpha: Float = 0.07f): Modifier {
 fun Modifier.livelyBorderGlow(active: Boolean, cornerRadius: androidx.compose.ui.unit.Dp): Modifier {
     val reduced = rememberReducedMotion()
     val ambient = rememberAmbientScale()
-    val transition = rememberInfiniteTransition(label = "lively-border")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            tween(if (reduced || !active) 600_000 else (8_000 * ambient).toInt(), easing = LinearEasing),
-        ),
-        label = "lively-border-a",
-    )
+    // v1.1.6: frame-capped ambient clock, and no clock at all while parked.
+    val angle = if (active && !reduced) 360f * rememberCappedPhase((8_000 * ambient).toInt()) else 0f
     if (!active) return this
     val glow = MaterialTheme.colorScheme.primary
     val second = MaterialTheme.colorScheme.tertiary
@@ -724,15 +670,13 @@ fun TrafficEqualizer(
 ) {
     val reduced = rememberReducedMotion()
     val ambient = rememberAmbientScale()
-    val transition = rememberInfiniteTransition(label = "traffic-eq")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * Math.PI.toFloat()),
-        animationSpec = infiniteRepeatable(
-            tween(if (reduced) 600_000 else (1_900 * ambient).toInt(), easing = LinearEasing),
-        ),
-        label = "traffic-eq-p",
-    )
+    // v1.1.6: frame-capped ambient clock - the same bar wave, lighter, and
+    // no ticking clock at all when the traffic is zero or motion is reduced.
+    val phase = if (reduced || bps <= 0.0) {
+        0f
+    } else {
+        rememberCappedPhase((1_900 * ambient).toInt()) * (2f * Math.PI.toFloat())
+    }
     val traffic = if (bps <= 0.0) {
         0f
     } else {

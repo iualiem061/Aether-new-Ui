@@ -18,10 +18,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -286,18 +282,15 @@ fun DigitRoll(
 /**
  * A 0..1 breathing value for a live status dot. Returns a constant 0 when
  * animations are off. Use at most one ambient loop per screen.
+ *
+ * v1.1.6: rides the frame-capped ambient clock (CappedAmbient) instead of a
+ * vsync-ticked infinite transition - the same calm sway, a third of the
+ * per-second draw work.
  */
 @Composable
 fun rememberBreathing(periodMillis: Int = 2400): Float {
     if (rememberReducedMotion()) return 0f
-    val transition = rememberInfiniteTransition(label = "breathing")
-    val value by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(periodMillis / 2, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "breathing",
-    )
-    return value
+    return rememberCappedBreath(periodMillis)
 }
 
 // ---------------------------------------------------------------------------------------------

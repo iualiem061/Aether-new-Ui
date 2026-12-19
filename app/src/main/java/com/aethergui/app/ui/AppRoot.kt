@@ -67,6 +67,7 @@ import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.components.AetherNavBar
+import com.aethergui.app.ui.components.NavTideBackdrop
 import com.aethergui.app.ui.components.barHeight
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.predictiveBack
@@ -284,6 +285,21 @@ fun AppRoot() {
     ) {
         if (compact) {
             Box(Modifier.fillMaxSize()) {
+                // v1.1.6, the new navigation's water: the Aether Tide rises
+                // from the bottom edge of the screen, behind every page and
+                // behind the glass island - the old dead gradient layer under
+                // the nav is gone (the user's ask: remove it or make it
+                // creative; the creative tide won). The crest light rides to
+                // the selected tab and the water warms while connected.
+                NavTideBackdrop(
+                    tabCount = Tab.entries.size,
+                    selectedIndex = Tab.entries.indexOf(tab),
+                    connected = state == ConnectionState.CONNECTED,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(navBarFootprint + 34.dp),
+                )
                 // v1.0.23: the whole root breathes in on every (re)creation - a
                 // theme or language switch reads as one soft arrival instead of
                 // a hard swap, the smooth feel the user asked for.
@@ -311,6 +327,15 @@ fun AppRoot() {
                     connected = state == ConnectionState.CONNECTED,
                     onSelect = { index ->
                         haptic(ExpressiveHaptic.Tap)
+                        // v1.1.6, the reported stall: while the advisor sub-page
+                        // was open, a tab tap changed the tab state but the
+                        // advisor kept covering the screen - the tap looked
+                        // swallowed ("میزنم روی تب خانه، نمیره تو صفحه خانه")
+                        // and the whole app read as frozen. A tab tap now
+                        // ALWAYS lands: the advisor closes and the chosen page
+                        // arrives (the analysis itself keeps running and still
+                        // posts its completion notification).
+                        if (advisorOpen) advisorOpen = false
                         tab = Tab.entries[index]
                     },
                     onBarHeightPx = { measuredBarPx = it },
