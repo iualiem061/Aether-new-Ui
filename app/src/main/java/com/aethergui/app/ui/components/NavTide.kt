@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.aethergui.app.ui.motion.ambientFps
 import com.aethergui.app.ui.motion.rememberCappedBreath
 import com.aethergui.app.ui.motion.rememberCappedPhase
 import com.aethergui.app.ui.motion.rememberDeviceTier

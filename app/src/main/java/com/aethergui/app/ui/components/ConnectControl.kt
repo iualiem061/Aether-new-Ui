@@ -69,6 +69,7 @@ import com.aethergui.app.ui.motion.AnimatedStateIcon
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.TypingDots
 import com.aethergui.app.ui.motion.TrafficEqualizer
+import com.aethergui.app.ui.motion.ambientFps
 import com.aethergui.app.ui.motion.ambientPeriodScale
 import com.aethergui.app.ui.motion.livelyBorderGlow
 import com.aethergui.app.ui.motion.livelyBurst
