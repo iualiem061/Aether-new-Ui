@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -65,8 +72,15 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.LocalVpnGate
 import com.aethergui.app.ui.VpnGate
 import com.aethergui.app.ui.components.InstagramIcon
+import com.aethergui.app.ui.motion.rememberCappedElapsed
+import com.aethergui.app.ui.motion.rememberDeviceTier
+import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.ambientFps
 import com.aethergui.app.ui.theme.AetherThemeHost
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Single activity. Owns the one-time VpnService consent flow and the theme
@@ -240,172 +254,285 @@ class MainActivity : AppCompatActivity() {
 }
 
 /**
- * v1.1.5: the Instagram page, rebuilt - the brand gradient as a full hero
- * band, the glyph in a bright coin, the handle pill in the mono face,
- * three honest chips (news / guides / support) and one gradient follow
- * button, each element arriving a beat after the last. Follow opens
- * instagram.com/aliem061; later just closes the page - the daily rhythm
- * in [InstaPageRhythm] decides when it returns.
+ * v1.1.7, the page the user asked to feel «خلاقانه، حرفه‌ای، انیمیشن‌دار»:
+ * the Instagram invite as a small cinematic moment, every beat riding the
+ * ONE frame-capped clock (so it stays as light as everything else):
+ *
+ *  - a living conic border: a 2dp ring around the card slowly rotating
+ *    through the four brand hues (one sweepGradient circle, rotated);
+ *  - the hero band breathes with two soft white blooms drifting on coprime
+ *    laps behind the coin;
+ *  - the coin: a white coin with the glyph, wrapped in a ring whose alpha
+ *    breathes, crossed by a slow specular sweep (the "glass shine");
+ *  - the follow button carries the same gradient plus its own travelling
+ *    light; the chips and texts still arrive one beat after another.
+ *
+ * Reduced motion freezes every lap exactly like the tide did; the texts,
+ * the handle pill and the daily rhythm in [InstaPageRhythm] are untouched.
  */
 @Composable
 private fun InstagramFollowPage(
     onFollow: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val igGradient = Brush.linearGradient(
-        listOf(
-            Color(0xFFF58529),
-            Color(0xFFDD2A7B),
-            Color(0xFF8134AF),
-            Color(0xFF515BD4),
-        ),
+    val igColors = listOf(
+        Color(0xFFF58529),
+        Color(0xFFDD2A7B),
+        Color(0xFF8134AF),
+        Color(0xFF515BD4),
     )
+    val igGradient = Brush.linearGradient(igColors)
+    val scheme = MaterialTheme.colorScheme
+    val reduced = rememberReducedMotion()
+    val tier = rememberDeviceTier()
+
+    // ONE capped clock drives every lap on this page (14s border spin, 11s
+    // + 16s bloom drift, 3.2s coin breath, 2.6s shine sweep) - the same
+    // lightness contract as every other ambient loop since v1.1.6.
+    val ms = rememberCappedElapsed(fps = tier.ambientFps, active = !reduced)
+    fun phase(lap: Long): Float = if (lap <= 0L || ms <= 0L) 0f else (ms % lap).toFloat() / lap
+    val spin = phase(14_000L) * 360f
+    val blobA = phase(11_000L)
+    val blobB = phase(16_000L)
+    val coinBreath = 0.5f - 0.5f * cos(phase(3_200L) * 2f * Math.PI.toFloat())
+    val shine = phase(2_600L)
+
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        // The living border: the rotating conic sweep, a 2dp gap ahead of
+        // the card's own surface, so only the rim carries the light.
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(32.dp))
+                .drawBehind {
+                    rotate(spin) {
+                        drawCircle(
+                            brush = Brush.sweepGradient(igColors + igColors.first()),
+                            radius = size.width * 1.6f,
+                            center = center,
+                        )
+                    }
+                }
+                .padding(2.dp),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .softAppear(rise = 14.dp),
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = scheme.surfaceContainerLow,
             ) {
-                // The hero: the one place the app paints the Instagram
-                // gradient by name - a bright coin with the glyph and the
-                // handle pill in the mono face, riding the band together.
-                Box(
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(igGradient)
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center,
+                        .softAppear(rise = 14.dp),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .size(86.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
+                    // The hero: the brand band with two soft white blooms
+                    // drifting behind the coin - depth, not decoration.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                            .background(igGradient)
+                            .drawBehind {
+                                val ax = center.x + sin(blobA * 2f * Math.PI.toFloat()) * size.width * 0.30f
+                                val by = center.y + cos(blobA * 2f * Math.PI.toFloat()) * size.height * 0.22f
+                                val bx = center.x + sin(blobB * 2f * Math.PI.toFloat() + 1.7f) * size.width * 0.34f
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                                        center = Offset(ax, by),
+                                        radius = size.width * 0.42f,
+                                    ),
+                                    radius = size.width * 0.42f,
+                                    center = Offset(ax, by),
+                                )
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                                        center = Offset(bx, center.y * 0.8f),
+                                        radius = size.width * 0.5f,
+                                    ),
+                                    radius = size.width * 0.5f,
+                                    center = Offset(bx, center.y * 0.8f),
+                                )
+                            }
+                            .padding(vertical = 26.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // The coin: breathing ring + a slow glass shine,
+                            // everything clipped to the circle.
                             Box(
                                 modifier = Modifier
-                                    .size(72.dp)
+                                    .size(92.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White),
+                                    .drawBehind {
+                                        drawCircle(
+                                            color = Color.White.copy(alpha = 0.24f + 0.16f * coinBreath),
+                                            style = Stroke(width = 2.5.dp.toPx()),
+                                        )
+                                        rotate(28f) {
+                                            val bandW = size.width * 0.34f
+                                            drawRect(
+                                                brush = Brush.linearGradient(
+                                                    listOf(
+                                                        Color.Transparent,
+                                                        Color.White.copy(alpha = 0.40f),
+                                                        Color.Transparent,
+                                                    ),
+                                                    start = Offset(size.width * (shine * 2.6f - 0.8f), 0f),
+                                                    end = Offset(size.width * (shine * 2.6f - 0.8f) + bandW, 0f),
+                                                ),
+                                                topLeft = Offset(0f, -size.height * 0.5f),
+                                                size = Size(bandW, size.height * 2f),
+                                            )
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(74.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = InstagramIcon,
+                                        contentDescription = null,
+                                        tint = Color(0xFFDD2A7B),
+                                        modifier = Modifier.size(40.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.20f))
+                                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                            ) {
                                 Icon(
-                                    imageVector = InstagramIcon,
+                                    imageVector = Icons.Rounded.AlternateEmail,
                                     contentDescription = null,
-                                    tint = Color(0xFFDD2A7B),
-                                    modifier = Modifier.size(38.dp),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "aliem061",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
                                 )
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.20f))
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AlternateEmail,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "aliem061",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
-                                fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
-                            )
-                        }
                     }
-                }
-                Text(
-                    text = stringResource(R.string.insta_page_title),
-                    style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 20.dp, start = 22.dp, end = 22.dp)
-                        .softAppear(delayMillis = 90, rise = 8.dp),
-                )
-                Text(
-                    text = stringResource(R.string.insta_page_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 7.dp, start = 22.dp, end = 22.dp)
-                        .softAppear(delayMillis = 150, rise = 8.dp),
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 16.dp)
-                        .softAppear(delayMillis = 210, rise = 8.dp),
-                ) {
-                    InstaChip(
-                        icon = Icons.Rounded.Newspaper,
-                        label = stringResource(R.string.insta_chip_news),
-                        modifier = Modifier.weight(1f),
-                    )
-                    InstaChip(
-                        icon = Icons.Rounded.School,
-                        label = stringResource(R.string.insta_chip_guides),
-                        modifier = Modifier.weight(1f),
-                    )
-                    InstaChip(
-                        icon = Icons.Rounded.SupportAgent,
-                        label = stringResource(R.string.insta_chip_support),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Button(
-                    onClick = onFollow,
-                    shape = RoundedCornerShape(26.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 20.dp)
-                        .height(52.dp)
-                        .background(igGradient, RoundedCornerShape(26.dp))
-                        .softAppear(delayMillis = 280, rise = 8.dp),
-                ) {
-                    Icon(
-                        imageVector = InstagramIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.insta_follow))
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.softAppear(delayMillis = 340, rise = 6.dp),
-                ) {
                     Text(
-                        text = stringResource(R.string.insta_later),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.insta_page_title),
+                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        color = scheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 20.dp, start = 22.dp, end = 22.dp)
+                            .softAppear(delayMillis = 90, rise = 8.dp),
                     )
+                    Text(
+                        text = stringResource(R.string.insta_page_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 7.dp, start = 22.dp, end = 22.dp)
+                            .softAppear(delayMillis = 150, rise = 8.dp),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 16.dp)
+                            .softAppear(delayMillis = 210, rise = 8.dp),
+                    ) {
+                        InstaChip(
+                            icon = Icons.Rounded.Newspaper,
+                            label = stringResource(R.string.insta_chip_news),
+                            modifier = Modifier.weight(1f),
+                        )
+                        InstaChip(
+                            icon = Icons.Rounded.School,
+                            label = stringResource(R.string.insta_chip_guides),
+                            modifier = Modifier.weight(1f),
+                        )
+                        InstaChip(
+                            icon = Icons.Rounded.SupportAgent,
+                            label = stringResource(R.string.insta_chip_support),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    // The follow button: the gradient plus its own travelling
+                    // light, pressed softly like everything else in the app.
+                    val followInteraction = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = onFollow,
+                        shape = RoundedCornerShape(26.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = Color.White,
+                        ),
+                        interactionSource = followInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .padding(top = 20.dp)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .drawBehind {
+                                drawRoundRect(
+                                    brush = igGradient,
+                                    cornerRadius = CornerRadius(26.dp.toPx()),
+                                )
+                                rotate(22f) {
+                                    val bandW = size.width * 0.30f
+                                    val x = size.width * (shine * 3.2f - 1.1f)
+                                    drawRect(
+                                        brush = Brush.linearGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                Color.White.copy(alpha = 0.30f),
+                                                Color.Transparent,
+                                            ),
+                                            start = Offset(x, 0f),
+                                            end = Offset(x + bandW, 0f),
+                                        ),
+                                        topLeft = Offset(0f, -size.height * 0.6f),
+                                        size = Size(bandW, size.height * 2.2f),
+                                    )
+                                }
+                            }
+                            .softPressed(followInteraction)
+                            .softAppear(delayMillis = 280, rise = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = InstagramIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.insta_follow))
+                    }
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.softAppear(delayMillis = 340, rise = 6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.insta_later),
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
-                Spacer(Modifier.height(10.dp))
             }
         }
     }

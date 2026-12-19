@@ -223,9 +223,12 @@ object AetherArgs {
             args += listOf("--tls-groups", tlsGroupsFor(settings.tlsFingerprint))
         }
 
-        // WireGuard-family keepalive: holds the NAT mapping open.
-        if (profile.keepaliveSecs > 0 && profile.method.wgFamily) {
-            args += listOf("--keepalive", profile.keepaliveSecs.toString())
+        // WireGuard-family keepalive: holds the NAT mapping open. The
+        // profile's own value always wins; v1.1.7 adds the global fallback
+        // (Advanced picker) for every wg-family profile that carries none.
+        val keepalive = if (profile.keepaliveSecs > 0) profile.keepaliveSecs else settings.keepaliveSecs
+        if (keepalive > 0 && profile.method.wgFamily) {
+            args += listOf("--keepalive", keepalive.toString())
         }
         // MASQUE data-plane validation window and auto-reconnect delay.
         if (profile.method == Method.MASQUE) {

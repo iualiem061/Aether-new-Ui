@@ -636,6 +636,34 @@
     <string name="nav_style_full">كامل</string>
     <string name="nav_style_underline">خط سفلي</string>
     <string name="nav_style_minimal">بسيط</string>
+    <!-- v1.1.7: شريط نظيف بأسلوب تلجرام - مسطح، ملتصق بالحافة، بلا خلفية. -->
+    <string name="nav_style_telegram">نظيف (تلجرام)</string>
+    <!-- v1.1.7: مفتاح أسماء التبويبات تحت الأيقونات. -->
+    <string name="nav_labels">أسماء التبويبات</string>
+    <string name="nav_labels_hint">إظهار الاسم تحت كل أيقونة تنقل</string>
+    <!-- v1.1.7، عام: تأكيد قبل الخروج أثناء عمل الاتصال. -->
+    <string name="general_confirm_exit">تأكيد الخروج من التطبيق</string>
+    <string name="general_confirm_exit_hint">عندما يكون الاتصال قائما، يسأل زر الرجوع قبل الخروج (يبقى الاتصال يعمل)</string>
+    <string name="exit_confirm_title">الخروج من التطبيق؟</string>
+    <string name="exit_confirm_body">يبقى الاتصال يعمل في غيابك. هل تريد الخروج؟</string>
+    <string name="exit_confirm_leave">خروج</string>
+    <string name="exit_confirm_stay">بقاء</string>
+    <!-- v1.1.7، الاتصال والاستقرار: الرقمان اللذان كان المحرك يثبتهما. -->
+    <string name="conn_reconnect_cap">أقصى انتظار بين المحاولات</string>
+    <string name="conn_reconnect_cap_hint">سلّم إعادة الاتصال التلقائي لا ينتظر أطول من هذا بين المحاولات</string>
+    <string name="conn_secs_fmt">%1$d ثانية</string>
+    <string name="conn_health_ping">حد تنبيه الجودة</string>
+    <string name="conn_health_ping_hint">بينغ أعلى من هذه القيمة لثلاث دقائق متواصلة يرفع تنبيه الجودة الهادئ</string>
+    <string name="conn_ms_fmt">%1$d ميلي ثانية</string>
+    <!-- v1.1.7، الخصوصية: إخفاء المعرفات في سجل النواة. -->
+    <string name="privacy_redact_logs">إخفاء عناوين IP في السجلات</string>
+    <string name="privacy_redact_logs_hint">العناوين وأسماء النطاقات تتحول إلى نقاط على شاشة السجل، وفي النسخ والمشاركة</string>
+    <!-- v1.1.7، متقدم: حافظ NAT العام لتهيئات عائلة WireGuard بلا قيمة خاصة. -->
+    <string name="adv_keepalive">حافظ NAT</string>
+    <string name="adv_keepalive_off">مغلق (افتراضي النواة)</string>
+    <string name="adv_keepalive_secs">كل %1$d ثانية</string>
+    <string name="adv_keepalive_hint">لتهيئات عائلة WireGuard التي لا تحمل قيمتها الخاصة: يبقي مسار NAT مستيقظا في وقت الخمول</string>
+
     <string name="nav_style_preview_hint">اضغط على التبويبات للمعاينة</string>
     <!-- v1.1.4: عنوان «اختبار السرعة» البسيط؛ القياس يبقى حقيقيا عبر النفق النشط. -->
     <string name="speed_test_title">اختبار السرعة</string>

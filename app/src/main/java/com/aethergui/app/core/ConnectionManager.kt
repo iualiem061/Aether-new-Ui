@@ -300,10 +300,11 @@ object ConnectionManager {
     private const val SWITCH_DEBOUNCE_MS = 900L
     private const val SWITCH_READY_TIMEOUT_MS = 150_000L
 
-    // v1.1.0: the quality alert's thresholds - a ping above 400 ms for three
-    // straight minutes says so once, quietly, then goes quiet for half an
-    // hour (see startHealthMonitor).
-    private const val QUALITY_PING_MS = 400L
+    // v1.1.0: the quality alert's thresholds - a ping above the chosen
+    // level for three straight minutes says so once, quietly, then goes
+    // quiet for half an hour (see startHealthMonitor). v1.1.7: the ping level
+    // moved to the Connection & stability picker (healthPingMs); the streak
+    // window and the cooldown stay tuned constants.
     private const val QUALITY_STREAK_MS = 180_000L
     private const val QUALITY_ALERT_COOLDOWN_MS = 30 * 60_000L
 
@@ -641,7 +642,10 @@ object ConnectionManager {
                     // (above 400 ms for 3 straight minutes) says so once,
                     // quietly, at most every 30 minutes, only while the
                     // user's "connection quality alerts" switch is on.
-                    if (rtt > QUALITY_PING_MS) {
+                    // v1.1.7: the threshold is the Connection & stability
+                    // picker now, read fresh every tick so a change steers
+                    // the LIVE session without a reconnect.
+                    if (rtt > settings.settings.value.healthPingMs) {
                         highStreakMs += interval * 1000L
                         if (highStreakMs >= QUALITY_STREAK_MS &&
                             nowMs() - lastQualityAlertAt >= QUALITY_ALERT_COOLDOWN_MS &&
@@ -768,7 +772,12 @@ object ConnectionManager {
                         return@launch
                     }
                     reconnectAttempts++
-                    val backoff = (1000L shl (reconnectAttempts - 1).coerceAtMost(6)).coerceAtMost(60_000L)
+                    // v1.1.7: the exponential ladder is capped by the new
+                    // Connection & stability picker ("بیشینه صبر بین تلاش‌های
+                    // اتصال دوباره") - read fresh at every relaunch so a
+                    // change steers the very next attempt, live run included.
+                    val backoff = (1000L shl (reconnectAttempts - 1).coerceAtMost(6))
+                        .coerceAtMost(settings.settings.value.reconnectMaxSecs * 1000L)
                     delay(backoff)
                     val (mode, profile) = lastLaunchArgs ?: continue
                     // v1.1.1: guarded - the watchdog loops every 2 s in the app

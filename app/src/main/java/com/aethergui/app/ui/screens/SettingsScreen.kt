@@ -296,6 +296,19 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { it.copy(confirmDisconnect = checked) }
                         }
                     }
+                    // v1.1.7, the new General feature («تأیید خروج»): with the
+                    // tunnel up, the system back gesture asks before the app
+                    // leaves. The session is a foreground service, so leaving
+                    // never kills it - the dialog simply stops the accident.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_confirm_exit),
+                            hint = stringResource(R.string.general_confirm_exit_hint),
+                            checked = settings.confirmExit,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(confirmExit = checked) }
+                        }
+                    }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SettingSwitch(
                             label = stringResource(R.string.general_auto_connect_open),
@@ -414,6 +427,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     tabs = com.aethergui.app.ui.Tab.entries.map { it.icon to it.labelRes },
                                     current = navPreviewTab,
                                     connected = false,
+                                    showLabels = settings.navLabels,
                                     onSelect = { navPreviewTab = it },
                                 )
                             }
@@ -421,6 +435,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 label = stringResource(R.string.nav_style_label),
                                 selectedKey = settings.navStyle.name,
                                 options = listOf(
+                                    DropdownOption(NavStyle.TELEGRAM.name, stringResource(R.string.nav_style_telegram)),
                                     DropdownOption(NavStyle.EXPRESSIVE.name, stringResource(R.string.nav_style_expressive)),
                                     DropdownOption(NavStyle.FLOATING.name, stringResource(R.string.nav_style_floating)),
                                     DropdownOption(NavStyle.COMPACT.name, stringResource(R.string.nav_style_compact)),
@@ -438,6 +453,18 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     .fillMaxWidth()
                                     .padding(top = 6.dp),
                             )
+                        }
+                    }
+                    // v1.1.7: the tab names under the nav icons - the one
+                    // switch the new Telegram-style bar answers to (off = the
+                    // cleanest icon-only variant).
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.nav_labels),
+                            hint = stringResource(R.string.nav_labels_hint),
+                            checked = settings.navLabels,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(navLabels = checked) }
                         }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
@@ -805,6 +832,18 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { s -> s.copy(privacyScreen = checked) }
                         }
                     }
+                    // v1.1.7, new Privacy switch («مخفی‌سازی در گزارش‌ها»): IP
+                    // addresses and hostnames fold to dots in the core log - on
+                    // the screen, in copy, and in share alike.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.privacy_redact_logs),
+                            hint = stringResource(R.string.privacy_redact_logs_hint),
+                            checked = settings.redactLogs,
+                        ) { checked ->
+                            ConnectionManager.settings.update { s -> s.copy(redactLogs = checked) }
+                        }
+                    }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SoftTextButton(onClick = { confirmEraseTraces = true }) {
                             Text(stringResource(R.string.privacy_erase))
@@ -876,6 +915,46 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                         ) { checked ->
                             ConnectionManager.settings.update { s -> s.copy(batterySaver = checked) }
                         }
+                    }
+                    // v1.1.7, new Connection & stability pickers: the two
+                    // numbers the stability engine used to hardcode - how long
+                    // the watchdog waits between reconnect attempts, and the
+                    // ping level the quiet quality alert calls "degraded".
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.conn_reconnect_cap),
+                            selectedKey = settings.reconnectMaxSecs.toString(),
+                            options = listOf(15, 30, 60, 120).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    stringResource(R.string.conn_secs_fmt, secs),
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(reconnectMaxSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.conn_reconnect_cap_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.conn_health_ping),
+                            selectedKey = settings.healthPingMs.toString(),
+                            options = listOf(250, 400, 600).map { ms ->
+                                DropdownOption(
+                                    ms.toString(),
+                                    stringResource(R.string.conn_ms_fmt, ms),
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(healthPingMs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.conn_health_ping_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {
                         SettingSwitch(
@@ -985,7 +1064,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    GroupedRow(position = RowPosition.BOTTOM) {
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         SelectionField(
                             label = stringResource(R.string.adv_tls_fp),
                             selectedKey = settings.tlsFingerprint.name,
@@ -1004,6 +1083,29 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 ConnectionManager.settings.update { s -> s.copy(tlsFingerprint = TlsFingerprint.valueOf(key)) }
                             },
                             supportingText = stringResource(R.string.adv_tls_fp_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    // v1.1.7, new Advanced picker: the NAT keepalive handed to
+                    // every WireGuard-family profile that carries none of its
+                    // own - the global answer to "it drops when my phone sleeps"
+                    // on carriers that recycle idle mappings fast.
+                    GroupedRow(position = RowPosition.BOTTOM) {
+                        SelectionField(
+                            label = stringResource(R.string.adv_keepalive),
+                            selectedKey = settings.keepaliveSecs.toString(),
+                            options = listOf(0, 10, 25, 45).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) stringResource(R.string.adv_keepalive_off)
+                                    else stringResource(R.string.adv_keepalive_secs, secs),
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(keepaliveSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.adv_keepalive_hint),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

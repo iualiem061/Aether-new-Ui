@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,8 +67,8 @@ import com.aethergui.app.R
 import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.NavStyle
 import com.aethergui.app.ui.components.AetherNavBar
-import com.aethergui.app.ui.components.NavTideBackdrop
 import com.aethergui.app.ui.components.barHeight
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.predictiveBack
@@ -115,6 +116,11 @@ val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { 
  *  root keeps the last real number and the content padding follows it
  *  through one soft spring, so the page always clears the bar exactly. */
 private val NAV_BAR_MARGIN = 12.dp
+
+/** v1.1.7: the clean Telegram-style bar sits FLUSH with the bottom edge -
+ *  no margins, no backdrop, nothing painted behind it - so its footprint
+ *  is exactly its measured height; the floating styles keep their margins. */
+private val NavStyle.isFlush: Boolean get() = this == NavStyle.TELEGRAM
 
 /**
  * v1.1.4: the one wallpaper dispatch behind the new-UI switch. NEO paints
@@ -184,13 +190,25 @@ fun AppRoot() {
         settings.navStyle.barHeight()
     }
     val navBarFootprint by animateDpAsState(
-        targetValue = measuredBarHeight + NAV_BAR_MARGIN * 2 + 8.dp,
+        targetValue = measuredBarHeight +
+            if (settings.navStyle.isFlush) 0.dp else NAV_BAR_MARGIN * 2 + 8.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "nav-footprint",
     )
+
+    // v1.1.7, the new General switch («تأیید خروج"): with the tunnel up,
+    // the system back gesture asks before the app leaves - one honest
+    // question instead of a surprise exit while a session is alive. The
+    // advisor sub-page keeps its own back handling; this arms only while it
+    // is closed, so nothing about the v1.1.6 advisor navigation changes.
+    var confirmExitOpen by remember { mutableStateOf(false) }
+    val askExit = settings.confirmExit && state == ConnectionState.CONNECTED && !advisorOpen
+    if (askExit) {
+        androidx.activity.compose.BackHandler { confirmExitOpen = true }
+    }
 
     // v1.0.15 "connect on app open": one attempt right after the tree is up,
     // through the same consent gate as every other connect. Runs once per
@@ -285,21 +303,14 @@ fun AppRoot() {
     ) {
         if (compact) {
             Box(Modifier.fillMaxSize()) {
-                // v1.1.6, the new navigation's water: the Aether Tide rises
-                // from the bottom edge of the screen, behind every page and
-                // behind the glass island - the old dead gradient layer under
-                // the nav is gone (the user's ask: remove it or make it
-                // creative; the creative tide won). The crest light rides to
-                // the selected tab and the water warms while connected.
-                NavTideBackdrop(
-                    tabCount = Tab.entries.size,
-                    selectedIndex = Tab.entries.indexOf(tab),
-                    connected = state == ConnectionState.CONNECTED,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(navBarFootprint + 34.dp),
-                )
+                // v1.1.7, the user's verdict on the v1.1.6 tide: it never
+                // read on the device, and the ask changed to the OPPOSITE -
+                // a clean Telegram-style bar with NOTHING painted behind it
+                // ("هیچ بکگراندی پشتش نباشه"). So every backdrop layer under
+                // the navigation is gone for good; the bar itself carries the
+                // whole look, flush with the screen's bottom edge like the
+                // screenshot, and the page simply scrolls behind its solid
+                // surface - the lightest navigation the app has ever had.
                 // v1.0.23: the whole root breathes in on every (re)creation - a
                 // theme or language switch reads as one soft arrival instead of
                 // a hard swap, the smooth feel the user asked for.
@@ -325,6 +336,7 @@ fun AppRoot() {
                     tabs = Tab.entries.map { it.icon to it.labelRes },
                     current = Tab.entries.indexOf(tab),
                     connected = state == ConnectionState.CONNECTED,
+                    showLabels = settings.navLabels,
                     onSelect = { index ->
                         haptic(ExpressiveHaptic.Tap)
                         // v1.1.6, the reported stall: while the advisor sub-page
@@ -339,10 +351,19 @@ fun AppRoot() {
                         tab = Tab.entries[index]
                     },
                     onBarHeightPx = { measuredBarPx = it },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = NAV_BAR_MARGIN),
+                    modifier = if (settings.navStyle.isFlush) {
+                        // The Telegram-style bar owns the inset area itself:
+                        // its surface paints down through the gesture bar to
+                        // the physical edge, exactly like the reference shot.
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                    } else {
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = NAV_BAR_MARGIN)
+                    },
                 )
             }
         } else {
@@ -384,6 +405,29 @@ fun AppRoot() {
                 }
             }
         }
+    }
+
+    // v1.1.7: the confirm-exit dialog itself. «خروج» moves the app to the
+    // background the way the home button does - the tunnel is a foreground
+    // service, it keeps running either way, and the dialog says exactly
+    // that so nobody leaves by accident OR kills anything by leaving.
+    if (confirmExitOpen) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmExitOpen = false },
+            title = { Text(stringResource(R.string.exit_confirm_title)) },
+            text = { Text(stringResource(R.string.exit_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmExitOpen = false
+                    (context as? android.app.Activity)?.moveTaskToBack(true)
+                }) { Text(stringResource(R.string.exit_confirm_leave)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmExitOpen = false }) {
+                    Text(stringResource(R.string.exit_confirm_stay))
+                }
+            },
+        )
     }
 }
 }

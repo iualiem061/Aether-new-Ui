@@ -88,6 +88,14 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
     val clipboard = LocalClipboardManager.current
     val logVersion by AetherProcess.logVersion.collectAsStateWithLifecycle()
     val lines = remember(logVersion) { AetherProcess.logSnapshot() }
+    // v1.1.7 privacy («مخفی‌سازی در گزارش‌ها»): when the switch is on, no
+    // identifier leaves this screen - IPv4/v6 addresses and hostnames fold
+    // to their first label + •, on screen AND in copy/share, so a screenshot
+    // or a pasted log never carries an endpoint. The search still runs on
+    // the raw lines; the toggle only changes what is SHOWN and EXPORTED.
+    val settingsState by com.aethergui.app.core.ConnectionManager.settings.settings
+        .collectAsStateWithLifecycle()
+    val redact = settingsState.redactLogs
     var filter by remember { mutableStateOf(LogFilter.ALL) }
     var query by remember { mutableStateOf("") }
     var follow by remember { mutableStateOf(true) }
@@ -95,10 +103,11 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
     var crashReport by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashReport = runCatching { CrashGuard.lastReport(context) }.getOrNull() }
 
-    val visible = remember(lines, filter, query) {
+    val visible = remember(lines, filter, query, redact) {
         val q = query.trim().lowercase()
         lines.filter { line -> filter.matches(line) }
             .filter { line -> q.isEmpty() || line.lowercase().contains(q) }
+            .map { line -> if (redact) redactLine(line) else line }
     }
 
     LaunchedEffect(logVersion, follow) {
@@ -320,6 +329,21 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
 
 /** AetherST's level coloring: errors read instantly red, warnings amber,
  * happy events primary, everything else stays muted. */
+
+// v1.1.7 privacy redaction: keep the FIRST label of every identifier so the
+// line still reads ("the gateway answered" stays understandable), hide the
+// rest. IPv4 keeps its first octet; IPv6 folds entirely; a dotted hostname
+// keeps its first label. The tail must be alphabetic, so version strings
+// like v1.1.6 or 127.0.0.1-style numerics never get caught by the HOST rule.
+private val REDACT_IPV4 = Regex("""\b(\d{1,3})\.\d{1,3}\.\d{1,3}\.\d{1,3}\b""")
+private val REDACT_IPV6 = Regex("""\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{0,4}\b""")
+private val REDACT_HOST = Regex("""\b([a-zA-Z0-9-]+)\.(?:[a-zA-Z0-9-]+\.)*[a-zA-Z]{2,}\b""")
+
+private fun redactLine(line: String): String = line
+    .replace(REDACT_IPV6) { "•:•" }
+    .replace(REDACT_IPV4) { m -> m.groupValues[1] + ".•.•.•" }
+    .replace(REDACT_HOST) { m -> m.groupValues[1] + ".•" }
+
 @Composable
 private fun logColor(line: String): androidx.compose.ui.graphics.Color {
     val l = line.lowercase()

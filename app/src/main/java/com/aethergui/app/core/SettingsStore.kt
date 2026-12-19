@@ -70,8 +70,13 @@ data class Settings(
     val keepScreenOn: Boolean = false,
     /** v1.0.16: the backdrop as a living glow, a still frame, or off. */
     val auroraMode: AuroraMode = AuroraMode.ANIMATED,
-    /** v1.0.25: the bottom navigation style (ZedSecure-ported six-set). */
-    val navStyle: NavStyle = NavStyle.EXPRESSIVE,
+    /** v1.0.25: the bottom navigation style (ZedSecure-ported six-set).
+     *  v1.1.7: TELEGRAM - the clean flat bar from the user's screenshot,
+     *  nothing painted behind it - is the new default. */
+    val navStyle: NavStyle = NavStyle.TELEGRAM,
+    /** v1.1.7: show the tab names under the nav icons (the Telegram look);
+     *  off = icon-only, the cleanest variant. */
+    val navLabels: Boolean = true,
     /** v1.0.16: silence every soft touch answer at once. */
     val hapticFeedback: Boolean = true,
     /** v1.0.19: the config list in two columns, so more content fits on screen. */
@@ -123,6 +128,22 @@ data class Settings(
     /** Block screenshots and the app switcher preview of the app (FLAG_SECURE)
      *  - a privacy request, nothing is captured to the screen recorder. */
     val privacyScreen: Boolean = false,
+    // -- v1.1.7 (the "new features for the settings sections" round) --------
+    /** General: with the tunnel up, the system back gesture asks before the
+     *  app leaves - an in-flight session deserves one honest question. */
+    val confirmExit: Boolean = false,
+    /** Connection & stability: the watchdog's reconnect backoff never waits
+     *  longer than this between attempts (seconds). */
+    val reconnectMaxSecs: Int = 60,
+    /** Connection & stability: a ping above this (for three straight
+     *  minutes) is what the quiet quality alert calls "degraded". */
+    val healthPingMs: Int = 400,
+    /** Privacy & security: mask IP addresses and hostnames in the core log
+     *  screen - the log stays readable, the identifiers do not. */
+    val redactLogs: Boolean = false,
+    /** Advanced: the WireGuard-family keepalive handed to every profile that
+     *  carries none of its own; 0 = off (the profile's own value still wins). */
+    val keepaliveSecs: Int = 0,
 )
 
 /**
@@ -142,6 +163,16 @@ class SettingsStore(context: Context) {
     init {
         if (settingsVersion < 2) {
             prefs.edit().remove("dynamic_color").putInt("settings_version", 2).apply()
+        }
+        // v1.1.7, one-time: the navigation ask changed to the clean Telegram
+        // bar with NO backdrop behind it. Anyone still sitting on the old
+        // factory default (Expressive) moves to the new bar with the update;
+        // a deliberately chosen other style is the person's own and stays.
+        if (settingsVersion < 3) {
+            if ((prefs.getString("nav_style", null) ?: "EXPRESSIVE") == "EXPRESSIVE") {
+                prefs.edit().putString("nav_style", "TELEGRAM").apply()
+            }
+            prefs.edit().putInt("settings_version", 3).apply()
         }
         // Runs before the first read(): folds the retired switches into their
         // v1.0.16 replacements so upgrades keep the person's choices.
@@ -210,7 +241,8 @@ class SettingsStore(context: Context) {
         reduceMotion = prefs.getBoolean("reduce_motion", false),
         keepScreenOn = prefs.getBoolean("keep_screen_on", false),
         auroraMode = enumOr("aurora_mode", AuroraMode.ANIMATED),
-        navStyle = enumOr("nav_style", NavStyle.EXPRESSIVE),
+        navStyle = enumOr("nav_style", NavStyle.TELEGRAM),
+        navLabels = prefs.getBoolean("nav_labels", true),
         hapticFeedback = prefs.getBoolean("haptic_feedback", true),
         twoColumnProfiles = prefs.getBoolean("two_column_profiles", false),
         profileSort = enumOr("profile_sort", ProfileSort.NEWEST),
@@ -225,6 +257,11 @@ class SettingsStore(context: Context) {
         staticIp = prefs.getBoolean("static_ip", false),
         uiStyle = enumOr("ui_style", UiStyle.CLASSIC),
         privacyScreen = prefs.getBoolean("privacy_screen", false),
+        confirmExit = prefs.getBoolean("confirm_exit", false),
+        reconnectMaxSecs = prefs.getInt("reconnect_max_secs", 60),
+        healthPingMs = prefs.getInt("health_ping_ms", 400),
+        redactLogs = prefs.getBoolean("redact_logs", false),
+        keepaliveSecs = prefs.getInt("keepalive_secs", 0),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -280,6 +317,12 @@ class SettingsStore(context: Context) {
             putBoolean("static_ip", next.staticIp)
             putString("ui_style", next.uiStyle.name)
             putBoolean("privacy_screen", next.privacyScreen)
+            putBoolean("confirm_exit", next.confirmExit)
+            putInt("reconnect_max_secs", next.reconnectMaxSecs)
+            putInt("health_ping_ms", next.healthPingMs)
+            putBoolean("redact_logs", next.redactLogs)
+            putInt("keepalive_secs", next.keepaliveSecs)
+            putBoolean("nav_labels", next.navLabels)
             apply()
         }
         _settings.update { next }

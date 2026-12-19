@@ -147,7 +147,10 @@ enum class AuroraMode { ANIMATED, STATIC, OFF }
  * pill carrying the selected tab's full label); the picker in Appearance
  * owns the person's own choice. Stored by name - old installs default.
  */
-enum class NavStyle { EXPRESSIVE, FLOATING, COMPACT, FULL, UNDERLINE, MINIMAL }
+/** v1.1.7: TELEGRAM joins the set as the new default - the clean, flat,
+ *  full-width bar from the reference screenshot, with NOTHING painted
+ *  behind it. */
+enum class NavStyle { TELEGRAM, EXPRESSIVE, FLOATING, COMPACT, FULL, UNDERLINE, MINIMAL }
 
 /** v1.0.19: how the config list is ordered on the Profiles tab. v1.0.21 adds
  *  the latency order - the batch test's verdicts, unknowns last. */

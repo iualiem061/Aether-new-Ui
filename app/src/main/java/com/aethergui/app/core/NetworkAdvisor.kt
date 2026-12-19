@@ -151,6 +151,24 @@ object NetworkAdvisor {
 
     private var job: Job? = null
 
+    // v1.1.7, the reported stop bug («می‌زنم توقف تحلیل، بازم می‌نویسه تحلیل
+    // در جریان است»): coroutine cancellation is CO-OPERATIVE - job.cancel()
+    // only lands at the next suspension point, and a probe sits inside
+    // blocking socket reads for many seconds, so the screen kept announcing
+    // "analysis in progress" long after the person pressed STOP. Two fixes,
+    // one honest contract:
+    //  - stop() publishes the stopped state IMMEDIATELY (running=false,
+    //    locationRunning=false) and only then cancels - the button lands in
+    //    the same millisecond it is pressed;
+    //  - a winding-down run can never eat a fresh start or clobber the new
+    //    run's state: every publish inside a run is generation-guarded, so a
+    //    stale job (its cancellation still travelling through blocking I/O)
+    //    turns into a silent ghost while the fresh run owns the screen.
+    private val runGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+
+    @Volatile
+    private var stopRequested = false
+
     /** Own scope: an analysis keeps running when the user leaves the screen.
      *  v1.1.1: with its own CoroutineExceptionHandler - one failed probe
      *  records instead of the default-handler process exit. */
@@ -168,35 +186,60 @@ object NetworkAdvisor {
     val isRunning: Boolean get() = job?.isActive == true
 
     fun stop() {
+        stopRequested = true
+        // The stopped state lands NOW, not whenever the blocking probe lets
+        // the cancellation through: the progress row and the running banner
+        // fold back to the start button on the same tap.
+        _state.update { s ->
+            s.copy(
+                running = false,
+                locationRunning = false,
+                // The «تحلیل متوقف شد» banner belongs to the main analysis;
+                // the location ladder simply falls back to its start button.
+                aborted = s.aborted || s.running,
+            )
+        }
         job?.cancel()
     }
 
     /** Starts the full analysis. [baseProfile] seeds the SNI candidates. */
     fun start(context: Context, baseProfile: Profile): Job {
-        if (isRunning) return job!!
+        // A healthy double-tap still reuses the live run; a run that is only
+        // winding down (STOP was just pressed) must never eat a fresh start -
+        // the person expects the button to answer instantly, every time.
+        if (isRunning && !stopRequested) return job!!
+        stopRequested = false
+        val g = runGeneration.incrementAndGet()
         val appContext = context.applicationContext
         job = scope.launch(Dispatchers.IO) {
-            _state.value = AdvisorState(phase = Phase.FINGERPRINT, running = true, stepRes = R.string.advisor_step_fingerprint)
+            // Generation-guarded publish: a stale ghost never speaks over the
+            // run that owns the screen now.
+            fun say(block: (AdvisorState) -> AdvisorState) {
+                if (runGeneration.get() == g) _state.update(block)
+            }
+            say { AdvisorState(phase = Phase.FINGERPRINT, running = true, stepRes = R.string.advisor_step_fingerprint) }
             try {
                 // 1. Fingerprint -------------------------------------------------
                 val fp = fingerprint(appContext)
-                _state.update { it.copy(fingerprint = fp, progressPercent = 15) }
+                say { it.copy(fingerprint = fp, progressPercent = 15) }
+                ensureActive()
 
                 // 2. MTU ---------------------------------------------------------
-                _state.update { it.copy(phase = Phase.MTU, stepRes = R.string.advisor_step_mtu) }
+                say { it.copy(phase = Phase.MTU, stepRes = R.string.advisor_step_mtu) }
                 val mtu = withContext(Dispatchers.IO) { discoverMtu() }
-                _state.update { it.copy(mtu = mtu, progressPercent = 25) }
+                say { it.copy(mtu = mtu, progressPercent = 25) }
+                ensureActive()
 
                 // 3. Real protocol combinations ----------------------------------
-                _state.update { it.copy(phase = Phase.COMBOS) }
+                say { it.copy(phase = Phase.COMBOS) }
                 val combos = buildCombos(baseProfile, fp)
-                _state.update { s ->
+                say { s ->
                     s.copy(comboResults = combos.map { ComboResult(it) })
                 }
                 val results = mutableListOf<ComboResult>()
                 combos.forEachIndexed { i, combo ->
                     ensureActive()
-                    _state.update { s ->
+                    say { s ->
                         s.copy(
                             stepRes = R.string.advisor_step_combo,
                             comboResults = results + ComboResult(combo, ProbeStatus.RUNNING) +
@@ -206,7 +249,7 @@ object NetworkAdvisor {
                     }
                     val r = runCombo(appContext, combo)
                     results.add(r)
-                    _state.update { s ->
+                    say { s ->
                         s.copy(
                             comboResults = results.toList() +
                                 combos.drop(results.size).map { ComboResult(it) },
@@ -216,11 +259,13 @@ object NetworkAdvisor {
                 }
 
                 // 4. DNS benchmark ------------------------------------------------
-                _state.update { it.copy(phase = Phase.ANALYZE, stepRes = R.string.advisor_step_dns) }
+                ensureActive()
+                say { it.copy(phase = Phase.ANALYZE, stepRes = R.string.advisor_step_dns) }
                 val dns = benchmarkDns()
-                _state.update { it.copy(dnsResults = dns, progressPercent = 95) }
+                say { it.copy(dnsResults = dns, progressPercent = 95) }
 
                 // 5. Analyze --------------------------------------------------------
+                ensureActive()
                 val ranked = results.filter { it.status == ProbeStatus.OK }
                     .sortedWith(
                         compareByDescending<ComboResult> { it.exitCountry.isNotBlank() && it.exitCountry != "IR" }
@@ -235,7 +280,7 @@ object NetworkAdvisor {
                         foreignAvailable = it.exitCountry.isNotBlank() && it.exitCountry != "IR",
                     )
                 }
-                _state.update {
+                say {
                     it.copy(
                         phase = Phase.DONE,
                         stepRes = null,
@@ -273,10 +318,14 @@ object NetworkAdvisor {
                     )
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                _state.update { it.copy(running = false, aborted = true) }
+                if (runGeneration.get() == g) {
+                    _state.update { it.copy(running = false, aborted = true) }
+                }
                 throw e
             } catch (t: Throwable) {
-                _state.update { it.copy(running = false, aborted = true) }
+                if (runGeneration.get() == g) {
+                    _state.update { it.copy(running = false, aborted = true) }
+                }
             }
         }
         return job!!
@@ -789,23 +838,30 @@ object NetworkAdvisor {
      *  Shares the single job slot with the main analysis so the two can
      *  never overlap the scratch port. */
     fun startLocationTest(context: Context): Job {
-        if (isRunning) return job!!
+        // v1.1.7: the same fresh-start contract as the main analysis - a
+        // winding-down run never eats the button.
+        if (isRunning && !stopRequested) return job!!
+        stopRequested = false
+        val g = runGeneration.incrementAndGet()
         val appContext = context.applicationContext
         job = scope.launch(Dispatchers.IO) {
-            _state.update { it.copy(locationRunning = true, locationResults = LOCATION_LADDER.map { LocationResult(it) }) }
+            fun say(block: (AdvisorState) -> AdvisorState) {
+                if (runGeneration.get() == g) _state.update(block)
+            }
+            say { it.copy(locationRunning = true, locationResults = LOCATION_LADDER.map { LocationResult(it) }) }
             try {
                 // 0. Fingerprint the live network before touching a single
                 // core: every ladder route needs UDP (QUIC or WireGuard),
                 // so on a UDP-dead line spawning them would only burn
                 // minutes and hand back five identical failures.
                 val fp = fingerprint(appContext)
-                _state.update { it.copy(fingerprint = fp) }
+                say { it.copy(fingerprint = fp) }
                 val results = mutableListOf<LocationResult>()
                 if (!fp.udp) {
                     // v1.0.20: only the routes that truly need UDP are
                     // skipped; psiphon's TCP transports keep running, so a
                     // UDP-dead line still gets honest location verdicts.
-                    _state.update { s ->
+                    say { s ->
                         s.copy(
                             locationResults = LOCATION_LADDER.map {
                                 if (it.needsUdp) {
@@ -823,12 +879,12 @@ object NetworkAdvisor {
                         results.add(
                             LocationResult(probe, status = ProbeStatus.SKIPPED, skipRes = R.string.advisor_skip_udp),
                         )
-                        _state.update { s ->
+                        say { s ->
                             s.copy(locationResults = results.toList() + LOCATION_LADDER.drop(results.size).map { LocationResult(it) })
                         }
                         return@forEachIndexed
                     }
-                    _state.update { s ->
+                    say { s ->
                         s.copy(
                             locationResults = results + LocationResult(probe, ProbeStatus.RUNNING) +
                                 LOCATION_LADDER.drop(results.size + 1).map { LocationResult(it) },
@@ -836,7 +892,7 @@ object NetworkAdvisor {
                     }
                     val r = runLocationProbe(appContext, probe)
                     results.add(r)
-                    _state.update { s ->
+                    say { s ->
                         s.copy(
                             locationResults = results.toList() +
                                 LOCATION_LADDER.drop(results.size).map { LocationResult(it) },
@@ -853,7 +909,7 @@ object NetworkAdvisor {
                             .thenBy { it.connectMs },
                     )
                     .firstOrNull()
-                _state.update { it.copy(locationBest = best, locationRunning = false) }
+                say { it.copy(locationBest = best, locationRunning = false) }
                 // v1.0.20: every ladder verdict lands in the availability
                 // store - "which locations really connect" outlives the screen.
                 Availability.saveLocationResults(results.toList())
@@ -876,10 +932,14 @@ object NetworkAdvisor {
                     )
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                _state.update { it.copy(locationRunning = false) }
+                if (runGeneration.get() == g) {
+                    _state.update { it.copy(locationRunning = false) }
+                }
                 throw e
             } catch (t: Throwable) {
-                _state.update { it.copy(locationRunning = false) }
+                if (runGeneration.get() == g) {
+                    _state.update { it.copy(locationRunning = false) }
+                }
             }
         }
         return job!!

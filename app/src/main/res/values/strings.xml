@@ -257,6 +257,34 @@
     <string name="nav_style_full">Full</string>
     <string name="nav_style_underline">Underline</string>
     <string name="nav_style_minimal">Minimal</string>
+    <!-- v1.1.7: the clean Telegram-style bar - flat, flush, no backdrop. -->
+    <string name="nav_style_telegram">Clean (Telegram)</string>
+    <!-- v1.1.7: the tab-names switch under the nav icons. -->
+    <string name="nav_labels">Tab names</string>
+    <string name="nav_labels_hint">Show the name under each navigation icon</string>
+    <!-- v1.1.7, General: confirm before leaving with the tunnel up. -->
+    <string name="general_confirm_exit">Confirm app exit</string>
+    <string name="general_confirm_exit_hint">With the connection up, the back gesture asks before leaving (the connection stays on)</string>
+    <string name="exit_confirm_title">Leave the app?</string>
+    <string name="exit_confirm_body">The connection stays up while you are away. Leave now?</string>
+    <string name="exit_confirm_leave">Leave</string>
+    <string name="exit_confirm_stay">Stay</string>
+    <!-- v1.1.7, Connection and stability: the two numbers the engine used to hardcode. -->
+    <string name="conn_reconnect_cap">Max wait between retries</string>
+    <string name="conn_reconnect_cap_hint">The auto-reconnect ladder never waits longer than this between attempts</string>
+    <string name="conn_secs_fmt">%1$d s</string>
+    <string name="conn_health_ping">Quality alert level</string>
+    <string name="conn_health_ping_hint">A ping above this for three straight minutes raises the quiet quality alert</string>
+    <string name="conn_ms_fmt">%1$d ms</string>
+    <!-- v1.1.7, Privacy: hide identifiers in the core log. -->
+    <string name="privacy_redact_logs">Hide IPs in logs</string>
+    <string name="privacy_redact_logs_hint">Addresses and hostnames fold to dots on the log screen, in copy and in share alike</string>
+    <!-- v1.1.7, Advanced: the global NAT keepalive for wg-family profiles without their own. -->
+    <string name="adv_keepalive">NAT keepalive</string>
+    <string name="adv_keepalive_off">Off (core default)</string>
+    <string name="adv_keepalive_secs">Every %1$d s</string>
+    <string name="adv_keepalive_hint">For WireGuard-family configs without their own value: keeps the NAT mapping awake through idle time</string>
+
     <string name="nav_style_preview_hint">Tap the tabs to preview each style</string>
     <!-- v1.1.4: the plain "Speed test" title (no extra promise); the measurement stays real and rides the active tunnel. -->
     <string name="speed_test_title">Speed test</string>

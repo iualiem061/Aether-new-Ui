@@ -257,6 +257,34 @@
     <string name="nav_style_full">کامل</string>
     <string name="nav_style_underline">زیرخط</string>
     <string name="nav_style_minimal">مینیمال</string>
+    <!-- v1.1.7: نوار تمیز به سبک تلگرام - تخت، چسبیده به لبه، بدون هیچ پس‌زمینه. -->
+    <string name="nav_style_telegram">تمیز (تلگرام)</string>
+    <!-- v1.1.7: کلید نمایش نام تب‌ها زیر آیکون‌ها. -->
+    <string name="nav_labels">نام تب‌ها</string>
+    <string name="nav_labels_hint">نمایش نام زیر هر آیکون ناوبری</string>
+    <!-- v1.1.7، عمومی: تأیید قبل از خروج وقتی اتصال روشن است. -->
+    <string name="general_confirm_exit">تأیید خروج از برنامه</string>
+    <string name="general_confirm_exit_hint">وقتی اتصال برقرار است، دکمه برگشت قبل از خروج می‌پرسد (اتصال روشن می‌ماند)</string>
+    <string name="exit_confirm_title">خروج از برنامه؟</string>
+    <string name="exit_confirm_body">اتصال در نبود شما روشن می‌ماند. خارج می‌شوید؟</string>
+    <string name="exit_confirm_leave">خروج</string>
+    <string name="exit_confirm_stay">ماندن</string>
+    <!-- v1.1.7، اتصال و پایداری: دو عددی که موتور پایداری قبلاً ثابت نگه می‌داشت. -->
+    <string name="conn_reconnect_cap">بیشینه صبر بین تلاش‌های دوباره</string>
+    <string name="conn_reconnect_cap_hint">نردبان اتصال دوباره‌ی خودکار بیشتر از این بین تلاش‌ها صبر نمی‌کند</string>
+    <string name="conn_secs_fmt">%1$d ثانیه</string>
+    <string name="conn_health_ping">آستانه هشدار کیفیت</string>
+    <string name="conn_health_ping_hint">پینگ بالای این مقدار برای سه دقیقه‌ی پیوسته، هشدار آرام کیفیت را فعال می‌کند</string>
+    <string name="conn_ms_fmt">%1$d میلی‌ثانیه</string>
+    <!-- v1.1.7، حریم خصوصی: پنهان‌سازی شناسه‌ها در گزارش هسته. -->
+    <string name="privacy_redact_logs">مخفی‌سازی آی‌پی در گزارش‌ها</string>
+    <string name="privacy_redact_logs_hint">آدرس‌ها و نام دامنه‌ها در صفحه گزارش، کپی و اشتراک به نقطه تبدیل می‌شوند</string>
+    <!-- v1.1.7، پیشرفته: نگه‌دارنده NAT سراسری برای کانفیگ‌های خانواده WireGuard بدون مقدار خودشان. -->
+    <string name="adv_keepalive">نگه‌دارنده NAT</string>
+    <string name="adv_keepalive_off">خاموش (پیش‌فرض هسته)</string>
+    <string name="adv_keepalive_secs">هر %1$d ثانیه</string>
+    <string name="adv_keepalive_hint">برای کانفیگ‌های خانواده WireGuard بدون مقدار خودشان: مسیر NAT را در زمان بی‌کاری بیدار نگه می‌دارد</string>
+
     <string name="nav_style_preview_hint">برای پیش‌نمایش روی تب‌ها بزنید</string>
     <!-- v1.1.4: عنوان ساده‌ی «تست سرعت» (بدون ادعای اضافه)؛ سنجش همچنان واقعی و از طریق تونل فعال. -->
     <string name="speed_test_title">تست سرعت</string>

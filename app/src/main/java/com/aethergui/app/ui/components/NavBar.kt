@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,6 +13,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,7 +43,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -90,6 +96,10 @@ fun AetherNavBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onBarHeightPx: ((Int) -> Unit)? = null,
+    // v1.1.7: the Appearance switch that hides the tab names under the
+    // icons - the cleanest Telegram-look variant for people who know the
+    // four glyphs by heart.
+    showLabels: Boolean = true,
 ) {
     // The measured-height reporter: every style sits in this box, so the
     // root learns the REAL height of the person's chosen bar - wrap-content
@@ -101,6 +111,7 @@ fun AetherNavBar(
     }
     Box(modifier.then(measured)) {
         when (style) {
+            NavStyle.TELEGRAM -> TelegramBar(tabs, current, connected, onSelect, showLabels)
             NavStyle.EXPRESSIVE -> ExpressivePillBar(tabs, current, connected, onSelect)
             NavStyle.FLOATING -> FloatingDockBar(tabs, current, onSelect, compact = false)
             NavStyle.COMPACT -> FloatingDockBar(tabs, current, onSelect, compact = true)
@@ -117,12 +128,143 @@ fun AetherNavBar(
  * reporter). The measured value replaces it immediately afterwards.
  */
 fun NavStyle.barHeight(): Dp = when (this) {
+    NavStyle.TELEGRAM -> 68.dp
     NavStyle.EXPRESSIVE -> 62.dp
     NavStyle.FLOATING -> 62.dp
     NavStyle.COMPACT -> 54.dp
     NavStyle.FULL -> 80.dp
     NavStyle.UNDERLINE -> 80.dp
     NavStyle.MINIMAL -> 64.dp
+}
+
+/**
+ * v1.1.7, the user's screenshot: the clean Telegram-style bottom bar.
+ * The v1.1.6 water under the navigation never read on the device, and the
+ * ask flipped to the OPPOSITE extreme: «هیچ بکگراندی پشتش نباشه» - NO
+ * background layer behind the navigation at all, like the reference shot.
+ * So this style is deliberately the quietest thing in the app:
+ *
+ *  - one SOLID surface, full width, flush with the bottom edge - it paints
+ *    down through the gesture-inset area itself (the root places it with
+ *    no margins, the bar adds navigationBarsPadding INSIDE its paint), so
+ *    the page scrolls behind it and nothing else is ever drawn under it;
+ *  - a single hairline above the bar - the one divider Telegram's own bar
+ *    carries - instead of a glow, a shadow or a tide;
+ *  - four even slots, icon over label; the selected item simply turns the
+ *    accent colour (with a whisper of a spring on the icon), the reference
+ *    screenshot's language exactly;
+ *  - one Aether accent, kept tiny and on the icon itself (never a backdrop):
+ *    a 5dp live dot on the home tab while the tunnel is up - the same
+ *    "something is happening here" signal as the screenshot's unread badge,
+ *    but honest: it means CONNECTED, not unread.
+ *
+ * Cost discipline: no draws of its own, no ambient loops, no blur - the
+ * lightest navigation in the app while the advisor churns.
+ */
+@Composable
+private fun TelegramBar(
+    tabs: List<Pair<ImageVector, Int>>,
+    current: Int,
+    connected: Boolean,
+    onSelect: (Int) -> Unit,
+    showLabels: Boolean,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptic = rememberHaptics()
+    val reduced = rememberReducedMotion()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(scheme.surfaceContainer)
+            // The hairline: one 1dp line in the outline tone, the only
+            // thing that separates the bar from the page.
+            .drawBehind {
+                drawLine(
+                    color = scheme.outlineVariant.copy(alpha = 0.55f),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { index, (icon, labelRes) ->
+                val selected = current == index
+                val tint by animateColorAsState(
+                    if (selected) scheme.primary else scheme.onSurfaceVariant,
+                    animationSpec = tween(220),
+                    label = "tg-tint",
+                )
+                // The whisper: the selected icon breathes up 6% - a spring
+                // so soft it reads as settling, never a bounce.
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.06f else 1f,
+                    animationSpec = if (reduced) {
+                        tween(150)
+                    } else {
+                        spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        )
+                    },
+                    label = "tg-icon-scale",
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            haptic(ExpressiveHaptic.Tap)
+                            onSelect(index)
+                        }
+                        .padding(top = 4.dp, bottom = if (showLabels) 4.dp else 6.dp),
+                ) {
+                    Box {
+                        androidx.compose.material3.Icon(
+                            imageVector = icon,
+                            contentDescription = stringResource(labelRes),
+                            tint = tint,
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .size(24.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                        )
+                        // The connected dot: only on the first tab (home),
+                        // only while the tunnel is up.
+                        if (connected && index == 0) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(end = 8.dp, top = 0.dp)
+                                    .size(5.dp)
+                                    .background(scheme.primary, CircleShape),
+                            )
+                        }
+                    }
+                    if (showLabels) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
