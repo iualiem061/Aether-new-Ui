@@ -435,7 +435,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 label = stringResource(R.string.nav_style_label),
                                 selectedKey = settings.navStyle.name,
                                 options = listOf(
-                                    DropdownOption(NavStyle.TELEGRAM.name, stringResource(R.string.nav_style_telegram)),
+                                    DropdownOption(NavStyle.ISLAND.name, stringResource(R.string.nav_style_island)),
                                     DropdownOption(NavStyle.EXPRESSIVE.name, stringResource(R.string.nav_style_expressive)),
                                     DropdownOption(NavStyle.FLOATING.name, stringResource(R.string.nav_style_floating)),
                                     DropdownOption(NavStyle.COMPACT.name, stringResource(R.string.nav_style_compact)),
@@ -455,9 +455,8 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             )
                         }
                     }
-                    // v1.1.7: the tab names under the nav icons - the one
-                    // switch the new Telegram-style bar answers to (off = the
-                    // cleanest icon-only variant).
+                    // v1.1.8: the tab names under the island's nav icons -
+                    // off = the cleanest icon-only variant.
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SettingSwitch(
                             label = stringResource(R.string.nav_labels),
@@ -953,6 +952,57 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 ConnectionManager.settings.update { s -> s.copy(healthPingMs = key.toInt()) }
                             },
                             supportingText = stringResource(R.string.conn_health_ping_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    // v1.1.8, the "آپشن های کاربردی برای اتصال پایدارتر"
+                    // round: the two through-tunnel patience dials, straight
+                    // from the core's own env table - how long a dial inside
+                    // the tunnel may take to open (AETHER_TCP_CONNECT_SECS)
+                    // and how often an idle connection is probed
+                    // (AETHER_TCP_KEEPALIVE_SECS). 0 keeps the core's own
+                    // default; both only reach the core when picked.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.conn_tcp_connect),
+                            selectedKey = settings.tcpConnectSecs.toString(),
+                            options = listOf(0, 45, 60, 90).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) {
+                                        stringResource(R.string.conn_core_default_fmt, 30)
+                                    } else {
+                                        stringResource(R.string.conn_secs_fmt, secs)
+                                    },
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(tcpConnectSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.conn_tcp_connect_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.conn_tcp_keepalive),
+                            selectedKey = settings.tcpKeepaliveSecs.toString(),
+                            options = listOf(0, 30, 120, 180).map { secs ->
+                                DropdownOption(
+                                    secs.toString(),
+                                    if (secs == 0) {
+                                        stringResource(R.string.conn_core_default_fmt, 60)
+                                    } else {
+                                        stringResource(R.string.conn_secs_fmt, secs)
+                                    },
+                                )
+                            },
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s -> s.copy(tcpKeepaliveSecs = key.toInt()) }
+                            },
+                            supportingText = stringResource(R.string.conn_tcp_keepalive_hint),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

@@ -147,10 +147,15 @@ enum class AuroraMode { ANIMATED, STATIC, OFF }
  * pill carrying the selected tab's full label); the picker in Appearance
  * owns the person's own choice. Stored by name - old installs default.
  */
-/** v1.1.7: TELEGRAM joins the set as the new default - the clean, flat,
- *  full-width bar from the reference screenshot, with NOTHING painted
- *  behind it. */
-enum class NavStyle { TELEGRAM, EXPRESSIVE, FLOATING, COMPACT, FULL, UNDERLINE, MINIMAL }
+/** v1.1.8: the default style is now ISLAND - the v1.1.7 "clean Telegram"
+ *  bar, renamed per the creator's ask («یه نام دیگه یا پیش فرض») and grown
+ *  into the app's signature look: a rounded floating glass island with
+ *  irregular dashed stitch-lines between the tabs, a sliding selection
+ *  pill and live micro-animations. Still NOTHING painted behind it - the
+ *  island owns its own surface and the page scrolls under the gap like any
+ *  floating style. The stored name migrates: a "TELEGRAM" pick maps onto
+ *  ISLAND in SettingsStore, so nobody's choice resets. */
+enum class NavStyle { ISLAND, EXPRESSIVE, FLOATING, COMPACT, FULL, UNDERLINE, MINIMAL }
 
 /** v1.0.19: how the config list is ordered on the Profiles tab. v1.0.21 adds
  *  the latency order - the batch test's verdicts, unknowns last. */

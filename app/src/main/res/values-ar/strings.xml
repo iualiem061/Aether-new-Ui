@@ -636,8 +636,8 @@
     <string name="nav_style_full">كامل</string>
     <string name="nav_style_underline">خط سفلي</string>
     <string name="nav_style_minimal">بسيط</string>
-    <!-- v1.1.7: شريط نظيف بأسلوب تلجرام - مسطح، ملتصق بالحافة، بلا خلفية. -->
-    <string name="nav_style_telegram">نظيف (تلجرام)</string>
+    <!-- v1.1.8: النمط الافتراضي الجديد - جزيرة Aether الدائرية الزجاجية مع خطوط متقطعة بين التبويبات (كان اسمه: نظيف تلجرام). -->
+    <string name="nav_style_island">جزيرة (افتراضي)</string>
     <!-- v1.1.7: مفتاح أسماء التبويبات تحت الأيقونات. -->
     <string name="nav_labels">أسماء التبويبات</string>
     <string name="nav_labels_hint">إظهار الاسم تحت كل أيقونة تنقل</string>
@@ -655,6 +655,12 @@
     <string name="conn_health_ping">حد تنبيه الجودة</string>
     <string name="conn_health_ping_hint">بينغ أعلى من هذه القيمة لثلاث دقائق متواصلة يرفع تنبيه الجودة الهادئ</string>
     <string name="conn_ms_fmt">%1$d ميلي ثانية</string>
+    <!-- v1.1.8: مفتاحا الصبر داخل النفق (AETHER_TCP_CONNECT_SECS / AETHER_TCP_KEEPALIVE_SECS). -->
+    <string name="conn_tcp_connect">صبر فتح الاتصال عبر النفق</string>
+    <string name="conn_tcp_connect_hint">كم ينتظر اللبّ حتى يُفتح اتصال عبر النفق قبل اعتباره ميتًا؛ الخطوط المزدحمة تحتاج صبرًا أكثر</string>
+    <string name="conn_tcp_keepalive">نبض الحفاظ على الاتصال داخل النفق</string>
+    <string name="conn_tcp_keepalive_hint">ثواني الخمول قبل أن يعيد اللبّ فحص الطرف الآخر للاتصال؛ ثلاثة فحوص بلا رد تغلقه</string>
+    <string name="conn_core_default_fmt">افتراضي اللبّ (%1$d ثانية)</string>
     <!-- v1.1.7، الخصوصية: إخفاء المعرفات في سجل النواة. -->
     <string name="privacy_redact_logs">إخفاء عناوين IP في السجلات</string>
     <string name="privacy_redact_logs_hint">العناوين وأسماء النطاقات تتحول إلى نقاط على شاشة السجل، وفي النسخ والمشاركة</string>

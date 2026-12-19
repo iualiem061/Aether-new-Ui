@@ -71,9 +71,11 @@ data class Settings(
     /** v1.0.16: the backdrop as a living glow, a still frame, or off. */
     val auroraMode: AuroraMode = AuroraMode.ANIMATED,
     /** v1.0.25: the bottom navigation style (ZedSecure-ported six-set).
-     *  v1.1.7: TELEGRAM - the clean flat bar from the user's screenshot,
-     *  nothing painted behind it - is the new default. */
-    val navStyle: NavStyle = NavStyle.TELEGRAM,
+     *  v1.1.7: the clean flat bar from the user's screenshot, nothing
+     *  painted behind it, became the default. v1.1.8 renames it ISLAND
+     *  and grows it into the rounded glass island with dashed stitch
+     *  separators - still the default, still nothing behind it. */
+    val navStyle: NavStyle = NavStyle.ISLAND,
     /** v1.1.7: show the tab names under the nav icons (the Telegram look);
      *  off = icon-only, the cleanest variant. */
     val navLabels: Boolean = true,
@@ -138,6 +140,19 @@ data class Settings(
     /** Connection & stability: a ping above this (for three straight
      *  minutes) is what the quiet quality alert calls "degraded". */
     val healthPingMs: Int = 400,
+    // -- v1.1.8 (the "آپشن های کاربردی برای اتصال پایدارتر" round) ----------
+    /** Connection & stability: AETHER_TCP_CONNECT_SECS - how long the core
+     *  waits for a through-tunnel connection to open before it calls the
+     *  dial dead (core default 30s). 0 = leave the core's own default
+     *  alone; a slow line dials longer before giving up, which is exactly
+     *  the patience a congested evening needs. */
+    val tcpConnectSecs: Int = 0,
+    /** Connection & stability: AETHER_TCP_KEEPALIVE_SECS - idle seconds
+     *  before a keep-alive probe re-checks the other end of a connection
+     *  (three unanswered probes close it; core default 60s). 0 = the
+     *  core's own default. Lower = dead paths are noticed sooner;
+     *  higher = quiet links stop being probed as often. */
+    val tcpKeepaliveSecs: Int = 0,
     /** Privacy & security: mask IP addresses and hostnames in the core log
      *  screen - the log stays readable, the identifiers do not. */
     val redactLogs: Boolean = false,
@@ -173,6 +188,15 @@ class SettingsStore(context: Context) {
                 prefs.edit().putString("nav_style", "TELEGRAM").apply()
             }
             prefs.edit().putInt("settings_version", 3).apply()
+        }
+        // v1.1.8, one-time: TELEGRAM was renamed ISLAND (the same style,
+        // grown into the rounded island). The stored name moves with it;
+        // anything else is the person's own pick and stays untouched.
+        if (settingsVersion < 4) {
+            if (prefs.getString("nav_style", null) == "TELEGRAM") {
+                prefs.edit().putString("nav_style", "ISLAND").apply()
+            }
+            prefs.edit().putInt("settings_version", 4).apply()
         }
         // Runs before the first read(): folds the retired switches into their
         // v1.0.16 replacements so upgrades keep the person's choices.
@@ -241,7 +265,12 @@ class SettingsStore(context: Context) {
         reduceMotion = prefs.getBoolean("reduce_motion", false),
         keepScreenOn = prefs.getBoolean("keep_screen_on", false),
         auroraMode = enumOr("aurora_mode", AuroraMode.ANIMATED),
-        navStyle = enumOr("nav_style", NavStyle.TELEGRAM),
+        navStyle = when (prefs.getString("nav_style", null)) {
+            // v1.1.8 belt-and-braces: the enum rename, in case a stored
+            // "TELEGRAM" ever reaches a read before the migration ran.
+            "TELEGRAM" -> NavStyle.ISLAND
+            else -> enumOr("nav_style", NavStyle.ISLAND)
+        },
         navLabels = prefs.getBoolean("nav_labels", true),
         hapticFeedback = prefs.getBoolean("haptic_feedback", true),
         twoColumnProfiles = prefs.getBoolean("two_column_profiles", false),
@@ -260,6 +289,8 @@ class SettingsStore(context: Context) {
         confirmExit = prefs.getBoolean("confirm_exit", false),
         reconnectMaxSecs = prefs.getInt("reconnect_max_secs", 60),
         healthPingMs = prefs.getInt("health_ping_ms", 400),
+        tcpConnectSecs = prefs.getInt("tcp_connect_secs", 0).coerceIn(0, 300),
+        tcpKeepaliveSecs = prefs.getInt("tcp_keepalive_secs", 0).coerceIn(0, 600),
         redactLogs = prefs.getBoolean("redact_logs", false),
         keepaliveSecs = prefs.getInt("keepalive_secs", 0),
     )
@@ -320,6 +351,8 @@ class SettingsStore(context: Context) {
             putBoolean("confirm_exit", next.confirmExit)
             putInt("reconnect_max_secs", next.reconnectMaxSecs)
             putInt("health_ping_ms", next.healthPingMs)
+            putInt("tcp_connect_secs", next.tcpConnectSecs)
+            putInt("tcp_keepalive_secs", next.tcpKeepaliveSecs)
             putBoolean("redact_logs", next.redactLogs)
             putInt("keepalive_secs", next.keepaliveSecs)
             putBoolean("nav_labels", next.navLabels)

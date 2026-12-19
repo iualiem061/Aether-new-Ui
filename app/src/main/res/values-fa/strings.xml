@@ -257,8 +257,8 @@
     <string name="nav_style_full">کامل</string>
     <string name="nav_style_underline">زیرخط</string>
     <string name="nav_style_minimal">مینیمال</string>
-    <!-- v1.1.7: نوار تمیز به سبک تلگرام - تخت، چسبیده به لبه، بدون هیچ پس‌زمینه. -->
-    <string name="nav_style_telegram">تمیز (تلگرام)</string>
+    <!-- v1.1.8: استایل پیش‌فرض جدید - جزیره‌ای ایتر، گرد و شیشه‌ای، با خطوط تعقیب‌کننده بین تب‌ها (نام قبلی: تمیز تلگرامی). -->
+    <string name="nav_style_island">جزیره‌ای (پیش‌فرض)</string>
     <!-- v1.1.7: کلید نمایش نام تب‌ها زیر آیکون‌ها. -->
     <string name="nav_labels">نام تب‌ها</string>
     <string name="nav_labels_hint">نمایش نام زیر هر آیکون ناوبری</string>
@@ -276,6 +276,12 @@
     <string name="conn_health_ping">آستانه هشدار کیفیت</string>
     <string name="conn_health_ping_hint">پینگ بالای این مقدار برای سه دقیقه‌ی پیوسته، هشدار آرام کیفیت را فعال می‌کند</string>
     <string name="conn_ms_fmt">%1$d میلی‌ثانیه</string>
+    <!-- v1.1.8: دو تنظیم صبر درون‌تونلی هسته (AETHER_TCP_CONNECT_SECS / AETHER_TCP_KEEPALIVE_SECS). -->
+    <string name="conn_tcp_connect">صبر برای برقراری اتصال</string>
+    <string name="conn_tcp_connect_hint">چقدر هسته برای باز شدن هر اتصال از داخل تونل صبر می‌کند؛ خطوط شلوغ به صبر بیشتر نیاز دارند</string>
+    <string name="conn_tcp_keepalive">ضربان نگه‌داشتن اتصال</string>
+    <string name="conn_tcp_keepalive_hint">فاصله‌ی بی‌کاری قبل از اینکه هسته سرپا بودن سمت دیگر اتصال را دوباره بپرسد؛ سه پاس بی‌جواب، اتصال را می‌بندد</string>
+    <string name="conn_core_default_fmt">پیش‌فرض هسته (%1$d ثانیه)</string>
     <!-- v1.1.7، حریم خصوصی: پنهان‌سازی شناسه‌ها در گزارش هسته. -->
     <string name="privacy_redact_logs">مخفی‌سازی آی‌پی در گزارش‌ها</string>
     <string name="privacy_redact_logs_hint">آدرس‌ها و نام دامنه‌ها در صفحه گزارش، کپی و اشتراک به نقطه تبدیل می‌شوند</string>

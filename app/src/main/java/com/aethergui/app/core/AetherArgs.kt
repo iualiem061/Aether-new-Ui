@@ -324,10 +324,19 @@ object AetherArgs {
     }
 
     /** Environment variables the core reads per its docs (v2.5.0): the
-     *  WireGuard-family endpoint cooldown, benched after two quick deaths. */
+     *  WireGuard-family endpoint cooldown, benched after two quick deaths;
+     *  v1.1.8 adds the two through-tunnel patience dials (AETHER_TCP_CONNECT_SECS,
+     *  AETHER_TCP_KEEPALIVE_SECS) - both are only sent when the person picked
+     *  a value, so 0 keeps the core's own defaults untouched. */
     fun envFor(settings: Settings): Map<String, String> = buildMap {
         if (settings.endpointCooldownSecs > 0) {
             put("AETHER_WG_ENDPOINT_COOLDOWN_SECS", settings.endpointCooldownSecs.toString())
+        }
+        if (settings.tcpConnectSecs > 0) {
+            put("AETHER_TCP_CONNECT_SECS", settings.tcpConnectSecs.toString())
+        }
+        if (settings.tcpKeepaliveSecs > 0) {
+            put("AETHER_TCP_KEEPALIVE_SECS", settings.tcpKeepaliveSecs.toString())
         }
     }
 

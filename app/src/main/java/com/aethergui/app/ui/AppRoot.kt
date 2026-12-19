@@ -19,9 +19,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -117,11 +120,6 @@ val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { 
  *  through one soft spring, so the page always clears the bar exactly. */
 private val NAV_BAR_MARGIN = 12.dp
 
-/** v1.1.7: the clean Telegram-style bar sits FLUSH with the bottom edge -
- *  no margins, no backdrop, nothing painted behind it - so its footprint
- *  is exactly its measured height; the floating styles keep their margins. */
-private val NavStyle.isFlush: Boolean get() = this == NavStyle.TELEGRAM
-
 /**
  * v1.1.4: the one wallpaper dispatch behind the new-UI switch. NEO paints
  * the glass wallpaper (vertical gradient + accent blooms - the backdrop the
@@ -189,9 +187,14 @@ fun AppRoot() {
         // The per-style estimate fills in only until that first frame.
         settings.navStyle.barHeight()
     }
+    // v1.1.8, pixel precision: the floating island sits ABOVE the gesture
+    // inset with a 12dp gap, so the honest page-end clearance is the real
+    // inset + the gap + the measured bar + 8dp of breathing. The old
+    // constant (margin*2+8) silently assumed a 20dp inset and buried the
+    // last few dp of a page on 3-button phones; this reads the real one.
+    val navInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarFootprint by animateDpAsState(
-        targetValue = measuredBarHeight +
-            if (settings.navStyle.isFlush) 0.dp else NAV_BAR_MARGIN * 2 + 8.dp,
+        targetValue = measuredBarHeight + navInsetBottom + NAV_BAR_MARGIN + 8.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
@@ -303,14 +306,12 @@ fun AppRoot() {
     ) {
         if (compact) {
             Box(Modifier.fillMaxSize()) {
-                // v1.1.7, the user's verdict on the v1.1.6 tide: it never
-                // read on the device, and the ask changed to the OPPOSITE -
-                // a clean Telegram-style bar with NOTHING painted behind it
-                // ("هیچ بکگراندی پشتش نباشه"). So every backdrop layer under
-                // the navigation is gone for good; the bar itself carries the
-                // whole look, flush with the screen's bottom edge like the
-                // screenshot, and the page simply scrolls behind its solid
-                // surface - the lightest navigation the app has ever had.
+                // v1.1.7's verdict on the v1.1.6 tide stands for good: NO
+                // backdrop layer under the navigation, ever ("هیچ بکگراندی
+                // پشتش نباشه"). v1.1.8 grew the bar itself into the Aether
+                // Island - the rounded glass body, the dashed stitch seams,
+                // the sliding pill - so the craft lives IN the bar while the
+                // page scrolls under the open gap around it.
                 // v1.0.23: the whole root breathes in on every (re)creation - a
                 // theme or language switch reads as one soft arrival instead of
                 // a hard swap, the smooth feel the user asked for.
@@ -351,19 +352,15 @@ fun AppRoot() {
                         tab = Tab.entries[index]
                     },
                     onBarHeightPx = { measuredBarPx = it },
-                    modifier = if (settings.navStyle.isFlush) {
-                        // The Telegram-style bar owns the inset area itself:
-                        // its surface paints down through the gesture bar to
-                        // the physical edge, exactly like the reference shot.
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                    } else {
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(bottom = NAV_BAR_MARGIN)
-                    },
+                    // v1.1.8: one placement for every style - floating above
+                    // the gesture inset with the NAV_BAR_MARGIN gap. The
+                    // island paints its own glass body and NOTHING sits
+                    // behind it: the page scrolls under the open gap, the
+                    // one contract that survived the v1.1.7 ask.
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = NAV_BAR_MARGIN),
                 )
             }
         } else {

@@ -2,9 +2,12 @@ package com.aethergui.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,10 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,16 +45,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.ui.motion.ExpressiveHaptic
@@ -61,6 +67,7 @@ import com.aethergui.app.ui.motion.livelyGlowPulse
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.theme.glassChrome
+import kotlin.math.abs
 
 /**
  * v1.0.26 - the navigation, rebuilt to MEASURE itself (the user's ask:
@@ -111,7 +118,7 @@ fun AetherNavBar(
     }
     Box(modifier.then(measured)) {
         when (style) {
-            NavStyle.TELEGRAM -> TelegramBar(tabs, current, connected, onSelect, showLabels)
+            NavStyle.ISLAND -> AetherIslandBar(tabs, current, connected, onSelect, showLabels)
             NavStyle.EXPRESSIVE -> ExpressivePillBar(tabs, current, connected, onSelect)
             NavStyle.FLOATING -> FloatingDockBar(tabs, current, onSelect, compact = false)
             NavStyle.COMPACT -> FloatingDockBar(tabs, current, onSelect, compact = true)
@@ -128,7 +135,7 @@ fun AetherNavBar(
  * reporter). The measured value replaces it immediately afterwards.
  */
 fun NavStyle.barHeight(): Dp = when (this) {
-    NavStyle.TELEGRAM -> 68.dp
+    NavStyle.ISLAND -> 66.dp
     NavStyle.EXPRESSIVE -> 62.dp
     NavStyle.FLOATING -> 62.dp
     NavStyle.COMPACT -> 54.dp
@@ -138,31 +145,38 @@ fun NavStyle.barHeight(): Dp = when (this) {
 }
 
 /**
- * v1.1.7, the user's screenshot: the clean Telegram-style bottom bar.
- * The v1.1.6 water under the navigation never read on the device, and the
- * ask flipped to the OPPOSITE extreme: «هیچ بکگراندی پشتش نباشه» - NO
- * background layer behind the navigation at all, like the reference shot.
- * So this style is deliberately the quietest thing in the app:
+ * v1.1.8 - the AETHER ISLAND: the default navigation, renamed and rebuilt
+ * from the v1.1.7 clean bar at the creator's direction («ناوبری گرد،
+ * انمیشین دار، خط های نا منظم بین تب‌ها، جزئیات خفن»). The one contract
+ * that survives is the one the creator set in v1.1.7: NOTHING is painted
+ * behind the bar - no tide, no glow pool, no backdrop. The island owns its
+ * own glass body and the page scrolls under the open gap like every
+ * floating style. All the new craft lives in the body itself:
  *
- *  - one SOLID surface, full width, flush with the bottom edge - it paints
- *    down through the gesture-inset area itself (the root places it with
- *    no margins, the bar adds navigationBarsPadding INSIDE its paint), so
- *    the page scrolls behind it and nothing else is ever drawn under it;
- *  - a single hairline above the bar - the one divider Telegram's own bar
- *    carries - instead of a glow, a shadow or a tide;
- *  - four even slots, icon over label; the selected item simply turns the
- *    accent colour (with a whisper of a spring on the icon), the reference
- *    screenshot's language exactly;
- *  - one Aether accent, kept tiny and on the icon itself (never a backdrop):
- *    a 5dp live dot on the home tab while the tunnel is up - the same
- *    "something is happening here" signal as the screenshot's unread badge,
- *    but honest: it means CONNECTED, not unread.
+ *  - ROUNDED: a 28dp-corner Liquid Glass island floating above the gesture
+ *    inset with 14dp side margins - chrome fill, the bright rim, the
+ *    hairline specular and the soft long shadow (glassChrome), with the
+ *    AMOLED solid-ink fallback so true black keeps a confident island;
+ *  - SEPARATED: between the four slots run the irregular dashed STITCH
+ *    SEAMS the creator asked for - a long/short/medium dash rhythm at a low
+ *    alpha, and every seam DIMS while the selection pill slides across it,
+ *    so the stitches visibly part as the pill moves;
+ *  - ANIMATED: a rounded selection pill springs between slots (one
+ *    RTL-aware indicator - both directions render from this same code),
+ *    the chosen icon settles up with a soft spring, its colour breathes
+ *    in, and while the tunnel is up the home tab carries a slowly breathing
+ *    live dot and the whole island wears a glow rim (livelyGlowPulse);
+ *  - PRECISE: every measure sits on the pixel grid - each seam lands on
+ *    the exact slot boundary, the pill centres on the exact slot centre,
+ *    the dash rhythm fills the seam height to 1.0 with no leftover, and
+ *    icon-to-name keeps the same 2dp the whole app uses.
  *
- * Cost discipline: no draws of its own, no ambient loops, no blur - the
- * lightest navigation in the app while the advisor churns.
+ * Cost discipline stays: no blur, no per-frame allocations in the draw
+ * pass (the dash rhythm is a static array), one glow loop only while the
+ * tunnel is up, and every animation respects reduce-motion.
  */
 @Composable
-private fun TelegramBar(
+private fun AetherIslandBar(
     tabs: List<Pair<ImageVector, Int>>,
     current: Int,
     connected: Boolean,
@@ -170,28 +184,105 @@ private fun TelegramBar(
     showLabels: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
     val haptic = rememberHaptics()
     val reduced = rememberReducedMotion()
-    Column(
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    // AMOLED fallback ink, the same ladder the Expressive capsule uses.
+    val ink = lerp(Color(0xFF0E1116), scheme.primary, if (dark) 0.16f else 0.30f)
+
+    // The sliding pill's position as a float slot index (0..n-1), so ONE
+    // animation drives the pill, the seam dimming and the landing feel.
+    val pillPos by animateFloatAsState(
+        targetValue = current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)).toFloat(),
+        animationSpec = if (reduced) {
+            tween(180)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        },
+        label = "island-pill",
+    )
+
+    Box(
         Modifier
             .fillMaxWidth()
-            .background(scheme.surfaceContainer)
-            // The hairline: one 1dp line in the outline tone, the only
-            // thing that separates the bar from the page.
-            .drawBehind {
-                drawLine(
-                    color = scheme.outlineVariant.copy(alpha = 0.55f),
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, 0f),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            },
+            .padding(horizontal = 14.dp)
+            .glassChrome(
+                shape = RoundedCornerShape(28.dp),
+                elevated = true,
+                fallbackColor = ink,
+            )
+            .livelyGlowPulse(active = connected),
     ) {
         Row(
             Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(vertical = 6.dp),
+                .padding(horizontal = 4.dp, vertical = 8.dp)
+                .drawBehind {
+                    val n = tabs.size
+                    if (n < 2) return@drawBehind
+                    val slotW = size.width / n
+
+                    // ---- the sliding pill, RTL-aware ----------------------
+                    val pillCx = if (rtl) {
+                        size.width - slotW * (pillPos + 0.5f)
+                    } else {
+                        slotW * (pillPos + 0.5f)
+                    }
+                    val pillW = slotW - 12.dp.toPx()
+                    val pillH = size.height - 12.dp.toPx()
+                    val pillTopLeft = Offset(pillCx - pillW / 2f, (size.height - pillH) / 2f)
+                    val pillCorner = CornerRadius(16.dp.toPx())
+                    drawRoundRect(
+                        color = scheme.primary.copy(alpha = 0.15f),
+                        topLeft = pillTopLeft,
+                        size = Size(pillW, pillH),
+                        cornerRadius = pillCorner,
+                    )
+                    // The hairline ring on the pill - the detail that makes
+                    // it read as a pressed key instead of a colour wash.
+                    drawRoundRect(
+                        color = scheme.primary.copy(alpha = 0.30f),
+                        topLeft = pillTopLeft,
+                        size = Size(pillW, pillH),
+                        cornerRadius = pillCorner,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+
+                    // ---- the irregular dashed stitch seams ---------------
+                    // One rhythm fills the seam height EXACTLY: the six
+                    // fractions sum to 1.0, so every seam ends on the grid
+                    // whatever the bar height - dash, gap, dash, gap...
+                    val lineH = size.height * 0.56f
+                    val seamTop = (size.height - lineH) / 2f
+                    val rhythm = SEAM_RHYTHM
+                    for (i in 1 until n) {
+                        val x = size.width * i / n
+                        // The parting detail: a seam dims to 38% while the
+                        // pill is crossing it, then breathes back to full.
+                        val dist = abs(x - pillCx) / slotW
+                        val dim = 0.38f + 0.62f * ((dist - 0.55f).coerceIn(0f, 1f))
+                        val seamColor = scheme.outlineVariant.copy(alpha = 0.55f * dim)
+                        var y = seamTop
+                        var k = 0
+                        while (y < seamTop + lineH) {
+                            val seg = lineH * rhythm[k % rhythm.size]
+                            if (k % 2 == 0) {
+                                drawLine(
+                                    color = seamColor,
+                                    start = Offset(x, y),
+                                    end = Offset(x, minOf(y + seg, seamTop + lineH)),
+                                    strokeWidth = 1.5.dp.toPx(),
+                                )
+                            }
+                            y += seg
+                            k++
+                        }
+                    }
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, (icon, labelRes) ->
@@ -199,12 +290,10 @@ private fun TelegramBar(
                 val tint by animateColorAsState(
                     if (selected) scheme.primary else scheme.onSurfaceVariant,
                     animationSpec = tween(220),
-                    label = "tg-tint",
+                    label = "island-tint",
                 )
-                // The whisper: the selected icon breathes up 6% - a spring
-                // so soft it reads as settling, never a bounce.
                 val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.06f else 1f,
+                    targetValue = if (selected) 1.10f else 1f,
                     animationSpec = if (reduced) {
                         tween(150)
                     } else {
@@ -213,13 +302,13 @@ private fun TelegramBar(
                             stiffness = Spring.StiffnessMedium,
                         )
                     },
-                    label = "tg-icon-scale",
+                    label = "island-icon-scale",
                 )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable {
                             haptic(ExpressiveHaptic.Tap)
                             onSelect(index)
@@ -239,15 +328,16 @@ private fun TelegramBar(
                                     scaleY = iconScale
                                 },
                         )
-                        // The connected dot: only on the first tab (home),
-                        // only while the tunnel is up.
+                        // The live dot: only on the first tab (home), only
+                        // while the tunnel is up - breathing, never blinking.
                         if (connected && index == 0) {
-                            Box(
-                                Modifier
+                            IslandLiveDot(
+                                color = scheme.primary,
+                                pulsing = !reduced,
+                                modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(end = 8.dp, top = 0.dp)
-                                    .size(5.dp)
-                                    .background(scheme.primary, CircleShape),
+                                    .size(5.dp),
                             )
                         }
                     }
@@ -265,6 +355,34 @@ private fun TelegramBar(
             }
         }
     }
+}
+
+/** The seam rhythm: dash/gap fractions of the seam height; sums to 1.0. */
+private val SEAM_RHYTHM = floatArrayOf(0.30f, 0.11f, 0.16f, 0.13f, 0.19f, 0.11f)
+
+/**
+ * The home tab's live dot - a 5dp seed that breathes slowly between 45% and
+ * 95% alpha while the tunnel is up (reduce-motion keeps it a quiet solid
+ * dot, exactly the v1.1.7 contract).
+ */
+@Composable
+private fun IslandLiveDot(color: Color, pulsing: Boolean, modifier: Modifier = Modifier) {
+    val alpha = if (!pulsing) {
+        0.95f
+    } else {
+        val breath = rememberInfiniteTransition(label = "island-dot")
+        val a by breath.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 0.95f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "island-dot-breath",
+        )
+        a
+    }
+    Box(modifier.background(color.copy(alpha = alpha), CircleShape))
 }
 
 /**

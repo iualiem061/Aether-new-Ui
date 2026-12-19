@@ -31,18 +31,20 @@ with standard protocol chaining on top and a Persian-first, fully-RTL interface.
 
 | | |
 | --- | --- |
-| Latest release | **v1.1.1** — pick the build that fits the phone: |
-| Modern phones (2019+) | [`Aether-v1.1.1-arm64-v8a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.1/Aether-v1.1.1-arm64-v8a.apk) — the slim one |
-| Older 32-bit phones | [`Aether-v1.1.1-armeabi-v7a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.1/Aether-v1.1.1-armeabi-v7a.apk) |
-| Emulators / Intel phones | [`Aether-v1.1.1-x86_64.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.1/Aether-v1.1.1-x86_64.apk) |
-| Not sure? | [`Aether-v1.1.1-universal.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.1/Aether-v1.1.1-universal.apk) — all ABIs, like the old single APK |
+| Latest release | **v1.1.8** — pick the build that fits the phone: |
+| Modern phones (2019+) | [`Aether-v1.1.8-arm64-v8a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-arm64-v8a.apk) — the slim one |
+| Older 32-bit phones | [`Aether-v1.1.8-armeabi-v7a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-armeabi-v7a.apk) |
+| Emulators / Intel phones | [`Aether-v1.1.8-x86_64.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-x86_64.apk) |
+| Not sure? | [`Aether-v1.1.8-universal.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.8/Aether-v1.1.8-universal.apk) — all ABIs, like the old single APK |
 | All releases | [github.com/iualiem061/Aether/releases](https://github.com/iualiem061/Aether/releases) |
 | Minimum Android | 6.0 (API 24) |
 | Architectures | arm64-v8a · armeabi-v7a · x86_64 (one APK per ABI since v1.1.1, plus the universal one) |
 | Languages | فارسی · العربية · English (system-follow included) |
 | Size | ~118 MB universal — the aether core, the Xray core and the Psiphon tunnel-core all ride inside; the per-ABI builds carry only their own core copies |
 
-The brand name **Aether** stays untranslated in every locale. v1.0.23 is signed with a **new release key** — uninstall any older build once before installing it (the in-app backup keeps your configs); from v1.0.23 on, updates upgrade in place. Every v1.1.1 build carries the same versionCode, so an install can move between the per-ABI and universal builds freely.
+The brand name **Aether** stays untranslated in every locale. v1.0.23 is signed with a **new release key** — uninstall any older build once before installing it (the in-app backup keeps your configs); from v1.0.23 on, updates upgrade in place. Every v1.1.x build carries the same versionCode, so an install can move between the per-ABI and universal builds freely.
+
+**v1.1.8, the Aether Island:** the default navigation is renamed and rebuilt — a rounded Liquid-Glass island with irregular dashed stitch-seams between the tabs, a sliding selection pill that parts the stitches as it moves, breathing micro-animations and a live dot while the tunnel is up — still with NOTHING painted behind the bar. New through-tunnel patience dials for a steadier connection (connect patience + keep-alive beat, straight from the core's own env table), and the protocol × country verification round completed: the gool NAT64 map corrected with all four exits verified (GB's London NAT64 found — the missing piece), Psiphon's embedded server entries probed live (13/18 answer), 22 published regions confirmed, all 46 SNI names re-verified on the edge, 249/249 flags.
 
 **v1.1.1, the "Aether keeps stopping" fix:** every background thread now carries its own exception guard — a widget-render, service or watchdog failure is recorded in the Logs tab and the app keeps running instead of hard-exiting (the old force-close dialog on the launcher, app closed). The services' `startForeground` contract is honored even when the full notification build fails (the five-second `RemoteServiceException`), the Glance widget composition is guarded end-to-end, the QR camera path is fault-tolerant, and EVERY build now passes the Instagram gate first (`aliem061` must sit in its place or the build refuses to start).
 

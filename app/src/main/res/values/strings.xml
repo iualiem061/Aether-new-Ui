@@ -257,8 +257,9 @@
     <string name="nav_style_full">Full</string>
     <string name="nav_style_underline">Underline</string>
     <string name="nav_style_minimal">Minimal</string>
-    <!-- v1.1.7: the clean Telegram-style bar - flat, flush, no backdrop. -->
-    <string name="nav_style_telegram">Clean (Telegram)</string>
+    <!-- v1.1.8: the renamed default style - the rounded Aether glass island
+         with dashed stitch separators (was "Clean (Telegram)"). -->
+    <string name="nav_style_island">Island (default)</string>
     <!-- v1.1.7: the tab-names switch under the nav icons. -->
     <string name="nav_labels">Tab names</string>
     <string name="nav_labels_hint">Show the name under each navigation icon</string>
@@ -276,6 +277,12 @@
     <string name="conn_health_ping">Quality alert level</string>
     <string name="conn_health_ping_hint">A ping above this for three straight minutes raises the quiet quality alert</string>
     <string name="conn_ms_fmt">%1$d ms</string>
+    <!-- v1.1.8: the two through-tunnel patience dials (AETHER_TCP_CONNECT_SECS / AETHER_TCP_KEEPALIVE_SECS). -->
+    <string name="conn_tcp_connect">Through-tunnel connect patience</string>
+    <string name="conn_tcp_connect_hint">How long the core waits for a through-tunnel connection to open before calling it dead; busier lines want more patience</string>
+    <string name="conn_tcp_keepalive">In-tunnel keep-alive beat</string>
+    <string name="conn_tcp_keepalive_hint">Idle seconds before the core re-checks the other end of a connection; three unanswered checks close it</string>
+    <string name="conn_core_default_fmt">Core default (%1$d s)</string>
     <!-- v1.1.7, Privacy: hide identifiers in the core log. -->
     <string name="privacy_redact_logs">Hide IPs in logs</string>
     <string name="privacy_redact_logs_hint">Addresses and hostnames fold to dots on the log screen, in copy and in share alike</string>
