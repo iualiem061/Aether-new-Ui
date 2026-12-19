@@ -1,0 +1,102 @@
+package com.aethergui.app.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * v1.0.21: pure-JVM tests for the subscription parser - the honest-import
+ * promise is that a provider body can never crash or half-apply.
+ */
+class SubscriptionsTest {
+
+    private val vlessLink =
+        "vless://b831381d-6324-4d53-ad4f-8cda48b30811@example.com:443?encryption=none&security=tls&sni=cdn.example.com&type=tcp#MyNode"
+
+    private val trojanLink =
+        "trojan://pass123@server9.example.org:8443?security=tls&sni=s9.example.org#Trojan9"
+
+    @Test
+    fun parsesRawMultiLineList() {
+        val body = listOf("# a comment", "", vlessLink, trojanLink, "not a link").joinToString("\n")
+        val parsed = Subscriptions.parseSubscriptionBody(body)
+        assertEquals(2, parsed.size)
+        assertEquals(Method.VLESS, parsed[0].method)
+        assertEquals("example.com", parsed[0].xrayAddress)
+        assertEquals(443, parsed[0].xrayPort)
+        assertEquals("MyNode", parsed[0].name)
+        assertEquals(Method.TROJAN, parsed[1].method)
+    }
+
+    @Test
+    fun parsesBase64WrappedBody() {
+        val body = java.util.Base64.getEncoder()
+            .encodeToString(listOf(vlessLink, trojanLink).joinToString("\n").toByteArray(Charsets.UTF_8))
+        val parsed = Subscriptions.parseSubscriptionBody(body)
+        assertEquals(2, parsed.size)
+    }
+
+    @Test
+    fun refusesGarbageWithoutThrowing() {
+        assertEquals(0, Subscriptions.parseSubscriptionBody("hello world this is not a link").size)
+        assertEquals(0, Subscriptions.parseSubscriptionBody("").size)
+    }
+
+    @Test
+    fun failedLinesAreCountedHonestly() {
+        val body = listOf(vlessLink, "junk", "more junk").joinToString("\n")
+        assertEquals(2, Subscriptions.countFailedLines(body))
+    }
+
+    @Test
+    fun dedupeKeyIgnoresNameOnlyChanges() {
+        val a = Subscriptions.parseSubscriptionBody(vlessLink).single()
+        val b = a.copy(name = "Renamed node")
+        assertEquals(Subscriptions.dedupeKey(a), Subscriptions.dedupeKey(b))
+        val c = a.copy(xrayPort = 8443)
+        assertTrue(Subscriptions.dedupeKey(a) != Subscriptions.dedupeKey(c))
+    }
+}
+
+/** The latency thresholds are a product decision - lock them down. */
+class ProfileThresholdsTest {
+
+    @Test
+    fun bucketsFollowTheThresholds() {
+        assertEquals(ProfileTester.HealthState.OK, ProfileTester.bucket(1))
+        assertEquals(ProfileTester.HealthState.OK, ProfileTester.bucket(150))
+        assertEquals(ProfileTester.HealthState.SLOW, ProfileTester.bucket(151))
+        assertEquals(ProfileTester.HealthState.SLOW, ProfileTester.bucket(300))
+        assertEquals(ProfileTester.HealthState.DEAD, ProfileTester.bucket(301))
+    }
+}
+
+/** The ring buffer keeps the last 60 real samples and resets per session. */
+class LatencyHistoryTest {
+
+    @Test
+    fun capsAtSixtySamples() {
+        LatencyHistory.onSessionStart()
+        repeat(75) { LatencyHistory.record((it + 1).toLong()) }
+        assertEquals(60, LatencyHistory.samples.value.size)
+        assertEquals(75L, LatencyHistory.current())
+        assertEquals(16L, LatencyHistory.min())
+    }
+
+    @Test
+    fun ignoresNonPositiveStamps() {
+        LatencyHistory.onSessionStart()
+        LatencyHistory.record(0)
+        LatencyHistory.record(-5)
+        assertEquals(0, LatencyHistory.samples.value.size)
+    }
+
+    @Test
+    fun sessionStartClearsThePage() {
+        LatencyHistory.onSessionStart()
+        LatencyHistory.record(120)
+        LatencyHistory.record(140)
+        LatencyHistory.onSessionStart()
+        assertEquals(0, LatencyHistory.samples.value.size)
+    }
+}

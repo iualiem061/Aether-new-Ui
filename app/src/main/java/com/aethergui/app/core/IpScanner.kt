@@ -9,12 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.SocketTimeoutException
 import kotlin.math.min
 
 /**
@@ -105,46 +102,53 @@ object IpScanner {
         val progress = MutableStateFlow(Progress(0, total, running = true))
         _results = results.asStateFlow()
         _progress = progress.asStateFlow()
-        val gate = Semaphore(PARALLELISM)
+
+        // A fixed worker pool that PULLS addresses from an atomic cursor.
+        // The old shape launched one coroutine per host - a /16 preset meant
+        // 65k live coroutines before any of them ran, which OOM'd the app into
+        // a force close on low-RAM phones ("the scan screen kills the app").
+        // With N workers there are exactly N sockets and N stack frames alive,
+        // whatever the range size is.
+        val cursor = java.util.concurrent.atomic.AtomicLong(loRaw)
+        val doneCounter = java.util.concurrent.atomic.AtomicInteger(0)
+        val workers = min(PARALLELISM, total)
 
         return scope.launch(Dispatchers.IO) {
-            var done = 0
-            for (host in loRaw..hi) {
-                if (!isActive) break
-                gate.acquire()
+            repeat(workers) {
                 launch {
-                    try {
-                        val t0 = System.nanoTime()
-                        val ok = runCatching {
-                            Socket().use { sock ->
-                                sock.tcpNoDelay = true
-                                sock.connect(InetSocketAddress(longToIp(host), port), timeoutMs)
-                                true
+                    while (isActive) {
+                        val host = cursor.getAndIncrement()
+                        if (host > hi) return@launch
+                        try {
+                            val t0 = System.nanoTime()
+                            val ok = runCatching {
+                                Socket().use { sock ->
+                                    sock.tcpNoDelay = true
+                                    sock.connect(InetSocketAddress(longToIp(host), port), timeoutMs)
+                                    true
+                                }
+                            }.getOrDefault(false)
+                            if (ok) {
+                                val ms = (System.nanoTime() - t0) / 1_000_000
+                                results.update { list ->
+                                    (list + Result(longToIp(host), ms))
+                                        .sortedBy { it.latencyMs }
+                                        .take(keepTop)
+                                }
                             }
-                        }.getOrDefault(false)
-                        if (ok) {
-                            val ms = (System.nanoTime() - t0) / 1_000_000
-                            results.update { list ->
-                                (list + Result(longToIp(host), ms))
-                                    .sortedBy { it.latencyMs }
-                                    .take(keepTop)
+                        } catch (_: Exception) {
+                        } finally {
+                            val d = doneCounter.incrementAndGet()
+                            if (d % 64 == 0 || d == total) {
+                                progress.value = Progress(d, total, true)
                             }
-                        }
-                    } catch (_: SocketTimeoutException) {
-                    } catch (_: Exception) {
-                    } finally {
-                        gate.release()
-                        val d = ++done
-                        if (d % 64 == 0 || d == total) {
-                            progress.value = Progress(d, total, true)
                         }
                     }
                 }
             }
-            // All workers launched; drain the gate so "finished" flips only after
-            // the last probe completed, not after the last launch.
-            repeat(PARALLELISM) { gate.acquire() }
-            progress.value = Progress(done, total, false)
+            // All workers exited (cursor exhausted or cancelled): flip the
+            // finished flag with the real count.
+            progress.value = Progress(doneCounter.get(), total, false)
         }
     }
 
@@ -157,14 +161,23 @@ object IpScanner {
     /** Latest scan's progress. */
     val progress: StateFlow<Progress> get() = _progress
 
-    /** Preset ranges that keep working as Cloudflare tightens its edge. */
+    /** A named CIDR offered as a one-tap scan range. */
     data class Preset(val label: String, val cidr: String)
 
+    /**
+     * Preset ranges, best first. The WARP/MASQUE gateway actually lives in
+     * 162.159.192-193 (engage.cloudflareclient.com) and 188.114.96/20; scanning
+     * a random web-edge range used to hand out "working" TCP endpoints that
+     * then never completed a MASQUE handshake - the "manual config won't
+     * connect" trap. Web-edge ranges stay available but come last.
+     */
     val PRESETS: List<Preset> = listOf(
+        Preset("WARP 162.159.192 (best)", "162.159.192.0/24"),
+        Preset("WARP 162.159.193", "162.159.193.0/24"),
+        Preset("WARP 162.159.195", "162.159.195.0/24"),
+        Preset("WARP 188.114", "188.114.96.0/20"),
+        Preset("Cloudflare 162.159 (wide)", "162.159.0.0/16"),
         Preset("Cloudflare 104.16", "104.16.0.0/16"),
-        Preset("Cloudflare 104.17", "104.17.0.0/16"),
-        Preset("Cloudflare 162.159", "162.159.0.0/16"),
         Preset("Cloudflare 172.64", "172.64.0.0/16"),
-        Preset("Cloudflare 188.114", "188.114.96.0/20"),
     )
 }

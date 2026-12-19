@@ -1,0 +1,124 @@
+package com.aethergui.app.core
+
+import java.io.InputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+
+/**
+ * Honest SOCKS5 readiness probe, from PattNG's SocksAnswers and AetherST's
+ * probeCoreSocks5.
+ *
+ * A bare TCP connect to 127.0.0.1:<port> is NOT proof the core is serving:
+ * where nothing listens inside the ephemeral range, the kernel can hand the
+ * dialer the very port it dials as its source port - the connection loops
+ * back to itself and "succeeds" (PattNG calls this a self-connect). The old
+ * proxyOpen() fell for exactly that and declared the tunnel READY while the
+ * core was still scanning, so traffic blackholed behind a dead listener.
+ *
+ * The greeting exchange is the honest check: SOCKS5 servers answer the
+ * 05 01 00 method negotiation with 05 00 ("no auth accepted"). Anything else
+ * - short read, wrong version, no reply inside the timeout, or a socket
+ * that merely talks to itself - means "not serving yet".
+ */
+object SocksProbe {
+
+    /**
+     * True only when the SOCKS5 listener at [port] answers a real greeting
+     * with an acceptable method. Bounded by [timeoutMs] for connect AND read.
+     */
+    fun answers(port: Int, timeoutMs: Int = 900): Boolean = runCatching {
+        Socket().use { s ->
+            s.tcpNoDelay = true
+            s.connect(InetSocketAddress("127.0.0.1", port), timeoutMs)
+            // Self-connect rule: local and remote endpoints identical means
+            // the kernel handed the dialed port out as the source port and
+            // nothing actually listens there.
+            val local = s.localSocketAddress
+            val remote = s.remoteSocketAddress
+            if (local != null && remote != null && local == remote) return@runCatching false
+            s.soTimeout = timeoutMs
+            s.getOutputStream().apply {
+                // Greeting: version 5, one method, "no authentication".
+                write(byteArrayOf(0x05, 0x01, 0x00))
+                flush()
+            }
+            val input: InputStream = s.getInputStream()
+            val reply = ByteArray(2)
+            var got = 0
+            while (got < 2) {
+                val n = input.read(reply, got, 2 - got)
+                if (n < 0) break
+                got += n
+            }
+            // Version must be 5 and the accepted method must be 0x00
+            // ("no auth"); 0xFF means "none of your methods" - a listener,
+            // but not one this app can talk to.
+            got == 2 &&
+                (reply[0].toInt() and 0xFF) == 0x05 &&
+                (reply[1].toInt() and 0xFF) == 0x00
+        }
+    }.getOrDefault(false)
+
+    /**
+     * v1.0.22, the "real ping" fix: the honest round trip of the TUNNEL
+     * itself - one SOCKS5 CONNECT to a fast IP-literal target through the
+     * local proxy, measured from the first byte of the greeting to the
+     * connect verdict. No DNS (the address is literal), no TLS, no HTTP
+     * body - the number is the proxy round trip plus the remote TCP
+     * handshake, the same thing every client calls a "TCP ping". The old
+     * readout timed a full Cloudflare trace (DNS + TCP + TLS + HTTP) and
+     * read 1-4 SECONDS, which is a page load, not a ping.
+     *
+     * Null when the proxy does not complete the CONNECT in [timeoutMs].
+     */
+    fun connectRttMs(port: Int, timeoutMs: Int = 4_000): Long? = runCatching {
+        Socket().use { s ->
+            s.tcpNoDelay = true
+            s.connect(InetSocketAddress("127.0.0.1", port), 1_500)
+            val local = s.localSocketAddress
+            val remote = s.remoteSocketAddress
+            if (local != null && remote != null && local == remote) return@runCatching null
+            s.soTimeout = timeoutMs
+            val out = s.getOutputStream()
+            val input: InputStream = s.getInputStream()
+            val t0 = System.nanoTime()
+            // Greeting: ver 5, one method, no auth.
+            out.write(byteArrayOf(0x05, 0x01, 0x00))
+            out.flush()
+            val greet = ByteArray(2)
+            if (!readFully(input, greet)) return@runCatching null
+            if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching null
+            // CONNECT 1.1.1.1:80 - an IP literal, so the proxy never resolves
+            // anything and the verdict is pure tunnel round trip.
+            out.write(byteArrayOf(0x05, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0, 80))
+            out.flush()
+            val head = ByteArray(4)
+            if (!readFully(input, head)) return@runCatching null
+            if (head[1] != 0x00.toByte()) return@runCatching null // succeeded?
+            // Drain the bound address: ATYP + addr + port.
+            when (head[3].toInt() and 0xFF) {
+                0x01 -> { if (!readFully(input, ByteArray(4 + 2))) return@runCatching null }
+                0x03 -> {
+                    val len = ByteArray(1)
+                    if (!readFully(input, len)) return@runCatching null
+                    val n = (len[0].toInt() and 0xFF) + 2
+                    if (!readFully(input, ByteArray(n))) return@runCatching null
+                }
+                0x04 -> { if (!readFully(input, ByteArray(16 + 2))) return@runCatching null }
+                else -> return@runCatching null
+            }
+            (System.nanoTime() - t0) / 1_000_000
+        }
+    }.getOrNull()
+
+    /** Blocking exact read; false when the stream ends or the timeout hits. */
+    private fun readFully(input: InputStream, into: ByteArray): Boolean {
+        var got = 0
+        while (got < into.size) {
+            val n = input.read(into, got, into.size - got)
+            if (n < 0) return false
+            got += n
+        }
+        return true
+    }
+}

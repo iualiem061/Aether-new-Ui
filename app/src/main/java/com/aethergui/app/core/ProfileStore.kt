@@ -17,7 +17,8 @@ import java.util.UUID
 class ProfileStore(context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
-    private val file = File(context.filesDir, "profiles.json")
+    private val filesDir = context.filesDir
+    private val file = File(filesDir, "profiles.json")
 
     private val _profiles = MutableStateFlow(read())
     val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
@@ -48,7 +49,16 @@ class ProfileStore(context: Context) {
         if (_profiles.value.any { it.id == profile.id }) replace(profile) else add(profile)
     }
 
-    fun delete(id: String) = write(_profiles.value.filterNot { it.id == id })
+    fun delete(id: String) {
+        // v1.0.17: the profile's private identity directory goes with it;
+        // a deleted config must not leave its registration behind.
+        runCatching {
+            val dir = AetherArgs.identityDir(filesDir, id)
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
+        write(_profiles.value.filterNot { it.id == id })
+    }
 
     fun toggleFavorite(id: String) {
         write(_profiles.value.map { if (it.id == id) it.copy(favorite = !it.favorite) else it })

@@ -2,12 +2,17 @@ package com.aethergui.app.core
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.aethergui.app.service.AetherSocksService
 import com.aethergui.app.service.AetherVpnService
-import com.aethergui.app.service.FloatingStatsService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Central orchestrator shared by the UI, the tile, boot receiver and Tasker.
@@ -32,6 +38,10 @@ object ConnectionManager {
     lateinit var stats: StatsCollector
         private set
 
+    /** v1.0.21, Feature A: the subscription list, same lifecycle as profiles. */
+    lateinit var subscriptions: Subscriptions.SubscriptionStore
+        private set
+
     private lateinit var scope: CoroutineScope
     private lateinit var appContext: Context
 
@@ -41,16 +51,49 @@ object ConnectionManager {
     private val _ip = MutableStateFlow<IpInfo?>(null)
     val ipInfo: StateFlow<IpInfo?> = _ip.asStateFlow()
 
+    /** True when the tunneled exit differs from the direct (real) address.
+     * False = leak detected. Null = not verified yet. */
+    private val _ipProtected = MutableStateFlow<Boolean?>(null)
+    val ipProtected: StateFlow<Boolean?> = _ipProtected.asStateFlow()
+
+    /** Round-trip of the last real request pushed through the tunnel, ms.
+     * Measured by the health monitor while CONNECTED; null = not measured. */
+    private val _latency = MutableStateFlow<Long?>(null)
+    val latencyMs: StateFlow<Long?> = _latency.asStateFlow()
+
+    /** True while the health monitor has seen the tunnel answer recently. */
+    private val _tunnelAlive = MutableStateFlow(false)
+    val tunnelAlive: StateFlow<Boolean> = _tunnelAlive.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _error.asStateFlow()
+
+    /** v1.0.15: the one-line actionable hint shown under the error banner.
+     *  Answers "what do I do now?" - e.g. "your internet is offline" under
+     *  an engine-start failure, so nobody has to guess whether the line or
+     *  the phone was at fault. */
+    private val _errorHint = MutableStateFlow<String?>(null)
+    val errorHint: StateFlow<String?> = _errorHint.asStateFlow()
 
     @Volatile
     var activeMode: TrafficMode? = null
         private set
 
     private var watchdog: Job? = null
+    private var healthJob: Job? = null
     private var reconnectAttempts = 0
     private var lastLaunchArgs: Pair<TrafficMode, Profile>? = null
+
+    /** v1.0.21: debounce guard of the quick switcher - two fast taps must
+     *  never build two core restarts. */
+    private var lastSwitchAt = 0L
+
+    /** Foreign-exit guard attempts this session (AetherST's MIM guard). */
+    private var foreignGuardAttempts = 0
+
+    /** Guards the network-switch core restart (AetherST's debounce). */
+    private val lastNetRestart = AtomicLong(0)
+    private var netMonitorInstalled = false
 
     fun init(context: Context, applicationScope: CoroutineScope) {
         if (this::appContext.isInitialized) return
@@ -59,6 +102,45 @@ object ConnectionManager {
         settings = SettingsStore(appContext)
         profiles = ProfileStore(appContext)
         stats = StatsCollector(appContext)
+        subscriptions = Subscriptions.SubscriptionStore(appContext)
+        // v1.0.21: restore the batch tester's last verdicts before any list
+        // that badges them renders.
+        ProfileTester.init(appContext)
+        // After a sudden exit (crash, swipe-away, vendor kill) an orphaned
+        // core may still hold the SOCKS port and the identity files; clear it
+        // before the first connect ever runs.
+        scope.launch(Dispatchers.IO) { runCatching { AetherProcess.reapStale(appContext) } }
+        // v1.0.17: each profile owns a private identity directory now; move
+        // the shared legacy registration into the ACTIVE profile's directory
+        // so the upgrade keeps the user's existing registration. Runs inline
+        // (a few file copies) so it is guaranteed done before any connect.
+        runCatching { AetherArgs.migrateLegacyIdentity(appContext.filesDir, settings.settings.value.activeProfileId) }
+        // v1.0.15: start listening for real-link changes (offline / captive
+        // portal) so the home card and the connect path can speak the truth.
+        LinkMonitor.start(appContext)
+        // v1.0.23: the battery watch behind the ambient-motion saver - the
+        // aurora and the wave go still when the phone cannot afford drawing.
+        BatteryGuard.install(appContext)
+        // v1.0.23, the resume-on-link option: when the internet returns from
+        // an outage and the last session died with an error, reconnect once
+        // (only when auto-reconnect is on AND the user opted in - a manual
+        // disconnect or a clean idle state never surprise-connects).
+        scope.launch {
+            var previous: LinkQuality? = null
+            LinkMonitor.quality.collect { quality ->
+                val before = previous
+                previous = quality
+                val s = settings.settings.value
+                if (s.resumeOnLink && s.autoReconnect &&
+                    before == LinkQuality.OFFLINE && quality != LinkQuality.OFFLINE &&
+                    _state.value == ConnectionState.ERROR
+                ) {
+                    AetherProcess.append("[+] internet is back; reconnecting the failed session")
+                    connect(appContext)
+                }
+            }
+        }
+        installNetworkMonitor()
     }
 
     fun activeProfile(): Profile? =
@@ -68,37 +150,95 @@ object ConnectionManager {
         settings.setActiveProfile(id)
     }
 
-    /** True when VpnService consent has already been granted. */
-    fun vpnPrepared(context: Context): Boolean = VpnService.prepare(context) == null
+    /**
+     * v1.1.2 privacy (PrivacySweep): erase the usage stats in memory and on
+     * disk. The lateinit guard keeps the sweep safe at any lifecycle point.
+     */
+    fun purgeUsageStats() {
+        runCatching { stats.clearAll() }
+    }
+
+    /**
+     * True when VpnService consent has already been granted.
+     * v1.1.1: VpnService.prepare() is a binder call that rethrows from the
+     * system server while ConnectivityService restarts (boot, package update,
+     * MIUI background trim) - an unguarded call here killed the widget
+     * repaint and the boot receiver. "Unknown" now reads as NOT prepared,
+     * which every caller treats as the safe hand-off.
+     */
+    fun vpnPrepared(context: Context): Boolean =
+        runCatching { VpnService.prepare(context) == null }.getOrDefault(false)
 
     /**
      * Entry point. In VPN mode the request goes to [AetherVpnService]; if the
      * one-time consent dialog is still missing, the caller should show it and
-     * call again once [vpnPrepared] turns true.
+     * call again once [vpnPrepared] turns true. Every failure mode is turned
+     * into a user-facing error: nothing here may throw, because a throw from
+     * a Compose click handler takes the whole app down ("the app threw me
+     * out on connect").
      */
     fun connect(context: Context, mode: TrafficMode? = null): Boolean {
-        val profile = activeProfile()
-            ?: profiles.profiles.value.firstOrNull()
-            ?: profiles.add(Profile(id = "default", name = "MASQUE"))
-        val effectiveMode = mode ?: settings.settings.value.defaultMode
-        _error.value = null
-        setActiveProfile(profile.id)
-        return when (effectiveMode) {
-            TrafficMode.VPN -> {
-                val intent = Intent(context, AetherVpnService::class.java)
-                    .setAction(AetherVpnService.ACTION_CONNECT)
-                ContextCompat.startForegroundService(context, intent)
-                _state.value = ConnectionState.CONNECTING
-                true
+        return runCatching {
+            val profile = activeProfile()
+                ?: profiles.profiles.value.firstOrNull()
+                ?: profiles.add(Profile(id = "default", name = "MASQUE"))
+            val effectiveMode = mode ?: settings.settings.value.defaultMode
+            // v1.0.15: refresh the Iranian bypass list first, so a newly
+            // installed local app is never tunneled by accident.
+            runCatching { SmartBypass.syncIfEnabled(context) }
+            _error.value = null
+            _errorHint.value = null
+            foreignGuardAttempts = 0
+            AetherProcess.h2FallbackTried = false
+            AetherProcess.peerFallbackTried = false
+            setActiveProfile(profile.id)
+            // v1.0.19: an honest stop only when EVERY positive pick is a
+            // country the method can never reach - a pre-v1.0.18 pick or a
+            // restored backup, the kind of allow-list the core would loop on
+            // forever. The picker now lists all countries (badged with the
+            // protocol that reaches them), so a mixed list such as "DE,FR"
+            // stays legal: --exit-loc tries each country until one answers,
+            // and it settles on the reachable one.
+            val rawLoc = profile.exitLoc.trim()
+            if (rawLoc.isNotEmpty() && !rawLoc.startsWith("!") && profile.method.routeFamily) {
+                val allowed = Countries.exitChoices(profile.method)
+                val positives = rawLoc.split(',')
+                    .map { it.trim().uppercase(java.util.Locale.US) }
+                    .filter { it.length == 2 }
+                val anyReachable = positives.any { it == "IR" || it in allowed }
+                if (positives.isNotEmpty() && !anyReachable) {
+                    val hintRes = if (profile.method == Method.GOOL) {
+                        com.aethergui.app.R.string.hint_exit_unsupported_gool
+                    } else {
+                        com.aethergui.app.R.string.hint_exit_unsupported_masque
+                    }
+                    markError(
+                        appContext.getString(com.aethergui.app.R.string.error_exit_unsupported),
+                        appContext.getString(hintRes),
+                    )
+                    return false
+                }
             }
-            TrafficMode.SOCKS -> {
-                val intent = Intent(context, AetherSocksService::class.java)
-                    .setAction(AetherSocksService.ACTION_CONNECT)
-                ContextCompat.startForegroundService(context, intent)
-                _state.value = ConnectionState.CONNECTING
-                true
+            val intent = when (effectiveMode) {
+                TrafficMode.VPN ->
+                    Intent(context, AetherVpnService::class.java)
+                        .setAction(AetherVpnService.ACTION_CONNECT)
+                TrafficMode.SOCKS ->
+                    Intent(context, AetherSocksService::class.java)
+                        .setAction(AetherSocksService.ACTION_CONNECT)
             }
-        }
+            // startForegroundService throws on some OEM ROMs when the app was
+            // just backgrounded (floating bubble, tile). A plain startService
+            // still reaches a service that is already alive, which is exactly
+            // the "connect while a previous session is winding down" case.
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (t: Throwable) {
+                context.startService(intent)
+            }
+            _state.value = ConnectionState.CONNECTING
+            true
+        }.getOrDefault(false)
     }
 
     fun disconnect(context: Context) {
@@ -106,6 +246,24 @@ object ConnectionManager {
         watchdog?.cancel()
         stopServiceSafe(context, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
         stopServiceSafe(context, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
+        // Belt-and-braces: if a service never reports back (process death on a
+        // vendor ROM, a wedged native stop), settle the UI instead of spinning
+        // in "Disconnecting" forever. Traffic is already cut by then because
+        // the services close their interface the moment they receive the stop.
+        scope.launch(Dispatchers.IO) {
+            delay(6_000)
+            if (_state.value == ConnectionState.DISCONNECTING) {
+                // Escalate: kill the core, then try to rip the services down
+                // too - a stop intent that never got delivered would otherwise
+                // leave a live VPN interface routing into a dead tunnel.
+                AetherProcess.stop()
+                Engines.stop()
+                runCatching { context.stopService(Intent(context, AetherVpnService::class.java)) }
+                runCatching { context.stopService(Intent(context, AetherSocksService::class.java)) }
+                activeMode = null
+                _state.value = ConnectionState.DISCONNECTED
+            }
+        }
     }
 
     /**
@@ -130,19 +288,156 @@ object ConnectionManager {
     }
 
     fun toggle(context: Context) = when (_state.value) {
-        ConnectionState.CONNECTED, ConnectionState.CONNECTING -> disconnect(context)
+        ConnectionState.CONNECTED, ConnectionState.CONNECTING,
+        ConnectionState.DISCONNECTING,
+        -> disconnect(context)
         else -> connect(context)
     }
 
+    /** How long a mid-session switch may wait for the new core before the
+     *  honest timeout error lands (longer than the connect deadline guard on
+     *  the aether scan path; the watchdog keeps owning retries). */
+    private const val SWITCH_DEBOUNCE_MS = 900L
+    private const val SWITCH_READY_TIMEOUT_MS = 150_000L
+
+    // v1.1.0: the quality alert's thresholds - a ping above 400 ms for three
+    // straight minutes says so once, quietly, then goes quiet for half an
+    // hour (see startHealthMonitor).
+    private const val QUALITY_PING_MS = 400L
+    private const val QUALITY_STREAK_MS = 180_000L
+    private const val QUALITY_ALERT_COOLDOWN_MS = 30 * 60_000L
+
+    private fun nowMs(): Long = System.currentTimeMillis()
+
+    /**
+     * v1.0.21, Feature B: the quick switcher's engine. Disconnected, it only
+     * selects the profile - connecting stays the user's explicit move. In a
+     * live session it swaps the core mid-flight through the SAME relaunch
+     * mechanics the watchdog and the peer fallback use (Engines.stop +
+     * Engines.relaunch): Engines.start picks the right core from the new
+     * profile's method family, so a VLESS -> MASQUE switch is as legal as a
+     * VLESS -> VLESS one. Stats, the session clock and the notification keep
+     * running - the SOCKS port and the tun do not move; only the core behind
+     * them changes, and the ready-watch below re-arms the health monitor the
+     * moment the new core answers.
+     */
+    fun switchProfile(context: Context, id: String): Boolean = runCatching {
+        val profile = profiles.byId(id) ?: return@runCatching false
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastSwitchAt < SWITCH_DEBOUNCE_MS) return@runCatching false
+        lastSwitchAt = now
+        if (_state.value == ConnectionState.CONNECTED ||
+            _state.value == ConnectionState.CONNECTING
+        ) {
+            val mode = activeMode ?: settings.settings.value.defaultMode
+            setActiveProfile(id)
+            _error.value = null
+            _errorHint.value = null
+            AetherProcess.h2FallbackTried = false
+            AetherProcess.peerFallbackTried = false
+            foreignGuardAttempts = 0
+            _ip.value = null
+            _ipProtected.value = null
+            _latency.value = null
+            _state.value = ConnectionState.CONNECTING
+            lastLaunchArgs = mode to profile
+            // The old core's monitor must not judge the new core's warm-up
+            // as a dead tunnel while the switch is in flight.
+            healthJob?.cancel()
+            healthJob = null
+            scope.launch(Dispatchers.IO) {
+                // v1.1.1: guarded - a throw out of this block used to hit the
+                // (then unguarded) app scope and hard-exit the process.
+                runCatching {
+                    Engines.stop()
+                    if (Engines.relaunch(appContext, profile)) {
+                        appendReconnectLog()
+                        // The same ready gate the services use: the SOCKS port
+                        // really answering, not just a process that spawned.
+                        val port = settings.settings.value.socksPort
+                        val deadline = System.currentTimeMillis() + SWITCH_READY_TIMEOUT_MS
+                        while (System.currentTimeMillis() < deadline) {
+                            if (_state.value != ConnectionState.CONNECTING) {
+                                // A disconnect landed mid-switch; stop watching.
+                                return@launch
+                            }
+                            if (SocksProbe.answers(port) && Engines.phase() == CorePhase.READY) {
+                                _state.value = ConnectionState.CONNECTED
+                                _tunnelAlive.value = true
+                                startHealthMonitor(port)
+                                return@launch
+                            }
+                            delay(1000)
+                        }
+                        markError(appContext.getString(com.aethergui.app.R.string.error_connect_timeout))
+                    } else {
+                        markError(appContext.getString(com.aethergui.app.R.string.error_process_start))
+                    }
+                }.onFailure {
+                    markError(it.message ?: it.javaClass.simpleName)
+                    runCatching { CrashGuard.record("switch-profile", it) }
+                }
+            }
+        } else {
+            // DISCONNECTED/ERROR: selection only, no surprise connect.
+            setActiveProfile(id)
+        }
+        true
+    }.getOrDefault(false)
+
     // Called by services --------------------------------------------------------------
 
-    /** Starts the core for the active profile. Returns false when spawn fails. */
-    fun launchCore(context: Context, mode: TrafficMode): Boolean {
-        val profile = activeProfile() ?: return false
+    /** Starts the core for the active profile. Returns false when spawn fails.
+     *  [override] relaunches with a modified profile (the H2 fallback) without
+     *  touching the stored one; the watchdog then keeps retrying that variant. */
+    fun launchCore(context: Context, mode: TrafficMode, override: Profile? = null): Boolean = runCatching {
+        val profile = override ?: activeProfile() ?: return false
         val s = settings.settings.value
-        val args = AetherArgs.build(profile, s, context.filesDir)
+        // Pre-flight, PattNG's checkSessionPorts + reapStale: a port held by
+        // an ORPHANED core was just cleared by the reaper. A still-live holder
+        // is usually OUR previous core winding down from a just-finished
+        // disconnect (its kill is async and takes up to ~3s). v1.0.23: the
+        // busy port now gets a bounded grace wait here (and a proper process
+        // reap inside AetherProcess.start), so the fresh core never spawns
+        // into a port that is about to be freed - no more bind-death churn.
+        AetherProcess.reapStale(context, alsoBinary = XrayProcess.corePath(context))
+        if (!AetherProcess.portFree(s.socksPort)) {
+            // v1.0.23 deep fix (the user's log): "SOCKS port busy; previous core
+            // may still be closing" used to be only a hint - the fresh core then
+            // died on its bind, the watchdog relaunched it again and again, and
+            // a fast off-then-on tap burned restarts. The kill is async, so give
+            // the dying holder a SHORT bounded grace on the calling thread (the
+            // services call this from onStartCommand - stay far under any ANR
+            // budget), then fail honestly instead of looping.
+            AetherProcess.append(
+                "[-] SOCKS port ${s.socksPort} busy; waiting for the previous core to release it",
+            )
+            val deadline = System.currentTimeMillis() + 2_000
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(100)
+                if (AetherProcess.portFree(s.socksPort)) break
+            }
+            if (!AetherProcess.portFree(s.socksPort)) {
+                // Still held after the grace period: the holder is a stranger
+                // (another app, a wedged process we cannot touch). Kill our own
+                // engines once more, give it one more second, then report.
+                Engines.stop()
+                Thread.sleep(1_000)
+                if (!AetherProcess.portFree(s.socksPort)) {
+                    AetherProcess.append(
+                        "[-] SOCKS port ${s.socksPort} still held; cannot start",
+                    )
+                    _error.value = appContext.getString(com.aethergui.app.R.string.error_port_busy)
+                    _state.value = ConnectionState.ERROR
+                    return false
+                }
+            }
+            AetherProcess.append("[+] SOCKS port ${s.socksPort} is free; starting")
+        }
         lastLaunchArgs = mode to profile
-        val started = AetherProcess.start(context, args)
+        // v1.0.20: the engine pick lives in Engines - Xray family or aether -
+        // so both services and the watchdog stay core-agnostic.
+        val started = Engines.start(context, mode, profile)
         if (!started) {
             _error.value = appContext.getString(com.aethergui.app.R.string.error_process_start)
             _state.value = ConnectionState.ERROR
@@ -151,51 +446,309 @@ object ConnectionManager {
         activeMode = mode
         _state.value = ConnectionState.CONNECTING
         reconnectAttempts = 0
-        if (s.floatingStats) FloatingStatsService.start(appContext)
+        // v1.0.16: the floating speed bubble is retired - the status
+        // notification carries the live line instead.
         startWatchdog()
-        return true
+        true
+    }.getOrDefault(false)
+
+    /**
+     * v1.0.18: one automatic retry that drops a pinned --peer which never
+     * verified, so the core's own endpoint scan can look for a live one. A
+     * forced peer skips that scan ("probe skipped" in the logs), so a dead
+     * pin otherwise fails every reconnect with the same dead profiles. One
+     * shot per session via [AetherProcess.peerFallbackTried]; returns true
+     * when the relaunch was started.
+     */
+    fun tryPeerFallback(context: Context, mode: TrafficMode): Boolean {
+        if (AetherProcess.peerFallbackTried) return false
+        val current = activeProfile() ?: return false
+        if (current.peer.isBlank()) return false
+        AetherProcess.peerFallbackTried = true
+        AetherProcess.append(
+            "[-] pinned endpoint ${current.peer} never verified; retrying once with the " +
+                "automatic scan (clear the profile's endpoint field to pin one again)",
+        )
+        _error.value = null
+        _errorHint.value = null
+        return launchCore(context, mode, current.copy(peer = ""))
     }
 
     /** The tunnel (or the plain listener) started serving traffic. */
     fun markConnected(port: Int) {
         if (_state.value == ConnectionState.CONNECTED) return
         _state.value = ConnectionState.CONNECTED
+        _tunnelAlive.value = true
+        // v1.0.21: a fresh session opens a fresh latency page - the previous
+        // session's samples stay readable until this moment (Details sheet).
+        com.aethergui.app.core.LatencyHistory.onSessionStart()
+        // v1.1.0: the health journal opens a new session event, and the
+        // (throttled) support reminder gets its "third successful connect"
+        // tick. Both are fire-and-forget on the app scope.
+        scope.launch {
+            runCatching { HealthLog.onConnected(appContext) }
+            runCatching { com.aethergui.app.service.SupportNotifier.onConnected(appContext) }
+        }
         val mode = activeMode ?: settings.settings.value.defaultMode
         stats.start(scope, vpnActive = mode == TrafficMode.VPN, statsPort = port)
+        startHealthMonitor(port)
         scope.launch {
             delay(1200)
-            _ip.value = IpInfoFetcher.fetchWithRetry(appContext, port) ?: IpInfo()
+            // v1.1.2 privacy: with the exit-IP display off, no third-party IP
+            // service is asked at all - neither through the tunnel nor (never
+            // anyway now) directly. The home card stays quiet; the tunnel is
+            // completely unaffected.
+            if (!settings.settings.value.ipLookup) {
+                _ip.value = IpInfo()
+                _ipProtected.value = null
+                return@launch
+            }
+            val tunneled = IpInfoFetcher.fetchWithRetry(appContext, port)
+            _ip.value = tunneled ?: IpInfo()
+            // The leak badge only means something in VPN mode: with plain
+            // SOCKS the device traffic is not tunneled at all, and showing
+            // "protected" there would be wrong.
+            if (mode != TrafficMode.VPN) {
+                _ipProtected.value = null
+                return@launch
+            }
+            if (tunneled != null && tunneled.ip.isNotBlank()) {
+                // Foreign-exit guard (AetherST's MIM guard): the user asked for a
+                // non-Iran exit but Cloudflare landed the session on an Iranian
+                // datacenter. Drop the cached gateway and rescan fresh, bounded
+                // to two rounds so a foreign-exit-only network cannot loop.
+                // Only the route family (masque/gool/mim) carries an exit
+                // policy; tor and psiphon pick their own exit and a rescan
+                // could never move it.
+                val wantForeign = activeProfile()?.exitLoc?.trim()
+                    ?.let { it.isNotBlank() && !it.equals("IR", ignoreCase = true) } == true &&
+                    activeProfile()?.method?.routeFamily == true
+                // v1.1.4: the static-IP promise outranks the foreign-exit guard.
+                // Dropping the cached gateway to rescan is exactly how the exit
+                // address starts wandering, so with the switch on the pinned
+                // tunnel is kept and the guard says so in the log instead.
+                val guardBlockedByStaticIp = wantForeign &&
+                    tunneled.loc == "IR" &&
+                    settings.settings.value.staticIp
+                if (guardBlockedByStaticIp) {
+                    AetherProcess.append(
+                        "[-] exit landed in IR; the static-IP switch keeps the pinned " +
+                            "gateway instead of rescanning (a rescan is how the exit " +
+                            "address changes). Turn the switch off to let the " +
+                            "foreign-exit guard try again.",
+                    )
+                }
+                if (wantForeign && tunneled.loc == "IR" &&
+                    foreignGuardAttempts < 2 && !guardBlockedByStaticIp
+                ) {
+                    foreignGuardAttempts++
+                    AetherProcess.append(
+                        "[-] exit landed in IR; Cloudflare anchors a WARP egress to the client's " +
+                            "own country, so plain WARP never reads foreign here. " +
+                            "Rescanning for a foreign gateway (try $foreignGuardAttempts/2)",
+                    )
+                    _ip.value = null
+                    _ipProtected.value = null
+                    _state.value = ConnectionState.CONNECTING
+                    val relaunch = lastLaunchArgs
+                    scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            Engines.stop()
+                            val relaunchArgs = relaunch ?: return@launch
+                            AetherArgs.clearLastConn(appContext.filesDir, relaunchArgs.second.id)
+                            if (Engines.relaunch(appContext, relaunchArgs.second)) {
+                                ConnectionManager.appendReconnectLog()
+                            }
+                        }.onFailure {
+                            runCatching { CrashGuard.record("foreign-exit-relaunch", it) }
+                        }
+                    }
+                    return@launch
+                }
+                if (wantForeign && tunneled.loc == "IR" && !guardBlockedByStaticIp) {
+                    // All rescans exhausted: keep this tunnel instead of looping,
+                    // and tell the user WHY the exit still reads Iranian and
+                    // what actually moves it abroad.
+                    AetherProcess.append(
+                        "[-] no foreign exit found: Cloudflare geolocates the WARP egress to " +
+                            "your own country. Use Psiphon (foreign exit by design), gool " +
+                            "(NAT64 exit), or handshake-via to move it abroad.",
+                    )
+                }
+                // Leak check: compare the tunneled exit against the real
+                // address. The app itself is excluded from the VPN (the core
+                // needs to reach the network), so a direct probe from here
+                // reports the REAL ip; if both match the tunnel is not
+                // carrying our traffic. One retry absorbs a flaky network.
+                val direct = IpInfoFetcher.fetchDirect() ?: IpInfoFetcher.fetchDirect()
+                _ipProtected.value = when {
+                    direct == null || direct.ip.isBlank() -> null
+                    else -> tunneled.ip != direct.ip
+                }
+            } else {
+                _ipProtected.value = null
+            }
+        }
+    }
+
+    // Live health monitor (v1.0.11) ------------------------------------------
+
+    /**
+     * "Connected" now means the tunnel answered a REAL request recently.
+     *
+     * v1.0.22, the "fix the ping display" pass: the latency readout is a true
+     * tunnel round trip - one SOCKS5 CONNECT to 1.1.1.1:80 through the local
+     * listener ([SocksProbe.connectRttMs]) - no DNS, no TLS, no HTTP body,
+     * the number every client calls a TCP ping. The old readout timed the
+     * full Cloudflare trace (DNS+TCP+TLS+HTTP) and read 1-4 seconds.
+     *
+     * The heavier trace still runs, but on its own slow cadence (every 4th
+     * healthy tick) because that is what keeps the EXIT CARD honest, not the
+     * latency; and it doubles as the safety net before a miss is counted - a
+     * network that blocks 1.1.1.1:80 at the exit would otherwise restart a
+     * perfectly healthy session. Two real misses in a row still mean the
+     * tunnel died while the process lived (the black-hole case): the core is
+     * restarted through the watchdog when auto-reconnect is on, or the
+     * failure is surfaced when not.
+     */
+    private fun startHealthMonitor(port: Int) {
+        healthJob?.cancel()
+        _latency.value = null
+        val interval = settings.settings.value.healthCheckSecs
+        if (interval <= 0) return
+        healthJob = scope.launch(Dispatchers.IO) {
+            var misses = 0
+            var ticks = 0
+            var highStreakMs = 0L
+            var lastQualityAlertAt = 0L
+            while (isActive && _state.value == ConnectionState.CONNECTED) {
+                delay(interval * 1000L)
+                if (_state.value != ConnectionState.CONNECTED) break
+                ticks++
+                val rtt = runCatching { SocksProbe.connectRttMs(port) }.getOrNull()
+                if (rtt != null) {
+                    misses = 0
+                    _tunnelAlive.value = true
+                    _latency.value = rtt
+                    // v1.0.21: every real measurement lands in the ring
+                    // buffer the Details sheet draws.
+                    com.aethergui.app.core.LatencyHistory.record(rtt)
+                    // v1.1.0: ... and into the 5-minute buckets of the
+                    // health journal the Stats card and the Pulse widget
+                    // read from.
+                    runCatching { HealthLog.recordPing(appContext, rtt) }
+                    // v1.1.0: the quality alert - a persistently high ping
+                    // (above 400 ms for 3 straight minutes) says so once,
+                    // quietly, at most every 30 minutes, only while the
+                    // user's "connection quality alerts" switch is on.
+                    if (rtt > QUALITY_PING_MS) {
+                        highStreakMs += interval * 1000L
+                        if (highStreakMs >= QUALITY_STREAK_MS &&
+                            nowMs() - lastQualityAlertAt >= QUALITY_ALERT_COOLDOWN_MS &&
+                            settings.settings.value.healthAlerts
+                        ) {
+                            lastQualityAlertAt = nowMs()
+                            highStreakMs = 0
+                            runCatching {
+                                com.aethergui.app.service.NotificationHelper
+                                    .healthAlert(appContext, rtt)
+                            }
+                        }
+                    } else {
+                        highStreakMs = 0
+                    }
+                    // Keep the exit card honest: handshake-via can move the
+                    // exit mid-session and the trace tells where we ride now.
+                    // v1.1.2 privacy: skipped entirely when the person asked
+                    // for no IP lookups - the health logic below still runs.
+                    val ipStale = _ip.value == null || _ip.value?.loc.isNullOrBlank()
+                    if (settings.settings.value.ipLookup && (ticks % 4 == 0 || ipStale)) {
+                        val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                        if (info != null && info.ip.isNotBlank() && info.loc.isNotBlank()) _ip.value = info
+                    }
+                } else {
+                    // The cheap probe missed - the trace decides whether the
+                    // miss is real before anything is counted or restarted.
+                    val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                    if (info != null && info.ip.isNotBlank()) {
+                        misses = 0
+                        _tunnelAlive.value = true
+                        // v1.1.2 privacy: the probe stays (liveness needs it);
+                        // only the display write is gated.
+                        if (info.loc.isNotBlank() && settings.settings.value.ipLookup) _ip.value = info
+                    } else {
+                        misses++
+                        _tunnelAlive.value = false
+                        AetherProcess.append("[-] health check missed ($misses/2): no answer through the tunnel")
+                        if (misses >= 2) {
+                            if (settings.settings.value.autoReconnect && lastLaunchArgs != null) {
+                                AetherProcess.append("[-] tunnel stopped carrying traffic; restarting the core")
+                                AetherProcess.stop()
+                                _state.value = ConnectionState.CONNECTING
+                            } else {
+                                markError(appContext.getString(com.aethergui.app.R.string.error_tunnel_dead))
+                            }
+                            return@launch
+                        }
+                    }
+                }
+            }
         }
     }
 
     fun markError(message: String?) {
+        markError(message, null)
+    }
+
+    /** v1.0.15: an error plus the one-line "what now" hint under it. */
+    fun markError(message: String?, hint: String?) {
         _error.value = message
+        _errorHint.value = hint
+        healthJob?.cancel()
+        healthJob = null
+        _tunnelAlive.value = false
         if (_state.value != ConnectionState.DISCONNECTING) {
             _state.value = ConnectionState.ERROR
         }
     }
 
-    /** Full teardown performed by a service when it is destroyed or told to stop. */
-    fun onServiceStopped(mode: TrafficMode, intent: Intent) {
-        val stopping = intent.action?.endsWith("STOP") == true
-        // 1. Stop the stats sampler BEFORE anything native goes away: the
-        //    one-second poller used to call TProxyGetStats() while
-        //    TProxyStopService() was tearing the tunnel engine down, and that
-        //    native race killed the whole app exactly on disconnect.
-        stats.stop()
+    /**
+     * Bookkeeping when a service finished its stop. Runs on the main thread
+     * and must be fast: the heavy parts (core kill) live in
+     * [afterEngineTeardown]. An earlier ERROR stays visible so the user can
+     * read what went wrong; every other state settles to DISCONNECTED.
+     */
+    fun onServiceStopped(mode: TrafficMode) {
         StatsBridge.tunnelStats = null
-        // 2. Only then stop the core and the rest of the bookkeeping.
-        AetherProcess.stop()
+        runCatching { stats.stop() }
         watchdog?.cancel()
+        healthJob?.cancel()
+        healthJob = null
+        // v1.1.0: the session event closes with the banner's own reason when
+        // the stop was a failure, so the health timeline can count drops.
+        scope.launch {
+            runCatching { HealthLog.onDisconnected(appContext, _error.value) }
+        }
         activeMode = null
         _ip.value = null
-        if (stopping && _state.value != ConnectionState.ERROR) {
+        _ipProtected.value = null
+        _latency.value = null
+        _tunnelAlive.value = false
+        foreignGuardAttempts = 0
+        if (_state.value != ConnectionState.ERROR) {
             _state.value = ConnectionState.DISCONNECTED
-        } else if (!stopping && _state.value == ConnectionState.CONNECTING) {
-            // The service died under us; the watchdog of a restarted service will retry.
-            _state.value = ConnectionState.ERROR
         }
-        if (settings.settings.value.floatingStats) FloatingStatsService.stop(appContext)
+    }
+
+    /**
+     * The slow tail of a teardown, run after the native engine is freed (or
+     * its watchdog fired): kill the core process off-main so its 3s wait can
+     * never freeze the UI.
+     */
+    fun afterEngineTeardown() {
+        scope.launch(Dispatchers.IO) {
+            Engines.stop()
+        }
     }
 
     // Watchdog ------------------------------------------------------------------------
@@ -208,7 +761,7 @@ object ConnectionManager {
                 delay(2000)
                 val current = _state.value
                 if (current != ConnectionState.CONNECTING && current != ConnectionState.CONNECTED) continue
-                val running = AetherProcess.isRunning
+                val running = Engines.running()
                 if (!running) {
                     if (!s.autoReconnect || lastLaunchArgs == null) {
                         markError(appContext.getString(com.aethergui.app.R.string.error_generic))
@@ -218,21 +771,85 @@ object ConnectionManager {
                     val backoff = (1000L shl (reconnectAttempts - 1).coerceAtMost(6)).coerceAtMost(60_000L)
                     delay(backoff)
                     val (mode, profile) = lastLaunchArgs ?: continue
-                    val args = AetherArgs.build(profile, settings.settings.value, appContext.filesDir)
-                    if (AetherProcess.start(appContext, args)) {
-                        _state.value = ConnectionState.CONNECTING
-                        appendReconnectLog()
+                    // v1.1.1: guarded - the watchdog loops every 2 s in the app
+                    // scope (auto-reconnect on by default); one throw out of
+                    // Engines.relaunch (disk full, config write failure) used
+                    // to kill the whole process in the background.
+                    runCatching {
+                        if (Engines.relaunch(appContext, profile)) {
+                            _state.value = ConnectionState.CONNECTING
+                            appendReconnectLog()
+                        }
+                    }.onFailure {
+                        runCatching { CrashGuard.record("watchdog-relaunch", it) }
                     }
                 } else if (reconnectAttempts > 0) {
                     // Give a stable run a clean slate again.
-                    if (AetherProcess.phase.value == CorePhase.READY) reconnectAttempts = 0
+                    if (Engines.phase() == CorePhase.READY) reconnectAttempts = 0
                 }
             }
         }
     }
 
     private fun appendReconnectLog() {
-        // The log buffer lives in AetherProcess; a marker helps the user see retries.
-        AetherProcess.clearLog()
+        // The log buffer lives in AetherProcess; a marker helps the user see
+        // retries. v1.0.19: this used to call clearLog(), so every reconnect
+        // WIPED the whole core history right when a person would want to read
+        // it - the marker the comment promised is what actually happens now.
+        AetherProcess.append("[-] watchdog: relaunching the core (reconnect)")
+    }
+
+    // Network switch recovery (AetherST's NetworkCallback pattern) ---------
+
+    /**
+     * The core often survives a wifi <-> cellular switch as a process while
+     * its tunnel is dead: the watchdog only restarts dead PROCESSES, so the
+     * app used to sit "Connected" on a black hole until the user noticed.
+     *
+     * On every network that gains INTERNET capability, when we are currently
+     * CONNECTED, push one real trace request through the tunnel; only when it
+     * fails is the core killed and the existing watchdog asked to relaunch it
+     * (auto-reconnect off = honest ERROR instead). Debounced so a flapping
+     * radio can never restart-loop the core.
+     */
+    private fun installNetworkMonitor() {
+        if (netMonitorInstalled) return
+        netMonitorInstalled = true
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    runCatching { maybeRecoverAfterNetworkSwitch() }
+                }
+            })
+        }
+    }
+
+    private fun maybeRecoverAfterNetworkSwitch() {
+        val now = SystemClock.elapsedRealtime()
+        // Flapping radios (metro wifi, elevator cellular) must not thrash
+        // the core: at most one recovery attempt per 15 s.
+        if (now - lastNetRestart.get() < 15_000L) return
+        lastNetRestart.set(now)
+        scope.launch(Dispatchers.IO) {
+            // Settle: the system needs a moment to validate the new network.
+            delay(2_500)
+            if (_state.value != ConnectionState.CONNECTED) return@launch
+            if (!Engines.running()) return@launch // watchdog already owns it
+            val port = settings.settings.value.socksPort
+            val alive = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 5_000) }.getOrNull()
+            if (alive != null && alive.ip.isNotBlank()) return@launch
+            if (!settings.settings.value.autoReconnect || lastLaunchArgs == null) {
+                markError(appContext.getString(com.aethergui.app.R.string.error_network_switch))
+                return@launch
+            }
+            AetherProcess.append("[-] network changed and the tunnel stopped answering; restarting the core")
+            Engines.stop()
+            _state.value = ConnectionState.CONNECTING
+            // The watchdog sees isRunning == false and relaunches with backoff.
+        }
     }
 }

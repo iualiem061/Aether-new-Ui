@@ -1,6 +1,7 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,22 +11,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,32 +49,56 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
+import com.aethergui.app.core.CrashGuard
 import com.aethergui.app.ui.components.EmptyState
+import com.aethergui.app.ui.components.FloatingTitleBar
+import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.motion.ExpressiveHaptic
+import com.aethergui.app.ui.motion.SoftIconButton
+import com.aethergui.app.ui.motion.SoftTextButton
+import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.theme.AetherTextStyles
 
-enum class LogFilter { ALL, ISSUES }
+/**
+ * Log level buckets, AetherST's filter pattern: everything, warnings,
+ * errors, plus free-text search on top. Key events (gateway selected,
+ * tunnel up) stay visible in ALL.
+ */
+enum class LogFilter(val matches: (String) -> Boolean) {
+    ALL({ true }),
+    WARN({ l -> l.contains("warn", true) || l.contains("rejected", true) || l.contains("retry", true) }),
+    ERROR({ l ->
+        l.startsWith("[-]") || l.contains("error", true) || l.contains("fatal", true) ||
+            l.contains("fail", true) || l.contains("panic", true) || l.contains("timeout", true)
+    }),
+}
 
 /**
- * Logs tab: bounded ring buffer of core output, level filter chips, follow
- * switch, copy/share/clear. Lines render in mono with mixed Latin/Persian.
+ * Core log viewer: bounded ring buffer of core output, level filter chips,
+ * follow switch, copy/share/clear. Lines render in mono with mixed Latin/Persian.
+ * Shown as a sub-page now, so it carries a back arrow when [onBack] is set.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LogsScreen() {
+fun LogsScreen(onBack: (() -> Unit)? = null) {
+    val haptic = rememberHaptics()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val logVersion by AetherProcess.logVersion.collectAsStateWithLifecycle()
     val lines = remember(logVersion) { AetherProcess.logSnapshot() }
     var filter by remember { mutableStateOf(LogFilter.ALL) }
+    var query by remember { mutableStateOf("") }
     var follow by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
+    var crashReport by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { crashReport = runCatching { CrashGuard.lastReport(context) }.getOrNull() }
 
-    val visible = when (filter) {
-        LogFilter.ALL -> lines
-        LogFilter.ISSUES -> lines.filter {
-            it.contains("[-]", ignoreCase = false) || it.contains("error", true) ||
-                it.contains("warn", true) || it.contains("fail", true)
-        }
+    val visible = remember(lines, filter, query) {
+        val q = query.trim().lowercase()
+        lines.filter { line -> filter.matches(line) }
+            .filter { line -> q.isEmpty() || line.lowercase().contains(q) }
     }
 
     LaunchedEffect(logVersion, follow) {
@@ -78,26 +108,120 @@ fun LogsScreen() {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.logs_title), style = MaterialTheme.typography.headlineSmall) },
-            actions = {
-                IconButton(onClick = {
-                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n")))
-                }) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_logs))
-                }
-                IconButton(onClick = {
-                    val send = Intent(Intent.ACTION_SEND)
-                        .putExtra(Intent.EXTRA_TEXT, visible.joinToString("\n"))
-                        .setType("text/plain")
-                    context.startActivity(Intent.createChooser(send, null))
-                }) {
-                    Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_logs))
-                }
-                IconButton(onClick = { AetherProcess.clearLog() }) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.clear_logs))
+        // v1.0.19: the round floating title bar - same slab language as the
+        // bottom bar, with the log's actions parked at its end.
+        FloatingTitleBar(
+            title = stringResource(R.string.logs_title),
+            leading = {
+                if (onBack != null) {
+                    SoftIconButton(
+                        onClick = onBack,
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                    )
                 }
             },
+            actions = {
+                Row {
+                    SoftIconButton(
+                        onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n")))
+                        },
+                        icon = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.copy_logs),
+                    )
+                    SoftIconButton(
+                        onClick = {
+                            val send = Intent(Intent.ACTION_SEND)
+                                .putExtra(Intent.EXTRA_TEXT, visible.joinToString("\n"))
+                                .setType("text/plain")
+                            // v1.1.1: guarded - some OEM skins strip the chooser.
+                            runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                                .onFailure {
+                                    runCatching { com.aethergui.app.core.CrashGuard.record("share-logs", it) }
+                                }
+                        },
+                        icon = Icons.Filled.Share,
+                        contentDescription = stringResource(R.string.share_logs),
+                    )
+                    SoftIconButton(
+                        onClick = { AetherProcess.clearLog() },
+                        icon = Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.clear_logs),
+                    )
+                }
+            },
+        )
+
+        // v1.0.23: the plain-language narrator - a clean collapsible box,
+        // separate from the raw log, that says in the selected language what
+        // is happening right now and why (the user's ask). The raw log below
+        // stays the source of truth; this is its translation.
+        com.aethergui.app.ui.components.PlainStatusBox(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .softAppear(rise = 8.dp),
+        )
+
+        // Crash banner: the newest force-close reason, always on top so a
+        // "the app threw me out" report can be read straight off the phone.
+        crashReport?.let { report ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .softAppear(rise = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(14.dp),
+            ) {
+                SectionEyebrow(stringResource(R.string.crash_report_title))
+                Text(
+                    text = stringResource(R.string.crash_report_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    text = report.lineSequence().take(26).joinToString("\n"),
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    maxLines = 12,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SoftTextButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(report))
+                    }) { Text(stringResource(R.string.crash_copy)) }
+                    SoftTextButton(onClick = {
+                        runCatching { CrashGuard.clear(context) }
+                        crashReport = null
+                    }) { Text(stringResource(R.string.crash_clear)) }
+                }
+            }
+        }
+
+        // Search box (AetherST LogsScreen): free-text filter across the whole
+        // ring buffer, so a specific gateway, SNI or error is findable in a
+        // 2000-line log without scrolling.
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it; follow = true },
+            singleLine = true,
+            placeholder = { Text(stringResource(R.string.logs_search_hint)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    SoftIconButton(
+                        onClick = { query = "" },
+                        icon = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.clear_logs),
+                    )
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
         // Filter chips scroll sideways (M3 pattern) so they never push the
@@ -107,18 +231,43 @@ fun LogsScreen() {
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .softAppear(delayMillis = 60)
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(
-                selected = filter == LogFilter.ALL,
-                onClick = { filter = LogFilter.ALL },
-                label = { Text(stringResource(R.string.tab_logs)) },
-            )
-            FilterChip(
-                selected = filter == LogFilter.ISSUES,
-                onClick = { filter = LogFilter.ISSUES },
-                label = { Text(stringResource(R.string.status_error)) },
+            LogFilter.entries.forEach { f ->
+                // v1.0.24: the picked chip pops softly - the selection is
+                // answered in the filter row too, not only in the list.
+                FilterChip(
+                    selected = filter == f,
+                    onClick = {
+                        haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap)
+                        filter = f
+                    },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (f) {
+                                    LogFilter.ALL -> R.string.logs_filter_all
+                                    LogFilter.WARN -> R.string.logs_filter_warnings
+                                    LogFilter.ERROR -> R.string.logs_filter_errors
+                                }
+                            ),
+                            modifier = Modifier.softPopOnChange(key = filter == f, scale = 1.08f),
+                        )
+                    },
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.logs_count_fmt, visible.size, lines.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                // v1.0.25: the count pops as fresh lines land - the buffer's
+                // heartbeat is visible even while scrolled away.
+                modifier = Modifier.softPopOnChange(key = visible.size, scale = 1.12f),
             )
         }
 
@@ -156,7 +305,7 @@ fun LogsScreen() {
                     Text(
                         text = visible[index],
                         style = AetherTextStyles.dataSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = logColor(visible[index]),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(6.dp))
@@ -166,5 +315,22 @@ fun LogsScreen() {
                 item { Spacer(Modifier.height(24.dp)) }
             }
         }
+    }
+}
+
+/** AetherST's level coloring: errors read instantly red, warnings amber,
+ * happy events primary, everything else stays muted. */
+@Composable
+private fun logColor(line: String): androidx.compose.ui.graphics.Color {
+    val l = line.lowercase()
+    return when {
+        l.startsWith("[-]") || l.contains("error", true) ||
+            l.contains("fatal", true) || l.contains("panic", true) -> MaterialTheme.colorScheme.error
+        l.contains("warn", true) || l.contains("rejected", true) || l.contains("retry", true) ->
+            MaterialTheme.colorScheme.tertiary
+        l.contains("selected", true) || l.contains("ready", true) ||
+            l.contains("exposing socks5", true) || l.contains("tunnel", true) && l.contains("up", true) ->
+            MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
