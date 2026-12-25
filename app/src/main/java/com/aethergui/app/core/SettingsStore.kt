@@ -159,6 +159,8 @@ data class Settings(
     /** Advanced: the WireGuard-family keepalive handed to every profile that
      *  carries none of its own; 0 = off (the profile's own value still wins). */
     val keepaliveSecs: Int = 0,
+    /** FLUXES slice: subtle button/connect interface sounds. */
+    val uiSounds: Boolean = true,
 )
 
 /**
@@ -293,6 +295,7 @@ class SettingsStore(context: Context) {
         tcpKeepaliveSecs = prefs.getInt("tcp_keepalive_secs", 0).coerceIn(0, 600),
         redactLogs = prefs.getBoolean("redact_logs", false),
         keepaliveSecs = prefs.getInt("keepalive_secs", 0),
+        uiSounds = prefs.getBoolean("ui_sounds", true),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -355,6 +358,7 @@ class SettingsStore(context: Context) {
             putInt("tcp_keepalive_secs", next.tcpKeepaliveSecs)
             putBoolean("redact_logs", next.redactLogs)
             putInt("keepalive_secs", next.keepaliveSecs)
+            putBoolean("ui_sounds", next.uiSounds)
             putBoolean("nav_labels", next.navLabels)
             apply()
         }

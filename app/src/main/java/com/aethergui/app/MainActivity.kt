@@ -203,7 +203,8 @@ class MainActivity : AppCompatActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background,
                     ) {
-                        com.aethergui.app.ui.AppRoot()
+                        // FLUXES slice: new shell; revert to AppRoot() to restore the old UI.
+                        com.aethergui.app.ui.fluxes.FluxesApp()
                     }
                     // Inside the theme host so the page inherits the palette.
                     if (showInstaPage) {
