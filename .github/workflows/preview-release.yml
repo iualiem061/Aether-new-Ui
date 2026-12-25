@@ -2,6 +2,8 @@ name: Preview release
 
 on:
   workflow_dispatch:
+  push:
+    tags: ["preview-*"]
 
 permissions:
   contents: write
