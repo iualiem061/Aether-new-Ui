@@ -105,7 +105,8 @@ object ConnectionManager {
         subscriptions = Subscriptions.SubscriptionStore(appContext)
         // v1.0.21: restore the batch tester's last verdicts before any list
         // that badges them renders.
-        ProfileTester.init(appContext)
+        // Health badges only; parse off the startup path.
+        scope.launch(Dispatchers.IO) { runCatching { ProfileTester.init(appContext) } }
         // After a sudden exit (crash, swipe-away, vendor kill) an orphaned
         // core may still hold the SOCKS port and the identity files; clear it
         // before the first connect ever runs.

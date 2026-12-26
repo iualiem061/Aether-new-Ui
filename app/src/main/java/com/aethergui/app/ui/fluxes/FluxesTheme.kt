@@ -18,6 +18,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -103,7 +104,7 @@ fun FluxesTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
     )
     // Every Material role is pinned to the FLUXES palette — no default M3
     // purple containers leaking into the migrated legacy screens.
-    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    val scheme = remember(colors, dark) { (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = blue,
         onPrimary = Color.White,
         primaryContainer = blue.copy(alpha = if (dark) 0.22f else 0.10f),
@@ -140,17 +141,17 @@ fun FluxesTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         surfaceContainer = surface,
         surfaceContainerHigh = surface2,
         surfaceContainerHighest = surface2,
-    )
-    val shapes = Shapes(
+    ) }
+    val shapes = remember { Shapes(
         extraSmall = RoundedCornerShape(10.dp),
         small = RoundedCornerShape(14.dp),
         medium = RoundedCornerShape(20.dp),
         large = RoundedCornerShape(26.dp),
         extraLarge = RoundedCornerShape(32.dp),
-    )
+    ) }
     val vazir = vazirmatn(400)
     val vazirBold = vazirmatn(700)
-    val typography = Typography(
+    val typography = remember(vazir, vazirBold) { Typography(
         displayLarge = TextStyle(fontFamily = vazirBold, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 52.sp),
         headlineLarge = TextStyle(fontFamily = vazirBold, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp),
         headlineMedium = TextStyle(fontFamily = vazirBold, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
@@ -162,7 +163,7 @@ fun FluxesTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         labelLarge = TextStyle(fontFamily = vazirBold, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
         labelMedium = TextStyle(fontFamily = vazir, fontSize = 12.sp),
         labelSmall = TextStyle(fontFamily = vazir, fontSize = 11.sp),
-    )
+    ) }
     CompositionLocalProvider(LocalFlux provides colors) {
         MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes, content = content)
     }
@@ -211,11 +212,20 @@ object FluxSounds {
         if (allowed(context, enabled)) play(listOf(990.0 to 90, 620.0 to 150), gain = 0.20)
     }
 
-    /** One short PCM buffer: sine notes with exponential decay, no clicks. */
-    private fun play(notes: List<Pair<Double, Int>>, gain: Double) {
-        runCatching {
-            val totalMs = notes.sumOf { it.second }
-            val frames = SAMPLE_RATE * totalMs / 1_000
+    // Buffers are synthesized once and cached; playback runs on a single
+    // background thread so a tap never pays synthesis + AudioTrack IPC on
+    // the main thread (jank), and tracks are always released — the old
+    // code released only from onMarkerReached, leaking a native track
+    // whenever write/playback failed before the marker.
+    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "flux-sounds").apply { isDaemon = true }
+    }
+    private val bufferCache = java.util.concurrent.ConcurrentHashMap<String, ShortArray>()
+
+    private fun bufferFor(notes: List<Pair<Double, Int>>, gain: Double): ShortArray {
+        val key = notes.joinToString(",") { "${it.first}:${it.second}" } + "@" + gain
+        return bufferCache.getOrPut(key) {
+            val frames = SAMPLE_RATE * notes.sumOf { it.second } / 1_000
             val buffer = ShortArray(frames)
             var offset = 0
             for ((freq, ms) in notes) {
@@ -228,34 +238,45 @@ object FluxSounds {
                 }
                 offset += count
             }
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(buffer.size * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-            track.write(buffer, 0, buffer.size)
-            track.setNotificationMarkerPosition(buffer.size)
-            track.setPlaybackPositionUpdateListener(
-                object : AudioTrack.OnPlaybackPositionUpdateListener {
-                    override fun onMarkerReached(track: AudioTrack) {
-                        runCatching { track.release() }
-                    }
-                    override fun onPeriodicNotification(track: AudioTrack) = Unit
-                },
-            )
-            track.play()
+            buffer
+        }
+    }
+
+    private fun play(notes: List<Pair<Double, Int>>, gain: Double) {
+        runCatching {
+            executor.execute {
+                var track: AudioTrack? = null
+                runCatching {
+                    val buffer = bufferFor(notes, gain)
+                    val totalMs = notes.sumOf { it.second }
+                    track = AudioTrack.Builder()
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build(),
+                        )
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(SAMPLE_RATE)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build(),
+                        )
+                        .setBufferSizeInBytes(buffer.size * 2)
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .build()
+                    val t = track ?: return@runCatching
+                    if (t.state != AudioTrack.STATE_INITIALIZED) return@runCatching
+                    if (t.write(buffer, 0, buffer.size) < 0) return@runCatching
+                    t.play()
+                    // MODE_STATIC plays the whole buffer; wait it out on this
+                    // background thread, then release unconditionally.
+                    Thread.sleep(totalMs.toLong() + 120L)
+                }
+                runCatching { track?.stop() }
+                runCatching { track?.release() }
+            }
         }
     }
 }

@@ -184,6 +184,9 @@ class MainActivity : AppCompatActivity() {
             // rhythm, not the user, decides when it returns.
             var showInstaPage by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
+                // Let the first frame land before the dialog window competes
+                // with it; fast open is the priority.
+                kotlinx.coroutines.delay(700)
                 val prefs = getSharedPreferences("settings", MODE_PRIVATE)
                 if (InstaPageRhythm.mayShowToday(prefs)) {
                     InstaPageRhythm.countShow(prefs)
@@ -242,7 +245,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         maybeAutoConnect(intent)
-        maybeAskForNotifications()
+        // Notification permission prompt after the first frame, not on it.
+        window.decorView.post { maybeAskForNotifications() }
     }
 
     override fun onNewIntent(intent: Intent) {

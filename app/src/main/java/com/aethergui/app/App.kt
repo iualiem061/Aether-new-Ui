@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Application holder: singletons, notification channels and saved language. */
 class App : Application(), coil.ImageLoaderFactory {
@@ -39,7 +40,11 @@ class App : Application(), coil.ImageLoaderFactory {
         ConnectionManager.init(this, appScope)
         // v1.0.20: restore the measured route verdicts (advisor sweeps, TCP
         // reachability) before any screen that badges them renders.
-        com.aethergui.app.core.Availability.init(this)
+        // Route verdicts only badge later screens; reading/parsing the
+        // file must not block the first frame.
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.aethergui.app.core.Availability.init(this@App) }
+        }
         NotificationHelper.ensureChannels(this)
         // v1.1.2: the home-screen widget pack is REMOVED at the creator's
         // request - the report was that the app could not even be opened

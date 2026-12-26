@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.decodeFromJsonElement
 import java.io.File
 import java.util.UUID
 
@@ -25,12 +27,42 @@ class ProfileStore(context: Context) {
 
     private fun read(): List<Profile> {
         if (!file.exists()) return emptyList()
-        return runCatching { json.decodeFromString<List<Profile>>(file.readText()) }
-            .getOrElse {
-                // Never let the next write destroy a corrupt-but-recoverable file.
-                runCatching { file.copyTo(File(filesDir, "profiles.json.bak"), overwrite = true) }
-                emptyList()
+        val parsed = runCatching {
+            // Per-element tolerant decode: one profile with an unknown enum
+            // value (written by a newer/other build) must not silently
+            // wipe the whole list.
+            val root = json.parseToJsonElement(file.readText())
+            val array = root as? JsonArray ?: return@runCatching emptyList<Profile>()
+            array.mapNotNull { element ->
+                runCatching { json.decodeFromJsonElement<Profile>(element) }.getOrNull()
             }
+        }.getOrElse {
+            // Never let the next write destroy a corrupt-but-recoverable file.
+            runCatching { file.copyTo(File(filesDir, "profiles.json.bak"), overwrite = true) }
+            emptyList()
+        }
+        return normalizeIds(parsed)
+    }
+
+    /**
+     * Guarantee the invariant the UI relies on: every profile id is
+     * non-blank and unique. LazyColumn keys by id and throws
+     * IllegalArgumentException on duplicates — legacy/backup data with
+     * blank or repeated ids crashed the Servers tab on every open.
+     * First occurrence keeps its id (active-profile references stay
+     * valid); later duplicates/blanks get a fresh UUID.
+     */
+    internal fun normalizeIds(list: List<Profile>): List<Profile> {
+        val seen = HashSet<String>()
+        return list.map { profile ->
+            if (profile.id.isBlank() || !seen.add(profile.id)) {
+                val fresh = UUID.randomUUID().toString()
+                seen.add(fresh)
+                profile.copy(id = fresh)
+            } else {
+                profile
+            }
+        }
     }
 
     private fun write(list: List<Profile>) {
@@ -41,16 +73,18 @@ class ProfileStore(context: Context) {
     fun byId(id: String?): Profile? = _profiles.value.firstOrNull { it.id == id }
 
     fun add(profile: Profile): Profile {
-        val withId = if (profile.id.isBlank()) profile.copy(id = UUID.randomUUID().toString()) else profile
+        val withId = if (profile.id.isBlank() || _profiles.value.any { it.id == profile.id }) {
+            profile.copy(id = UUID.randomUUID().toString())
+        } else {
+            profile
+        }
         write(_profiles.value + withId)
         return withId
     }
 
     /** One write + one flow emission for bulk subscription refreshes. */
     fun replaceAll(list: List<Profile>) {
-        write(list.map {
-            if (it.id.isBlank()) it.copy(id = UUID.randomUUID().toString()) else it
-        })
+        write(normalizeIds(list))
     }
 
     fun replace(profile: Profile) {

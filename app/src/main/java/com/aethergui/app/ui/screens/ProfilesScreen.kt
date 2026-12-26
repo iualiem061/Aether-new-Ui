@@ -120,6 +120,8 @@ import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.util.Qr
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Profiles tab, v1.0.19: search that finally says what it searches (the old
@@ -178,27 +180,44 @@ fun ProfilesScreen(snackbar: SnackbarHostState, embedded: Boolean = false) {
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val text = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull()
-            if (text != null) {
-                val report = Subscriptions.parseReport(text)
-                val ok = if (report.profiles.isNotEmpty()) {
-                    ConnectionManager.profiles.replaceAll(
-                        ConnectionManager.profiles.profiles.value + report.profiles,
-                    ); true
-                } else {
-                    (ConnectionManager.profiles.importJson(text) != null) ||
-                        (ConnectionManager.profiles.importBackup(text) > 0)
+            // Read (capped), parse and write off the main thread: an
+            // unbounded readText + parse on main is an ANR/OOM crash.
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    val text = runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            // Manual capped read (readNBytes needs API 33; minSdk is 24).
+                            val out = java.io.ByteArrayOutputStream()
+                            val chunk = ByteArray(64 * 1024)
+                            var total = 0
+                            var over = false
+                            while (true) {
+                                val n = input.read(chunk)
+                                if (n < 0) break
+                                total += n
+                                if (total > 8_000_000) { over = true; break }
+                                out.write(chunk, 0, n)
+                            }
+                            if (over) null else String(out.toByteArray(), Charsets.UTF_8)
+                        }
+                    }.getOrNull() ?: return@withContext null
+                    val report = Subscriptions.parseReport(text)
+                    if (report.profiles.isNotEmpty()) {
+                        ConnectionManager.profiles.replaceAll(
+                            ConnectionManager.profiles.profiles.value + report.profiles,
+                        ); true
+                    } else {
+                        (ConnectionManager.profiles.importJson(text) != null) ||
+                            (ConnectionManager.profiles.importBackup(text) > 0)
+                    }
                 }
-                scope.launch {
-                    snackbar.showSnackbar(
-                        if (ok) context.getString(R.string.import_done)
-                        else context.getString(R.string.sub_import_invalid),
-                    )
-                }
-            } else {
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.error_file_read)) }
+                snackbar.showSnackbar(
+                    when (ok) {
+                        true -> context.getString(R.string.import_done)
+                        false -> context.getString(R.string.sub_import_invalid)
+                        null -> context.getString(R.string.error_file_read)
+                    },
+                )
             }
         }
     }
@@ -345,31 +364,36 @@ fun ProfilesScreen(snackbar: SnackbarHostState, embedded: Boolean = false) {
     fun importPayload(text: String?, invalidRes: Int = R.string.sub_import_invalid) {
         if (text.isNullOrBlank()) return
         val trimmed = text.trim()
+        if (trimmed.length > 8_000_000) {
+            scope.launch { snackbar.showSnackbar(context.getString(invalidRes)) }
+            return
+        }
         if (Subscriptions.looksLikeSubscriptionUrl(trimmed)) {
             importSubscription(trimmed); return
         }
-        val report = Subscriptions.parseReport(trimmed)
-        if (report.profiles.isNotEmpty()) {
-            ConnectionManager.profiles.replaceAll(
-                ConnectionManager.profiles.profiles.value + report.profiles,
-            )
-            scope.launch {
-                snackbar.showSnackbar(
-                    "${report.profiles.size} کانفیگ وارد شد" +
-                        if (report.failedLines > 0) "؛ ${report.failedLines} خط نامعتبر رد شد" else "",
-                )
-            }
-            maybeAutoTest(); return
-        }
-        val added = ConnectionManager.profiles.importJson(text)
-            ?: if (ConnectionManager.profiles.importBackup(text) > 0) text else null
+        // Parse/apply/write on a background dispatcher (ANR/OOM guard);
+        // only the snackbar and auto-test hop back to main.
         scope.launch {
-            snackbar.showSnackbar(
-                if (added != null) context.getString(R.string.import_done)
-                else if (report.formatError == "clash") "این متن فرمت Clash است؛ خروجی v2ray را وارد کن."
-                else if (report.formatError == "html") "این متن صفحه وب است، نه کانفیگ."
-                else context.getString(invalidRes),
-            )
+            val outcome = withContext(Dispatchers.Default) {
+                val report = Subscriptions.parseReport(trimmed)
+                when {
+                    report.profiles.isNotEmpty() -> {
+                        ConnectionManager.profiles.replaceAll(
+                            ConnectionManager.profiles.profiles.value + report.profiles,
+                        )
+                        "${report.profiles.size} کانفیگ وارد شد" +
+                            if (report.failedLines > 0) "؛ ${report.failedLines} خط نامعتبر رد شد" else ""
+                    }
+                    ConnectionManager.profiles.importJson(text) != null ||
+                        ConnectionManager.profiles.importBackup(text) > 0 ->
+                        context.getString(R.string.import_done)
+                    report.formatError == "clash" -> "این متن فرمت Clash است؛ خروجی v2ray را وارد کن."
+                    report.formatError == "html" -> "این متن صفحه وب است، نه کانفیگ."
+                    else -> context.getString(invalidRes)
+                }
+            }
+            snackbar.showSnackbar(outcome)
+            maybeAutoTest()
         }
     }
 

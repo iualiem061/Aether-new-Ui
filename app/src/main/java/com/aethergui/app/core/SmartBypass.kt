@@ -94,8 +94,19 @@ object SmartBypass {
      * never accidentally tunneled this week. Runs on the caller; the launcher
      * query is a few milliseconds on modern devices.
      */
+    @Volatile
+    private var lastSyncAt = 0L
+
     fun syncIfEnabled(context: Context) {
         if (!ConnectionManager.settings.settings.value.smartIranianBypass) return
+        // The launcher scan (queryIntentActivities + loadLabel for every
+        // app) ran synchronously on the connect click / auto-connect path.
+        // A 10-minute cache keeps repeat connects instant; the list is
+        // additive, so a stale cache can only delay adding a brand-new
+        // Iranian app, never remove protection.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastSyncAt < 10 * 60_000L) return
+        lastSyncAt = now
         runCatching { addIranianToBypass(context) }
     }
 }

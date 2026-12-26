@@ -86,9 +86,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,6 +103,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -158,12 +161,17 @@ import androidx.compose.ui.unit.IntOffset
  * logs) until this design passes on-device judgement; routing back is the
  * one call site in MainActivity.
  */
-private enum class FluxTab(val label: String, val icon: ImageVector) {
+internal enum class FluxTab(val label: String, val icon: ImageVector) {
     HOME("خانه", Icons.Rounded.Home),
     SERVERS("سرورها", Icons.Rounded.Dns),
     TOOLS("ابزار", Icons.Rounded.Build),
     SETTINGS("تنظیمات", Icons.Rounded.Settings),
 }
+
+/** Tolerant saved-tab restore: preview-1 saved ACTIVITY (now TOOLS). */
+internal fun fluxTabFromName(name: String): FluxTab =
+    runCatching { FluxTab.valueOf(name) }
+        .getOrElse { if (name == "ACTIVITY") FluxTab.TOOLS else FluxTab.HOME }
 
 private enum class FluxOverlay { PROFILES, FULL_SETTINGS, LOGS, IMPORT, BUILDER, PANEL, SNI, ACTIVITY, SPEED }
 
@@ -173,8 +181,24 @@ fun FluxesApp() {
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val vpnGate = LocalVpnGate.current
-    var tab by rememberSaveable { mutableStateOf(FluxTab.HOME) }
-    var overlay by rememberSaveable { mutableStateOf<FluxOverlay?>(null) }
+    // Save tab/overlay by NAME with a tolerant restore: preview-1 saved a
+    // FluxTab.ACTIVITY that no longer exists in preview-2 (renamed TOOLS),
+    // and default enum deserialization of stale saved state can throw on
+    // restore. Unknown names fall back instead of crashing the launch.
+    var tab by rememberSaveable<FluxTab>(
+        key = "flux-tab-v2",
+        stateSaver = Saver<FluxTab, String>(
+            save = { it.name },
+            restore = { name -> fluxTabFromName(name) },
+        ),
+    ) { mutableStateOf(FluxTab.HOME) }
+    var overlay by rememberSaveable<FluxOverlay?>(
+        key = "flux-overlay-v2",
+        stateSaver = Saver<FluxOverlay?, String>(
+            save = { it?.name ?: "" },
+            restore = { name -> runCatching { FluxOverlay.valueOf(name) }.getOrNull() },
+        ),
+    ) { mutableStateOf<FluxOverlay?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
     // Connect/disconnect earcons follow the real state transitions.
@@ -203,8 +227,10 @@ fun FluxesApp() {
         }
     }
 
-    FluxesTheme(themeMode = settings.themeMode) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    // MainActivity already wraps FluxesTheme; a second nested theme here
+    // doubled the color animations and scheme/typography rebuilds on the
+    // first frame.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             val flux = LocalFlux.current
             Box(
                 Modifier
@@ -286,7 +312,6 @@ fun FluxesApp() {
                         .padding(bottom = 112.dp),
                 )
             }
-        }
     }
 }
 
@@ -583,32 +608,51 @@ private fun AutoFitText(
     fontWeight: FontWeight = FontWeight.Normal,
     maxLines: Int = 1,
 ) {
+    // NOTE: this must NOT be built on BoxWithConstraints/SubcomposeLayout.
+    // Home and Activity place AutoFitText inside Modifier.height(
+    // IntrinsicSize.Max) rows, and Compose throws IllegalStateException
+    // ("Asking for intrinsic measurements of SubcomposeLayout layouts is
+    // not supported") the moment the row queries intrinsic height through
+    // a BoxWithConstraints — that was the preview-fluxes-2 launch crash
+    // ("Aether keeps stopping" before any tap). A plain Text supports
+    // intrinsic measurement; we learn the real width from onSizeChanged
+    // and cache the fitted size so the 1Hz speed tick does not re-measure.
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    BoxWithConstraints(modifier) {
-        val maxWidthPx = with(density) { maxWidth.roundToPx() }
-        var size = maxFontSize
-        while (size > minFontSize) {
-            val layout = measurer.measure(
-                text = text,
-                style = TextStyle(fontSize = size.sp, fontFamily = fontFamily, fontWeight = fontWeight),
-                maxLines = maxLines,
-                constraints = Constraints(maxWidth = maxWidthPx),
-            )
-            if (!layout.hasVisualOverflow) break
-            size -= 2
+    var widthPx by remember { mutableIntStateOf(0) }
+    val size = remember(text, widthPx, maxFontSize, minFontSize, fontFamily, fontWeight, maxLines, density.fontScale) {
+        if (widthPx <= 0) {
+            maxFontSize
+        } else {
+            var candidate = maxFontSize
+            while (candidate > minFontSize) {
+                val layout = measurer.measure(
+                    text = text,
+                    style = TextStyle(
+                        fontSize = candidate.sp,
+                        fontFamily = fontFamily,
+                        fontWeight = fontWeight,
+                    ),
+                    maxLines = maxLines,
+                    constraints = Constraints(maxWidth = widthPx),
+                )
+                if (!layout.hasVisualOverflow) break
+                candidate -= 2
+            }
+            candidate
         }
-        Text(
-            text = text,
-            fontSize = size.sp,
-            lineHeight = (size * 1.25f).sp,
-            fontFamily = fontFamily,
-            fontWeight = fontWeight,
-            color = color,
-            maxLines = maxLines,
-            softWrap = true,
-        )
     }
+    Text(
+        text = text,
+        fontSize = size.sp,
+        lineHeight = (size * 1.25f).sp,
+        fontFamily = fontFamily,
+        fontWeight = fontWeight,
+        color = color,
+        maxLines = maxLines,
+        softWrap = true,
+        modifier = modifier.onSizeChanged { widthPx = it.width },
+    )
 }
 
 /**
@@ -626,9 +670,9 @@ private fun BarChart(values: List<Double>, color: Color, modifier: Modifier = Mo
     val dim = flux.muted.copy(alpha = 0.35f)
     Canvas(modifier.height(44.dp)) {
         val gap = 3.dp.toPx()
-        val barWidth = (size.width - gap * (bars - 1)) / bars
+        val barWidth = ((size.width - gap * (bars - 1)) / bars).coerceAtLeast(0f)
         padded.forEachIndexed { index, value ->
-            val fraction = (value / peak).toFloat().coerceIn(0.10f, 1f)
+            val fraction = ((value.takeIf { it.isFinite() } ?: 0.0) / peak).toFloat().coerceIn(0.10f, 1f)
             val barHeight = size.height * fraction
             // RTL: newest bar at the start (right) edge.
             val x = size.width - (index + 1) * barWidth - index * gap
@@ -1019,6 +1063,7 @@ private fun FluxHome(onOpenServers: () -> Unit) {
                     color = flux.ink,
                     fontFamily = monoFamily(),
                     maxLines = 1,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -1803,9 +1848,15 @@ private fun FluxImport() {
     fun importNow() {
         val text = input.trim()
         if (text.isBlank() || busy) return
+        if (text.length > 8_000_000) {
+            message = "متن ورودی بیش از حد بزرگ است (حداکثر ۸ مگابایت)."
+            return
+        }
         busy = true; message = "در حال وارد کردن…"
         scope.launch {
-            val result = runCatching {
+            // Parse + apply + disk write off the main thread: a large
+            // subscription parsed on main is an ANR/OOM force-close.
+            val result = runCatching { withContext(Dispatchers.Default) {
                 if (Subscriptions.looksLikeSubscriptionUrl(text)) {
                     val url = Subscriptions.normalizeUrl(text) ?: error("لینک اشتراک معتبر نیست")
                     val body = Subscriptions.fetchBody(url)
@@ -1843,7 +1894,7 @@ private fun FluxImport() {
                     "${report.profiles.size} کانفیگ وارد شد" +
                         if (report.failedLines > 0) "؛ ${report.failedLines} خط نامعتبر رد شد." else "."
                 }
-            }
+            } }
             busy = false
             message = result.getOrElse { "وارد کردن ناموفق بود: ${it.message ?: "خطای شبکه"}؛ اگر دامنه فیلتر است اول وصل شو." }
             if (result.isSuccess) input = ""
@@ -1890,8 +1941,10 @@ private fun FluxImport() {
                                 busy = true; message = "در حال تازه‌سازی ${sub.name}…"
                                 scope.launch {
                                     val r = runCatching {
-                                        val body = Subscriptions.fetchBody(sub.url)
-                                        Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+                                        withContext(Dispatchers.Default) {
+                                            val body = Subscriptions.fetchBody(sub.url)
+                                            Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+                                        }
                                     }
                                     busy = false
                                     message = r.fold(
