@@ -6,6 +6,7 @@ plugins {
     // Kotlin support is built into AGP 9: no org.jetbrains.kotlin.android plugin.
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("io.github.takahirom.roborazzi")
 }
 
 // Release signing for CI. When the four KEYSTORE_* environment variables are set
@@ -78,6 +79,12 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
     }
 
     // v1.1.1, the user's ask: "several builds for every processor type of
@@ -178,4 +185,8 @@ dependencies {
     // thresholds, latency ring buffer) - plain JVM, no Robolectric.
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.5.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.84.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.84.0")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.12.1")
 }
