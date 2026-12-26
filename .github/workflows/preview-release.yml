@@ -49,7 +49,7 @@ jobs:
           name: Aether FLUXES preview — ${{ github.ref_name }}
           prerelease: true
           body: |
-            Test build of the FLUXES-minimal UI, fix round 2 (Home, Servers, Tools with MASQUE config builder + SNI lab + subscription import, Settings; light + dark themes; new navigation, adaptive cards, audible button sounds, smoother animations, redesigned notification and Instagram invite), wired to real app state.
+            Test build of the FLUXES-minimal UI, fix round 3: root-cause fix for the launch crash in preview-fluxes-2 (adaptive text inside intrinsic-height cards), tolerant saved-state/profile restore, faster app opening, plus Home, Servers, Tools with MASQUE config builder + SNI lab + subscription import, Settings; light + dark themes; new navigation, audible button sounds, redesigned notification and Instagram invite, wired to real app state.
 
             Install: download Aether-fluxes-arm64-debug.apk (arm64-v8a, most modern phones).
 
