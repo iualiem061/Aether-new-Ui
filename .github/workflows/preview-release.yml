@@ -41,14 +41,15 @@ jobs:
           cd out
           sha256sum Aether-fluxes-arm64-debug.apk | tee SHA256SUMS.txt
       - name: Create GitHub pre-release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: preview-fluxes-1
+          tag_name: ${{ github.ref_name }}
           target_commitish: ui/fluxes-minimal
-          name: Aether FLUXES preview — UI slice test build
+          name: Aether FLUXES preview — ${{ github.ref_name }}
           prerelease: true
           body: |
-            Test build of the new FLUXES-minimal UI slice (Home, Servers, Activity, Settings; light + dark themes; button sounds and animations), wired to real app state.
+            Test build of the FLUXES-minimal UI, fix round 2 (Home, Servers, Tools with MASQUE config builder + SNI lab + subscription import, Settings; light + dark themes; new navigation, adaptive cards, audible button sounds, smoother animations, redesigned notification and Instagram invite), wired to real app state.
 
             Install: download Aether-fluxes-arm64-debug.apk (arm64-v8a, most modern phones).
 
