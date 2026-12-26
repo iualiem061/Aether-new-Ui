@@ -82,7 +82,7 @@ enum class LogFilter(val matches: (String) -> Boolean) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LogsScreen(onBack: (() -> Unit)? = null) {
+fun LogsScreen(onBack: (() -> Unit)? = null, embedded: Boolean = false) {
     val haptic = rememberHaptics()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -119,7 +119,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize()) {
         // v1.0.19: the round floating title bar - same slab language as the
         // bottom bar, with the log's actions parked at its end.
-        FloatingTitleBar(
+        if (!embedded) FloatingTitleBar(
             title = stringResource(R.string.logs_title),
             leading = {
                 if (onBack != null) {
@@ -162,6 +162,13 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             },
         )
 
+        if (embedded) Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        ) {
+            SoftIconButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n"))) }, icon = Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy_logs))
+            SoftIconButton(onClick = { AetherProcess.clearLog() }, icon = Icons.Filled.Delete, contentDescription = stringResource(R.string.clear_logs))
+        }
         // v1.0.23: the plain-language narrator - a clean collapsible box,
         // separate from the raw log, that says in the selected language what
         // is happening right now and why (the user's ask). The raw log below

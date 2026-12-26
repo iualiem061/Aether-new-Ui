@@ -151,7 +151,7 @@ class AetherSocksService : LifecycleService() {
                                     this@AetherSocksService,
                                     TrafficMode.SOCKS,
                                     current.copy(
-                                        h2 = true,
+                                        h2 = true, exitLoc = "", handshakeVia = "",
                                         // v1.0.18: never re-pin an endpoint that
                                         // already failed its peer-fallback round.
                                         peer = if (AetherProcess.peerFallbackTried) "" else current.peer,
@@ -235,7 +235,7 @@ class AetherSocksService : LifecycleService() {
                 if (connected) {
                     // v1.1.2: the widget pack was removed at the creator's
                     // request; the loop is notification-only now.
-                    kotlinx.coroutines.delay(1_000)
+                    kotlinx.coroutines.delay(2_000)
                 } else {
                     kotlinx.coroutines.delay(3_000)
                 }

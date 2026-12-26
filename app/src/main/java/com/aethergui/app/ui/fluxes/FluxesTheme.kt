@@ -1,17 +1,17 @@
 package com.aethergui.app.ui.fluxes
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.ToneGenerator
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings as AndroidSettings
-import android.view.SoundEffectConstants
+import android.media.AudioTrack
 import android.view.View
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -22,7 +22,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.ui.theme.jetbrainsMono
 import com.aethergui.app.ui.theme.spaceGrotesk
@@ -97,22 +101,52 @@ fun FluxesTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         bg = bg, surface = surface, surface2 = surface2, ink = ink,
         muted = muted, hairline = hairline, blue = blue,
     )
+    // Every Material role is pinned to the FLUXES palette — no default M3
+    // purple containers leaking into the migrated legacy screens.
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = blue,
+        onPrimary = Color.White,
+        primaryContainer = blue.copy(alpha = if (dark) 0.22f else 0.10f),
+        onPrimaryContainer = ink,
+        inversePrimary = blue,
+        secondary = ink,
+        onSecondary = bg,
+        secondaryContainer = surface2,
+        onSecondaryContainer = ink,
+        tertiary = target.green,
+        onTertiary = Color.White,
+        tertiaryContainer = target.green.copy(alpha = if (dark) 0.22f else 0.12f),
+        onTertiaryContainer = ink,
         background = bg,
+        onBackground = ink,
         surface = surface,
+        onSurface = ink,
         surfaceVariant = surface2,
+        onSurfaceVariant = muted,
+        surfaceTint = Color.Transparent,
+        inverseSurface = ink,
+        inverseOnSurface = bg,
+        error = target.red,
+        onError = Color.White,
+        errorContainer = target.red.copy(alpha = if (dark) 0.22f else 0.10f),
+        onErrorContainer = ink,
+        outline = hairline,
+        outlineVariant = hairline,
+        scrim = Color.Black.copy(alpha = 0.45f),
+        surfaceBright = surface,
+        surfaceDim = bg,
+        surfaceContainerLowest = bg,
         surfaceContainerLow = surface,
         surfaceContainer = surface,
         surfaceContainerHigh = surface2,
         surfaceContainerHighest = surface2,
-        onBackground = ink,
-        onSurface = ink,
-        onSurfaceVariant = muted,
-        primary = blue,
-        onPrimary = Color.White,
-        outline = hairline,
-        outlineVariant = hairline,
-        error = target.red,
+    )
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(10.dp),
+        small = RoundedCornerShape(14.dp),
+        medium = RoundedCornerShape(20.dp),
+        large = RoundedCornerShape(26.dp),
+        extraLarge = RoundedCornerShape(32.dp),
     )
     val vazir = vazirmatn(400)
     val vazirBold = vazirmatn(700)
@@ -130,7 +164,7 @@ fun FluxesTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         labelSmall = TextStyle(fontFamily = vazir, fontSize = 11.sp),
     )
     CompositionLocalProvider(LocalFlux provides colors) {
-        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes, content = content)
     }
 }
 
@@ -142,42 +176,86 @@ fun monoFamily() = jetbrainsMono(600)
 fun groteskFamily() = spaceGrotesk(700)
 
 /**
- * Subtle interface sounds: system click for taps, a short two-tone ack/nack
- * for connect/disconnect. Always gated by the in-app toggle, the system
- * touch-sound setting and the ringer mode, so silent stays silent.
+ * Interface sounds, synthesized in-code (no bundled samples): a soft sine
+ * "tick" for taps/tab switches and a two-note rise/fall for connect and
+ * disconnect — the earcons from the approved preview video. The previous
+ * implementation leaned on the system click (muted whenever the phone's
+ * touch-sound setting was off) and a quiet ToneGenerator, so in practice
+ * nothing was audible. Now the in-app toggle is the consent switch; the
+ * ringer mode still wins, so silent/vibrate stays silent. Playback rides
+ * the notification/sonification stream at a fixed, tasteful gain.
  */
 object FluxSounds {
+
+    private const val SAMPLE_RATE = 44_100
 
     private fun allowed(context: Context, enabled: Boolean): Boolean {
         if (!enabled) return false
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return false
-        val touchSounds = runCatching {
-            AndroidSettings.System.getInt(
-                context.contentResolver,
-                AndroidSettings.System.SOUND_EFFECTS_ENABLED,
-                1,
-            )
-        }.getOrDefault(1)
-        return touchSounds != 0
+        return audio == null || audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
     }
 
     fun tap(view: View, enabled: Boolean) {
-        if (allowed(view.context, enabled)) {
-            runCatching { view.playSoundEffect(SoundEffectConstants.CLICK) }
-        }
+        if (allowed(view.context, enabled)) play(listOf(1_180.0 to 45), gain = 0.16)
     }
 
-    fun connect(context: Context, enabled: Boolean) = tone(context, enabled, ToneGenerator.TONE_PROP_ACK)
+    fun tab(view: View, enabled: Boolean) {
+        if (allowed(view.context, enabled)) play(listOf(880.0 to 55, 1_320.0 to 70), gain = 0.15)
+    }
 
-    fun disconnect(context: Context, enabled: Boolean) = tone(context, enabled, ToneGenerator.TONE_PROP_NACK)
+    fun connect(context: Context, enabled: Boolean) {
+        if (allowed(context, enabled)) play(listOf(660.0 to 90, 990.0 to 140), gain = 0.22)
+    }
 
-    private fun tone(context: Context, enabled: Boolean, toneType: Int) {
-        if (!allowed(context, enabled)) return
+    fun disconnect(context: Context, enabled: Boolean) {
+        if (allowed(context, enabled)) play(listOf(990.0 to 90, 620.0 to 150), gain = 0.20)
+    }
+
+    /** One short PCM buffer: sine notes with exponential decay, no clicks. */
+    private fun play(notes: List<Pair<Double, Int>>, gain: Double) {
         runCatching {
-            val generator = ToneGenerator(AudioManager.STREAM_MUSIC, 35)
-            generator.startTone(toneType, 140)
-            Handler(Looper.getMainLooper()).postDelayed({ runCatching { generator.release() } }, 220)
+            val totalMs = notes.sumOf { it.second }
+            val frames = SAMPLE_RATE * totalMs / 1_000
+            val buffer = ShortArray(frames)
+            var offset = 0
+            for ((freq, ms) in notes) {
+                val count = SAMPLE_RATE * ms / 1_000
+                for (i in 0 until count) {
+                    val t = i.toDouble() / SAMPLE_RATE
+                    val envelope = exp(-4.5 * i / count) * (1.0 - exp(-90.0 * t))
+                    val sample = sin(2.0 * PI * freq * t) * envelope * gain
+                    buffer[offset + i] = (sample * Short.MAX_VALUE).toInt().toShort()
+                }
+                offset += count
+            }
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(buffer.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(buffer, 0, buffer.size)
+            track.setNotificationMarkerPosition(buffer.size)
+            track.setPlaybackPositionUpdateListener(
+                object : AudioTrack.OnPlaybackPositionUpdateListener {
+                    override fun onMarkerReached(track: AudioTrack) {
+                        runCatching { track.release() }
+                    }
+                    override fun onPeriodicNotification(track: AudioTrack) = Unit
+                },
+            )
+            track.play()
         }
     }
 }

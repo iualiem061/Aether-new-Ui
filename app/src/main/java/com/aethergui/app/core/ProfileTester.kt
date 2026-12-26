@@ -127,8 +127,7 @@ object ProfileTester {
     /** The verdict bucket for a measured round trip. */
     fun bucket(ms: Long): HealthState = when {
         ms <= THRESHOLD_OK_MS -> HealthState.OK
-        ms <= THRESHOLD_SLOW_MS -> HealthState.SLOW
-        else -> HealthState.DEAD
+        else -> HealthState.SLOW // connected-but-slow is not dead
     }
 
     /**
@@ -149,13 +148,23 @@ object ProfileTester {
         var host: String? = null
         var port = 0
         when {
+            profile.method == Method.HYSTERIA2 -> {
+                // UDP/QUIC: a TCP dial would be a false DEAD verdict.
+                return ProfileHealth(profile.id, null, HealthState.UNKNOWN.name, System.currentTimeMillis())
+            }
             profile.method.xrayFamily && profile.xrayPort > 0 && profile.xrayAddress.isNotBlank() -> {
                 host = profile.xrayAddress
                 port = profile.xrayPort
             }
             !profile.method.xrayFamily && profile.peer.contains(':') -> {
-                host = profile.peer.substringBeforeLast(':')
-                port = profile.peer.substringAfterLast(':').toIntOrNull() ?: 0
+                val peer = profile.peer.trim()
+                if (peer.startsWith("[")) {
+                    host = peer.substringAfter('[').substringBefore(']')
+                    port = peer.substringAfter("]:", "").toIntOrNull() ?: 0
+                } else {
+                    host = peer.substringBeforeLast(':')
+                    port = peer.substringAfterLast(':').toIntOrNull() ?: 0
+                }
             }
         }
         if (host.isNullOrBlank() || port <= 0) {
@@ -167,7 +176,7 @@ object ProfileTester {
             )
         }
         val ms = withContext(Dispatchers.IO) {
-            NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
+            NetworkAdvisor.tcpLatencyMs(host, port, 3).sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
         }
         return if (ms == null) {
             ProfileHealth(profile.id, null, HealthState.DEAD.name, System.currentTimeMillis())

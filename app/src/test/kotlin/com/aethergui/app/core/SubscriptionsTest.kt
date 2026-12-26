@@ -67,7 +67,7 @@ class ProfileThresholdsTest {
         assertEquals(ProfileTester.HealthState.OK, ProfileTester.bucket(150))
         assertEquals(ProfileTester.HealthState.SLOW, ProfileTester.bucket(151))
         assertEquals(ProfileTester.HealthState.SLOW, ProfileTester.bucket(300))
-        assertEquals(ProfileTester.HealthState.DEAD, ProfileTester.bucket(301))
+        assertEquals(ProfileTester.HealthState.SLOW, ProfileTester.bucket(301))
     }
 }
 

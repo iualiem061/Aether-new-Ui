@@ -6,6 +6,8 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.net.URLDecoder
 import java.util.Base64
 
@@ -116,6 +118,8 @@ object XrayConfig {
                 XrayTransport.TCP -> "tcp"
                 XrayTransport.WS -> "ws"
                 XrayTransport.GRPC -> "grpc"
+                XrayTransport.XHTTP -> "xhttp"
+                XrayTransport.HTTPUPGRADE -> "httpupgrade"
             })
             when (security) {
                 XraySecurity.TLS -> {
@@ -169,7 +173,17 @@ object XrayConfig {
                 })
                 XrayTransport.GRPC -> put("grpcSettings", buildJsonObject {
                     put("serviceName", p.xrayPath)
+                    if (p.xrayHost.isNotBlank()) put("authority", p.xrayHost)
                     put("multiMode", false)
+                })
+                XrayTransport.XHTTP -> put("xhttpSettings", buildJsonObject {
+                    put("path", p.xrayPath.ifBlank { "/" })
+                    if (p.xrayHost.isNotBlank()) put("host", p.xrayHost)
+                    put("mode", "auto")
+                })
+                XrayTransport.HTTPUPGRADE -> put("httpupgradeSettings", buildJsonObject {
+                    put("path", p.xrayPath.ifBlank { "/" })
+                    if (p.xrayHost.isNotBlank()) put("host", p.xrayHost)
                 })
                 else -> {}
             }
@@ -219,7 +233,7 @@ object XrayConfig {
                                 put("users", buildJsonArray {
                                     add(buildJsonObject {
                                         put("id", p.xrayId)
-                                        put("alterId", 0)
+                                        put("alterId", p.xrayAlterId)
                                         put("security", p.xrayCipher)
                                         put("level", 0)
                                     })
@@ -324,7 +338,7 @@ object XrayConfig {
     private fun parseSs(raw: String): Profile? {
         val body = raw.substringAfter("://")
         val fragment = body.substringAfter('#', "")
-        val name = URLDecoder.decode(fragment.replace("+", "%2B"), "UTF-8").ifBlank { "Shadowsocks" }
+        val name = safePercentDecode(fragment).ifBlank { "Shadowsocks" }
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
@@ -332,13 +346,14 @@ object XrayConfig {
         var methodPwd: Pair<String, String>? = null
         var hostport: String? = null
         if (hostPart.contains('@')) {
-            val userinfoRaw = hostPart.substringBefore('@')
-            hostport = hostPart.substringAfter('@')
-            // SIP002 encodes method:password as base64url; some clients ship it
-            // percent-encoded plain instead. Try base64 first, then plain.
-            val decodedB64 = decodeBase64Loose(userinfoRaw)
-            val plain = decodedB64?.takeIf { it.contains(':') }
-                ?: runCatching { URLDecoder.decode(userinfoRaw, "UTF-8") }.getOrDefault(userinfoRaw)
+            val userinfoRaw = hostPart.substringBeforeLast('@')
+            hostport = hostPart.substringAfterLast('@')
+            // SIP002 base64 userinfo never contains ':'; plain userinfo does.
+            // Checking that first avoids MimeDecoder silently ignoring ':'/'-'
+            // and mangling plain/2022-blake3 credentials.
+            val plainDecoded = safePercentDecode(userinfoRaw)
+            val plain = if (plainDecoded.contains(':')) plainDecoded
+                else decodeBase64Loose(userinfoRaw)?.takeIf { it.contains(':') } ?: plainDecoded
             if (plain.contains(':')) {
                 methodPwd = plain.substringBefore(':') to plain.substringAfter(':')
             }
@@ -358,6 +373,7 @@ object XrayConfig {
         val mp = methodPwd ?: return null
         if (mp.first.isBlank() || mp.second.isBlank()) return null
         val q = parseQuery(query)
+        if (!q["plugin"].isNullOrBlank()) return null // unsupported; do not import a broken config
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
             name = name,
@@ -390,12 +406,12 @@ object XrayConfig {
     private fun parseHysteria2(raw: String): Profile? {
         val body = raw.substringAfter("://")
         val fragment = body.substringAfter('#', "")
-        val name = URLDecoder.decode(fragment.replace("+", "%2B"), "UTF-8").ifBlank { "Hysteria2" }
+        val name = safePercentDecode(fragment).ifBlank { "Hysteria2" }
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
-        val userinfo = URLDecoder.decode(hostPart.substringBefore('@'), "UTF-8")
-        val hostport = hostPart.substringAfter('@', "")
+        val userinfo = safePercentDecode(hostPart.substringBeforeLast('@'))
+        val hostport = hostPart.substringAfterLast('@', "")
         if (hostport.isBlank() || userinfo.isBlank()) return null
         val (host, port) = parseHostPort(hostport) ?: return null
         if (host.isBlank()) return null
@@ -405,7 +421,7 @@ object XrayConfig {
             name = name,
             method = Method.HYSTERIA2,
             xrayAddress = host,
-            xrayPort = port,
+            xrayPort = q["mport"]?.substringBefore('-')?.substringBefore(',')?.toIntOrNull()?.takeIf { it in 1..65535 } ?: port,
             xrayId = userinfo,
             xraySni = q["sni"] ?: q["peer"] ?: "",
             xrayInsecure = q["insecure"] == "1" || q["allowInsecure"] == "1",
@@ -424,27 +440,29 @@ object XrayConfig {
         // A '+' in a name fragment is a literal plus, not form-encoding space -
         // URLDecoder alone would turn "C++ Node" into "C  Node".
         val fragment = body.substringAfter('#', "")
-        val name = URLDecoder.decode(fragment.replace("+", "%2B"), "UTF-8").ifBlank { method.methodLabel }
+        val name = safePercentDecode(fragment).ifBlank { method.methodLabel }
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
         // The userinfo is percent-encoded in the wild (Trojan passwords with
         // special characters) - decode it or the server sees %40, not @.
-        val userinfo = URLDecoder.decode(hostPart.substringBefore('@'), "UTF-8")
-        val hostport = hostPart.substringAfter('@', "")
+        val userinfo = safePercentDecode(hostPart.substringBeforeLast('@'))
+        val hostport = hostPart.substringAfterLast('@', "")
         if (hostport.isBlank() || userinfo.isBlank()) return null
         val (host, port) = parseHostPort(hostport) ?: return null
         if (host.isBlank()) return null
         val q = parseQuery(query)
-        val security = when (q["security"]) {
+        val security = when (q["security"]?.lowercase()) {
             "tls" -> XraySecurity.TLS
             "reality" -> XraySecurity.REALITY
             "none" -> XraySecurity.NONE
             else -> XraySecurity.AUTO
         }
-        val transport = when (q["type"]) {
+        val transport = when (q["type"]?.lowercase()) {
             "ws" -> XrayTransport.WS
             "grpc" -> XrayTransport.GRPC
+            "xhttp", "splithttp" -> XrayTransport.XHTTP
+            "httpupgrade" -> XrayTransport.HTTPUPGRADE
             else -> XrayTransport.TCP
         }
         val fp = enumOr<XrayFingerprint>(q["fp"], XrayFingerprint.CHROME)
@@ -458,45 +476,40 @@ object XrayConfig {
             xrayFlow = q["flow"] ?: "",
             xraySecurity = security,
             xrayTransport = transport,
-            xraySni = q["sni"] ?: "",
-            xrayHost = q["host"] ?: "",
-            xrayPath = q["path"]?.let { URLDecoder.decode(it, "UTF-8") } ?: "",
+            xraySni = q["sni"] ?: q["peer"] ?: "",
+            xrayHost = q["authority"] ?: q["host"] ?: "",
+            xrayPath = q["serviceName"] ?: q["path"] ?: "",
             xrayFp = fp,
-            xrayAlpn = q["alpn"]?.let { URLDecoder.decode(it, "UTF-8") } ?: "",
-            xrayCipherSuites = q["cipherSuites"]?.let { URLDecoder.decode(it, "UTF-8") } ?: "",
+            xrayAlpn = q["alpn"] ?: "",
+            xrayCipherSuites = q["cipherSuites"] ?: "",
             xrayPbk = q["pbk"] ?: "",
             xraySid = q["sid"] ?: "",
-            xraySpx = q["spx"]?.let { URLDecoder.decode(it, "UTF-8") } ?: "",
-            xrayInsecure = q["allowInsecure"] == "1" || q["allowInsecure"] == "true",
+            xraySpx = q["spx"] ?: "",
+            xrayInsecure = q["allowInsecure"] in setOf("1", "true") || q["insecure"] in setOf("1", "true"),
         )
     }
 
     /** vmess:// + base64(JSON) with the v2rayNG field names. */
     private fun parseVmess(raw: String): Profile? {
-        val b64 = raw.substringAfter("vmess://")
-            .trim()
-            .replace('-', '+').replace('_', '/')
-        val padded = b64 + "=".repeat((4 - b64.length % 4) % 4)
-        val json = Json.parseToJsonElement(
-            String(Base64.getDecoder().decode(padded), Charsets.UTF_8),
-        ).let { it as? JsonObject } ?: return null
-        fun str(key: String) = json[key]?.let {
-            runCatching { it.toString().trim('"') }.getOrDefault("")
-        } ?: ""
+        val payload = raw.substringAfter("://").substringBefore('#').trim()
+        val decoded = decodeBase64Loose(payload) ?: return null
+        val json = Json.parseToJsonElement(decoded).let { it as? JsonObject } ?: return null
+        fun str(key: String): String = (json[key] as? JsonPrimitive)?.contentOrNull ?: ""
         val host = str("add")
         val port = str("port").toIntOrNull() ?: return null
         val id = str("id")
-        if (host.isBlank() || id.isBlank()) return null
-        val tls = str("tls")
-        val security = when (tls) {
+        if (host.isBlank() || id.isBlank() || port !in 1..65535) return null
+        val security = when (str("tls").lowercase()) {
             "tls" -> XraySecurity.TLS
             "reality" -> XraySecurity.REALITY
             "none" -> XraySecurity.NONE
             else -> XraySecurity.AUTO
         }
-        val transport = when (str("net")) {
+        val transport = when (str("net").lowercase()) {
             "ws" -> XrayTransport.WS
             "grpc" -> XrayTransport.GRPC
+            "xhttp", "splithttp" -> XrayTransport.XHTTP
+            "httpupgrade" -> XrayTransport.HTTPUPGRADE
             else -> XrayTransport.TCP
         }
         val fp = enumOr<XrayFingerprint>(str("fp"), XrayFingerprint.CHROME)
@@ -508,15 +521,16 @@ object XrayConfig {
             xrayPort = port,
             xrayId = id,
             xrayCipher = str("scy").ifBlank { "auto" },
+            xrayAlterId = str("aid").toIntOrNull() ?: 0,
             xraySecurity = security,
             xrayTransport = transport,
-            xraySni = str("sni"),
-            xrayHost = str("host"),
-            xrayPath = str("path"),
+            xraySni = str("sni").ifBlank { str("peer") },
+            xrayHost = str("authority").ifBlank { str("host") },
+            xrayPath = str("serviceName").ifBlank { str("path") },
             xrayFp = fp,
             xrayAlpn = str("alpn"),
             xrayCipherSuites = str("cipherSuites"),
-            xrayInsecure = str("verify_cert") == "false" || str("allowInsecure") == "1",
+            xrayInsecure = str("verify_cert") == "false" || str("allowInsecure") == "1" || str("insecure") == "1",
         )
     }
 
@@ -531,11 +545,13 @@ object XrayConfig {
                 put("add", p.xrayAddress)
                 put("port", "${p.xrayPort}")
                 put("id", p.xrayId)
-                put("aid", "0")
+                put("aid", "${p.xrayAlterId}")
                 put("scy", p.xrayCipher)
                 put("net", when (p.xrayTransport) {
                     XrayTransport.WS -> "ws"
                     XrayTransport.GRPC -> "grpc"
+                    XrayTransport.XHTTP -> "xhttp"
+                    XrayTransport.HTTPUPGRADE -> "httpupgrade"
                     else -> "tcp"
                 })
                 put("host", p.xrayHost)
@@ -573,10 +589,12 @@ object XrayConfig {
             q += "type=" + when (p.xrayTransport) {
                 XrayTransport.WS -> "ws"
                 XrayTransport.GRPC -> "grpc"
+                XrayTransport.XHTTP -> "xhttp"
+                XrayTransport.HTTPUPGRADE -> "httpupgrade"
                 else -> "tcp"
             }
             if (p.xrayHost.isNotBlank()) q += "host=${enc(p.xrayHost)}"
-            if (p.xrayPath.isNotBlank()) q += "path=${enc(p.xrayPath)}"
+            if (p.xrayPath.isNotBlank()) q += (if (p.xrayTransport == XrayTransport.GRPC) "serviceName=" else "path=") + enc(p.xrayPath)
             if (p.xrayAlpn.isNotBlank()) q += "alpn=${enc(p.xrayAlpn)}"
             if (p.xrayCipherSuites.isNotBlank()) q += "cipherSuites=${enc(p.xrayCipherSuites)}"
             if (p.xrayInsecure) q += "allowInsecure=1"
@@ -639,10 +657,13 @@ object XrayConfig {
         }
         val colon = cleaned.lastIndexOf(':')
         if (colon >= 0) {
-            val port = cleaned.substring(colon + 1).toIntOrNull()
+            val rawPort = cleaned.substring(colon + 1)
+            // Hysteria2 port hopping: host:20000-50000 or host:443,8443.
+            val port = rawPort.substringBefore('-').substringBefore(',').toIntOrNull()
             if (port != null && port in 1..65535) {
                 return cleaned.substring(0, colon) to port
             }
+            if (rawPort.isNotBlank() && rawPort.all { it.isDigit() }) return null
         }
         // No port at all - the family's standard port instead of a rejection.
         return cleaned to 443
@@ -652,10 +673,30 @@ object XrayConfig {
         query.split('&').mapNotNull {
             if (it.isBlank()) null
             else it.split('=', limit = 2).let { p ->
-                p[0] to (p.getOrNull(1)?.let { v -> URLDecoder.decode(v, "UTF-8") } ?: "")
+                p[0] to (p.getOrNull(1)?.let { v -> safeFormDecode(v) } ?: "")
             }
         }.toMap()
 
-    private inline fun <reified T : Enum<T>> enumOr(value: String?, fallback: T): T =
-        runCatching { enumValueOf<T>(value ?: "") }.getOrDefault(fallback)
+    /** Percent-decode without form '+' semantics; invalid % stays literal. */
+    private fun safePercentDecode(value: String): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        var i = 0
+        while (i < value.length) {
+            val c = value[i]
+            if (c == '%' && i + 2 < value.length) {
+                val hex = value.substring(i + 1, i + 3).toIntOrNull(16)
+                if (hex != null) { bytes.write(hex); i += 3; continue }
+            }
+            bytes.write(c.toString().toByteArray(Charsets.UTF_8)); i++
+        }
+        return String(bytes.toByteArray(), Charsets.UTF_8)
+    }
+
+    private fun safeFormDecode(value: String): String =
+        safePercentDecode(value.replace('+', ' '))
+
+    private inline fun <reified T : Enum<T>> enumOr(value: String?, fallback: T): T {
+        val normalized = value?.trim()?.uppercase()?.replace('-', '_') ?: ""
+        return runCatching { enumValueOf<T>(normalized) }.getOrDefault(fallback)
+    }
 }

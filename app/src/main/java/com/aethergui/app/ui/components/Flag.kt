@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -28,10 +29,15 @@ fun Flag(code: String, modifier: Modifier = Modifier, contentDescription: String
             .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
         if (Countries.hasFlag(code)) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
+            val context = LocalContext.current
+            val request = remember(code) {
+                ImageRequest.Builder(context)
                     .data("file:///android_asset/flags/${code.trim().lowercase()}.svg")
-                    .build(),
+                    .size(96)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
                 contentDescription = contentDescription ?: code,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

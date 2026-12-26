@@ -37,7 +37,7 @@ object IpScanner {
     const val MAX_HOSTS = 65536
 
     /** Concurrent sockets; 256 stays well under mobile fd limits. */
-    const val PARALLELISM = 256
+    const val PARALLELISM = 64
 
     /**
      * Expands "a.b.c.d/len", "a.b.c.d-e.f.g.h" or a single "a.b.c.d" into the
@@ -92,7 +92,7 @@ object IpScanner {
         scope: CoroutineScope,
         spec: String,
         port: Int,
-        timeoutMs: Int = 900,
+        timeoutMs: Int = 1500,
         keepTop: Int = 60,
     ): Job {
         val (loRaw, hiRaw) = parseRange(spec) ?: error("bad range spec")
@@ -114,7 +114,7 @@ object IpScanner {
         val workers = min(PARALLELISM, total)
 
         return scope.launch(Dispatchers.IO) {
-            repeat(workers) {
+            val jobs = List(workers) {
                 launch {
                     while (isActive) {
                         val host = cursor.getAndIncrement()
@@ -146,8 +146,7 @@ object IpScanner {
                     }
                 }
             }
-            // All workers exited (cursor exhausted or cancelled): flip the
-            // finished flag with the real count.
+            jobs.forEach { it.join() }
             progress.value = Progress(doneCounter.get(), total, false)
         }
     }
@@ -172,11 +171,11 @@ object IpScanner {
      * connect" trap. Web-edge ranges stay available but come last.
      */
     val PRESETS: List<Preset> = listOf(
-        Preset("WARP 162.159.192 (best)", "162.159.192.0/24"),
-        Preset("WARP 162.159.193", "162.159.193.0/24"),
-        Preset("WARP 162.159.195", "162.159.195.0/24"),
+        Preset("MASQUE 162.159.198 (best)", "162.159.198.0/24"),
+        Preset("MASQUE 162.159.199", "162.159.199.0/24"),
+        Preset("WARP/WG 162.159.192", "162.159.192.0/24"),
+        Preset("WARP/WG 162.159.193", "162.159.193.0/24"),
         Preset("WARP 188.114", "188.114.96.0/20"),
-        Preset("Cloudflare 162.159 (wide)", "162.159.0.0/16"),
         Preset("Cloudflare 104.16", "104.16.0.0/16"),
         Preset("Cloudflare 172.64", "172.64.0.0/16"),
     )

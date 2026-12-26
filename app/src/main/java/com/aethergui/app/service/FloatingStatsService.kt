@@ -42,13 +42,22 @@ class FloatingStatsService : android.app.Service() {
         }
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         windowManager = wm
+        // FLUXES pill: surface + hairline + ink, following the system theme.
+        val dark = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
         val text = TextView(this).apply {
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(if (dark) 0xFFF5F5F2.toInt() else 0xFF111114.toInt())
             textSize = 12f
+            typeface = android.graphics.Typeface.MONOSPACE
             val pad = (12 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad / 2, pad, pad / 2)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xE6121A2E.toInt())
+                setColor(if (dark) 0xF2141416.toInt() else 0xF2FFFFFF.toInt())
+                setStroke(
+                    (1 * resources.displayMetrics.density).toInt(),
+                    if (dark) 0xFF27272B.toInt() else 0xFFE3E3DF.toInt(),
+                )
                 setCornerRadius(24 * resources.displayMetrics.density)
             }
         }
@@ -78,9 +87,9 @@ class FloatingStatsService : android.app.Service() {
                 val list = ConnectionManager.stats.speeds.value
                 val last = list.lastOrNull()
                 text.text = if (last != null) {
-                    "\u2193 ${Format.speed(last.rxPerSec)}  \u2191 ${Format.speed(last.txPerSec)}"
+                    "\u2193${Format.speed(last.rxPerSec)}  \u2191${Format.speed(last.txPerSec)}"
                 } else {
-                    "\u2193 0 B/s  \u2191 0 B/s"
+                    "\u21930 B/s  \u21910 B/s"
                 }
                 delay(1000)
             }

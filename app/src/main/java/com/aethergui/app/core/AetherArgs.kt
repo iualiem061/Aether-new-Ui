@@ -101,13 +101,16 @@ object AetherArgs {
             }
         }
         if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
-            profile.psiphonRegion.trim().takeIf { it.isNotEmpty() }?.let {
-                args += listOf("--psiphon-region", it)
-            }
+            profile.psiphonRegion.trim().uppercase().takeIf {
+                it in Countries.PSIPHON_REGIONS
+            }?.let { args += listOf("--psiphon-region", it) }
         }
 
-        if (profile.method == Method.GOOL && profile.nat64.isNotBlank()) {
-            args += listOf("--nat64", profile.nat64)
+        val nat64 = profile.nat64.trim().uppercase()
+        if (profile.method == Method.GOOL && nat64 in Countries.NAT64_CHOICES) {
+            args += listOf("--nat64", nat64)
+        } else if (profile.method == Method.GOOL && nat64 == "OFF") {
+            args += listOf("--nat64", "off")
         }
         // Tor bridge policy (v1.0.12): the core fetches obfs4 bridges on its
         // own when plain Tor looks blocked; the profile only nudges that
@@ -123,7 +126,21 @@ object AetherArgs {
         // the core never sees a positive country the method cannot reach -
         // an unsatisfiable --exit-loc is exactly what made gool+DE and
         // masque+US reconnect forever. "!IR" and a positive "IR" survive.
-        val effLoc = Countries.sanitizeExitLoc(profile.method, profile.exitLoc)
+        var effLoc = Countries.sanitizeExitLoc(profile.method, profile.exitLoc)
+        // GOOL's NAT64 country is the exit steering; keep --exit-loc in sync
+        // instead of passing contradictory countries to the core.
+        if (profile.method == Method.GOOL && nat64 in Countries.NAT64_CHOICES) {
+            effLoc = nat64
+        }
+        // h2/IPv6 cannot move the handshake abroad. A positive foreign
+        // --exit-loc without --handshake-via is unsatisfiable and used to
+        // spin until timeout (including in the automatic h2 fallback).
+        if ((profile.h2 || profile.ipVersion == IpVersion.V6) &&
+            effLoc.isNotBlank() && !effLoc.startsWith("!") && effLoc != "IR" &&
+            (profile.method == Method.MASQUE || profile.method == Method.MIM)
+        ) {
+            effLoc = ""
+        }
         if (effLoc.isNotBlank() && profile.method.routeFamily) {
             args += listOf("--exit-loc", effLoc)
         }
@@ -133,12 +150,17 @@ object AetherArgs {
         // TCP (h2) cannot move addresses, so the flag is HTTP/3-only, and the
         // core docs pin it to IPv4 gateways. Tor/Psiphon decide their own
         // exit, so only the plain route family carries it.
-        if (profile.handshakeVia.isNotBlank() && !profile.h2 &&
+        val handshakeVia = profile.handshakeVia.trim()
+        val handshakeRegion = handshakeVia.uppercase()
+        val handshakeUsable = handshakeVia.contains("://") ||
+            (handshakeRegion in Countries.exitChoices(profile.method) &&
+                (effLoc.isBlank() || effLoc.startsWith("!") || effLoc.split(',').contains(handshakeRegion)))
+        if (handshakeVia.isNotBlank() && handshakeUsable && !profile.h2 &&
             profile.method.routeFamily && profile.ipVersion != IpVersion.V6
         ) {
-            args += listOf("--handshake-via", profile.handshakeVia.trim())
+            args += listOf("--handshake-via", if (handshakeVia.contains("://")) handshakeVia else handshakeRegion)
         } else if (
-            effLoc.isNotBlank() && effLoc != "IR" && profile.handshakeVia.isBlank() &&
+            effLoc.isNotBlank() && effLoc != "IR" && !handshakeUsable &&
             !profile.h2 && profile.ipVersion != IpVersion.V6 &&
             (profile.method == Method.MASQUE || profile.method == Method.MIM)
         ) {

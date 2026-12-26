@@ -820,12 +820,11 @@ object NetworkAdvisor {
         LocationProbe(id = "nat64_gb", method = Method.GOOL, nat64 = "GB"),
         LocationProbe(id = "nat64_fi", method = Method.GOOL, nat64 = "FI"),
         LocationProbe(id = "nat64_us", method = Method.GOOL, nat64 = "US"),
-        LocationProbe(id = "psi_nl", method = Method.PSIPHON_ONLY, region = "NL", startupSecs = 200, needsUdp = false),
+        LocationProbe(id = "psi_tr", method = Method.PSIPHON_ONLY, region = "TR", startupSecs = 200, needsUdp = false),
         LocationProbe(id = "psi_de", method = Method.PSIPHON_ONLY, region = "DE", startupSecs = 200, needsUdp = false),
+        LocationProbe(id = "psi_nl", method = Method.PSIPHON_ONLY, region = "NL", startupSecs = 200, needsUdp = false),
         LocationProbe(id = "psi_gb", method = Method.PSIPHON_ONLY, region = "GB", startupSecs = 200, needsUdp = false),
         LocationProbe(id = "psi_us", method = Method.PSIPHON_ONLY, region = "US", startupSecs = 200, needsUdp = false),
-        LocationProbe(id = "psi_tr", method = Method.PSIPHON_ONLY, region = "TR", startupSecs = 200, needsUdp = false),
-        LocationProbe(id = "psi_ae", method = Method.PSIPHON_ONLY, region = "AE", startupSecs = 200, needsUdp = false),
     )
 
     /** Starts the exit-location ladder, v1.0.12: the network is fingerprinted

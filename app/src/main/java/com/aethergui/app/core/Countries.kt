@@ -118,11 +118,31 @@ object Countries {
     fun sanitizeExitLoc(method: Method, exitLoc: String): String {
         val t = exitLoc.trim().uppercase(Locale.US)
         if (t.isEmpty()) return ""
-        if (t.startsWith("!")) return t
+        if (t.startsWith("!")) {
+            val blocked = t.drop(1).split(',').map { it.trim() }
+                .filter { c -> c.length == 2 && c[0] in 'A'..'Z' && c[1] in 'A'..'Z' }
+                .distinct()
+            return if (blocked.isEmpty()) "" else "!" + blocked.joinToString(",")
+        }
+        val reachable = exitChoices(method).toSet() + "IR"
         return t.split(',').map { it.trim() }
-            .filter { c -> c.length == 2 && c[0] in 'A'..'Z' && c[1] in 'A'..'Z' }
+            .filter { it in reachable }
             .distinct()
             .joinToString(",")
+    }
+
+    /** Short Persian display name for cards; never a long English truncation. */
+    fun displayNameFa(code: String): String {
+        val c = code.trim().uppercase(Locale.US)
+        return when (c) {
+            "US" -> "آمریکا"; "GB" -> "بریتانیا"; "AE" -> "امارات"; "DE" -> "آلمان"
+            "NL" -> "هلند"; "FI" -> "فنلاند"; "FR" -> "فرانسه"; "TR" -> "ترکیه"
+            "IR" -> "ایران"; "CA" -> "کانادا"; "CH" -> "سوئیس"; "SE" -> "سوئد"
+            "NO" -> "نروژ"; "DK" -> "دانمارک"; "ES" -> "اسپانیا"; "IT" -> "ایتالیا"
+            "PL" -> "لهستان"; "SG" -> "سنگاپور"; "JP" -> "ژاپن"; "IN" -> "هند"
+            "BR" -> "برزیل"; "AU" -> "استرالیا"; "BE" -> "بلژیک"; "AT" -> "اتریش"
+            else -> displayName(c, Locale("fa"))
+        }
     }
 
     /**

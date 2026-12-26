@@ -51,6 +51,12 @@ object NotificationStats {
         val duration: String?,
         /** The small proxy-vs-direct verdict; null hides it. */
         val verdict: String?,
+        /** Header word: connected / connecting, localized. */
+        val statusWord: String = "",
+        /** Session totals "↓ 1.2 GB · ↑ 340 MB"; null hides the meta row. */
+        val totals: String? = null,
+        /** elapsedRealtime anchor for the Chronometer; 0 hides the clock. */
+        val startedAt: Long = 0L,
     )
 
     /** Localized one-line phase of the warming core. */
@@ -104,14 +110,24 @@ object NotificationStats {
     fun content(context: Context, state: Int): Content {
         val s = ConnectionManager.settings.settings.value
         if (state != NotificationHelper.STATE_CONNECTED) {
-            return Content(body = phaseLine(context), speedDown = null, speedUp = null, duration = null, verdict = null)
+            return Content(
+                body = phaseLine(context), speedDown = null, speedUp = null,
+                duration = null, verdict = null,
+                statusWord = phaseLine(context),
+            )
         }
         val duration = durationRow()
+        val session = ConnectionManager.stats.session.value
+        val totals = "↓ ${Format.bytes(session.rx)} · ↑ ${Format.bytes(session.tx)}"
+        val connectedWord = context.getString(R.string.status_connected)
         if (!s.notifSpeed) {
-            return Content(context.getString(R.string.status_connected), null, null, duration, null)
+            return Content("", null, null, duration, null, connectedWord, totals, session.startedAt)
         }
         if (s.linkAlerts && !LinkMonitor.isOnline(context)) {
-            return Content(context.getString(R.string.link_status_offline), null, null, duration, null)
+            return Content(
+                context.getString(R.string.link_status_offline), null, null,
+                duration, null, connectedWord, totals, session.startedAt,
+            )
         }
         val last = ConnectionManager.stats.speeds.value.lastOrNull()
         return Content(
@@ -120,6 +136,9 @@ object NotificationStats {
             speedUp = Format.speed(last?.txPerSec ?: 0.0),
             duration = duration,
             verdict = verdict(context),
+            statusWord = connectedWord,
+            totals = totals,
+            startedAt = session.startedAt,
         )
     }
 }

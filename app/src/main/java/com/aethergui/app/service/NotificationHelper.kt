@@ -129,13 +129,22 @@ object NotificationHelper {
     fun build(context: Context, state: Int, serviceClass: Class<*>): Notification {
         val darkShade = isSystemDark(context)
         val content = NotificationStats.content(context, state)
+        val connected = state == STATE_CONNECTED
+
+        // Expanded: header (dot + status + self-ticking Chronometer), phase
+        // line, split number/unit speed cells, totals + verdict meta row.
         val views = RemoteViews(context.packageName, R.layout.notification_status).apply {
-            // v1.0.22 (the user's screenshot #1 verdict): the header row is
-            // GONE. The system header already says "Aether" - the old title
-            // row repeated the glyph, the app name and a "connected" chip
-            // under it, and the user asked for all three to be removed. The
-            // body now leads: the core's phase while connecting, then the
-            // live speed cells once the tunnel carries traffic.
+            setImageViewResource(
+                R.id.notif_dot,
+                if (connected) R.drawable.notif_dot_green else R.drawable.notif_dot_amber,
+            )
+            setTextViewText(R.id.notif_status_word, content.statusWord)
+            if (content.startedAt > 0) {
+                setViewVisibility(R.id.notif_clock, View.VISIBLE)
+                setChronometer(R.id.notif_clock, content.startedAt, null, true)
+            } else {
+                setViewVisibility(R.id.notif_clock, View.GONE)
+            }
             if (content.body.isBlank()) {
                 setViewVisibility(R.id.notif_body, View.GONE)
             } else {
@@ -146,16 +155,19 @@ object NotificationHelper {
                 setViewVisibility(R.id.notif_speed_row, View.GONE)
             } else {
                 setViewVisibility(R.id.notif_speed_row, View.VISIBLE)
-                setTextViewText(R.id.notif_speed_down, "\u2193 ${content.speedDown}")
-                setTextViewText(R.id.notif_speed_up, "\u2191 ${content.speedUp ?: "0 B/s"}")
+                setTextViewText(R.id.notif_speed_down, content.speedDown.substringBefore(' '))
+                setTextViewText(R.id.notif_unit_down, content.speedDown.substringAfter(' ', "B/s"))
+                val up = content.speedUp ?: "0 B/s"
+                setTextViewText(R.id.notif_speed_up, up.substringBefore(' '))
+                setTextViewText(R.id.notif_unit_up, up.substringAfter(' ', "B/s"))
             }
-            val metaVisible = content.duration != null || content.verdict != null
+            val metaVisible = content.totals != null || content.verdict != null
             setViewVisibility(R.id.notif_meta, if (metaVisible) View.VISIBLE else View.GONE)
-            if (content.duration == null) {
-                setViewVisibility(R.id.notif_duration, View.GONE)
+            if (content.totals == null) {
+                setViewVisibility(R.id.notif_totals, View.GONE)
             } else {
-                setViewVisibility(R.id.notif_duration, View.VISIBLE)
-                setTextViewText(R.id.notif_duration, content.duration)
+                setViewVisibility(R.id.notif_totals, View.VISIBLE)
+                setTextViewText(R.id.notif_totals, content.totals)
             }
             if (content.verdict == null) {
                 setViewVisibility(R.id.notif_verdict, View.GONE)
@@ -166,23 +178,67 @@ object NotificationHelper {
             applyInk(this, darkShade)
         }
 
+        // Collapsed: one clean row — dot + status + both speeds in one short
+        // line that always fits in full.
+        val compactSpeeds = if (content.speedDown != null) {
+            "↓${content.speedDown}  ↑${content.speedUp ?: "0 B/s"}"
+        } else {
+            ""
+        }
+        val compact = RemoteViews(context.packageName, R.layout.notification_status_compact).apply {
+            setImageViewResource(
+                R.id.notif_dot,
+                if (connected) R.drawable.notif_dot_green else R.drawable.notif_dot_amber,
+            )
+            setTextViewText(R.id.notif_status_word, content.statusWord)
+            setTextViewText(R.id.notif_compact_speeds, compactSpeeds)
+            applyCompactInk(this, darkShade)
+        }
+
+        // Lock screen: status only, no live speeds or totals.
+        val publicViews = RemoteViews(context.packageName, R.layout.notification_status_compact).apply {
+            setImageViewResource(
+                R.id.notif_dot,
+                if (connected) R.drawable.notif_dot_green else R.drawable.notif_dot_amber,
+            )
+            setTextViewText(R.id.notif_status_word, content.statusWord)
+            setTextViewText(R.id.notif_compact_speeds, "")
+            applyCompactInk(this, darkShade)
+        }
+
         val open = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = NotificationCompat.Builder(context, CHANNEL_STATUS)
-            // The small icon must be pure alpha - the system throws colour
-            // away - so the crisp monochrome glyph replaces the old PNG.
             .setSmallIcon(R.drawable.ic_aether_glyph)
-            .setCustomContentView(views)
+            .setContentTitle("Aether — ${content.statusWord}")
+            .setContentText(compactSpeeds.ifBlank { content.body })
+            .setCustomContentView(compact)
             .setCustomBigContentView(views)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        runCatching {
+            builder.setPublicVersion(
+                NotificationCompat.Builder(context, CHANNEL_STATUS)
+                    .setSmallIcon(R.drawable.ic_aether_glyph)
+                    .setContentTitle("Aether — ${content.statusWord}")
+                    .setCustomContentView(publicViews)
+                    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                    .setOngoing(true)
+                    .setSilent(true)
+                    .setShowWhen(false)
+                    .build(),
+            )
+        }
 
         if (state == STATE_CONNECTING || state == STATE_CONNECTED) {
             val stop = PendingIntent.getService(
@@ -192,14 +248,16 @@ object NotificationHelper {
             )
             builder.addAction(0, context.getString(R.string.notif_action_disconnect), stop)
         }
-        // v1.0.26: the live-island request - Android 16's promoted ongoing
-        // seat. Only the connected state asks for it (a handshake that is
-        // still negotiating has nothing live to promote), and every platform
-        // below 36 ignores the flag entirely.
         runCatching {
             builder.setRequestPromotedOngoing(state == STATE_CONNECTED)
         }
         return builder.build()
+    }
+
+    private fun applyCompactInk(views: RemoteViews, dark: Boolean) {
+        val ink = if (dark) 0xFFF5F5F2.toInt() else 0xFF111114.toInt()
+        views.setTextColor(R.id.notif_status_word, ink)
+        views.setTextColor(R.id.notif_compact_speeds, ink)
     }
 
     /** The system shade's night mode - the notification follows it, not the app theme. */
@@ -216,20 +274,20 @@ object NotificationHelper {
      * periwinkle left. Light keeps the deep ink set untouched.
      */
     private fun applyInk(views: RemoteViews, dark: Boolean) {
-        val body = if (dark) 0xFFECECEE.toInt() else 0xFF22263D.toInt()
-        val value = if (dark) 0xFFFFFFFF.toInt() else 0xFF2A2E43.toInt()
-        val caption = if (dark) 0xFFABABB4.toInt() else 0xFF6B72A0.toInt()
-        val clock = if (dark) 0xFFBEBEC6.toInt() else 0xFF3A4166.toInt()
-        val verdict = if (dark) 0xFFABABB4.toInt() else 0xFF6B72A0.toInt()
-        views.setTextColor(R.id.notif_body, body)
-        views.setTextColor(R.id.notif_speed_down, value)
-        views.setTextColor(R.id.notif_speed_up, value)
-        views.setTextColor(R.id.notif_cap_down, caption)
-        views.setTextColor(R.id.notif_cap_up, caption)
-        views.setTextColor(R.id.notif_duration, clock)
-        views.setTextColor(R.id.notif_verdict, verdict)
-        // The two speed cells swap their rounded backdrop too: the dark ink
-        // set keeps the translucent white fill, the light set the twin.
+        // FLUXES tokens (FluxesTheme): ink / muted per shade night mode.
+        val ink = if (dark) 0xFFF5F5F2.toInt() else 0xFF111114.toInt()
+        val muted = if (dark) 0xFF9A9AA0.toInt() else 0xFF6E6E73.toInt()
+        views.setTextColor(R.id.notif_status_word, ink)
+        views.setTextColor(R.id.notif_clock, muted)
+        views.setTextColor(R.id.notif_body, ink)
+        views.setTextColor(R.id.notif_speed_down, ink)
+        views.setTextColor(R.id.notif_speed_up, ink)
+        views.setTextColor(R.id.notif_unit_down, muted)
+        views.setTextColor(R.id.notif_unit_up, muted)
+        views.setTextColor(R.id.notif_cap_down, muted)
+        views.setTextColor(R.id.notif_cap_up, muted)
+        views.setTextColor(R.id.notif_totals, muted)
+        views.setTextColor(R.id.notif_verdict, muted)
         val cell = if (dark) R.drawable.notif_cell else R.drawable.notif_cell_light
         runCatching {
             views.setInt(R.id.notif_cell_down, "setBackgroundResource", cell)

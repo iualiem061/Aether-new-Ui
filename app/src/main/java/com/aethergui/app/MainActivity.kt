@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -193,17 +195,28 @@ class MainActivity : AppCompatActivity() {
                 LocalVpnGate provides vpnGate,
                 LocalDensity provides scaledDensity,
             ) {
-                AetherThemeHost(
-                    themeMode = settings.themeMode,
-                    accent = settings.accent,
-                    dynamicColor = settings.dynamicColor,
-                    amoled = settings.amoled,
-                ) {
+                // FLUXES is the app theme now (the old aurora host and its
+                // perpetual ambient animations are gone from the entry path).
+                val darkBars = when (settings.themeMode) {
+                    com.aethergui.app.core.ThemeMode.SYSTEM ->
+                        androidx.compose.foundation.isSystemInDarkTheme()
+                    com.aethergui.app.core.ThemeMode.LIGHT -> false
+                    com.aethergui.app.core.ThemeMode.DARK -> true
+                }
+                val view = androidx.compose.ui.platform.LocalView.current
+                LaunchedEffect(darkBars) {
+                    val window = (view.context as? android.app.Activity)?.window
+                        ?: return@LaunchedEffect
+                    val controller = androidx.core.view.WindowCompat
+                        .getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !darkBars
+                    controller.isAppearanceLightNavigationBars = !darkBars
+                }
+                com.aethergui.app.ui.fluxes.FluxesTheme(themeMode = settings.themeMode) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background,
                     ) {
-                        // FLUXES slice: new shell; revert to AppRoot() to restore the old UI.
                         com.aethergui.app.ui.fluxes.FluxesApp()
                     }
                     // Inside the theme host so the page inherits the palette.
@@ -255,318 +268,174 @@ class MainActivity : AppCompatActivity() {
 }
 
 /**
- * v1.1.7, the page the user asked to feel «خلاقانه، حرفه‌ای، انیمیشن‌دار»:
- * the Instagram invite as a small cinematic moment, every beat riding the
- * ONE frame-capped clock (so it stays as light as everything else):
- *
- *  - a living conic border: a 2dp ring around the card slowly rotating
- *    through the four brand hues (one sweepGradient circle, rotated);
- *  - the hero band breathes with two soft white blooms drifting on coprime
- *    laps behind the coin;
- *  - the coin: a white coin with the glyph, wrapped in a ring whose alpha
- *    breathes, crossed by a slow specular sweep (the "glass shine");
- *  - the follow button carries the same gradient plus its own travelling
- *    light; the chips and texts still arrive one beat after another.
- *
- * Reduced motion freezes every lap exactly like the tide did; the texts,
- * the handle pill and the daily rhythm in [InstaPageRhythm] are untouched.
+ * Instagram invite in the FLUXES-minimal language: monochrome card, hairline
+ * border, mono handle as the hero, numbered rows, ink pill follow button.
+ * One spring entrance, zero perpetual animation. The daily rhythm in
+ * [InstaPageRhythm] and the aliem061 handle/URL are unchanged.
  */
 @Composable
 private fun InstagramFollowPage(
     onFollow: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val igColors = listOf(
-        Color(0xFFF58529),
-        Color(0xFFDD2A7B),
-        Color(0xFF8134AF),
-        Color(0xFF515BD4),
+    val flux = com.aethergui.app.ui.fluxes.LocalFlux.current
+    val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val igGradient = Brush.horizontalGradient(
+        listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF), Color(0xFF515BD4)),
     )
-    val igGradient = Brush.linearGradient(igColors)
-    val scheme = MaterialTheme.colorScheme
-    val reduced = rememberReducedMotion()
-    val tier = rememberDeviceTier()
-
-    // ONE capped clock drives every lap on this page (14s border spin, 11s
-    // + 16s bloom drift, 3.2s coin breath, 2.6s shine sweep) - the same
-    // lightness contract as every other ambient loop since v1.1.6.
-    val ms = rememberCappedElapsed(fps = tier.ambientFps, active = !reduced)
-    fun phase(lap: Long): Float = if (lap <= 0L || ms <= 0L) 0f else (ms % lap).toFloat() / lap
-    val spin = phase(14_000L) * 360f
-    val blobA = phase(11_000L)
-    val blobB = phase(16_000L)
-    val coinBreath = 0.5f - 0.5f * cos(phase(3_200L) * 2f * Math.PI.toFloat())
-    val shine = phase(2_600L)
-
     Dialog(onDismissRequest = onDismiss) {
-        // The living border: the rotating conic sweep, a 2dp gap ahead of
-        // the card's own surface, so only the rim carries the light.
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(32.dp))
-                .drawBehind {
-                    rotate(spin) {
-                        drawCircle(
-                            brush = Brush.sweepGradient(igColors + igColors.first()),
-                            radius = size.width * 1.6f,
-                            center = center,
-                        )
-                    }
-                }
-                .padding(2.dp),
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                androidx.compose.ui.unit.LayoutDirection.Rtl,
         ) {
             Surface(
-                shape = RoundedCornerShape(30.dp),
-                color = scheme.surfaceContainerLow,
+                shape = RoundedCornerShape(28.dp),
+                color = flux.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, flux.hairline, RoundedCornerShape(28.dp))
+                    .softAppear(rise = 14.dp),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .softAppear(rise = 14.dp),
-                ) {
-                    // The hero: the brand band with two soft white blooms
-                    // drifting behind the coin - depth, not decoration.
+                Column(Modifier.fillMaxWidth()) {
+                    // The only brand colour: a 3dp gradient hairline.
                     Box(
-                        modifier = Modifier
+                        Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                            .background(igGradient)
-                            .drawBehind {
-                                val ax = center.x + sin(blobA * 2f * Math.PI.toFloat()) * size.width * 0.30f
-                                val by = center.y + cos(blobA * 2f * Math.PI.toFloat()) * size.height * 0.22f
-                                val bx = center.x + sin(blobB * 2f * Math.PI.toFloat() + 1.7f) * size.width * 0.34f
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
-                                        center = Offset(ax, by),
-                                        radius = size.width * 0.42f,
-                                    ),
-                                    radius = size.width * 0.42f,
-                                    center = Offset(ax, by),
+                            .height(3.dp)
+                            .background(igGradient),
+                    )
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 20.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "INSTAGRAM",
+                                    fontFamily = com.aethergui.app.ui.fluxes.monoFamily(),
+                                    fontSize = 10.sp,
+                                    letterSpacing = 1.6.sp,
+                                    color = flux.muted,
                                 )
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
-                                        center = Offset(bx, center.y * 0.8f),
-                                        radius = size.width * 0.5f,
-                                    ),
-                                    radius = size.width * 0.5f,
-                                    center = Offset(bx, center.y * 0.8f),
+                                Text(
+                                    "اینستاگرام",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = flux.ink,
                                 )
                             }
-                            .padding(vertical = 26.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            // The coin: breathing ring + a slow glass shine,
-                            // everything clipped to the circle.
                             Box(
-                                modifier = Modifier
-                                    .size(92.dp)
+                                Modifier
+                                    .size(46.dp)
                                     .clip(CircleShape)
-                                    .drawBehind {
-                                        drawCircle(
-                                            color = Color.White.copy(alpha = 0.24f + 0.16f * coinBreath),
-                                            style = Stroke(width = 2.5.dp.toPx()),
-                                        )
-                                        rotate(28f) {
-                                            val bandW = size.width * 0.34f
-                                            drawRect(
-                                                brush = Brush.linearGradient(
-                                                    listOf(
-                                                        Color.Transparent,
-                                                        Color.White.copy(alpha = 0.40f),
-                                                        Color.Transparent,
-                                                    ),
-                                                    start = Offset(size.width * (shine * 2.6f - 0.8f), 0f),
-                                                    end = Offset(size.width * (shine * 2.6f - 0.8f) + bandW, 0f),
-                                                ),
-                                                topLeft = Offset(0f, -size.height * 0.5f),
-                                                size = Size(bandW, size.height * 2f),
-                                            )
-                                        }
-                                    },
+                                    .background(flux.ink),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(74.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = InstagramIcon,
-                                        contentDescription = null,
-                                        tint = Color(0xFFDD2A7B),
-                                        modifier = Modifier.size(40.dp),
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.20f))
-                                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                            ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.AlternateEmail,
+                                    imageVector = InstagramIcon,
                                     contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = "aliem061",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                    fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
+                                    tint = flux.bg,
+                                    modifier = Modifier.size(24.dp),
                                 )
                             }
                         }
-                    }
-                    Text(
-                        text = stringResource(R.string.insta_page_title),
-                        style = MaterialTheme.typography.titleMediumEmphasized,
-                        color = scheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 20.dp, start = 22.dp, end = 22.dp)
-                            .softAppear(delayMillis = 90, rise = 8.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.insta_page_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 7.dp, start = 22.dp, end = 22.dp)
-                            .softAppear(delayMillis = 150, rise = 8.dp),
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(top = 16.dp)
-                            .softAppear(delayMillis = 210, rise = 8.dp),
-                    ) {
-                        InstaChip(
-                            icon = Icons.Rounded.Newspaper,
-                            label = stringResource(R.string.insta_chip_news),
-                            modifier = Modifier.weight(1f),
-                        )
-                        InstaChip(
-                            icon = Icons.Rounded.School,
-                            label = stringResource(R.string.insta_chip_guides),
-                            modifier = Modifier.weight(1f),
-                        )
-                        InstaChip(
-                            icon = Icons.Rounded.SupportAgent,
-                            label = stringResource(R.string.insta_chip_support),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    // The follow button: the gradient plus its own travelling
-                    // light, pressed softly like everything else in the app.
-                    val followInteraction = remember { MutableInteractionSource() }
-                    Button(
-                        onClick = onFollow,
-                        shape = RoundedCornerShape(26.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent,
-                            contentColor = Color.White,
-                        ),
-                        interactionSource = followInteraction,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .padding(top = 20.dp)
-                            .height(52.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .drawBehind {
-                                drawRoundRect(
-                                    brush = igGradient,
-                                    cornerRadius = CornerRadius(26.dp.toPx()),
-                                )
-                                rotate(22f) {
-                                    val bandW = size.width * 0.30f
-                                    val x = size.width * (shine * 3.2f - 1.1f)
-                                    drawRect(
-                                        brush = Brush.linearGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                Color.White.copy(alpha = 0.30f),
-                                                Color.Transparent,
-                                            ),
-                                            start = Offset(x, 0f),
-                                            end = Offset(x + bandW, 0f),
-                                        ),
-                                        topLeft = Offset(0f, -size.height * 0.6f),
-                                        size = Size(bandW, size.height * 2.2f),
-                                    )
-                                }
-                            }
-                            .softPressed(followInteraction)
-                            .softAppear(delayMillis = 280, rise = 8.dp),
-                    ) {
-                        Icon(
-                            imageVector = InstagramIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.insta_follow))
-                    }
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.softAppear(delayMillis = 340, rise = 6.dp),
-                    ) {
+                        Spacer(Modifier.height(16.dp))
                         Text(
-                            text = stringResource(R.string.insta_later),
-                            color = scheme.onSurfaceVariant,
+                            "@aliem061",
+                            fontFamily = com.aethergui.app.ui.fluxes.monoFamily(),
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            fontSize = 28.sp,
+                            color = flux.ink,
+                            maxLines = 1,
                         )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.insta_page_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = flux.ink,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            stringResource(R.string.insta_page_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = flux.muted,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        val rows = listOf(
+                            "01" to stringResource(R.string.insta_chip_news),
+                            "02" to stringResource(R.string.insta_chip_guides),
+                            "03" to stringResource(R.string.insta_chip_support),
+                        )
+                        rows.forEachIndexed { index, (number, label) ->
+                            if (index > 0) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(flux.hairline),
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 11.dp),
+                            ) {
+                                Text(
+                                    number,
+                                    fontFamily = com.aethergui.app.ui.fluxes.monoFamily(),
+                                    fontSize = 12.sp,
+                                    color = flux.muted,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = flux.ink,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Button(
+                            onClick = {
+                                com.aethergui.app.ui.fluxes.FluxSounds
+                                    .tap(view, settings.uiSounds)
+                                onFollow()
+                            },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = flux.ink,
+                                contentColor = flux.bg,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                        ) {
+                            Icon(
+                                imageVector = InstagramIcon,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.insta_follow),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        ) {
+                            Text(
+                                stringResource(R.string.insta_later),
+                                color = flux.muted,
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(10.dp))
                 }
             }
         }
-    }
-}
-
-/** One honest chip in the invite row: icon + label on a quiet container. */
-@Composable
-private fun InstaChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 6.dp, vertical = 9.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(15.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
     }
 }
 

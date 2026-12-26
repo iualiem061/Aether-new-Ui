@@ -23,10 +23,15 @@ class ProfileStore(context: Context) {
     private val _profiles = MutableStateFlow(read())
     val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
 
-    private fun read(): List<Profile> = runCatching {
-        if (!file.exists()) emptyList()
-        else json.decodeFromString<List<Profile>>(file.readText())
-    }.getOrDefault(emptyList())
+    private fun read(): List<Profile> {
+        if (!file.exists()) return emptyList()
+        return runCatching { json.decodeFromString<List<Profile>>(file.readText()) }
+            .getOrElse {
+                // Never let the next write destroy a corrupt-but-recoverable file.
+                runCatching { file.copyTo(File(filesDir, "profiles.json.bak"), overwrite = true) }
+                emptyList()
+            }
+    }
 
     private fun write(list: List<Profile>) {
         runCatching { file.writeText(json.encodeToString(list)) }
@@ -39,6 +44,13 @@ class ProfileStore(context: Context) {
         val withId = if (profile.id.isBlank()) profile.copy(id = UUID.randomUUID().toString()) else profile
         write(_profiles.value + withId)
         return withId
+    }
+
+    /** One write + one flow emission for bulk subscription refreshes. */
+    fun replaceAll(list: List<Profile>) {
+        write(list.map {
+            if (it.id.isBlank()) it.copy(id = UUID.randomUUID().toString()) else it
+        })
     }
 
     fun replace(profile: Profile) {

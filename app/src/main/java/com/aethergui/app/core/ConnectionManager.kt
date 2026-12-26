@@ -622,8 +622,11 @@ object ConnectionManager {
             var ticks = 0
             var highStreakMs = 0L
             var lastQualityAlertAt = 0L
+            var firstProbe = true
             while (isActive && _state.value == ConnectionState.CONNECTED) {
-                delay(interval * 1000L)
+                // Probe immediately so Ping is not "—" for the first interval.
+                if (!firstProbe) delay(interval * 1000L)
+                firstProbe = false
                 if (_state.value != ConnectionState.CONNECTED) break
                 ticks++
                 val rtt = runCatching { SocksProbe.connectRttMs(port) }.getOrNull()

@@ -91,7 +91,7 @@ class StatsCollector(private val context: Context) {
         job = scope.launch {
             var ticks = 0
             while (isActive) {
-                sample(vpnActive, statsPort)
+                sample(vpnActive, statsPort, ticks)
                 ticks++
                 if (ticks % 15 == 0) saveDays()
                 delay(1000)
@@ -119,7 +119,7 @@ class StatsCollector(private val context: Context) {
         _days.update { emptyList() }
     }
 
-    private fun sample(vpnActive: Boolean, statsPort: Int) {
+    private fun sample(vpnActive: Boolean, statsPort: Int, tick: Int = 0) {
         val pair = tunnelPair(vpnActive, statsPort) ?: return
         val (rx, tx) = pair
         val prevRx = lastRx
@@ -141,9 +141,9 @@ class StatsCollector(private val context: Context) {
                 peakTx = maxOf(it.peakTx, dtx.toDouble()),
             )
         }
-        accumulateToday(drx, dtx)
+        accumulateToday(drx, dtx, tick % 5 == 0)
         sampleDirect(vpnActive, drx, dtx)
-        if (vpnActive && baseline.isNotEmpty()) sampleApps()
+        if (vpnActive && baseline.isNotEmpty() && tick % 10 == 0) sampleApps() // 10s: full package scan is not a 1Hz job
     }
 
     /** Whole-device deltas minus the tunnel's own, clamped at zero. */
@@ -237,12 +237,13 @@ class StatsCollector(private val context: Context) {
         return map
     }
 
-    private fun accumulateToday(drx: Long, dtx: Long) {
+    private fun accumulateToday(drx: Long, dtx: Long, emit: Boolean = true) {
         val key = todayKey()
         val entries = loadedDays.toMutableMap()
         val current = entries[key] ?: UsageEntry()
         entries[key] = current.copy(rx = current.rx + drx, tx = current.tx + dtx)
         loadedDays = entries
+        if (!emit) return
         _days.update {
             entries.entries
                 .map { DayUsage(it.key, it.value.rx, it.value.tx) }

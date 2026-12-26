@@ -49,7 +49,7 @@ object ConfigWorkshop {
         val transport: String = "h2", // h2 | h3
         val endpoint: String = "range4",
         val port: Int = 443,
-        val sni: String = "tgju.org",
+        val sni: String = "chatgpt.com",
         val dns: String = "1.1.1.1, 8.8.8.8",
         val fragment: Boolean = false,
         val count: Int = 1,
@@ -174,11 +174,11 @@ object ConfigWorkshop {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
-        conn.setRequestProperty("User-Agent", "Aether-SkyRadio")
+        conn.setRequestProperty("User-Agent", "Aether/1.1.9")
         try {
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readText()
+            val text = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() } ?: ""
             if (code !in 200..299) throw IllegalStateException("HTTP $code: ${text.take(120)}")
             return text
         } finally {
@@ -383,7 +383,7 @@ object ConfigWorkshop {
     private fun clashYaml(key: WarpKey, options: Options, nodes: List<Node>): String {
         val names = nodes.mapIndexed { i, n -> nodeName(options, n, i, nodes.size) }
         val sb = StringBuilder()
-        sb.appendLine("# Aether Sky Radio — WARP MASQUE for Clash/Mihomo")
+        sb.appendLine("# Aether — WARP MASQUE for Clash/Mihomo")
         sb.appendLine("mixed-port: 7890")
         sb.appendLine("allow-lan: false")
         sb.appendLine("mode: rule")
@@ -409,7 +409,7 @@ object ConfigWorkshop {
             sb.appendLine("    remote-dns-resolve: true")
             sb.appendLine("    congestion-controller: bbr")
             sb.appendLine("    dns: [ ${dnsList(options).joinToString(", ")} ]")
-            sb.appendLine("    sni: ${options.sni}")
+            sb.appendLine("    sni: ${JSONObject.quote(options.sni)}")
             if (options.transport == "h2") sb.appendLine("    network: h2")
         }
         sb.appendLine("proxy-groups:")
@@ -499,7 +499,7 @@ object ConfigWorkshop {
             "ip" to key.ipv4,
             "dns" to dnsList(options).joinToString(","),
             "sni" to options.sni,
-            "h2" to "1",
+            "h2" to if (options.transport == "h2") "1" else "0",
             "flag" to "CDN",
         ).joinToString("&") { (a, b) -> "$a=${enc(b)}" }
         return "masque://${hostOf(node)}:${node.port}?$q#${enc(nodeName(options, node, index, total))}"

@@ -130,7 +130,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ProfilesScreen(snackbar: SnackbarHostState) {
+fun ProfilesScreen(snackbar: SnackbarHostState, embedded: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = rememberHaptics()
@@ -182,8 +182,15 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
             }.getOrNull()
             if (text != null) {
-                val ok = (ConnectionManager.profiles.importJson(text) != null) ||
-                    (ConnectionManager.profiles.importBackup(text) > 0)
+                val report = Subscriptions.parseReport(text)
+                val ok = if (report.profiles.isNotEmpty()) {
+                    ConnectionManager.profiles.replaceAll(
+                        ConnectionManager.profiles.profiles.value + report.profiles,
+                    ); true
+                } else {
+                    (ConnectionManager.profiles.importJson(text) != null) ||
+                        (ConnectionManager.profiles.importBackup(text) > 0)
+                }
                 scope.launch {
                     snackbar.showSnackbar(
                         if (ok) context.getString(R.string.import_done)
@@ -241,7 +248,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     }
 
     fun importSubscription(urlRaw: String) {
-        val url = urlRaw.trim()
+        val url = Subscriptions.normalizeUrl(urlRaw) ?: urlRaw.trim()
         if (url.isBlank() || subBusy) return
         subBusy = true
         scope.launch {
@@ -264,12 +271,19 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 res
             }
             subBusy = false
-            subUrl = ""
             outcome.fold(
                 onSuccess = { res ->
                     if (res.error != null) {
-                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
+                        snackbar.showSnackbar(
+                            when {
+                                res.error.startsWith("format-clash") -> "ارائه‌دهنده فرمت Clash فرستاد؛ لینک اشتراک v2ray را وارد کن."
+                                res.error.startsWith("format-html") -> "ارائه‌دهنده صفحه وب فرستاد، نه اشتراک؛ لینک را بررسی کن یا اول وصل شو."
+                                res.error.startsWith("format-json") -> "فرمت JSON این اشتراک پشتیبانی نمی‌شود؛ خروجی v2ray بگیر."
+                                else -> "هیچ کانفیگ معتبری در اشتراک پیدا نشد."
+                            },
+                        )
                     } else {
+                        subUrl = ""
                         haptic(ExpressiveHaptic.Confirm)
                         snackbar.showSnackbar(
                             context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
@@ -279,8 +293,8 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         maybeAutoTest()
                     }
                 },
-                onFailure = {
-                    snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
+                onFailure = { e ->
+                    snackbar.showSnackbar("دریافت اشتراک ناموفق بود: ${e.message ?: "خطای شبکه"}؛ اگر دامنه فیلتر است اول با MASQUE وصل شو.")
                 },
             )
         }
@@ -330,50 +344,34 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
     fun importPayload(text: String?, invalidRes: Int = R.string.sub_import_invalid) {
         if (text.isNullOrBlank()) return
-        // v1.0.21, Feature A: a pasted or scanned subscription URL goes to the
-        // SAME honest path as the card - fetch outside the tunnel, one group,
-        // full replace of that group on refresh.
         val trimmed = text.trim()
-        if ((trimmed.startsWith("http://") || trimmed.startsWith("https://")) &&
-            !com.aethergui.app.core.XrayConfig.isXrayLink(trimmed)
-        ) {
-            importSubscription(trimmed)
-            return
+        if (Subscriptions.looksLikeSubscriptionUrl(trimmed)) {
+            importSubscription(trimmed); return
         }
-        // v1.0.20, injected from PattNG: vless:// / trojan:// / vmess:// share
-        // links land as ready-to-connect configs; a line can carry SEVERAL
-        // links (subscriptions pasted as text) - import them all.
-        val links = text.split('\n')
-            .map { it.trim() }
-            .filter { com.aethergui.app.core.XrayConfig.isXrayLink(it) }
-        if (links.isNotEmpty()) {
-            val profiles = links.mapNotNull { com.aethergui.app.core.XrayConfig.parseLink(it) }
-            if (profiles.isNotEmpty()) {
-                profiles.forEach { ConnectionManager.profiles.upsert(it) }
-                scope.launch {
-                    snackbar.showSnackbar(
-                        context.getString(
-                            R.string.import_links_done,
-                            profiles.size,
-                        ),
-                    )
-                }
-                // v1.0.22: freshly pasted share links ride the auto-test too.
-                maybeAutoTest()
-                return
+        val report = Subscriptions.parseReport(trimmed)
+        if (report.profiles.isNotEmpty()) {
+            ConnectionManager.profiles.replaceAll(
+                ConnectionManager.profiles.profiles.value + report.profiles,
+            )
+            scope.launch {
+                snackbar.showSnackbar(
+                    "${report.profiles.size} کانفیگ وارد شد" +
+                        if (report.failedLines > 0) "؛ ${report.failedLines} خط نامعتبر رد شد" else "",
+                )
             }
+            maybeAutoTest(); return
         }
         val added = ConnectionManager.profiles.importJson(text)
+            ?: if (ConnectionManager.profiles.importBackup(text) > 0) text else null
         scope.launch {
             snackbar.showSnackbar(
-                // v1.0.24: pasted text gets the honest "nothing usable in
-                // this text" line; the QR path still says its own sentence.
                 if (added != null) context.getString(R.string.import_done)
+                else if (report.formatError == "clash") "این متن فرمت Clash است؛ خروجی v2ray را وارد کن."
+                else if (report.formatError == "html") "این متن صفحه وب است، نه کانفیگ."
                 else context.getString(invalidRes),
             )
         }
     }
-
 
     fun requestDelete(profile: Profile) {
         if (settings.confirmDelete) {
@@ -397,7 +395,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         Column(Modifier.fillMaxSize()) {
             // v1.0.19: the round floating title bar - the same slab language
             // as the bottom bar, carrying the page's actions at its end.
-            FloatingTitleBar(
+            if (!embedded) FloatingTitleBar(
                 title = stringResource(R.string.profiles_title),
                 actions = {
                     Row {
@@ -425,6 +423,15 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 },
             )
 
+            if (embedded) Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                SoftIconButton(onClick = { scanning = true }, icon = Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.qr_import))
+                SoftIconButton(onClick = { importPayload(clipboard.getText()?.toString()) }, icon = Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.clipboard_import))
+                SoftIconButton(onClick = { filePicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }, icon = Icons.Filled.FileOpen, contentDescription = stringResource(R.string.file_import))
+                SoftIconButton(onClick = { fileSaver.launch("aethergui-profiles.json") }, icon = Icons.Filled.Save, contentDescription = stringResource(R.string.file_export))
+            }
             Row(
                 Modifier
                     .fillMaxWidth()

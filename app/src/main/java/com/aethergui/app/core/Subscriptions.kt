@@ -13,6 +13,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.Base64
 import java.util.UUID
+import java.util.zip.GZIPInputStream
 
 /**
  * v1.0.21, Feature A: subscription import.
@@ -62,41 +63,92 @@ object Subscriptions {
      * skipped; anything that is not a vless/trojan/vmess/ss/hysteria2 link
      * counts as a failed line. Never throws.
      */
-    fun parseSubscriptionBody(text: String): List<Profile> {
-        val body = decodeIfBase64(text.trim())
-        return body.split('\n', '\r')
-            .map { it.trim() }
+    data class ParseReport(
+        val profiles: List<Profile>,
+        val failedLines: Int,
+        val unsupportedSchemes: Map<String, Int> = emptyMap(),
+        val formatError: String? = null,
+    )
+
+    fun parseSubscriptionBody(text: String): List<Profile> = parseReport(text).profiles
+
+    /** Single parse pass with honest failed/unsupported accounting. */
+    fun parseReport(text: String): ParseReport {
+        val cleaned = text.trim().trim('\uFEFF', '\u200B', '\u200C', '\u200D')
+        val body = decodeIfBase64(cleaned)
+        val trimmed = body.trim()
+        val formatError = when {
+            trimmed.startsWith("<") -> "html"
+            trimmed.contains("proxies:") && trimmed.contains("proxy-groups:") -> "clash"
+            trimmed.startsWith("{") && trimmed.contains("\"outbounds\"") -> "json"
+            trimmed.startsWith("[") && trimmed.contains("\"outbounds\"") -> "json"
+            else -> null
+        }
+        if (formatError != null) return ParseReport(emptyList(), 0, formatError = formatError)
+        val profiles = mutableListOf<Profile>()
+        var failed = 0
+        val unsupported = mutableMapOf<String, Int>()
+        body.split('\n', '\r').map { it.trim().trim('\uFEFF') }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .mapNotNull { line ->
-                if (XrayConfig.isXrayLink(line)) XrayConfig.parseLink(line) else null
+            .forEach { line ->
+                val parsed = if (XrayConfig.isXrayLink(line)) XrayConfig.parseLink(line) else null
+                if (parsed != null) profiles += parsed else {
+                    failed++
+                    val scheme = line.substringBefore("://", "").lowercase()
+                    if (scheme.isNotBlank() && scheme.length <= 20) {
+                        unsupported[scheme] = (unsupported[scheme] ?: 0) + 1
+                    }
+                }
             }
+        return ParseReport(profiles, failed, unsupported)
     }
 
     /**
-     * The dedupe key inside one subscription: two entries pointing at the
-     * same server+protocol+credential are the same config. The VMess cipher
-     * and the transport may drift between refreshes; the identity does not.
+     * Identity includes transport/security/SNI/host/path/flow: providers
+     * commonly publish ws+grpc+reality variants of one endpoint, and the
+     * old endpoint-only key collapsed them into one config.
      */
-    fun dedupeKey(p: Profile): String =
-        "${p.method}|${p.xrayAddress}|${p.xrayPort}|${p.xrayId}"
+    fun dedupeKey(p: Profile): String = listOf(
+        p.method.name, p.xrayAddress.lowercase(), p.xrayPort.toString(), p.xrayId,
+        p.xrayTransport.name, p.xraySecurity.name, p.xraySni.lowercase(),
+        p.xrayHost.lowercase(), p.xrayPath, p.xrayFlow, p.xrayCipher,
+        p.xrayAlterId.toString(), p.xrayPbk, p.xraySid,
+    ).joinToString("|")
 
-    /**
-     * Base64 is only tried when the text does not ALREADY look like a link
-     * list - a raw list that happens to decode as base64 garbage must never
-     * win over its own plain content.
-     */
+    /** Normalize a pasted subscription URL (scheme-less host/path included). */
+    fun normalizeUrl(raw: String): String? {
+        var t = raw.trim().trim('<', '>', '"', '\'', '(', ')', '[', ']')
+        t = t.substringBefore(' ').substringBefore('\n').trim()
+        if (t.isBlank()) return null
+        if (!t.startsWith("http://", true) && !t.startsWith("https://", true)) {
+            if (!t.contains('.') || t.contains("://")) return null
+            t = "https://$t"
+        }
+        return t.replace(" ", "%20")
+    }
+
+    fun looksLikeSubscriptionUrl(raw: String): Boolean {
+        val t = raw.trim()
+        if (t.contains('\n') || XrayConfig.isXrayLink(t)) return false
+        return normalizeUrl(t) != null && (t.contains('/') || t.startsWith("http", true))
+    }
+
     private fun decodeIfBase64(text: String): String {
-        if (text.contains("://")) return text
-        if (!text.matches(Regex("[A-Za-z0-9+/_\\-=\r\n ]+"))) return text
-        val compact = text.replace('\n', ' ').replace('\r', ' ').trim()
-        val normalized = compact.replace('-', '+').replace('_', '/')
-        val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
-        return runCatching {
-            val decoded = String(Base64.getMimeDecoder().decode(padded), Charsets.UTF_8)
-            // A decoded body that still looks like text wins; binary junk
-            // (control characters everywhere) falls back to the raw input.
-            if (decoded.any { it < ' ' && it != '\n' && it != '\r' && it != '\t' }) text else decoded
-        }.getOrDefault(text)
+        var current = text.trim().trim('\uFEFF')
+        repeat(3) {
+            if (current.contains("://")) return current
+            val compact = current.filterNot { it.isWhitespace() }
+            if (compact.length < 16 || !compact.matches(Regex("[A-Za-z0-9+/_\\-=]+"))) return current
+            val normalized = compact.replace('-', '+').replace('_', '/').trimEnd('=')
+            val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+            val decoded = runCatching {
+                String(Base64.getMimeDecoder().decode(padded), Charsets.UTF_8)
+            }.getOrNull() ?: return current
+            if (decoded.any { it < ' ' && it != '\n' && it != '\r' && it != '\t' }) return current
+            if (decoded == current) return current
+            current = decoded.trim().trim('\uFEFF')
+        }
+        return current
     }
 
     // ---------------------------------------------------------------- store --
@@ -108,10 +160,14 @@ object Subscriptions {
         private val _subscriptions = MutableStateFlow<List<Subscription>>(read())
         val subscriptions: StateFlow<List<Subscription>> = _subscriptions.asStateFlow()
 
-        private fun read(): List<Subscription> = runCatching {
-            if (!file.exists()) emptyList()
-            else json.decodeFromString<List<Subscription>>(file.readText())
-        }.getOrDefault(emptyList())
+        private fun read(): List<Subscription> {
+            if (!file.exists()) return emptyList()
+            return runCatching { json.decodeFromString<List<Subscription>>(file.readText()) }
+                .getOrElse {
+                    runCatching { file.copyTo(File(file.parentFile, "subscriptions.json.bak"), overwrite = true) }
+                    emptyList()
+                }
+        }
 
         private fun write(list: List<Subscription>) {
             runCatching { file.writeText(json.encodeToString(list)) }
@@ -172,22 +228,65 @@ object Subscriptions {
 
     /** One HTTP GET, optionally through the app's own SOCKS listener. */
     private fun fetchOnce(url: String, socksPort: Int?, timeoutConnectMs: Int, timeoutReadMs: Int): String {
-        val proxy = socksPort?.let {
-            java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", it))
+        val normalized = normalizeUrl(url) ?: throw IllegalArgumentException("invalid-url")
+        // Unknown UAs get HTML/Clash from many panels; if the first body has
+        // no links, retry once presenting as a v2ray client.
+        val first = fetchWithUa(normalized, socksPort, timeoutConnectMs, timeoutReadMs, "Aether/1.1.9")
+        if (parseReport(first).profiles.isNotEmpty()) return first
+        return runCatching {
+            fetchWithUa(normalized, socksPort, timeoutConnectMs, timeoutReadMs, "v2rayNG/1.10.11")
+        }.getOrDefault(first)
+    }
+
+    private fun fetchWithUa(
+        startUrl: String, socksPort: Int?, timeoutConnectMs: Int, timeoutReadMs: Int, ua: String,
+    ): String {
+        var current = startUrl
+        repeat(6) { hop ->
+            val proxy = socksPort?.let {
+                java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", it))
+            }
+            val urlObj = java.net.URI(current).toURL()
+            val conn = (if (proxy == null) urlObj.openConnection() else urlObj.openConnection(proxy))
+                as java.net.HttpURLConnection
+            try {
+                conn.connectTimeout = timeoutConnectMs
+                conn.readTimeout = timeoutReadMs
+                conn.instanceFollowRedirects = false // manual: cross-protocol too
+                conn.setRequestProperty("User-Agent", ua)
+                conn.setRequestProperty("Accept", "*/*")
+                conn.setRequestProperty("Accept-Encoding", "gzip")
+                val code = conn.responseCode
+                if (code in 301..308) {
+                    val loc = conn.getHeaderField("Location")
+                        ?: throw IllegalStateException("HTTP $code")
+                    current = java.net.URI(current).resolve(loc).toString()
+                    if (hop == 5) throw IllegalStateException("redirect-loop")
+                    return@repeat
+                }
+                if (code !in 200..299) throw IllegalStateException("HTTP $code")
+                val raw = if (conn.contentEncoding?.contains("gzip", true) == true) {
+                    GZIPInputStream(conn.inputStream)
+                } else conn.inputStream
+                val bytes = raw.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(buf); if (n < 0) break
+                        out.write(buf, 0, n)
+                        if (out.size() > 8 * 1024 * 1024) throw IllegalStateException("too-large")
+                    }
+                    out.toByteArray()
+                }
+                val charset = conn.contentType?.substringAfter("charset=", "")?.substringBefore(';')
+                    ?.trim()?.takeIf { it.isNotBlank() }
+                    ?.let { runCatching { charset(it) }.getOrNull() } ?: Charsets.UTF_8
+                return String(bytes, charset)
+            } finally {
+                conn.disconnect()
+            }
         }
-        val conn = (java.net.URI(url).toURL().openConnection(proxy) as java.net.HttpURLConnection).apply {
-            connectTimeout = timeoutConnectMs
-            readTimeout = timeoutReadMs
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "AetherGUI/1.0.24")
-        }
-        return try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("HTTP $code")
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
+        throw IllegalStateException("redirect-loop")
     }
 
     // -------------------------------------------------------------- refresh --
@@ -200,74 +299,41 @@ object Subscriptions {
      * the snackbar; on a network failure nothing in the store changes.
      */
     fun applySubscriptionBody(store: ProfileStore, subscriptionId: String, body: String): RefreshResult {
-        val parsed = parseSubscriptionBody(body)
-        val failed = countFailedLines(body)
-        if (parsed.isEmpty()) {
-            return RefreshResult(0, 0, 0, failed, error = "no-valid-links")
+        val report = parseReport(body)
+        if (report.profiles.isEmpty()) {
+            return RefreshResult(
+                0, 0, 0, report.failedLines,
+                error = report.formatError?.let { "format-$it" } ?: "no-valid-links",
+            )
         }
-        val incoming = parsed.map { it.copy(id = "", subscriptionId = subscriptionId) }
-        val incomingKeys = incoming.map { dedupeKey(it) }.toSet()
+        val incoming = report.profiles
+            .map { it.copy(id = "", subscriptionId = subscriptionId) }
+            .distinctBy { dedupeKey(it) }
+        val incomingByKey = incoming.associateBy { dedupeKey(it) }
         val existing = store.profiles.value.filter { it.subscriptionId == subscriptionId }
-
-        var added = 0
-        var updated = 0
-        var removed = 0
-
-        // Update-in-place: the surviving configs keep their id (and their
-        // favourite flag), so a refresh never breaks the active-profile pick.
+        val existingKeys = existing.map { dedupeKey(it) }.toSet()
+        var added = 0; var updated = 0; var removed = 0
+        val next = store.profiles.value.toMutableList()
         existing.forEach { current ->
-            val fresh = incoming.firstOrNull { dedupeKey(it) == dedupeKey(current) }
+            val fresh = incomingByKey[dedupeKey(current)]
+            val idx = next.indexOfFirst { it.id == current.id }
+            if (idx < 0) return@forEach
             if (fresh == null) {
-                if (!current.favorite) {
-                    store.delete(current.id)
-                    removed++
-                }
+                if (!current.favorite) { next.removeAt(idx); removed++ }
             } else {
-                val merged = current.copy(
-                    name = fresh.name,
-                    method = fresh.method,
-                    xrayAddress = fresh.xrayAddress,
-                    xrayPort = fresh.xrayPort,
-                    xrayId = fresh.xrayId,
-                    xrayFlow = fresh.xrayFlow,
-                    xrayCipher = fresh.xrayCipher,
-                    xraySecurity = fresh.xraySecurity,
-                    xrayTransport = fresh.xrayTransport,
-                    xraySni = fresh.xraySni,
-                    xrayHost = fresh.xrayHost,
-                    xrayPath = fresh.xrayPath,
-                    xrayFp = fresh.xrayFp,
-                    xrayAlpn = fresh.xrayAlpn,
-                    xrayCipherSuites = fresh.xrayCipherSuites,
-                    xrayPbk = fresh.xrayPbk,
-                    xraySid = fresh.xraySid,
-                    xraySpx = fresh.xraySpx,
-                    xrayInsecure = fresh.xrayInsecure,
-                    // v1.0.22: the new protocol fields ride the refresh too -
-                    // otherwise a provider's new ss/hysteria2 endpoint kept
-                    // the old obfs/auth while claiming to be fresh.
-                    xrayObfs = fresh.xrayObfs,
-                    xrayObfsPassword = fresh.xrayObfsPassword,
-                )
-                store.replace(merged)
+                next[idx] = fresh.copy(id = current.id, favorite = current.favorite)
                 updated++
             }
         }
         incoming.forEach { fresh ->
-            if (existing.none { dedupeKey(it) == dedupeKey(fresh) }) {
-                store.add(fresh)
-                added++
+            if (dedupeKey(fresh) !in existingKeys) {
+                next += fresh.copy(id = UUID.randomUUID().toString()); added++
             }
         }
-        return RefreshResult(added, updated, removed, failed)
+        store.replaceAll(next) // one write, not O(n^2) rewrites
+        return RefreshResult(added, updated, removed, report.failedLines)
     }
 
-    /** Lines the parser had to refuse - reported honestly, never hidden. */
-    fun countFailedLines(text: String): Int {
-        val body = decodeIfBase64(text.trim())
-        return body.split('\n', '\r')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .count { !XrayConfig.isXrayLink(it) }
-    }
+    /** Lines the parser had to refuse, including unparseable xray links. */
+    fun countFailedLines(text: String): Int = parseReport(text).failedLines
 }

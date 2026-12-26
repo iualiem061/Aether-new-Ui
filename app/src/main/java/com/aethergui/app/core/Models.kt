@@ -45,6 +45,8 @@ enum class XrayTransport {
     @SerialName("tcp") TCP,
     @SerialName("ws") WS,
     @SerialName("grpc") GRPC,
+    @SerialName("xhttp") XHTTP,
+    @SerialName("httpupgrade") HTTPUPGRADE,
 }
 
 /** v1.0.20: uTLS fingerprint of an Xray stream (PattNG's fingerprint list). */
@@ -284,6 +286,7 @@ data class Profile(
     val xrayFlow: String = "",
     /** VMess cipher (auto/none/zero/aes-128-gcm/chacha20-poly1305); VMess only. */
     val xrayCipher: String = "auto",
+    val xrayAlterId: Int = 0,
     /** Stream security: auto decides from sni/pbk, none = plain. */
     val xraySecurity: XraySecurity = XraySecurity.AUTO,
     /** Wire transport. */

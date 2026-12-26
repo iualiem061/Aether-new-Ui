@@ -48,6 +48,7 @@ object SniProbe {
             socket = factory.createSocket(plain, EDGE_IP, EDGE_PORT, true) as SSLSocket
             val params = socket.sslParameters
             params.serverNames = listOf(SNIHostName(clean))
+            params.endpointIdentificationAlgorithm = "HTTPS"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 params.applicationProtocols = arrayOf("h2", "http/1.1")
             }
