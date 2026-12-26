@@ -175,40 +175,11 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            // One clean identity line: app name eyebrow plus the bundled core
-            // and GUI versions as a quiet pill, all safely below the status
-            // bar (AppRoot adds the inset).
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SectionEyebrow(
-                    stringResource(R.string.app_name).uppercase(),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(
-                        R.string.core_version_fmt,
-                        BuildConfig.AETHER_CORE_VERSION,
-                        BuildConfig.VERSION_NAME,
-                    ),
-                    style = AetherTextStyles.dataSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        // v1.0.22: a touch more roomy - the pill's text sat
-                        // pinned to its own edges on the screenshot.
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-        }
+        val homeDark = rememberHomeDark()
+        HomeCheckpointHeader(dark = homeDark)
 
         error?.let { message ->
             AnimatedVisibility(
@@ -334,39 +305,88 @@ fun HomeScreen(
         }
 
         var confirmDisconnect by remember { mutableStateOf(false) }
-        ConnectControl(
-            state = state,
-            phaseLabel = when (state) {
-                ConnectionState.CONNECTING -> phaseLabel(phase)
-                ConnectionState.CONNECTED ->
-                    stringResource(R.string.mode_hint_vpn).let { hint ->
-                        if (settings.defaultMode == TrafficMode.SOCKS) stringResource(R.string.mode_hint_socks, settings.socksPort) else hint
+        val toggleConnection: () -> Unit = {
+            when (state) {
+                ConnectionState.CONNECTED, ConnectionState.CONNECTING,
+                ConnectionState.DISCONNECTING,
+                -> {
+                    if (state == ConnectionState.CONNECTED && settings.confirmDisconnect) {
+                        confirmDisconnect = true
+                    } else {
+                        ConnectionManager.disconnect(context)
                     }
-                ConnectionState.ERROR -> error ?: stringResource(R.string.ip_check_failed)
+                }
+                else -> vpnGate {
+                    ConnectionManager.connect(context, settings.defaultMode)
+                }
+            }
+        }
+        val heroCountry = homeCountryCode(ip?.loc ?: "", activeProfile)
+        val heroCountryLabel = Countries.displayName(heroCountry) +
+            (ip?.colo?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+        HomeHeroCard(
+            state = state,
+            countryCode = heroCountry,
+            countryLabel = heroCountryLabel,
+            endpoint = ip?.ip?.ifBlank { activeProfile?.peer ?: "" } ?: (activeProfile?.peer ?: ""),
+            timerText = if (state == ConnectionState.CONNECTED) Format.duration(elapsedFrom(session.startedAt)) else null,
+            phaseText = when (state) {
+                ConnectionState.CONNECTING -> phaseLabel(phase)
+                ConnectionState.ERROR -> error ?: ""
                 else -> ""
             },
-            stateLabel = stateLabel,
-            hintLabel = dragHint,
-            // v1.0.15: the wave dances to the real download speed.
-            speedBps = speeds.lastOrNull()?.rxPerSec ?: 0.0,
-            onToggle = {
-                when (state) {
-                    ConnectionState.CONNECTED, ConnectionState.CONNECTING,
-                    ConnectionState.DISCONNECTING,
-                    -> {
-                        // v1.0.15: an optional guard before a manual stop.
-                        if (state == ConnectionState.CONNECTED && settings.confirmDisconnect) {
-                            confirmDisconnect = true
-                        } else {
-                            ConnectionManager.disconnect(context)
-                        }
-                    }
-                    else -> vpnGate {
-                        ConnectionManager.connect(context, settings.defaultMode)
-                    }
+            dark = homeDark,
+            onToggle = toggleConnection,
+        )
+        HomeConfigRow(
+            profile = activeProfile,
+            countryCode = heroCountry,
+            dark = homeDark,
+            onClick = onOpenProfiles,
+        )
+        HomeMethodChips(
+            profiles = allProfiles,
+            active = activeProfile,
+            dark = homeDark,
+            onPickMethod = { method ->
+                allProfiles.firstOrNull { it.method == method }?.let { target ->
+                    haptic(ExpressiveHaptic.Confirm)
+                    ConnectionManager.switchProfile(context, target.id)
                 }
             },
         )
+        HomeModeSegmented(
+            mode = settings.defaultMode,
+            dark = homeDark,
+            onPick = { mode ->
+                haptic(ExpressiveHaptic.Tap)
+                ConnectionManager.settings.update { it.copy(defaultMode = mode) }
+            },
+        )
+        if (state == ConnectionState.CONNECTED) {
+            HomeSocksRow(
+                port = settings.socksPort,
+                dark = homeDark,
+                onCopy = { text ->
+                    clipboard.setText(AnnotatedString(text))
+                    haptic(ExpressiveHaptic.Confirm)
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
+                },
+            )
+        }
+        HomeSpeedCards(
+            history = speeds,
+            totalRx = session.rx,
+            totalTx = session.tx,
+            dark = homeDark,
+        )
+        HomePingLocationCard(
+            latencyMs = latency,
+            locationLabel = if (state == ConnectionState.CONNECTED) heroCountryLabel else Countries.displayName(heroCountry),
+            connected = state == ConnectionState.CONNECTED,
+            dark = homeDark,
+        )
+        HomeDetectRow(dark = homeDark, onClick = { haptic(ExpressiveHaptic.Tap); onOpenAdvisor() })
 
         if (confirmDisconnect) {
             AlertDialog(
@@ -384,20 +404,6 @@ fun HomeScreen(
                         Text(stringResource(R.string.cancel))
                     }
                 },
-            )
-        }
-
-        // v1.0.21: the telemetry strip - the session's one-glance line right
-        // under the hero: latency with its floor, the last minute as a soft
-        // area, and the two speeds in mono. Only when the tunnel answers.
-        if (state == ConnectionState.CONNECTED) {
-            TelemetryStrip(
-                latencyMs = latency,
-                last = speeds.lastOrNull(),
-                history = speeds,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth(),
             )
         }
 
@@ -454,56 +460,6 @@ fun HomeScreen(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .softAppear(delayMillis = 60, rise = 8.dp),
-        )
-
-        // Mode switch: VPN vs plain SOCKS. The two buttons and the hint below
-        // them already say what this is; the old "Default mode" eyebrow only
-        // added a question mark.
-        Column(Modifier.padding(horizontal = 16.dp).softAppear(delayMillis = 40, rise = 8.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = settings.defaultMode == TrafficMode.VPN,
-                    onClick = {
-                        haptic(ExpressiveHaptic.Tap)
-                        ConnectionManager.settings.update { it.copy(defaultMode = TrafficMode.VPN) }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    label = { Text(stringResource(R.string.mode_vpn)) },
-                )
-                SegmentedButton(
-                    selected = settings.defaultMode == TrafficMode.SOCKS,
-                    onClick = {
-                        haptic(ExpressiveHaptic.Tap)
-                        ConnectionManager.settings.update { it.copy(defaultMode = TrafficMode.SOCKS) }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    label = { Text(stringResource(R.string.mode_socks)) },
-                )
-            }
-            Text(
-                text = if (settings.defaultMode == TrafficMode.VPN) {
-                    stringResource(R.string.mode_hint_vpn)
-                } else {
-                    stringResource(R.string.mode_hint_socks, settings.socksPort)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-
-        // Live readouts: one aurora module; every row is centred and airy.
-        StatsModule(
-            state = state,
-            startedAt = session.startedAt,
-            last = speeds.lastOrNull(),
-            history = speeds,
-            session = session,
-            latencyMs = latency,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .statePulse(key = state),
         )
 
         // v1.0.26: the REAL speed test card (the user's ask) - Cloudflare
