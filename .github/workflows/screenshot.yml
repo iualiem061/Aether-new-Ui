@@ -1,6 +1,7 @@
 name: Home screenshots
 on:
-  workflow_dispatch:
+  push:
+    branches: ["ui/map-aurora"]
 permissions:
   contents: read
 jobs:
