@@ -74,6 +74,7 @@ import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.popEntrance
+import com.aethergui.app.ui.motion.rememberAnimatedFloat
 import com.aethergui.app.ui.motion.rememberAnimatedFloatState
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.rememberSoftBreathing
