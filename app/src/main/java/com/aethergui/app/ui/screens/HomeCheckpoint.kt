@@ -177,10 +177,11 @@ fun HomeHeroCard(
             moveTo(w * 0.16f, 0f)
             lineTo(w * 0.84f, 0f)
             quadraticTo(w, 0f, w, h * 0.16f)
-            lineTo(w, h * 0.82f)
-            quadraticTo(w, h * 0.96f, w * 0.86f, h * 0.97f)
-            cubicTo(w * 0.58f, h * 0.99f, w * 0.30f, h * 0.90f, w * 0.13f, h * 0.96f)
-            cubicTo(w * 0.04f, h * 0.99f, 0f, h * 0.92f, 0f, h * 0.80f)
+            lineTo(w, h * 0.78f)
+            quadraticTo(w, h * 0.92f, w * 0.84f, h * 0.93f)
+            cubicTo(w * 0.62f, h * 0.95f, w * 0.44f, h * 0.86f, w * 0.30f, h * 0.92f)
+            cubicTo(w * 0.18f, h * 0.97f, w * 0.10f, h, w * 0.05f, h * 0.97f)
+            quadraticTo(0f, h * 0.94f, 0f, h * 0.82f)
             lineTo(0f, h * 0.20f)
             quadraticTo(0f, 0f, w * 0.16f, 0f)
             close()
@@ -220,7 +221,7 @@ fun HomeHeroCard(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).softAppear(delayMillis = 30, rise = 10.dp)) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 292.dp)
+            Modifier.fillMaxWidth().heightIn(min = 300.dp)
                 .clip(blob).background(gradient)
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
@@ -308,7 +309,7 @@ fun HomeHeroCard(
                         color = if (dark) Color.White else Color(0xFF07182B),
                         fontSize = 48.sp,
                         lineHeight = 56.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Black,
                         softWrap = true,
                     )
                 }
@@ -336,7 +337,7 @@ fun HomeHeroCard(
                 connecting = connecting,
                 dark = dark,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 26.dp, bottom = 76.dp)
+                    .padding(end = 26.dp, bottom = 94.dp)
                     .width(152.dp),
             )
         }
@@ -344,7 +345,7 @@ fun HomeHeroCard(
         val diagnosisInteraction = remember { MutableInteractionSource() }
         Box(
             Modifier.align(Alignment.BottomEnd)
-                .offset(x = 10.dp, y = 4.dp)
+                .offset(x = 18.dp, y = (-20).dp)
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 46.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
@@ -422,7 +423,7 @@ fun HomeHeroCard(
         )
         Box(
             Modifier.align(Alignment.BottomStart)
-                .offset(x = 22.dp, y = 30.dp)
+                .offset(x = 22.dp, y = 36.dp)
                 .size(104.dp)
                 .livelyBurst(connected.takeIf { it })
                 .clip(CircleShape)
@@ -473,7 +474,7 @@ fun HomeHeroCard(
     }
     }
     // Clearance for the overlapping pill/circle so the next card never collides.
-    Spacer(Modifier.height(42.dp))
+    Spacer(Modifier.height(34.dp))
 }
 
 @Composable
