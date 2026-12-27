@@ -158,13 +158,17 @@ state = state,
 
     @Test
     fun homeLightConnecting() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent { HomeStack(dark = false, connected = false, state = ConnectionState.CONNECTING) }
+        composeRule.mainClock.advanceTimeBy(600)
         composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light-connecting.png")
     }
 
     @Test
     fun homeDarkConnecting() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent { HomeStack(dark = true, connected = false, state = ConnectionState.CONNECTING) }
+        composeRule.mainClock.advanceTimeBy(600)
         composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark-connecting.png")
     }
 
