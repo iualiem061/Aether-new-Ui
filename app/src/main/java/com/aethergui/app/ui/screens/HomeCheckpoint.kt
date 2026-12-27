@@ -648,7 +648,7 @@ fun HomeSpeedPill(
             .clickable { onClick() },
     ) {
         // Blue arc hugging the visual-left edge, like the reference.
-        Canvas(Modifier.width(54.dp).fillMaxHeight().align(Alignment.CenterEnd)) {
+        Canvas(Modifier.width(64.dp).height(64.dp).align(Alignment.CenterEnd)) {
             drawArc(
                 color = HomeTokens.Accent,
                 startAngle = 90f, sweepAngle = 180f, useCenter = false,
