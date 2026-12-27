@@ -37,6 +37,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +60,12 @@ class ScreensScreenshotTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Before
+    fun freezeClock() {
+        // Active avatars/badges breathe forever; never wait for idle.
+        composeRule.mainClock.autoAdvance = false
+    }
 
     companion object {
         @JvmStatic
