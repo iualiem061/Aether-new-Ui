@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
@@ -470,6 +472,18 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     ),
                     placeholder = { Text(stringResource(R.string.profiles_search)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = if (search.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { search = "" }) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.profiles_search_clear),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                 )
                 Box {
@@ -739,7 +753,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (favourites.isNotEmpty()) {
-                        item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp)) }
+                        item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp), count = favourites.size) }
                         items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
                             Box(Modifier.softListItem(i)) {
                                 ProfileRow(
@@ -781,6 +795,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         item(key = "sub-header-" + sub.id) {
                             SubscriptionGroupHeader(
                                 subscription = sub,
+                                count = group.size,
                                 menuOpen = subMenuFor == sub.id,
                                 onMenuToggle = { subMenuFor = if (subMenuFor == sub.id) null else sub.id },
                                 onMenuDismiss = { subMenuFor = null },
@@ -822,6 +837,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             SectionEyebrow(
                                 stringResource(R.string.tab_profiles).uppercase(),
                                 Modifier.padding(top = if (favourites.isEmpty() && subs.isEmpty()) 16.dp else 24.dp),
+                                count = others.size,
                             )
                         }
                         items(others.size, key = { "all" + others[it].id }) { i ->
@@ -849,6 +865,28 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(others[i].id) },
                                     onDelete = { requestDelete(others[i]) },
                                 )
+                            }
+                        }
+                    }
+                    if (filtered.isEmpty()) {
+                        item(key = "search-empty") {
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.profiles_search_empty),
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
+                                )
+                                Text(
+                                    text = search,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(onClick = { search = "" }, shape = RoundedCornerShape(50)) {
+                                    Text(stringResource(R.string.profiles_search_clear))
+                                }
                             }
                         }
                     }
@@ -1068,8 +1106,8 @@ private fun ProfileRow(
         ) {
             Row(
                 Modifier
-                    .heightIn(min = 88.dp)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .heightIn(min = 84.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1077,7 +1115,7 @@ private fun ProfileRow(
                 // of spinning the whole globe - the face stays readable and the
                 // motion reads as "reaching the network", not a loading wheel.
                 Box(Modifier.livelyOrbit(negotiating)) {
-                    MethodAvatar(profile.method, 52.dp, active = active)
+                    MethodAvatar(profile.method, 48.dp, active = active)
                 }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1447,14 +1485,12 @@ private fun SubscriptionImportCard(
                     text = stringResource(R.string.sub_import_title),
                     style = MaterialTheme.typography.titleSmallEmphasized,
                 )
-                run {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.sub_import_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.sub_import_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Icon(
                 Icons.Rounded.KeyboardArrowDown,
@@ -1499,12 +1535,32 @@ private fun SubscriptionImportCard(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.sub_free_title),
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sub_free_title),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    val addedCount = FREE_SOURCES.count { it.url in existingUrls }
+                    if (addedCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                text = "$addedCount/${FREE_SOURCES.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FREE_SOURCES.forEach { source ->
                         FreeSourceRow(
                             source = source,
@@ -1562,14 +1618,39 @@ private fun FreeSourceRow(
 ) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        color = if (added) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        border = if (added) {
+            androidx.compose.foundation.BorderStroke(
+                1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+            )
+        } else {
+            null
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            Modifier.padding(start = 14.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Box(
+                Modifier.size(26.dp).clip(CircleShape).background(
+                    if (added) Color(0xFF22C55E)
+                    else MaterialTheme.colorScheme.surfaceContainerHighest,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (added) Icons.Filled.Check else Icons.Filled.Link,
+                    contentDescription = null,
+                    tint = if (added) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
             Text(
                 text = source.name,
                 style = MaterialTheme.typography.titleSmallEmphasized,
@@ -1580,11 +1661,16 @@ private fun FreeSourceRow(
                 onClick = onClick,
                 enabled = !busy,
                 shape = RoundedCornerShape(50),
+                colors = if (added) {
+                    androidx.compose.material3.ButtonDefaults.filledTonalButtonColors()
+                } else {
+                    androidx.compose.material3.ButtonDefaults.buttonColors()
+                },
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     horizontal = 14.dp,
                     vertical = 8.dp,
                 ),
-                modifier = Modifier.heightIn(min = 44.dp),
+                modifier = Modifier.heightIn(min = 42.dp),
             ) {
                 if (spinning) {
                     CircularProgressIndicator(
@@ -1616,6 +1702,7 @@ private fun FreeSourceRow(
 @Composable
 private fun SubscriptionGroupHeader(
     subscription: Subscriptions.Subscription,
+    count: Int,
     menuOpen: Boolean,
     onMenuToggle: () -> Unit,
     onMenuDismiss: () -> Unit,
@@ -1630,6 +1717,7 @@ private fun SubscriptionGroupHeader(
         SectionEyebrow(
             subscriptionDisplayName(subscription.name),
             Modifier.weight(1f).padding(bottom = 0.dp),
+            count = count,
         )
         Box {
             IconButton(onClick = onMenuToggle) {
@@ -1768,16 +1856,7 @@ private fun BatchTestCard(
                             Text(stringResource(R.string.batch_cancel))
                         }
                     } else {
-                        if (totalCount > 0) {
-                            Text(
-                                text = stringResource(R.string.batch_idle_hint, totalCount),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                        } else {
-                            Spacer(Modifier.weight(1f))
-                        }
+                        Spacer(Modifier.weight(1f))
                         Button(
                             onClick = onRun,
                             enabled = totalCount > 0,

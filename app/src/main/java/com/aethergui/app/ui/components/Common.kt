@@ -76,15 +76,35 @@ import com.aethergui.app.ui.theme.methodSeat
 
 /** Mono eyebrow above sections and groups, per the kit's content voice. */
 @Composable
-fun SectionEyebrow(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmallEmphasized,
-        color = MaterialTheme.colorScheme.onSurface,
+fun SectionEyebrow(text: String, modifier: Modifier = Modifier, count: Int? = null) {
+    Row(
         modifier = modifier
             .padding(bottom = 8.dp)
             .softAppear(delayMillis = 40, rise = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
+            softWrap = true,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (count != null) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
 }
 
 /**

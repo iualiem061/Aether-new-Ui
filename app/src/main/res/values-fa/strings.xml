@@ -86,6 +86,8 @@
     <!-- Profiles -->
     <string name="profiles_title">مکان‌ها</string>
     <string name="profiles_search">جستجوی کانفیگ‌ها</string>
+    <string name="profiles_search_clear">پاک کردن جستجو</string>
+    <string name="profiles_search_empty">کانفیگی پیدا نشد</string>
     <string name="profile_sort_cd">ترتیب کانفیگ‌ها</string>
     <string name="profile_sort_newest">جدیدترین اول</string>
     <string name="profile_sort_name">بر اساس نام</string>

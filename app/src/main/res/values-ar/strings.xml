@@ -86,6 +86,8 @@
     <!-- Profiles -->
     <string name="profiles_title">المواقع</string>
     <string name="profiles_search">ابحث في التهيئات</string>
+    <string name="profiles_search_clear">مسح البحث</string>
+    <string name="profiles_search_empty">لا توجد إعدادات مطابقة</string>
     <string name="profile_sort_cd">ترتيب التهيئات</string>
     <string name="profile_sort_newest">الأحدث أولًا</string>
     <string name="profile_sort_name">حسب الاسم</string>
