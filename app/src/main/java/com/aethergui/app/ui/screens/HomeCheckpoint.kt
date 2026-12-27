@@ -174,14 +174,15 @@ fun HomeHeroCard(
         GenericShape { size, _ ->
             val w = size.width
             val h = size.height
-            moveTo(w * 0.20f, 0f)
-            lineTo(w * 0.86f, 0f)
-            quadraticTo(w, 0f, w, h * 0.15f)
-            lineTo(w, h * 0.84f)
-            quadraticTo(w, h, w * 0.84f, h)
-            cubicTo(w * 0.52f, h, w * 0.18f, h * 0.98f, 0f, h * 0.80f)
-            lineTo(0f, h * 0.24f)
-            quadraticTo(0f, 0f, w * 0.20f, 0f)
+            moveTo(w * 0.16f, 0f)
+            lineTo(w * 0.84f, 0f)
+            quadraticTo(w, 0f, w, h * 0.16f)
+            lineTo(w, h * 0.82f)
+            quadraticTo(w, h * 0.96f, w * 0.86f, h * 0.97f)
+            cubicTo(w * 0.58f, h * 0.99f, w * 0.30f, h * 0.90f, w * 0.13f, h * 0.96f)
+            cubicTo(w * 0.04f, h * 0.99f, 0f, h * 0.92f, 0f, h * 0.80f)
+            lineTo(0f, h * 0.20f)
+            quadraticTo(0f, 0f, w * 0.16f, 0f)
             close()
         }
     }
@@ -193,7 +194,7 @@ fun HomeHeroCard(
         } else {
             // Crop: near-white blue at the visual left, saturated at right.
             Brush.horizontalGradient(
-                listOf(Color(0xFFDCEEFF), Color(0xFF8FC6FF), Color(0xFF2B7FFF)),
+                listOf(Color(0xFFE3F1FF), Color(0xFF8FC6FF), Color(0xFF1E78FF)),
             )
         }
     }
@@ -217,20 +218,20 @@ fun HomeHeroCard(
     // here renders the board identically on every locale; the absolute
     // offsets below were already tuned outward for this orientation.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).softAppear(delayMillis = 30, rise = 10.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).softAppear(delayMillis = 30, rise = 10.dp)) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 248.dp)
+            Modifier.fillMaxWidth().heightIn(min = 292.dp)
                 .clip(blob).background(gradient)
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
                 Modifier.widthIn(max = 232.dp)
-                    .padding(start = 22.dp, end = 12.dp, top = 16.dp, bottom = 80.dp),
+                    .padding(start = 26.dp, end = 12.dp, top = 20.dp, bottom = 92.dp),
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(Color.White)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
                     // Crop order, left to right: mint dot, then the word.
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -271,8 +272,8 @@ fun HomeHeroCard(
                                 Text(
                                     word,
                                     color = Color(0xFF0B2A4A),
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     softWrap = true,
                                 )
@@ -280,12 +281,12 @@ fun HomeHeroCard(
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "تونل",
                     color = if (dark) Color(0xFFB9C9DE) else Color(0xFF173A5E),
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
                     softWrap = true,
                 )
                 val reduced = rememberReducedMotion()
@@ -305,8 +306,8 @@ fun HomeHeroCard(
                     Text(
                         word,
                         color = if (dark) Color.White else Color(0xFF07182B),
-                        fontSize = 44.sp,
-                        lineHeight = 52.sp,
+                        fontSize = 48.sp,
+                        lineHeight = 56.sp,
                         fontWeight = FontWeight.ExtraBold,
                         softWrap = true,
                     )
@@ -322,8 +323,8 @@ fun HomeHeroCard(
                     Text(
                         line,
                         color = if (dark) Color(0xFFB9C9DE) else Color(0xFF173A5E),
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         softWrap = true,
                     )
                 }
@@ -335,15 +336,15 @@ fun HomeHeroCard(
                 connecting = connecting,
                 dark = dark,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 22.dp, bottom = 58.dp)
-                    .width(118.dp),
+                    .padding(end = 26.dp, bottom = 76.dp)
+                    .width(152.dp),
             )
         }
         // Diagnosis pill overlapping the blob's bottom-left edge.
         val diagnosisInteraction = remember { MutableInteractionSource() }
         Box(
             Modifier.align(Alignment.BottomEnd)
-                .offset(x = (-6).dp, y = 12.dp)
+                .offset(x = 10.dp, y = 4.dp)
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 46.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
@@ -407,9 +408,9 @@ fun HomeHeroCard(
         )
         val ringColor by animateColorAsState(
             targetValue = when {
-                connected -> HomeTokens.Mint.copy(alpha = 0.35f)
+                connected -> if (dark) Color(0xFF3A4048) else Color(0xFFE3E8EF)
                 dark -> Color.White.copy(alpha = 0.10f)
-                else -> Color(0xFFDCEBFF).copy(alpha = 0.65f)
+                else -> Color(0xFFE3E8EF)
             },
             animationSpec = motionSpec(reducedPower, stiffness = 420f),
             label = "powerRing",
@@ -421,15 +422,15 @@ fun HomeHeroCard(
         )
         Box(
             Modifier.align(Alignment.BottomStart)
-                .offset(x = 18.dp, y = 28.dp)
-                .size(100.dp)
+                .offset(x = 22.dp, y = 30.dp)
+                .size(104.dp)
                 .livelyBurst(connected.takeIf { it })
                 .clip(CircleShape)
                 .background(ringColor),
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(88.dp)
+                Modifier.size(92.dp)
                     .graphicsLayer { translationY = dragFollow.value }
                     .softPressed(powerInteraction, pressedScale = 0.94f)
                     .shadow(10.dp, CircleShape, clip = false)
@@ -464,7 +465,7 @@ fun HomeHeroCard(
                 Icon(
                     Icons.Rounded.PowerSettingsNew, null,
                     tint = glyphColor,
-                    modifier = Modifier.size(43.dp)
+                    modifier = Modifier.size(44.dp)
                         .softPopOnChange(key = state, scale = 1.12f),
                 )
             }
@@ -472,7 +473,7 @@ fun HomeHeroCard(
     }
     }
     // Clearance for the overlapping pill/circle so the next card never collides.
-    Spacer(Modifier.height(38.dp))
+    Spacer(Modifier.height(42.dp))
 }
 
 @Composable
@@ -483,7 +484,7 @@ private fun EqualizerBars(
     connecting: Boolean = false,
 ) {
     val heights = remember {
-        listOf(0.42f, 0.72f, 0.54f, 0.34f, 0.58f, 0.92f, 0.48f, 0.68f, 0.40f)
+        listOf(0.45f, 0.78f, 0.58f, 0.36f, 0.62f, 0.95f, 0.52f, 0.74f, 0.44f, 0.66f, 0.50f, 0.82f, 0.46f)
     }
     // One animated level drives every bar (draw-phase read): idle bars sit
     // low, connected bars rise, connecting breathes on the capped clock.
@@ -493,7 +494,7 @@ private fun EqualizerBars(
         stiffness = 320f,
     )
     val breath = if (connecting) rememberSoftBreathing(periodMillis = 1600) else 0f
-    Canvas(modifier.height(42.dp)) {
+    Canvas(modifier.height(56.dp)) {
         val bw = 5.dp.toPx()
         val gap = if (heights.size > 1) {
             (size.width - bw * heights.size) / (heights.size - 1)
@@ -520,7 +521,7 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
     // on every locale (LTR phones mirrored it before).
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp)
             .softAppear(delayMillis = 60, rise = 8.dp),
     ) {
         val reduced = rememberReducedMotion()
@@ -534,7 +535,7 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
             stiffness = 420f,
         )
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            Modifier.fillMaxWidth().heightIn(min = 60.dp)
                 .clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF14171C) else Color(0xFFEEF1F5))
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
