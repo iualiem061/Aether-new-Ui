@@ -297,7 +297,7 @@
     <string name="speed_test_hint">اندازه‌گیری واقعی دانلود و آپلود از طریق تونل فعلی</string>
     <string name="speed_test_start">شروع تست</string>
     <string name="speed_test_stop">توقف تست</string>
-    <string name="speed_test_phase_ping">پینگ</string>
+    <string name="speed_test_phase_ping">پینگ تست سرعت</string>
     <string name="speed_test_phase_down">دانلود</string>
     <string name="speed_test_phase_up">آپلود</string>
     <string name="speed_test_done">تست تکمیل شد</string>
@@ -993,4 +993,7 @@
     <string name="support_notif_text">اگر آسمانِ Aether به کارت آمد، صفحه‌ی ما را دنبال کن</string>
 
     <!-- v1.1.0: پک ویجت‌های صفحه خانه -->
+    <string name="profile_source">منبع: %1$s</string>
+    <string name="sub_group_refresh_named">به‌روزرسانی %1$s</string>
+    <string name="sub_group_remove_named">حذف اشتراک %1$s</string>
 </resources>

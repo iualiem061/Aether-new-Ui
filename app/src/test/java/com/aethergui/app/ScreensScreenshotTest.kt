@@ -81,12 +81,18 @@ class ScreensScreenshotTest {
                 context,
                 CoroutineScope(SupervisorJob() + Dispatchers.Main),
             )
+            val shotSub = ConnectionManager.subscriptions.subscriptions.value
+                .firstOrNull { it.name == "kobabi" }
+                ?: ConnectionManager.subscriptions.add(
+                    "kobabi",
+                    "https://raw.githubusercontent.com/liketolivefree/kobabi/main/sub.txt",
+                )
             if (ConnectionManager.profiles.profiles.value.isEmpty()) {
                 listOf(
                     Profile(id = "shot-masque", name = "MASQUE", method = Method.MASQUE, exitLoc = "NL"),
                     Profile(id = "shot-wg", name = "WireGuard", method = Method.WG, peer = "162.159.192.1:2408"),
                     Profile(id = "shot-gool", name = "gool", method = Method.GOOL),
-                    Profile(id = "shot-vless", name = "VLESS", method = Method.VLESS, peer = "example.com:443"),
+                    Profile(id = "shot-vless", name = "VLESS · example.com:443", method = Method.VLESS, peer = "example.com:443", subscriptionId = shotSub.id),
                 ).forEach { ConnectionManager.profiles.add(it) }
             }
             ConnectionManager.setActiveProfile("shot-masque")

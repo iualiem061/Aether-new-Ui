@@ -298,7 +298,7 @@
     <string name="speed_test_hint">A live download/upload measurement through the current tunnel</string>
     <string name="speed_test_start">Start test</string>
     <string name="speed_test_stop">Stop test</string>
-    <string name="speed_test_phase_ping">Ping</string>
+    <string name="speed_test_phase_ping">Speed-test ping</string>
     <string name="speed_test_phase_down">Download</string>
     <string name="speed_test_phase_up">Upload</string>
     <string name="speed_test_done">Test finished</string>
@@ -995,4 +995,7 @@
     <string name="support_channel_desc">The occasional gentle reminder about our page</string>
     <string name="support_notif_text">If Aether worked for you, follow our page</string>
 
+    <string name="profile_source">Source: %1$s</string>
+    <string name="sub_group_refresh_named">Update %1$s</string>
+    <string name="sub_group_remove_named">Remove subscription %1$s</string>
 </resources>

@@ -676,7 +676,7 @@
     <string name="speed_test_hint">قياس حقيقي للتنزيل والرفع عبر النفق الحالي</string>
     <string name="speed_test_start">بدء الاختبار</string>
     <string name="speed_test_stop">إيقاف الاختبار</string>
-    <string name="speed_test_phase_ping">البينغ</string>
+    <string name="speed_test_phase_ping">بينغ اختبار السرعة</string>
     <string name="speed_test_phase_down">التنزيل</string>
     <string name="speed_test_phase_up">الرفع</string>
     <string name="speed_test_done">اكتمل الاختبار</string>
@@ -980,4 +980,7 @@
     <string name="support_notif_text">إذا أعجبك سماء Aether، تابع صفحتنا</string>
 
     <!-- v1.1.0: حزمة أدوات الشاشة الرئيسية -->
+    <string name="profile_source">المصدر: %1$s</string>
+    <string name="sub_group_refresh_named">تحديث %1$s</string>
+    <string name="sub_group_remove_named">إزالة الاشتراك %1$s</string>
 </resources>

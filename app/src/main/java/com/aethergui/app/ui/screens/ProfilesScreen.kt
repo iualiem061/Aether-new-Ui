@@ -631,6 +631,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 ProfileGridCell(
                                     profile = profile,
                                     active = profile.id == activeId,
+                                    sourceName = subscriptions.firstOrNull { it.id == profile.subscriptionId }?.name,
                                     health = healthMap[profile.id],
                                     menuOpen = menuFor?.id == profile.id,
                                     onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
@@ -658,20 +659,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     }
                     if (subs.isNotEmpty()) {
                         item(key = "sub-header", span = { GridItemSpan(2) }) {
-                            SubscriptionGroupHeader(
-                                subscriptions = subscriptions,
-                                menuFor = subMenuFor,
-                                onMenuToggle = { subMenuFor = if (subMenuFor == it) null else it },
-                                onMenuDismiss = { subMenuFor = null },
-                                onRefresh = ::refreshSubscription,
-                                onRemove = ::removeSubscription,
-                            )
+                            SectionEyebrow(stringResource(R.string.sub_group_title), Modifier.padding(top = 16.dp))
                         }
                         items(subs, key = { "sub" + it.id }) { profile ->
                             Box(Modifier.softListItem(1)) {
                                 ProfileGridCell(
                                     profile = profile,
                                     active = profile.id == activeId,
+                                    sourceName = subscriptions.firstOrNull { it.id == profile.subscriptionId }?.name,
                                     health = healthMap[profile.id],
                                     menuOpen = menuFor?.id == profile.id,
                                     onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
@@ -708,6 +703,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             ProfileGridCell(
                                 profile = profile,
                                 active = profile.id == activeId,
+                                    sourceName = subscriptions.firstOrNull { it.id == profile.subscriptionId }?.name,
                                 health = healthMap[profile.id],
                                 menuOpen = menuFor?.id == profile.id,
                                     onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
@@ -749,6 +745,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 ProfileRow(
                                     profile = favourites[i],
                                     active = favourites[i].id == activeId,
+                                    sourceName = subscriptions.firstOrNull { it.id == favourites[i].subscriptionId }?.name,
                                     health = healthMap[favourites[i].id],
                                     menuOpen = menuFor?.id == favourites[i].id,
                                     onMenuToggle = { menuFor = if (menuFor?.id == favourites[i].id) null else favourites[i] },
@@ -771,41 +768,51 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             }
                         }
                     }
-                    if (subs.isNotEmpty()) {
-                        item(key = "sub-header-list") {
+                    // Grouped by subscription: each source gets its own
+                    // header (name + refresh/remove for THAT source), so a
+                    // config's origin is never ambiguous.
+                    val subsBySource = subs.groupBy { it.subscriptionId }
+                    val orderedSources = subscriptions.filter { subsBySource.containsKey(it.id) } +
+                        subsBySource.keys.filter { id -> subscriptions.none { it.id == id } }
+                            .map { Subscriptions.Subscription(it, context.getString(R.string.sub_group_title), "") }
+                    orderedSources.forEach { sub ->
+                        val group = subsBySource[sub.id].orEmpty()
+                        if (group.isEmpty()) return@forEach
+                        item(key = "sub-header-" + sub.id) {
                             SubscriptionGroupHeader(
-                                subscriptions = subscriptions,
-                                menuFor = subMenuFor,
-                                onMenuToggle = { subMenuFor = if (subMenuFor == it) null else it },
+                                subscription = sub,
+                                menuOpen = subMenuFor == sub.id,
+                                onMenuToggle = { subMenuFor = if (subMenuFor == sub.id) null else sub.id },
                                 onMenuDismiss = { subMenuFor = null },
                                 onRefresh = ::refreshSubscription,
                                 onRemove = ::removeSubscription,
                                 modifier = Modifier.padding(top = 16.dp),
                             )
                         }
-                        items(subs.size, key = { "sub" + subs[it].id }) { i ->
+                        items(group.size, key = { "sub" + group[it].id }) { i ->
                             Box(Modifier.softListItem(1)) {
                                 ProfileRow(
-                                    profile = subs[i],
-                                    active = subs[i].id == activeId,
-                                    health = healthMap[subs[i].id],
-                                    menuOpen = menuFor?.id == subs[i].id,
-                                    onMenuToggle = { menuFor = if (menuFor?.id == subs[i].id) null else subs[i] },
+                                    profile = group[i],
+                                    active = group[i].id == activeId,
+                                    sourceName = sub.name,
+                                    health = healthMap[group[i].id],
+                                    menuOpen = menuFor?.id == group[i].id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == group[i].id) null else group[i] },
                                     onMenuDismiss = { menuFor = null },
-                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(subs[i].id) },
-                                    onEdit = { editorFor = subs[i]; showEditor = true },
-                                    onDuplicate = { duplicate(subs[i]) },
-                                    onQr = { qrProfile = subs[i] },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(group[i].id) },
+                                    onEdit = { editorFor = group[i]; showEditor = true },
+                                    onDuplicate = { duplicate(group[i]) },
+                                    onQr = { qrProfile = group[i] },
                                     onCopy = {
                                         clipboard.setText(
                                             androidx.compose.ui.text.AnnotatedString(
-                                                com.aethergui.app.core.ProfileStore.encodePayload(subs[i]),
+                                                com.aethergui.app.core.ProfileStore.encodePayload(group[i]),
                                             ),
                                         )
                                         scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
                                     },
-                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(subs[i].id) },
-                                    onDelete = { requestDelete(subs[i]) },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(group[i].id) },
+                                    onDelete = { requestDelete(group[i]) },
                                 )
                             }
                         }
@@ -822,6 +829,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 ProfileRow(
                                     profile = others[i],
                                     active = others[i].id == activeId,
+                                    sourceName = subscriptions.firstOrNull { it.id == others[i].subscriptionId }?.name,
                                     health = healthMap[others[i].id],
                                     menuOpen = menuFor?.id == others[i].id,
                                     onMenuToggle = { menuFor = if (menuFor?.id == others[i].id) null else others[i] },
@@ -1007,6 +1015,7 @@ private fun ProfileMenuItems(
 private fun ProfileRow(
     profile: Profile,
     active: Boolean,
+    sourceName: String? = null,
     health: ProfileTester.ProfileHealth?,
     menuOpen: Boolean,
     onMenuToggle: () -> Unit,
@@ -1108,6 +1117,14 @@ private fun ProfileRow(
                         color = if (active) Color.White.copy(alpha = 0.85f)
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (!sourceName.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.profile_source, subscriptionDisplayName(sourceName)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) Color.White.copy(alpha = 0.85f)
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     // v1.0.21: the batch tester's verdict pill on every row -
                     // real TCP milliseconds, or the honest UNKNOWN wording.
                     HealthBadge(
@@ -1161,6 +1178,7 @@ private fun ProfileRow(
 private fun ProfileGridCell(
     profile: Profile,
     active: Boolean,
+    sourceName: String? = null,
     health: ProfileTester.ProfileHealth?,
     menuOpen: Boolean,
     onMenuToggle: () -> Unit,
@@ -1228,6 +1246,15 @@ private fun ProfileGridCell(
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 2.dp),
             )
+            if (!sourceName.isNullOrBlank()) {
+                Text(
+                    text = stringResource(R.string.profile_source, subscriptionDisplayName(sourceName)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (active) Color.White.copy(alpha = 0.85f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 2.dp),
+                )
+            }
             HealthBadge(
                 health = health,
                 activeLive = active && tunnelState == ConnectionState.CONNECTED,
@@ -1303,10 +1330,14 @@ private fun HealthBadge(
         health == null -> null
         else -> health.healthState
     }
+    // TCP-only batch verdicts are labelled TCP so a green badge never
+    // implies a working tunnel; the live active row is tunnel latency.
+    val live = activeLive && liveLatency != null
     val text = when (state) {
         null -> null
-        ProfileTester.HealthState.OK, ProfileTester.HealthState.SLOW -> "${ms}ms"
-        ProfileTester.HealthState.DEAD -> stringResource(R.string.batch_dead)
+        ProfileTester.HealthState.OK, ProfileTester.HealthState.SLOW ->
+            if (live) stringResource(R.string.tunnel_latency) + " ${ms}ms" else "TCP ${ms}ms"
+        ProfileTester.HealthState.DEAD -> "TCP · " + stringResource(R.string.batch_dead)
         ProfileTester.HealthState.UNKNOWN -> stringResource(R.string.batch_unknown)
     }
     if (text == null) return
@@ -1495,6 +1526,10 @@ private fun SubscriptionImportCard(
  *  fetched or added until the user taps that source's own button. */
 private data class FreeSource(val name: String, val url: String)
 
+/** Stored name from before the rename still displays consistently. */
+private fun subscriptionDisplayName(name: String): String =
+    if (name == "liketolivefree") "kobabi" else name
+
 private val FREE_SOURCES = listOf(
     FreeSource("barry-far Sub1", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt"),
     FreeSource("barry-far Sub2", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub2.txt"),
@@ -1506,7 +1541,7 @@ private val FREE_SOURCES = listOf(
     FreeSource("10ium Iran", "https://raw.githubusercontent.com/10ium/base64-encoder/main/encoded/10ium_mixed_iran.txt"),
     FreeSource("Argh94 Hysteria2", "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/refs/heads/main/configs/Hysteria2.txt"),
     FreeSource("Argh94 Germany", "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/refs/heads/main/configs/Germany.txt"),
-    FreeSource("liketolivefree", "https://raw.githubusercontent.com/liketolivefree/kobabi/main/sub.txt"),
+    FreeSource("kobabi", "https://raw.githubusercontent.com/liketolivefree/kobabi/main/sub.txt"),
     FreeSource("roosterkid", "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY_BASE64.txt"),
     FreeSource("MhdiTaheri", "https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector_Py/refs/heads/main/sub/Mix/mix.txt"),
     FreeSource("ndsphonemy", "https://raw.githubusercontent.com/ndsphonemy/proxy-sub/refs/heads/main/speed.txt"),
@@ -1580,9 +1615,9 @@ private fun FreeSourceRow(
 /** The subscription group's header row: title + per-subscription refresh menu. */
 @Composable
 private fun SubscriptionGroupHeader(
-    subscriptions: List<Subscriptions.Subscription>,
-    menuFor: String?,
-    onMenuToggle: (String) -> Unit,
+    subscription: Subscriptions.Subscription,
+    menuOpen: Boolean,
+    onMenuToggle: () -> Unit,
     onMenuDismiss: () -> Unit,
     onRefresh: (Subscriptions.Subscription) -> Unit,
     onRemove: (Subscriptions.Subscription) -> Unit,
@@ -1593,33 +1628,43 @@ private fun SubscriptionGroupHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SectionEyebrow(
-            stringResource(R.string.sub_group_title),
+            subscriptionDisplayName(subscription.name),
             Modifier.weight(1f).padding(bottom = 0.dp),
         )
         Box {
-            IconButton(onClick = { onMenuToggle(subscriptions.firstOrNull()?.id ?: "") }) {
+            IconButton(onClick = onMenuToggle) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.sub_group_refresh))
             }
-            DropdownMenu(expanded = menuFor != null, onDismissRequest = onMenuDismiss) {
-                subscriptions.forEach { sub ->
-                    DropdownMenuItem(
-                        text = { Text(sub.name, maxLines = 1) },
-                        leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-                        onClick = { onMenuDismiss(); onRefresh(sub) },
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(R.string.sub_group_remove),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Filled.DeleteForever, contentDescription = null)
-                        },
-                        onClick = { onMenuDismiss(); onRemove(sub) },
-                    )
-                }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                R.string.sub_group_refresh_named,
+                                subscriptionDisplayName(subscription.name),
+                            ),
+                            maxLines = 1,
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                    onClick = { onMenuDismiss(); onRefresh(subscription) },
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                R.string.sub_group_remove_named,
+                                subscriptionDisplayName(subscription.name),
+                            ),
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Filled.DeleteForever, contentDescription = null)
+                    },
+                    onClick = { onMenuDismiss(); onRemove(subscription) },
+                )
             }
         }
     }

@@ -283,4 +283,25 @@ class XrayConfigFixesTest {
         assertNotNull(old)
         assertEquals("", old.xrayXhttpMode)
     }
+
+    // ---------------------------------------------------- naming ----
+
+    @Test
+    fun unnamedConfigGetsProtocolHostPortName() {
+        val p = XrayConfig.parseLink("vless://$uuid@de1.example.com:8443?security=tls")!!
+        assertEquals("VLESS · de1.example.com:8443", p.name)
+        val ss = XrayConfig.parseLink("ss://aes-256-gcm:pw@1.2.3.4:8388")!!
+        assertEquals("Shadowsocks · 1.2.3.4:8388", ss.name)
+    }
+
+    @Test
+    fun messyRemarkIsCleaned() {
+        val p = XrayConfig.parseLink(
+            "vless://$uuid@ex.com:443?security=tls#" +
+                "%F0%9F%94%A5%20Germany%2001%20%40SomeChannel%20t.me%2Fjoin%20FREE%20VPN",
+        )!!
+        assertEquals("Germany 01", p.name)
+        assertEquals("", XrayConfig.cleanConfigName("🔥 @ads https://x.y FREE VPN"))
+        assertTrue(XrayConfig.cleanConfigName("A".repeat(80)).length <= 40)
+    }
 }

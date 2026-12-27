@@ -422,9 +422,45 @@ object XrayConfig {
         return String(bytes.toByteArray(), Charsets.UTF_8)
     }
 
-    /** The #name fragment, leniently decoded; [fallback] when blank. */
-    private fun fragmentName(body: String, fallback: String): String =
-        decodePercent(body.substringAfter('#', "")).ifBlank { fallback }
+    /** The #name fragment, leniently decoded and cleaned; "" when blank/ads only. */
+    private fun fragmentName(body: String): String =
+        cleanConfigName(decodePercent(body.substringAfter('#', "")))
+
+    /**
+     * Free-source remarks are often ads: emoji, channel handles, URLs and
+     * promo words wrapped around a short meaningful core ("Germany 01").
+     * Strip the noise, cap the length, keep the core. "" when nothing
+     * meaningful survives, so callers fall back to protocol + host:port.
+     */
+    internal fun cleanConfigName(raw: String): String {
+        var t = raw
+            .replace(Regex("(?i)https?://\\S+|www\\.\\S+|t\\.me/\\S+|telegram\\.me/\\S+"), " ")
+            .replace(Regex("@[A-Za-z0-9_]+"), " ")
+            .replace(Regex("#[A-Za-z0-9_]+"), " ")
+        // Drop emoji / pictographs / dingbats / variation selectors / ZWJ.
+        t = t.filter { c ->
+            val cp = c.code
+            !c.isSurrogate() && cp !in 0x2600..0x27BF && cp !in 0x2B00..0x2BFF && cp !in 0xFE00..0xFE0F && cp != 0x200D
+        }
+        // Promo words that carry no server identity.
+        t = t.replace(
+            Regex("(?i)\\b(join|channel|subscribe|free|vpn|config|configs|proxy|server|premium|vip|gift|offer|ads?)\\b"),
+            " ",
+        )
+        t = t.replace(Regex("[|/\\\\_~^*+=<>]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim(' ', '-', '·', '.', ',', ':', ';', '(', ')', '[', ']')
+        if (t.length > 40) {
+            t = t.take(40).substringBeforeLast(' ', t.take(40)).trim(' ', '-', '·')
+        }
+        // A name of pure punctuation/digits is not a name.
+        if (t.none { it.isLetter() }) return ""
+        return t
+    }
+
+    /** Distinguishable fallback: "VLESS · host:port", never bare protocol. */
+    internal fun fallbackName(protocol: String, host: String, port: Int): String =
+        "$protocol · $host:$port"
 
     private fun truthy(value: String?): Boolean =
         value == "1" || value.equals("true", ignoreCase = true)
@@ -470,7 +506,7 @@ object XrayConfig {
      */
     private fun parseSs(raw: String): Profile? {
         val body = raw.substringAfter("://")
-        val name = fragmentName(body, "Shadowsocks")
+        val remark = fragmentName(body)
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
@@ -513,7 +549,7 @@ object XrayConfig {
         val q = parseQuery(query)
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
-            name = name,
+            name = remark.ifBlank { fallbackName("Shadowsocks", host, port) },
             method = Method.SS,
             xrayAddress = host,
             xrayPort = port,
@@ -552,7 +588,7 @@ object XrayConfig {
      */
     private fun parseHysteria2(raw: String): Profile? {
         val body = raw.substringAfter("://")
-        val name = fragmentName(body, "Hysteria2")
+        val remark = fragmentName(body)
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
@@ -564,7 +600,7 @@ object XrayConfig {
         val q = parseQuery(query)
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
-            name = name,
+            name = remark.ifBlank { fallbackName("Hysteria2", host, port) },
             method = Method.HYSTERIA2,
             xrayAddress = host,
             xrayPort = port,
@@ -583,7 +619,7 @@ object XrayConfig {
         val body = raw.substringAfter("://")
         // A '+' in a name fragment is a literal plus, not form-encoding
         // space; decodePercent keeps it and never throws on a stray '%'.
-        val name = fragmentName(body, method.methodLabel)
+        val remark = fragmentName(body)
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
@@ -617,7 +653,7 @@ object XrayConfig {
         }
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
-            name = name,
+            name = remark.ifBlank { fallbackName(method.methodLabel, host, port) },
             method = method,
             xrayAddress = host,
             xrayPort = port,
@@ -672,7 +708,8 @@ object XrayConfig {
         val transport = parseTransport(str("net"))
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
-            name = str("ps").ifBlank { fragmentName(body, "VMess") },
+            name = cleanConfigName(str("ps")).ifBlank { fragmentName(body) }
+                .ifBlank { fallbackName("VMess", host, port) },
             method = Method.VMESS,
             xrayAddress = host,
             xrayPort = port,
