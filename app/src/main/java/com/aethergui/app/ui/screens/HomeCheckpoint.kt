@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -43,10 +44,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -264,11 +270,11 @@ fun HomeHeroCard(
         Box(
             Modifier.align(Alignment.BottomEnd)
                 .offset(x = (-16).dp, y = 10.dp)
-                .heightIn(min = 42.dp).clip(RoundedCornerShape(50))
+                .heightIn(min = 48.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
                 .clickable { onOpenAdvisor() }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 17.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,25 +303,51 @@ fun HomeHeroCard(
                 )
             }
         }
-        // Power circle overlapping the blob's bottom-right edge.
+        // Large power circle exactly like the user's reference: a 92dp
+        // black disc (white in dark) with a contrasting glyph, sitting on
+        // a soft pale ring and overlapping the blob's bottom-right edge.
+        // Tap toggles; a vertical drag past the threshold toggles once,
+        // preserving the real drag-or-tap behaviour without animation cost.
+        var dragTotal by remember(state) { mutableFloatStateOf(0f) }
         Box(
             Modifier.align(Alignment.BottomStart)
-                .offset(x = 18.dp, y = 22.dp)
-                .size(78.dp).clip(CircleShape)
-                .background(if (dark) Color.White else Color(0xFF0B0D10))
-                .border(3.dp, if (dark) Color(0xFF0A1B33) else Color.White, CircleShape)
-                .clickable { onToggle() },
+                .offset(x = 22.dp, y = 30.dp)
+                .size(104.dp).clip(CircleShape)
+                .background(if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFFDCEBFF).copy(alpha = 0.65f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Rounded.PowerSettingsNew, null,
-                tint = if (connected) HomeTokens.Mint else if (dark) Color(0xFF0B0D10) else Color.White,
-                modifier = Modifier.size(35.dp),
-            )
+            Box(
+                Modifier.size(92.dp)
+                    .shadow(10.dp, CircleShape, clip = false)
+                    .clip(CircleShape)
+                    .background(if (dark) Color.White else Color(0xFF050607))
+                    .border(2.dp, if (dark) Color(0xFFDCEBFF) else Color.White, CircleShape)
+                    .pointerInput(state) {
+                        detectVerticalDragGestures(
+                            onDragStart = { dragTotal = 0f },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragTotal += dragAmount
+                                if (kotlin.math.abs(dragTotal) > 56.dp.toPx()) {
+                                    dragTotal = 0f
+                                    onToggle()
+                                }
+                            },
+                        )
+                    }
+                    .clickable { onToggle() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.PowerSettingsNew, null,
+                    tint = if (dark) Color(0xFF050607) else Color.White,
+                    modifier = Modifier.size(43.dp),
+                )
+            }
         }
     }
     // Clearance for the overlapping pill/circle so the next card never collides.
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(38.dp))
 }
 
 @Composable
