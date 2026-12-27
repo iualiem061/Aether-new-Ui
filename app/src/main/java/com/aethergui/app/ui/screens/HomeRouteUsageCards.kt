@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
@@ -177,90 +180,13 @@ fun HomeTunnelRouteCard(
             }
         }
 
-        // The arc itself: dashed track, gradient route line, travelling
-        // dots, endpoint nodes. Phase is read in the draw phase only.
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Canvas(Modifier.fillMaxWidth().height(84.dp).padding(top = 6.dp)) {
-                val start = Offset(size.width * 0.07f, size.height * 0.82f)
-                val end = Offset(size.width * 0.93f, size.height * 0.82f)
-                val control = Offset(size.width * 0.5f, -size.height * 0.55f)
-                fun pointAt(t: Float): Offset {
-                    val u = 1f - t
-                    return Offset(
-                        u * u * start.x + 2f * u * t * control.x + t * t * end.x,
-                        u * u * start.y + 2f * u * t * control.y + t * t * end.y,
-                    )
-                }
-                val arc = Path().apply {
-                    moveTo(start.x, start.y)
-                    quadraticTo(control.x, control.y, end.x, end.y)
-                }
-                // Dashed guide under the route line.
-                drawPath(
-                    arc,
-                    color = routeHairline(dark),
-                    style = Stroke(
-                        width = 2.dp.toPx(), cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(6.dp.toPx(), 6.dp.toPx()),
-                        ),
-                    ),
-                )
-                // Route line: solid gradient once live, dashed while forming.
-                drawPath(
-                    arc,
-                    brush = Brush.horizontalGradient(
-                        listOf(HomeTokens.Accent, arcColor),
-                    ),
-                    style = Stroke(
-                        width = 3.dp.toPx(), cap = StrokeCap.Round,
-                        pathEffect = if (connected) {
-                            null
-                        } else {
-                            PathEffect.dashPathEffect(
-                                floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
-                                phase = -phase.value * 30.dp.toPx(),
-                            )
-                        },
-                    ),
-                )
-                // Travelling dots (parked at fixed fractions when reduced).
-                val base = if (reduced) 0f else phase.value
-                for (i in 0..2) {
-                    val t = (base + i / 3f) % 1f
-                    val p = pointAt(t)
-                    // Fade in/out at the ends so dots never pop.
-                    val fade = (kotlin.math.sin(t * Math.PI)).toFloat()
-                        .coerceIn(0f, 1f)
-                    drawCircle(
-                        color = arcColor.copy(alpha = 0.22f * fade),
-                        radius = 8.dp.toPx(), center = p,
-                    )
-                    drawCircle(
-                        color = arcColor.copy(alpha = fade),
-                        radius = 3.6.dp.toPx(), center = p,
-                    )
-                }
-                // Endpoint nodes: origin accent, exit mint once measured.
-                drawCircle(
-                    color = HomeTokens.Accent.copy(alpha = 0.20f),
-                    radius = 11.dp.toPx(), center = start,
-                )
-                drawCircle(color = HomeTokens.Accent, radius = 5.dp.toPx(), center = start)
-                drawCircle(color = routeCardBg(dark), radius = 2.dp.toPx(), center = start)
-                val exitNode = if (exitCode.isNotBlank()) {
-                    HomeTokens.Mint
-                } else {
-                    routeMuted(dark)
-                }
-                drawCircle(
-                    color = exitNode.copy(alpha = 0.20f),
-                    radius = 11.dp.toPx(), center = end,
-                )
-                drawCircle(color = exitNode, radius = 5.dp.toPx(), center = end)
-                drawCircle(color = routeCardBg(dark), radius = 2.dp.toPx(), center = end)
-            }
-        }
+        Spacer(Modifier.height(12.dp))
+        TunnelWorldMap(
+            originCode = originCode, exitCode = exitCode,
+            connected = connected, dark = dark,
+            phase = phase, reduced = reduced, arcColor = arcColor,
+        )
+        Spacer(Modifier.height(12.dp))
 
         // Endpoint labels, origin left / exit right like the diagram.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -337,6 +263,227 @@ private fun RouteEndpoint(
                 lineHeight = 15.sp, softWrap = true,
                 textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
             )
+        }
+    }
+}
+
+
+// ---- Dotted world map (motion-graphic tunnel route) ----
+// Coarse continent polygons in lon/lat; land dots are a fixed grid tested
+// against them once. Country pins sit at real centroids; a country with no
+// centroid entry, or no measured code at all, gets a ghost "?" pin that is
+// deliberately NOT placed on a country.
+private val LAND_POLYGONS: List<List<Pair<Float, Float>>> = listOf(
+    // North America
+    listOf(-168f to 66f,-140f to 70f,-125f to 71f,-110f to 68f,-95f to 69f,-85f to 66f,-80f to 73f,-70f to 62f,-65f to 50f,-70f to 44f,-74f to 40f,-76f to 35f,-81f to 26f,-84f to 30f,-90f to 21f,-97f to 16f,-105f to 20f,-110f to 24f,-117f to 33f,-122f to 37f,-124f to 46f,-132f to 56f,-152f to 60f,-165f to 60f),
+    // Greenland
+    listOf(-58f to 64f,-30f to 68f,-22f to 70f,-30f to 82f,-55f to 76f),
+    // South America
+    listOf(-78f to 7f,-72f to 12f,-64f to 10f,-52f to 5f,-44f to -3f,-35f to -8f,-39f to -15f,-48f to -26f,-57f to -35f,-65f to -41f,-68f to -50f,-71f to -54f,-74f to -50f,-73f to -37f,-71f to -20f,-75f to -15f,-80f to -5f,-80f to 1f),
+    // Africa
+    listOf(-17f to 15f,-10f to 31f,0f to 36f,10f to 37f,20f to 32f,32f to 31f,35f to 28f,38f to 22f,43f to 12f,51f to 12f,48f to 5f,42f to -5f,40f to -15f,36f to -22f,32f to -28f,20f to -35f,17f to -32f,12f to -18f,9f to -1f,-8f to 4f,-13f to 8f),
+    // Eurasia
+    listOf(-9f to 43f,-2f to 49f,0f to 51f,5f to 53f,8f to 57f,18f to 56f,21f to 60f,25f to 66f,30f to 70f,45f to 68f,60f to 69f,75f to 72f,90f to 75f,105f to 77f,120f to 73f,140f to 72f,160f to 70f,178f to 66f,170f to 60f,158f to 52f,142f to 50f,140f to 40f,129f to 33f,122f to 31f,120f to 25f,108f to 12f,103f to 6f,100f to 8f,98f to 16f,92f to 16f,88f to 22f,80f to 13f,77f to 8f,72f to 20f,66f to 25f,57f to 27f,52f to 26f,48f to 30f,44f to 29f,42f to 37f,36f to 36f,30f to 36f,27f to 37f,23f to 36f,19f to 40f,12f to 44f,3f to 43f,-9f to 37f),
+    // Arabia
+    listOf(35f to 29f,42f to 37f,48f to 30f,52f to 26f,59f to 22f,55f to 17f,45f to 12f,38f to 20f),
+    // Britain / Ireland
+    listOf(-5f to 50f,-3f to 53f,-5f to 56f,-3f to 58f,0f to 54f,1f to 51f),
+    listOf(-10f to 52f,-6f to 52f,-6f to 55f,-10f to 55f),
+    // Japan
+    listOf(130f to 31f,133f to 34f,137f to 35f,140f to 37f,141f to 41f,142f to 44f,140f to 44f,138f to 38f,135f to 34f,131f to 33f),
+    // Indonesia / SE Asia islands
+    listOf(95f to 5f,105f to -6f,114f to -7f,120f to -9f,131f to -3f,141f to -3f,146f to -6f,141f to -8f,132f to -8f,119f to -10f,110f to -8f,100f to -3f,96f to 2f),
+    listOf(109f to 1f,113f to 4f,119f to 1f,117f to -3f,110f to -3f),
+    // Australia / New Zealand
+    listOf(113f to -22f,114f to -32f,118f to -35f,124f to -33f,130f to -32f,136f to -35f,140f to -38f,145f to -38f,150f to -37f,153f to -27f,151f to -24f,146f to -19f,142f to -11f,142f to -17f,136f to -15f,132f to -11f,126f to -14f,122f to -17f,117f to -20f),
+    listOf(167f to -45f,172f to -41f,174f to -37f,178f to -37f,176f to -40f,174f to -41f,169f to -46f),
+    // Madagascar
+    listOf(43f to -16f,47f to -15f,50f to -16f,47f to -24f,45f to -25f,43f to -22f),
+)
+
+private fun inPolygon(lon: Float, lat: Float, poly: List<Pair<Float, Float>>): Boolean {
+    var inside = false
+    var j = poly.lastIndex
+    for (i in poly.indices) {
+        val (xi, yi) = poly[i]; val (xj, yj) = poly[j]
+        if ((yi > lat) != (yj > lat) &&
+            lon < (xj - xi) * (lat - yi) / (yj - yi) + xi
+        ) inside = !inside
+        j = i
+    }
+    return inside
+}
+
+/** Normalized (0..1, 0..1) land dots, lat cropped 78..-58. */
+private val LAND_DOTS: List<Pair<Float, Float>> by lazy {
+    buildList {
+        var lat = 76f
+        while (lat >= -56f) {
+            var lon = -178f
+            while (lon <= 178f) {
+                if (LAND_POLYGONS.any { inPolygon(lon, lat, it) }) {
+                    add((lon + 180f) / 360f to (78f - lat) / 136f)
+                }
+                lon += 3.4f
+            }
+            lat -= 3.4f
+        }
+    }
+}
+
+/** Real country centroids (lon, lat) for pin placement. */
+private val CENTROIDS: Map<String, Pair<Float, Float>> = mapOf(
+    "IR" to (53.7f to 32.4f), "NL" to (5.3f to 52.2f), "DE" to (10.4f to 51.1f),
+    "GB" to (-3.4f to 55.4f), "FR" to (2.2f to 46.6f), "US" to (-98.6f to 39.8f),
+    "CA" to (-106.3f to 56.1f), "FI" to (25.7f to 61.9f), "SE" to (18.6f to 60.1f),
+    "NO" to (8.5f to 60.5f), "DK" to (9.5f to 56.3f), "CH" to (8.2f to 46.8f),
+    "AT" to (14.1f to 47.6f), "BE" to (4.5f to 50.5f), "ES" to (-3.6f to 40.2f),
+    "IT" to (12.6f to 42.8f), "PL" to (19.1f to 51.9f), "CZ" to (15.5f to 49.8f),
+    "RO" to (25.0f to 45.9f), "BG" to (25.5f to 42.8f), "GR" to (22.0f to 39.1f),
+    "TR" to (35.2f to 39.0f), "RU" to (90.0f to 60.0f), "UA" to (31.2f to 48.4f),
+    "AE" to (54.3f to 24.2f), "SA" to (45.1f to 23.9f), "QA" to (51.2f to 25.3f),
+    "IQ" to (43.7f to 33.2f), "AF" to (67.7f to 33.9f), "PK" to (69.3f to 30.4f),
+    "IN" to (78.9f to 21.1f), "SG" to (103.8f to 1.35f), "HK" to (114.2f to 22.3f),
+    "JP" to (138.3f to 36.2f), "KR" to (127.9f to 36.4f), "CN" to (104.2f to 35.9f),
+    "AU" to (133.8f to -25.3f), "NZ" to (172.0f to -41.8f), "BR" to (-51.9f to -14.2f),
+    "AR" to (-63.6f to -38.4f), "MX" to (-102.6f to 23.9f), "ZA" to (25.0f to -29.0f),
+    "EG" to (30.8f to 26.8f), "NG" to (8.7f to 9.1f), "KE" to (37.9f to 0.5f),
+    "IE" to (-8.2f to 53.4f), "PT" to (-8.2f to 39.6f), "HU" to (19.5f to 47.2f),
+    "RS" to (20.8f to 44.0f), "HR" to (15.2f to 45.1f), "SK" to (19.7f to 48.7f),
+    "SI" to (15.0f to 46.1f), "LT" to (24.0f to 56.0f), "LV" to (24.6f to 56.9f),
+    "EE" to (25.0f to 58.6f), "IS" to (-19.0f to 65.0f), "LU" to (6.1f to 49.8f),
+    "MD" to (28.4f to 47.4f), "BY" to (28.0f to 53.7f), "KZ" to (66.9f to 48.2f),
+    "UZ" to (64.6f to 41.4f), "AM" to (44.8f to 40.1f), "GE" to (43.7f to 42.3f),
+    "AZ" to (47.6f to 40.1f), "IL" to (34.9f to 31.0f), "JO" to (36.6f to 31.2f),
+    "LB" to (35.9f to 33.9f), "KW" to (47.5f to 29.3f), "OM" to (57.0f to 21.5f),
+    "BD" to (90.4f to 23.7f), "LK" to (80.7f to 7.9f), "NP" to (84.1f to 28.4f),
+    "TH" to (101.0f to 15.9f), "VN" to (108.3f to 14.1f), "MY" to (102.0f to 4.2f),
+    "ID" to (107.0f to -6.2f), "PH" to (122.0f to 12.9f), "TW" to (121.0f to 23.7f),
+    "CL" to (-71.5f to -31.8f), "CO" to (-74.3f to 4.6f), "PE" to (-75.0f to -9.2f),
+    "MA" to (-7.1f to 31.8f), "DZ" to (1.7f to 28.0f), "TN" to (9.6f to 33.9f),
+    "GH" to (-1.2f to 7.9f), "ET" to (40.5f to 9.1f), "TZ" to (34.9f to -6.4f),
+)
+
+private fun pinFraction(code: String): Pair<Float, Float>? =
+    CENTROIDS[code]?.let { (lon, lat) -> (lon + 180f) / 360f to (78f - lat) / 136f }
+
+@Composable
+private fun TunnelWorldMap(
+    originCode: String,
+    exitCode: String,
+    connected: Boolean,
+    dark: Boolean,
+    phase: androidx.compose.runtime.State<Float>,
+    reduced: Boolean,
+    arcColor: Color,
+) {
+    // Ghost pins for unmeasured ends: parked at the panel edges, off-country.
+    val originFrac = pinFraction(originCode) ?: (0.06f to 0.78f)
+    val exitFrac = pinFraction(exitCode) ?: (0.94f to 0.30f)
+    val mapBg = if (dark) {
+        Brush.verticalGradient(listOf(Color(0xFF0A1626), Color(0xFF0D2138)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFDCEEFF), Color(0xFFB9D9FB)))
+    }
+    val dotColor = if (dark) Color(0xFF7FB2E8) else Color(0xFF5B93D6)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(196.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(mapBg)
+                .border(1.dp, routeHairline(dark), RoundedCornerShape(26.dp)),
+        ) {
+            Canvas(Modifier.fillMaxWidth().height(196.dp)) {
+                fun at(f: Pair<Float, Float>) = Offset(f.first * size.width, f.second * size.height)
+                // Graticule
+                for (i in 1..5) {
+                    val x = size.width * i / 6f
+                    drawLine(dotColor.copy(alpha = 0.10f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    val y = size.height * i / 6f
+                    drawLine(dotColor.copy(alpha = 0.10f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                }
+                // Dotted landmass in one draw call.
+                drawPoints(
+                    points = LAND_DOTS.map { at(it) },
+                    pointMode = PointMode.Points,
+                    color = dotColor.copy(alpha = if (dark) 0.55f else 0.65f),
+                    strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round,
+                )
+                val start = at(originFrac); val end = at(exitFrac)
+                val mid = Offset((start.x + end.x) / 2f, minOf(start.y, end.y) - size.height * 0.42f)
+                fun pointAt(t: Float): Offset {
+                    val u = 1f - t
+                    return Offset(
+                        u * u * start.x + 2f * u * t * mid.x + t * t * end.x,
+                        u * u * start.y + 2f * u * t * mid.y + t * t * end.y,
+                    )
+                }
+                val arc = Path().apply {
+                    moveTo(start.x, start.y); quadraticTo(mid.x, mid.y, end.x, end.y)
+                }
+                // Glow underlay + bright core (dashed while forming).
+                drawPath(arc, arcColor.copy(alpha = 0.28f),
+                    style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(
+                    arc,
+                    brush = Brush.linearGradient(
+                        listOf(HomeTokens.Accent, arcColor), start, end,
+                    ),
+                    style = Stroke(
+                        3.2.dp.toPx(), cap = StrokeCap.Round,
+                        pathEffect = if (connected) null else PathEffect.dashPathEffect(
+                            floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
+                            phase = -phase.value * 30.dp.toPx(),
+                        ),
+                    ),
+                )
+                // Packet dots with short fading trails.
+                val base = if (reduced) 0.35f else phase.value
+                for (i in 0..3) {
+                    val t = (base + i / 4f) % 1f
+                    val fade = kotlin.math.sin(t * Math.PI).toFloat().coerceIn(0f, 1f)
+                    for (k in 1..4) {
+                        val tt = t - k * 0.018f
+                        if (tt < 0f) continue
+                        drawCircle(arcColor.copy(alpha = 0.30f * fade * (1f - k / 5f)),
+                            (3.4f - k * 0.55f).dp.toPx(), pointAt(tt))
+                    }
+                    drawCircle(Color.White.copy(alpha = fade), 4.6.dp.toPx(), pointAt(t))
+                    drawCircle(arcColor.copy(alpha = fade), 3.4.dp.toPx(), pointAt(t))
+                }
+                // Pulsing pins.
+                val pulse = if (reduced) 0.5f else phase.value
+                listOf(start to HomeTokens.Accent, end to arcColor).forEach { (c, col) ->
+                    for (r in 0..1) {
+                        val u = (pulse + r * 0.5f) % 1f
+                        drawCircle(col.copy(alpha = 0.35f * (1f - u)),
+                            (7f + u * 17f).dp.toPx(), c,
+                            style = Stroke(2.dp.toPx()))
+                    }
+                    drawCircle(col.copy(alpha = 0.25f), 11.dp.toPx(), c)
+                    drawCircle(col, 6.dp.toPx(), c)
+                    drawCircle(Color.White, 2.6.dp.toPx(), c)
+                }
+            }
+            // Flag chips floating above measured pins; "?" over ghost pins.
+            listOf(originFrac to originCode, exitFrac to exitCode).forEach { (frac, code) ->
+                val x = (maxWidth * frac.first - 17.dp).coerceIn(4.dp, maxWidth - 38.dp)
+                val y = (196.dp * frac.second - 34.dp).coerceIn(4.dp, 196.dp - 30.dp)
+                Box(
+                    Modifier.offset(x = x, y = y)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (dark) Color(0xFF12233A) else Color.White)
+                        .border(1.dp, routeHairline(dark), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 5.dp, vertical = 3.dp),
+                ) {
+                    if (code.isNotBlank() && pinFraction(code) != null) {
+                        Flag(code, Modifier.size(width = 24.dp, height = 16.dp))
+                    } else {
+                        Text("?", color = routeMuted(dark), fontSize = 12.sp,
+                            lineHeight = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
         }
     }
 }
