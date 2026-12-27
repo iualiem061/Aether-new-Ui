@@ -415,12 +415,7 @@ fun HomeHeroCard(
             label = "powerRing",
         )
         val glyphColor by animateColorAsState(
-            targetValue = when {
-                connected && dark -> HomeTokens.Mint
-                connected -> Color(0xFF7CF2A8)
-                dark -> Color(0xFF050607)
-                else -> Color.White
-            },
+            targetValue = if (dark) Color(0xFF050607) else Color.White,
             animationSpec = motionSpec(reducedPower, stiffness = 420f),
             label = "powerGlyph",
         )
