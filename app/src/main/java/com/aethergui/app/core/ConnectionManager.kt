@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -52,6 +53,16 @@ object ConnectionManager {
     private val _ip = MutableStateFlow<IpInfo?>(null)
     val ipInfo: StateFlow<IpInfo?> = _ip.asStateFlow()
 
+    /**
+     * The DIRECT (non-tunneled) address probe - the route card's origin.
+     * Only ever filled from a real direct lookup (the same probe the leak
+     * check compares against); null/blank means the origin location is
+     * honestly unknown and the UI says "this device" instead of guessing
+     * a country. Cleared with the session, never persisted.
+     */
+    private val _originIp = MutableStateFlow<IpInfo?>(null)
+    val originIpInfo: StateFlow<IpInfo?> = _originIp.asStateFlow()
+
     /** True when the tunneled exit differs from the direct (real) address.
      * False = leak detected. Null = not verified yet. */
     private val _ipProtected = MutableStateFlow<Boolean?>(null)
@@ -79,6 +90,22 @@ object ConnectionManager {
     @Volatile
     var activeMode: TrafficMode? = null
         private set
+
+    /**
+     * Session generation: bumped by every fresh connect/disconnect. The
+     * services tear down asynchronously (native engine stop, core kill on
+     * IO), so a teardown belonging to the PREVIOUS session can land after
+     * a fast VPN<->SOCKS switch or reconnect has already started a new
+     * core - and used to kill that fresh session ("proxy mode does not
+     * work", "connected briefly then dropped"). Stale callbacks check
+     * this generation / the active mode before touching shared state.
+     */
+    @Volatile
+    var sessionGeneration: Long = 0L
+        private set
+
+    fun isCurrentGeneration(generation: Long): Boolean =
+        generation == sessionGeneration
 
     private var watchdog: Job? = null
     private var healthJob: Job? = null
@@ -140,6 +167,16 @@ object ConnectionManager {
                     connect(appContext)
                 }
             }
+        }
+        // Daily data limit: judge today's real counters against the cap
+        // on every stats tick AND every settings change (lowering the cap
+        // below today's usage warns immediately, not at the next connect).
+        // DataUsageLimit dedupes to one notification per threshold per day.
+        scope.launch {
+            combine(stats.days, settings.settings) { days, current -> days to current }
+                .collect { (days, current) ->
+                    runCatching { DataUsageLimit.checkAndNotify(appContext, current, days) }
+                }
         }
         installNetworkMonitor()
     }
@@ -239,28 +276,50 @@ object ConnectionManager {
             // just backgrounded (floating bubble, tile). A plain startService
             // still reaches a service that is already alive, which is exactly
             // the "connect while a previous session is winding down" case.
+            // Claim the session BEFORE the service starts: a late teardown
+            // of the previous session (other mode's service stop, async
+            // engine kill) must already see the new mode/generation and
+            // leave this session alone. launchCore re-affirms activeMode.
+            sessionGeneration++
+            activeMode = effectiveMode
+            _state.value = ConnectionState.CONNECTING
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (t: Throwable) {
                 context.startService(intent)
             }
-            _state.value = ConnectionState.CONNECTING
             true
         }.getOrDefault(false)
     }
 
     fun disconnect(context: Context) {
+        val generation = ++sessionGeneration
         _state.value = ConnectionState.DISCONNECTING
         watchdog?.cancel()
-        stopServiceSafe(context, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
-        stopServiceSafe(context, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
+        // Stop only the service that owns this session. Stopping BOTH
+        // created the idle service just to stop it, and its
+        // onServiceStopped/afterEngineTeardown then raced the next
+        // connect - the classic VPN->SOCKS switch that died seconds in.
+        // Unknown owner (error before launch) still stops both.
+        when (activeMode) {
+            TrafficMode.VPN ->
+                stopServiceSafe(context, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+            TrafficMode.SOCKS ->
+                stopServiceSafe(context, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
+            null -> {
+                stopServiceSafe(context, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+                stopServiceSafe(context, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
+            }
+        }
         // Belt-and-braces: if a service never reports back (process death on a
         // vendor ROM, a wedged native stop), settle the UI instead of spinning
         // in "Disconnecting" forever. Traffic is already cut by then because
         // the services close their interface the moment they receive the stop.
         scope.launch(Dispatchers.IO) {
             delay(6_000)
-            if (_state.value == ConnectionState.DISCONNECTING) {
+            if (isCurrentGeneration(generation) &&
+                _state.value == ConnectionState.DISCONNECTING
+            ) {
                 // Escalate: kill the core, then try to rip the services down
                 // too - a stop intent that never got delivered would otherwise
                 // leave a live VPN interface routing into a dead tunnel.
@@ -346,6 +405,7 @@ object ConnectionManager {
             AetherProcess.peerFallbackTried = false
             foreignGuardAttempts = 0
             _ip.value = null
+            _originIp.value = null
             _ipProtected.value = null
             _latency.value = null
             _state.value = ConnectionState.CONNECTING
@@ -519,6 +579,9 @@ object ConnectionManager {
         if (_state.value == ConnectionState.CONNECTED) return
         _state.value = ConnectionState.CONNECTED
         _tunnelAlive.value = true
+        // A fresh session re-measures both ends of the route; yesterday's
+        // origin must never pose as today's.
+        _originIp.value = null
         // v1.0.21: a fresh session opens a fresh latency page - the previous
         // session's samples stay readable until this moment (Details sheet).
         com.aethergui.app.core.LatencyHistory.onSessionStart()
@@ -540,6 +603,7 @@ object ConnectionManager {
             // completely unaffected.
             if (!settings.settings.value.ipLookup) {
                 _ip.value = IpInfo()
+                _originIp.value = null
                 _ipProtected.value = null
                 return@launch
             }
@@ -547,9 +611,12 @@ object ConnectionManager {
             _ip.value = tunneled ?: IpInfo()
             // The leak badge only means something in VPN mode: with plain
             // SOCKS the device traffic is not tunneled at all, and showing
-            // "protected" there would be wrong.
+            // "protected" there would be wrong. The route origin is still
+            // real in SOCKS mode, though - a direct probe IS this device's
+            // own address there - so measure it for the route card.
             if (mode != TrafficMode.VPN) {
                 _ipProtected.value = null
+                _originIp.value = IpInfoFetcher.fetchDirect()
                 return@launch
             }
             if (tunneled != null && tunneled.ip.isNotBlank()) {
@@ -588,6 +655,7 @@ object ConnectionManager {
                             "Rescanning for a foreign gateway (try $foreignGuardAttempts/2)",
                     )
                     _ip.value = null
+                    _originIp.value = null
                     _ipProtected.value = null
                     _state.value = ConnectionState.CONNECTING
                     val relaunch = lastLaunchArgs
@@ -621,12 +689,18 @@ object ConnectionManager {
                 // reports the REAL ip; if both match the tunnel is not
                 // carrying our traffic. One retry absorbs a flaky network.
                 val direct = IpInfoFetcher.fetchDirect() ?: IpInfoFetcher.fetchDirect()
+                // The same real direct probe is the route card's origin:
+                // its loc is measured, never assumed. A blank loc (bare-IP
+                // fallback) leaves the origin honestly unknown.
+                _originIp.value = direct
                 _ipProtected.value = when {
                     direct == null || direct.ip.isBlank() -> null
                     else -> tunneled.ip != direct.ip
                 }
             } else {
                 _ipProtected.value = null
+                // Exit unmeasured, but the origin can still be real.
+                _originIp.value = IpInfoFetcher.fetchDirect()
             }
         }
     }
@@ -710,9 +784,23 @@ object ConnectionManager {
                         if (info != null && info.ip.isNotBlank() && info.loc.isNotBlank()) _ip.value = info
                     }
                 } else {
-                    // The cheap probe missed - the trace decides whether the
-                    // miss is real before anything is counted or restarted.
-                    val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                    // The cheap probe missed - a slower, domain-form proof
+                    // decides whether the miss is real before anything is
+                    // counted or restarted. Public/free Xray servers are
+                    // slow and some exits cannot reach 1.1.1.1:80 at all,
+                    // while real browsing through them works; restarting
+                    // the core on that evidence alone produced the
+                    // "connects, then drops a minute later" loop. The
+                    // domain CONNECT resolves at the exit (never local
+                    // DNS) and gets a generous window for a slow server.
+                    val alive = runCatching {
+                        SocksProbe.trafficVerified(port, timeoutMs = 6_000)
+                    }.getOrDefault(false)
+                    val info = if (alive) {
+                        IpInfo(ip = "verified")
+                    } else {
+                        runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                    }
                     if (info != null && info.ip.isNotBlank()) {
                         misses = 0
                         _tunnelAlive.value = true
@@ -767,6 +855,22 @@ object ConnectionManager {
      * read what went wrong; every other state settles to DISCONNECTED.
      */
     fun onServiceStopped(mode: TrafficMode) {
+        // Late stop of the PREVIOUS session's service (the other mode)
+        // landing after a fast switch/reconnect already claimed a new
+        // session: it must not cancel the new watchdog/health monitor,
+        // clear the new activeMode or settle the UI to DISCONNECTED
+        // under a live core. The owning service's own stop still runs
+        // the full bookkeeping below.
+        val owner = activeMode
+        if (owner != null && owner != mode &&
+            (_state.value == ConnectionState.CONNECTING ||
+                _state.value == ConnectionState.CONNECTED)
+        ) {
+            AetherProcess.append(
+                "[-] ignoring late $mode service stop; $owner session is live",
+            )
+            return
+        }
         StatsBridge.tunnelStats = null
         runCatching { stats.stop() }
         watchdog?.cancel()
@@ -779,6 +883,7 @@ object ConnectionManager {
         }
         activeMode = null
         _ip.value = null
+        _originIp.value = null
         _ipProtected.value = null
         _latency.value = null
         _tunnelAlive.value = false
@@ -794,7 +899,21 @@ object ConnectionManager {
      * never freeze the UI.
      */
     fun afterEngineTeardown() {
+        val generation = sessionGeneration
         scope.launch(Dispatchers.IO) {
+            // A fresh connect claimed a new generation while the old
+            // engine was being freed: its core is NOT ours to kill.
+            // launchCore/Engines.start already stopped the previous
+            // engine before spawning, so skipping loses nothing.
+            if (!isCurrentGeneration(generation) &&
+                (_state.value == ConnectionState.CONNECTING ||
+                    _state.value == ConnectionState.CONNECTED)
+            ) {
+                AetherProcess.append(
+                    "[-] skipping stale engine teardown; a new session is live",
+                )
+                return@launch
+            }
             Engines.stop()
         }
     }

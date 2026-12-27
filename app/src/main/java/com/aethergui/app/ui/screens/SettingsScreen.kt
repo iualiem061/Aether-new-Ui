@@ -92,6 +92,7 @@ import com.aethergui.app.core.AuroraMode
 import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CoreUpdater
+import com.aethergui.app.core.DailyDataLimitMode
 import com.aethergui.app.core.LanguageMode
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.PrivacySweep
@@ -127,6 +128,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
+    val usageDays by ConnectionManager.stats.days.collectAsStateWithLifecycle()
     val haptic = rememberHaptics()
     var sub by rememberSaveable { mutableStateOf(SubScreen.NONE) }
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -361,6 +363,122 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             checked = settings.staticIp,
                         ) { checked ->
                             ConnectionManager.settings.update { s -> s.copy(staticIp = checked) }
+                        }
+                    }
+                    // Daily data limit: off / 5 GB / 10 GB / custom /
+                    // unlimited, judged on the real per-day tunnel counters
+                    // (download + upload). 80% and 100% warn on Home and by
+                    // notification; traffic is never cut. Picking a finite
+                    // cap asks for the notification permission right here,
+                    // same as the speed-notification switch above.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            val todayUsed = com.aethergui.app.core.DataUsageLimit
+                                .todayUsage(usageDays).total
+                            SelectionField(
+                                label = stringResource(R.string.data_limit_label),
+                                selectedKey = settings.dailyDataLimitMode.name,
+                                options = listOf(
+                                    DropdownOption(
+                                        DailyDataLimitMode.OFF.name,
+                                        stringResource(R.string.data_limit_off),
+                                    ),
+                                    DropdownOption(
+                                        DailyDataLimitMode.FIVE_GB.name,
+                                        stringResource(R.string.data_limit_5gb),
+                                    ),
+                                    DropdownOption(
+                                        DailyDataLimitMode.TEN_GB.name,
+                                        stringResource(R.string.data_limit_10gb),
+                                    ),
+                                    DropdownOption(
+                                        DailyDataLimitMode.CUSTOM.name,
+                                        stringResource(R.string.data_limit_custom),
+                                    ),
+                                    DropdownOption(
+                                        DailyDataLimitMode.UNLIMITED.name,
+                                        stringResource(R.string.data_limit_unlimited),
+                                    ),
+                                ),
+                                onSelect = { key ->
+                                    haptic(ExpressiveHaptic.Tap)
+                                    val mode = DailyDataLimitMode.valueOf(key)
+                                    if (mode != DailyDataLimitMode.OFF &&
+                                        mode != DailyDataLimitMode.UNLIMITED &&
+                                        android.os.Build.VERSION.SDK_INT >= 33 &&
+                                        !notifOn
+                                    ) {
+                                        runCatching {
+                                            notifRequest.launch(
+                                                Manifest.permission.POST_NOTIFICATIONS,
+                                            )
+                                        }
+                                    }
+                                    ConnectionManager.settings.update {
+                                        it.copy(dailyDataLimitMode = mode)
+                                    }
+                                },
+                                supportingText = stringResource(R.string.data_limit_hint) +
+                                    "\n" + stringResource(R.string.data_today_title) +
+                                    ": " + Format.bytes(todayUsed),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (settings.dailyDataLimitMode == DailyDataLimitMode.CUSTOM) {
+                                var customText by remember(settings.dailyDataLimitMode) {
+                                    mutableStateOf(
+                                        settings.dailyDataLimitCustomGb.let { gb ->
+                                            if (gb % 1.0 == 0.0) {
+                                                gb.toInt().toString()
+                                            } else {
+                                                gb.toString()
+                                            }
+                                        },
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = customText,
+                                    onValueChange = { raw ->
+                                        // Accept the decimal separators the
+                                        // fa/ar keyboards actually produce.
+                                        val normalized = raw
+                                            .replace('٫', '.')
+                                            .replace(',', '.')
+                                            .filter { it.isDigit() || it == '.' }
+                                        val cleaned = buildString {
+                                            var dotSeen = false
+                                            for (c in normalized) {
+                                                if (c == '.') {
+                                                    if (dotSeen) continue
+                                                    dotSeen = true
+                                                }
+                                                append(c)
+                                            }
+                                        }.take(7)
+                                        customText = cleaned
+                                        cleaned.toDoubleOrNull()?.let { gb ->
+                                            if (gb > 0.0) {
+                                                ConnectionManager.settings.update {
+                                                    it.copy(
+                                                        dailyDataLimitCustomGb =
+                                                            gb.coerceIn(0.1, 1000.0),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    label = {
+                                        Text(stringResource(R.string.data_limit_custom_label))
+                                    },
+                                    supportingText = {
+                                        Text(stringResource(R.string.data_limit_custom_hint))
+                                    },
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Decimal,
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                )
+                            }
                         }
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {

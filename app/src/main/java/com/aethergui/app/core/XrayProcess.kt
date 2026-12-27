@@ -197,9 +197,16 @@ object XrayProcess {
         if (p.isAlive) synchronized(intentionalStops) { intentionalStops.add(p) }
         try { p.destroy() } catch (_: Throwable) {}
         try {
-            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
+            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly()
+                // SIGKILL only ASKS the kernel: without this wait the
+                // dying core can still hold the SOCKS port when the next
+                // core binds, and the fresh core dies on its bind.
+                p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+            }
         } catch (_: InterruptedException) {
             p.destroyForcibly()
+            runCatching { p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS) }
         }
         AetherProcess.append("[-] xray stopped")
     }

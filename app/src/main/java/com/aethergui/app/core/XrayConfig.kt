@@ -28,10 +28,39 @@ object XrayConfig {
         XraySecurity.AUTO -> when {
             p.xrayPbk.isNotBlank() -> XraySecurity.REALITY
             p.xraySni.isNotBlank() -> XraySecurity.TLS
+            // Trojan IS TLS by design: the many public trojan links that
+            // omit security=/sni= entirely still expect a TLS handshake,
+            // and rendering "none" for them could never connect. An
+            // explicit security=none (trojan-over-plain-WS) is respected
+            // above - only the absent/AUTO case upgrades.
+            p.method == Method.TROJAN -> XraySecurity.TLS
+            // xtls-rprx-vision only exists inside TLS/REALITY.
+            p.xrayFlow.contains("vision", ignoreCase = true) -> XraySecurity.TLS
             else -> XraySecurity.NONE
         }
         else -> p.xraySecurity
     }
+
+    /** True for an IP literal (v4 dotted or v6 with colons), not a domain. */
+    private fun isIpLiteral(host: String): Boolean =
+        host.contains(':') ||
+            (host.count { it == '.' } == 3 && host.all { it.isDigit() || it == '.' })
+
+    /**
+     * The name TLS/REALITY presents. Public links routinely omit sni=
+     * when the address itself is the domain (or carry only host=);
+     * rendering serverName:"" then fails the handshake outright
+     * ("either ServerName or InsecureSkipVerify must be specified")
+     * or lands on the CDN's default vhost. Fall back sni -> host ->
+     * address-when-domain, exactly what other clients do.
+     */
+    private fun serverNameFor(p: Profile): String =
+        p.xraySni.ifBlank { p.xrayHost }
+            .ifBlank { if (isIpLiteral(p.xrayAddress)) "" else p.xrayAddress }
+
+    /** Host header / authority fallback: host -> sni -> address domain. */
+    private fun hostHeaderFor(p: Profile): String =
+        p.xrayHost.ifBlank { serverNameFor(p) }
 
     /** The stored uTLS fingerprint string; empty = the Go TLS default. */
     private fun storedFingerprintArg(p: Profile): String = when (p.xrayFp) {
@@ -177,13 +206,29 @@ object XrayConfig {
                 XraySecurity.TLS -> {
                     put("security", "tls")
                     put("tlsSettings", buildJsonObject {
-                        put("serverName", p.xraySni)
+                        put("serverName", serverNameFor(p))
                         put("allowInsecure", p.xrayInsecure)
                         if (fp.isNotEmpty()) put("fingerprint", fp)
-                        if (p.xrayAlpn.isNotBlank()) {
+                        // WebSocket/HTTPUpgrade ride HTTP/1.1: a link
+                        // carrying alpn=h2 (common in public lists) makes
+                        // the CDN negotiate h2 and the upgrade then
+                        // fails. Strip h2 for those transports; if that
+                        // empties the list, offer http/1.1 explicitly.
+                        val alpn = p.xrayAlpn.split(',').map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .filter {
+                                !(p.xrayTransport == XrayTransport.WS ||
+                                    p.xrayTransport == XrayTransport.HTTPUPGRADE) ||
+                                    !it.equals("h2", ignoreCase = true)
+                            }
+                        val effectiveAlpn = when {
+                            alpn.isNotEmpty() -> alpn
+                            p.xrayAlpn.isNotBlank() -> listOf("http/1.1")
+                            else -> emptyList()
+                        }
+                        if (effectiveAlpn.isNotEmpty()) {
                             put("alpn", buildJsonArray {
-                                p.xrayAlpn.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-                                    .forEach { add(it) }
+                                effectiveAlpn.forEach { add(it) }
                             })
                         }
                         // v1.0.20 (PattNG): the TLS 1.3 cipher suite list.
@@ -195,7 +240,7 @@ object XrayConfig {
                 XraySecurity.REALITY -> {
                     put("security", "reality")
                     put("realitySettings", buildJsonObject {
-                        put("serverName", p.xraySni)
+                        put("serverName", serverNameFor(p))
                         put("publicKey", p.xrayPbk)
                         put("shortId", p.xraySid)
                         if (p.xraySpx.isNotBlank()) put("spiderX", p.xraySpx)
@@ -206,21 +251,20 @@ object XrayConfig {
             }
             when (p.xrayTransport) {
                 XrayTransport.WS -> put("wsSettings", buildJsonObject {
-                    val raw = p.xrayPath.ifBlank { "/" }
-                    val q = raw.indexOf('?')
-                    if (q >= 0) {
-                        put("path", raw.substring(0, q))
-                        put("headers", buildJsonObject {
-                            put("Host", p.xrayHost.ifBlank { p.xraySni })
-                        })
-                        // Xray wants ed-early params on settings.settings.payload;
-                        // the plain query rides through as well.
-                        put("settings", buildJsonObject { put("payload", raw.substring(q + 1)) })
-                    } else {
-                        put("path", raw)
-                        if (p.xrayHost.isNotBlank()) {
-                            put("headers", buildJsonObject { put("Host", p.xrayHost) })
-                        }
+                    // Keep the path VERBATIM, query included: Xray parses
+                    // the ?ed=<early-data> suffix itself. Splitting it
+                    // into a made-up settings.payload field (not a real
+                    // wsSettings field) dropped early data and, on
+                    // servers that require it, the connection.
+                    put("path", p.xrayPath.ifBlank { "/" })
+                    // Host header falls back to sni/address-domain: the
+                    // model documents "WS Host when host is blank", and
+                    // CDN-fronted public configs (address = CDN IP or
+                    // workers.dev, sni = real host, no host=) 403
+                    // without it.
+                    val host = hostHeaderFor(p)
+                    if (host.isNotBlank()) {
+                        put("headers", buildJsonObject { put("Host", host) })
                     }
                 })
                 XrayTransport.GRPC -> put("grpcSettings", buildJsonObject {
@@ -228,16 +272,28 @@ object XrayConfig {
                     // the same two fields the parser fills from the link.
                     put("serviceName", p.xrayPath.trimStart('/'))
                     put("multiMode", p.xrayGrpcMultiMode)
-                    if (p.xrayHost.isNotBlank()) put("authority", p.xrayHost)
+                    val authority = hostHeaderFor(p)
+                    if (authority.isNotBlank()) put("authority", authority)
                 })
                 XrayTransport.XHTTP -> put("xhttpSettings", buildJsonObject {
                     put("path", p.xrayPath.ifBlank { "/" })
-                    if (p.xrayHost.isNotBlank()) put("host", p.xrayHost)
+                    val host = hostHeaderFor(p)
+                    if (host.isNotBlank()) put("host", host)
                     if (p.xrayXhttpMode.isNotBlank()) put("mode", p.xrayXhttpMode)
                 })
                 XrayTransport.HTTPUPGRADE -> put("httpupgradeSettings", buildJsonObject {
                     put("path", p.xrayPath.ifBlank { "/" })
-                    if (p.xrayHost.isNotBlank()) put("host", p.xrayHost)
+                    val host = hostHeaderFor(p)
+                    if (host.isNotBlank()) put("host", host)
+                })
+                // Legacy HTTP/2 transport (vmess net=h2): httpSettings
+                // takes a host LIST plus path.
+                XrayTransport.HTTP -> put("httpSettings", buildJsonObject {
+                    val host = hostHeaderFor(p)
+                    if (host.isNotBlank()) {
+                        put("host", buildJsonArray { add(host) })
+                    }
+                    put("path", p.xrayPath.ifBlank { "/" })
                 })
                 else -> {}
             }
@@ -255,7 +311,16 @@ object XrayConfig {
                                 put("users", buildJsonArray {
                                     add(buildJsonObject {
                                         put("id", p.xrayId)
-                                        put("encryption", "none")
+                                        // VLESS encryption (mlkem768x25519plus
+                                        // family) rides xrayCipher; plain
+                                        // links keep "none" exactly as before.
+                                        put(
+                                            "encryption",
+                                            p.xrayCipher.takeIf {
+                                                it.isNotBlank() &&
+                                                    !it.equals("auto", ignoreCase = true)
+                                            } ?: "none",
+                                        )
                                         put("level", 0)
                                         if (p.xrayFlow.isNotBlank()) put("flow", p.xrayFlow)
                                     })
@@ -287,7 +352,7 @@ object XrayConfig {
                                 put("users", buildJsonArray {
                                     add(buildJsonObject {
                                         put("id", p.xrayId)
-                                        put("alterId", 0)
+                                        put("alterId", p.xrayAlterId)
                                         put("security", p.xrayCipher)
                                         put("level", 0)
                                     })
@@ -372,15 +437,24 @@ object XrayConfig {
         XrayTransport.GRPC -> "grpc"
         XrayTransport.XHTTP -> "xhttp"
         XrayTransport.HTTPUPGRADE -> "httpupgrade"
+        XrayTransport.HTTP -> "http"
     }
 
-    /** type=/net= from a link; splithttp is XHTTP's old name in the wild. */
-    private fun parseTransport(value: String?): XrayTransport =
+    /**
+     * type=/net= from a link; splithttp is XHTTP's old name in the wild.
+     * Null = a transport the bundled core no longer speaks (kcp/quic
+     * were removed from Xray): importing those as plain TCP produced
+     * configs that could never connect, so the link is refused
+     * honestly instead. Unknown/absent stays TCP, as before.
+     */
+    private fun parseTransport(value: String?): XrayTransport? =
         when (value?.trim()?.lowercase()) {
             "ws", "websocket" -> XrayTransport.WS
             "grpc" -> XrayTransport.GRPC
             "xhttp", "splithttp" -> XrayTransport.XHTTP
             "httpupgrade" -> XrayTransport.HTTPUPGRADE
+            "http", "h2" -> XrayTransport.HTTP
+            "kcp", "mkcp", "quic", "domainsocket", "ds" -> null
             else -> XrayTransport.TCP
         }
 
@@ -465,9 +539,10 @@ object XrayConfig {
     private fun truthy(value: String?): Boolean =
         value == "1" || value.equals("true", ignoreCase = true)
 
-    /** allowInsecure=1 and insecure=1 are both in the wild; honour either. */
+    /** allowInsecure=1 and insecure=1 are both in the wild; honour either.
+     *  (Keys arrive lowercased from parseQuery.) */
     private fun insecureFlag(q: Map<String, String>): Boolean =
-        truthy(q["allowInsecure"]) || truthy(q["insecure"])
+        truthy(q["allowinsecure"]) || truthy(q["insecure"])
 
     /**
      * Parses vless:// / trojan:// / vmess:// / ss:// / hysteria2:// into a
@@ -514,8 +589,9 @@ object XrayConfig {
         var methodPwd: Pair<String, String>? = null
         var hostport: String? = null
         if (hostPart.contains('@')) {
-            val userinfoRaw = hostPart.substringBefore('@')
-            hostport = hostPart.substringAfter('@')
+            // LAST '@': a plain password may contain one unencoded.
+            val userinfoRaw = hostPart.substringBeforeLast('@')
+            hostport = hostPart.substringAfterLast('@')
             // Percent-decode FIRST: a plain "method:p%40ss" and a
             // percent-escaped base64 blob ("...%3D%3D") both only make
             // sense after it. A colon after decoding means plain
@@ -547,6 +623,32 @@ object XrayConfig {
         val cipher = normalizeSsCipher(mp.first) ?: return null
         if (mp.second.isBlank()) return null
         val q = parseQuery(query)
+        // SIP002 plugin: v2ray-plugin is plain WS(+TLS) around the ss
+        // stream - map it onto the transport fields so it dials. The
+        // obfs plugins have no Xray equivalent; importing those as bare
+        // ss produced a config that could never connect, so refuse.
+        var pluginTransport = XrayTransport.TCP
+        var pluginSecurity = XraySecurity.AUTO
+        var pluginHost = ""
+        var pluginPath = ""
+        val plugin = q["plugin"]?.trim().orEmpty()
+        if (plugin.isNotEmpty()) {
+            val parts = plugin.split(';').map { it.trim() }
+            val pluginName = parts.firstOrNull()?.lowercase().orEmpty()
+            if (!pluginName.contains("v2ray-plugin")) return null
+            val opts = parts.drop(1).mapNotNull {
+                val eq = it.indexOf('=')
+                if (eq > 0) it.substring(0, eq).lowercase() to it.substring(eq + 1) else null
+            }.toMap()
+            if (opts["mode"]?.lowercase() == "websocket" || plugin.contains("websocket", true)) {
+                pluginTransport = XrayTransport.WS
+            }
+            if (parts.any { it.equals("tls", ignoreCase = true) }) {
+                pluginSecurity = XraySecurity.TLS
+            }
+            pluginHost = opts["host"] ?: ""
+            pluginPath = opts["path"] ?: ""
+        }
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
             name = remark.ifBlank { fallbackName("Shadowsocks", host, port) },
@@ -557,7 +659,11 @@ object XrayConfig {
             xrayCipher = cipher,
             // A SIP002 ?sni= with TLS plugins is rare; keep it so the config
             // round-trips, the outbound ignores it for plain ss.
-            xraySni = q["sni"] ?: q["peer"] ?: "",
+            xraySecurity = pluginSecurity,
+            xrayTransport = pluginTransport,
+            xraySni = q["sni"] ?: q["peer"] ?: pluginHost,
+            xrayHost = pluginHost,
+            xrayPath = pluginPath,
             xrayInsecure = insecureFlag(q),
         )
     }
@@ -592,8 +698,9 @@ object XrayConfig {
         val main = body.substringBefore('#')
         val query = main.substringAfter('?', "")
         val hostPart = main.substringBefore('?')
-        val userinfo = decodePercent(hostPart.substringBefore('@'))
-        val hostport = hostPart.substringAfter('@', "")
+        // LAST '@': the auth password may contain one unencoded.
+        val userinfo = decodePercent(hostPart.substringBeforeLast('@'))
+        val hostport = hostPart.substringAfterLast('@', "")
         if (hostport.isBlank() || userinfo.isBlank()) return null
         val (host, port) = parseHostPort(hostport) ?: return null
         if (host.isBlank()) return null
@@ -625,24 +732,30 @@ object XrayConfig {
         val hostPart = main.substringBefore('?')
         // The userinfo is percent-encoded in the wild (Trojan passwords with
         // special characters) - decode it or the server sees %40, not @.
-        val userinfo = decodePercent(hostPart.substringBefore('@'))
-        val hostport = hostPart.substringAfter('@', "")
+        // LAST '@': an unencoded password may itself contain one, and
+        // splitting on the first truncated both password and host.
+        // Some panels brace the UUID ({uuid}); the core wants it bare.
+        val userinfo = decodePercent(hostPart.substringBeforeLast('@'))
+            .trim().removeSurrounding("{", "}")
+        val hostport = hostPart.substringAfterLast('@', "")
         if (hostport.isBlank() || userinfo.isBlank()) return null
         val (host, port) = parseHostPort(hostport) ?: return null
         if (host.isBlank()) return null
         val q = parseQuery(query)
         val security = when (q["security"]?.lowercase()) {
-            "tls" -> XraySecurity.TLS
+            // "xtls" is the pre-REALITY spelling of the same TLS stream.
+            "tls", "xtls" -> XraySecurity.TLS
             "reality" -> XraySecurity.REALITY
             "none" -> XraySecurity.NONE
             else -> XraySecurity.AUTO
         }
-        val transport = parseTransport(q["type"] ?: q["net"])
+        // Null = kcp/quic: refused honestly, never rendered as TCP.
+        val transport = parseTransport(q["type"] ?: q["net"]) ?: return null
         // gRPC names its fields differently: serviceName (not path),
         // authority (not host), mode=multi for multiMode. XHTTP's mode is
         // its own field. Both ride the shared path/host profile fields.
         val path = if (transport == XrayTransport.GRPC) {
-            q["serviceName"] ?: q["service_name"] ?: q["path"] ?: ""
+            q["servicename"] ?: q["service_name"] ?: q["path"] ?: ""
         } else {
             q["path"] ?: ""
         }
@@ -659,11 +772,14 @@ object XrayConfig {
             xrayPort = port,
             xrayId = userinfo,
             xrayFlow = q["flow"] ?: "",
-            // URI-style vmess carries its cipher as encryption=/scy=.
-            xrayCipher = if (method == Method.VMESS) {
-                q["encryption"]?.ifBlank { null } ?: q["scy"] ?: "auto"
-            } else {
-                "auto"
+            // URI-style vmess carries its cipher as encryption=/scy=;
+            // VLESS encryption (mlkem768x25519plus...) rides the same
+            // field and the renderer emits it instead of "none".
+            xrayCipher = when (method) {
+                Method.VMESS ->
+                    q["encryption"]?.ifBlank { null } ?: q["scy"] ?: "auto"
+                Method.VLESS -> q["encryption"]?.ifBlank { null } ?: "none"
+                else -> "auto"
             },
             xraySecurity = security,
             xrayTransport = transport,
@@ -672,13 +788,13 @@ object XrayConfig {
             xrayPath = path,
             xrayFp = parseFingerprint(q["fp"]),
             xrayAlpn = q["alpn"] ?: "",
-            xrayCipherSuites = q["cipherSuites"] ?: "",
+            xrayCipherSuites = q["ciphersuites"] ?: "",
             xrayPbk = q["pbk"] ?: "",
             xraySid = q["sid"] ?: "",
             xraySpx = q["spx"] ?: "",
             xrayInsecure = insecureFlag(q),
             xrayGrpcMultiMode = transport == XrayTransport.GRPC &&
-                (q["mode"]?.lowercase() == "multi" || truthy(q["multiMode"])),
+                (q["mode"]?.lowercase() == "multi" || truthy(q["multimode"])),
             xrayXhttpMode = if (transport == XrayTransport.XHTTP) q["mode"] ?: "" else "",
         )
     }
@@ -705,7 +821,7 @@ object XrayConfig {
             "none" -> XraySecurity.NONE
             else -> XraySecurity.AUTO
         }
-        val transport = parseTransport(str("net"))
+        val transport = parseTransport(str("net")) ?: return null
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
             name = cleanConfigName(str("ps")).ifBlank { fragmentName(body) }
@@ -713,8 +829,10 @@ object XrayConfig {
             method = Method.VMESS,
             xrayAddress = host,
             xrayPort = port,
-            xrayId = id,
+            xrayId = id.trim().removeSurrounding("{", "}"),
             xrayCipher = str("scy").ifBlank { "auto" },
+            // Legacy alterId: aid>0 servers reject an alterId-0 client.
+            xrayAlterId = str("aid").toIntOrNull()?.coerceAtLeast(0) ?: 0,
             xraySecurity = security,
             xrayTransport = transport,
             xraySni = str("sni"),
@@ -750,7 +868,7 @@ object XrayConfig {
                 put("add", p.xrayAddress)
                 put("port", "${p.xrayPort}")
                 put("id", p.xrayId)
-                put("aid", "0")
+                put("aid", "${p.xrayAlterId}")
                 put("scy", p.xrayCipher)
                 put("net", transportName(p.xrayTransport))
                 if (p.xrayTransport == XrayTransport.GRPC && p.xrayGrpcMultiMode) {
@@ -778,7 +896,13 @@ object XrayConfig {
         Method.VLESS, Method.TROJAN -> {
             val scheme = if (p.method == Method.VLESS) "vless" else "trojan"
             val q = mutableListOf<String>()
-            if (p.method == Method.VLESS) q += "encryption=none"
+            if (p.method == Method.VLESS) {
+                q += "encryption=" + enc(
+                    p.xrayCipher.takeIf {
+                        it.isNotBlank() && !it.equals("auto", ignoreCase = true)
+                    } ?: "none",
+                )
+            }
             q += "security=" + when (effectiveSecurity(p)) {
                 XraySecurity.TLS -> "tls"
                 XraySecurity.REALITY -> "reality"
@@ -814,7 +938,19 @@ object XrayConfig {
         Method.SS -> {
             val b64 = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("${p.xrayCipher}:${p.xrayId}".toByteArray(Charsets.UTF_8))
-            "ss://$b64@${p.xrayAddress}:${p.xrayPort}#${enc(p.name)}"
+            // A v2ray-plugin profile (WS transport) shares back with its
+            // plugin parameter, or the recipient gets a bare ss config
+            // that cannot connect to the WS-fronted server.
+            val plugin = if (p.xrayTransport == XrayTransport.WS) {
+                val opts = mutableListOf("v2ray-plugin", "mode=websocket")
+                if (p.xrayHost.isNotBlank()) opts += "host=${p.xrayHost}"
+                if (p.xrayPath.isNotBlank()) opts += "path=${p.xrayPath}"
+                if (effectiveSecurity(p) == XraySecurity.TLS) opts += "tls"
+                "?plugin=${enc(opts.joinToString(";"))}"
+            } else {
+                ""
+            }
+            "ss://$b64@${p.xrayAddress}:${p.xrayPort}$plugin#${enc(p.name)}"
         }
         Method.HYSTERIA2 -> {
             val q = mutableListOf<String>()
@@ -865,22 +1001,33 @@ object XrayConfig {
         }
         val colon = cleaned.lastIndexOf(':')
         if (colon >= 0) {
-            val port = cleaned.substring(colon + 1).toIntOrNull()
+            // Hysteria2 port hopping writes host:443,8443 or
+            // host:20000-30000 (and mport= in the query): the first
+            // port is a real listening port, dial that. Parsing the
+            // whole "443,8443" as the port used to fail and the whole
+            // authority became the "host".
+            val portText = cleaned.substring(colon + 1)
+                .takeWhile { it.isDigit() }
+            val port = portText.toIntOrNull()
             if (port != null && port in 1..65535) {
-                return cleaned.substring(0, colon) to port
+                return cleaned.substring(0, colon).trimEnd('.') to port
             }
         }
         // No port at all - the family's standard port instead of a rejection.
-        return cleaned to 443
+        return cleaned.trimEnd('.') to 443
     }
 
     private fun parseQuery(query: String): Map<String, String> =
         query.split('&').mapNotNull {
             if (it.isBlank()) null
             else it.split('=', limit = 2).let { p ->
-                // Values decode exactly once, leniently: a stray '%' in a
-                // path must not refuse the whole link.
-                p[0] to (p.getOrNull(1)?.let { v -> decodePercent(v, plusAsSpace = true) } ?: "")
+                // Keys are case-insensitive in the wild (SNI=, Security=,
+                // Type=, Host=): normalise to lowercase; every lookup
+                // below uses the lowercase spelling. Values decode
+                // exactly once, leniently: a stray '%' in a path must
+                // not refuse the whole link.
+                p[0].trim().lowercase() to
+                    (p.getOrNull(1)?.let { v -> decodePercent(v, plusAsSpace = true) } ?: "")
             }
         }.toMap()
 }

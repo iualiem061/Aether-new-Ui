@@ -116,6 +116,9 @@ class StatsCollector(private val context: Context) {
 
     fun resetHistory() {
         usageFile.delete()
+        // The in-memory copy must go too, or the next sample resurrects
+        // the cleared history (and today's data-limit reading with it).
+        loadedDays = emptyMap()
         _days.update { emptyList() }
     }
 
@@ -253,6 +256,13 @@ class StatsCollector(private val context: Context) {
 
     private var loadedDays: Map<String, UsageEntry> = emptyMap()
 
+    init {
+        // Load the persisted daily history up front, not only when a
+        // session starts: Home's "used today" card and the daily data
+        // limit must read the real counters while disconnected too.
+        loadDays()
+    }
+
     private fun loadDays() {
         loadedDays = runCatching {
             if (!usageFile.exists()) emptyMap()
@@ -281,11 +291,14 @@ class StatsCollector(private val context: Context) {
         runCatching { usageFile.delete() }
     }
 
-    private fun todayKey(): String {
-        val cal = java.util.Calendar.getInstance()
-        return String.format(
-            java.util.Locale.ROOT, "%04d-%02d-%02d",
-            cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.DAY_OF_MONTH),
-        )
+    companion object {
+        /** The local calendar-day key every daily counter is filed under. */
+        fun todayKey(): String {
+            val cal = java.util.Calendar.getInstance()
+            return String.format(
+                java.util.Locale.ROOT, "%04d-%02d-%02d",
+                cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.DAY_OF_MONTH),
+            )
+        }
     }
 }

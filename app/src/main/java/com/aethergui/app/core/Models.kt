@@ -50,6 +50,10 @@ enum class XrayTransport {
     @SerialName("grpc") GRPC,
     @SerialName("xhttp") XHTTP,
     @SerialName("httpupgrade") HTTPUPGRADE,
+    /** Legacy HTTP/2 transport (vmess net=h2 / type=http): the bundled
+     *  core still speaks it (httpSettings), and public lists are full
+     *  of it; rendering those as plain TCP made them dead on arrival. */
+    @SerialName("http") HTTP,
 }
 
 /** v1.0.20: uTLS fingerprint of an Xray stream (PattNG's fingerprint list). */
@@ -111,6 +115,15 @@ enum class Opener { AUTO, STUN, QUIC_V2, OFF }
 enum class TorBridges { AUTO, BRIDGES_FIRST, OFF }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/**
+ * Daily data-limit pick (Settings → General). OFF and UNLIMITED both mean
+ * "no cap"; they stay distinct because OFF is the untouched default (the
+ * feature was never switched on) while UNLIMITED is an explicit choice the
+ * home usage card can name honestly. FIVE_GB / TEN_GB are the ready-made
+ * caps, CUSTOM reads the person's own GB amount from Settings.
+ */
+enum class DailyDataLimitMode { OFF, FIVE_GB, TEN_GB, CUSTOM, UNLIMITED }
 
 /**
  * The ready-made colour palette combinations. v1.0.22 adds six new ones on
@@ -326,6 +339,10 @@ data class Profile(
     val xrayGrpcMultiMode: Boolean = false,
     /** XHTTP mode (auto/stream-one/stream-up/packet-up); empty = core default. */
     val xrayXhttpMode: String = "",
+    /** VMess alterId (share-link aid). Legacy public servers still run
+     *  aid>0; rendering 0 for them fails auth. Defaulted, so old
+     *  profiles.json documents decode unchanged. */
+    val xrayAlterId: Int = 0,
     // -- v1.0.22, the protocol-combination option (the standard way):
     // an Xray-family profile may dial THROUGH another saved Xray profile -
     // the documented Xray chaining mechanism (the second outbound plus
@@ -426,7 +443,10 @@ data class DayUsage(
     val day: String,
     val rx: Long = 0,
     val tx: Long = 0,
-)
+) {
+    /** Download + upload: the number the daily data limit is judged on. */
+    val total: Long get() = rx + tx
+}
 
 /** Per-uptime totals for the current connection. */
 data class SessionUsage(

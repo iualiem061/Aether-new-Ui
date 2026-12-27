@@ -159,6 +159,14 @@ data class Settings(
     /** Advanced: the WireGuard-family keepalive handed to every profile that
      *  carries none of its own; 0 = off (the profile's own value still wins). */
     val keepaliveSecs: Int = 0,
+    // -- daily data limit -----------------------------------------------------
+    /** General: the daily data cap pick (off / 5 GB / 10 GB / custom /
+     *  unlimited). Judged on the real per-day tunnel counters; crossing
+     *  80% and 100% warns on Home and by notification, never cuts traffic. */
+    val dailyDataLimitMode: DailyDataLimitMode = DailyDataLimitMode.OFF,
+    /** The CUSTOM cap in GB (decimal allowed, e.g. 2.5); kept even while a
+     *  ready-made cap is picked so switching back restores the amount. */
+    val dailyDataLimitCustomGb: Double = 5.0,
 )
 
 /**
@@ -293,6 +301,9 @@ class SettingsStore(context: Context) {
         tcpKeepaliveSecs = prefs.getInt("tcp_keepalive_secs", 0).coerceIn(0, 600),
         redactLogs = prefs.getBoolean("redact_logs", false),
         keepaliveSecs = prefs.getInt("keepalive_secs", 0),
+        dailyDataLimitMode = enumOr("daily_data_limit_mode", DailyDataLimitMode.OFF),
+        dailyDataLimitCustomGb = prefs.getFloat("daily_data_limit_custom_gb", 5.0f)
+            .toDouble().coerceIn(0.1, 1000.0),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -355,6 +366,11 @@ class SettingsStore(context: Context) {
             putInt("tcp_keepalive_secs", next.tcpKeepaliveSecs)
             putBoolean("redact_logs", next.redactLogs)
             putInt("keepalive_secs", next.keepaliveSecs)
+            putString("daily_data_limit_mode", next.dailyDataLimitMode.name)
+            putFloat(
+                "daily_data_limit_custom_gb",
+                next.dailyDataLimitCustomGb.coerceIn(0.1, 1000.0).toFloat(),
+            )
             putBoolean("nav_labels", next.navLabels)
             apply()
         }

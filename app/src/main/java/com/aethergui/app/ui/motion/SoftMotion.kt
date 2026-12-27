@@ -187,6 +187,11 @@ fun SoftIconButton(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color? = null,
+    // Compact variant for crowded headers (Profiles: four actions beside the
+    // title). Defaults keep every existing call site pixel-identical.
+    buttonSize: Dp = 44.dp,
+    iconSize: Dp = 21.dp,
+    outerPadding: Dp = 3.dp,
 ) {
     val source = remember { MutableInteractionSource() }
     // Board: every icon action is a white/black circle with a hairline rim.
@@ -195,8 +200,8 @@ fun SoftIconButton(
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .padding(horizontal = 3.dp)
-            .size(44.dp)
+            .padding(horizontal = outerPadding)
+            .size(buttonSize)
             .softPressed(source)
             .clip(CircleShape)
             .background(scheme.surfaceContainerLow)
@@ -206,13 +211,13 @@ fun SoftIconButton(
         IconButton(
             onClick = onClick,
             interactionSource = source,
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(buttonSize),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = tint ?: scheme.onSurface,
-                modifier = Modifier.size(21.dp),
+                modifier = Modifier.size(iconSize),
             )
         }
     }

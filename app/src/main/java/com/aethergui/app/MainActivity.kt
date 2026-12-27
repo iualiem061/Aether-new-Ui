@@ -85,7 +85,17 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val onReady = pendingConnect
             pendingConnect = null
-            if (result.resultCode == RESULT_OK) onReady?.invoke()
+            if (result.resultCode == RESULT_OK) {
+                onReady?.invoke()
+            } else if (onReady != null) {
+                // Consent refused: say so in the error banner instead of
+                // silently doing nothing ("I tap connect, nothing happens").
+                runCatching {
+                    ConnectionManager.markError(
+                        getString(com.aethergui.app.R.string.error_vpn_permission),
+                    )
+                }
+            }
         }
 
     /**
@@ -115,14 +125,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Runs [onReady] once VPN consent is in place. */
+    /**
+     * Runs [onReady] once VPN consent is in place - VPN mode only.
+     * SOCKS (proxy) mode opens no TUN interface and needs no consent;
+     * gating it behind VpnService.prepare() meant a fresh install that
+     * picked proxy mode got a VPN dialog, and refusing it (reasonably -
+     * they asked for a proxy, not a VPN) silently never connected.
+     * Every caller of this gate connects with the stored default mode,
+     * so the stored mode is the honest thing to check here.
+     */
     private val vpnGate: VpnGate = { onReady ->
-        val prepare = VpnService.prepare(this)
-        if (prepare == null) {
+        val mode = runCatching {
+            ConnectionManager.settings.settings.value.defaultMode
+        }.getOrNull()
+        if (mode == com.aethergui.app.core.TrafficMode.SOCKS) {
             onReady()
         } else {
-            pendingConnect = onReady
-            runCatching { vpnConsentLauncher.launch(prepare) }
+            val prepare = runCatching { VpnService.prepare(this) }.getOrNull()
+            if (prepare == null) {
+                onReady()
+            } else {
+                pendingConnect = onReady
+                runCatching { vpnConsentLauncher.launch(prepare) }
+                    .onFailure {
+                        pendingConnect = null
+                        runCatching {
+                            ConnectionManager.markError(
+                                getString(com.aethergui.app.R.string.error_vpn_permission),
+                            )
+                        }
+                    }
+            }
         }
     }
 

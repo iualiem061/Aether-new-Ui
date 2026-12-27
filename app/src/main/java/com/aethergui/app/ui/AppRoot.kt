@@ -118,7 +118,7 @@ val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { 
  *  the pills, the labels or the font scale change, moment by moment), the
  *  root keeps the last real number and the content padding follows it
  *  through one soft spring, so the page always clears the bar exactly. */
-private val NAV_BAR_MARGIN = 12.dp
+private val NAV_BAR_MARGIN = 8.dp
 
 /**
  * v1.1.9, the aurora comes home. The v1.1.5 round retired the style picker
@@ -187,14 +187,16 @@ fun AppRoot() {
         // The per-style estimate fills in only until that first frame.
         com.aethergui.app.core.NavStyle.ISLAND.barHeight()
     }
-    // v1.1.8, pixel precision: the floating island sits ABOVE the gesture
-    // inset with a 12dp gap, so the honest page-end clearance is the real
-    // inset + the gap + the measured bar + 8dp of breathing. The old
+    // Pixel precision: the floating island sits ABOVE the gesture inset
+    // with an 8dp gap, so the honest page-end clearance is the real inset
+    // + the gap + the measured bar + 2dp of breathing. No extra reserved
+    // strip: that empty band read as a black rectangle behind the bar and
+    // stole page space. The old
     // constant (margin*2+8) silently assumed a 20dp inset and buried the
     // last few dp of a page on 3-button phones; this reads the real one.
     val navInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarFootprint by animateDpAsState(
-        targetValue = measuredBarHeight + navInsetBottom + NAV_BAR_MARGIN + 8.dp,
+        targetValue = measuredBarHeight + navInsetBottom + NAV_BAR_MARGIN + 2.dp,
         animationSpec = if (reduced) {
             androidx.compose.animation.core.snap()
         } else {
@@ -251,24 +253,43 @@ fun AppRoot() {
                     } else {
                         val forward = (to - from) > 0
                         val travelSign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
+                        // Newer page ride: one soft spring carries slide +
+                        // settle, the scale grows from the side the page
+                        // arrives from, fades ease instead of snapping.
+                        val originX = if (travelSign > 0) 0.72f else 0.28f
                         (
-                            fadeIn(tween(200)) +
+                            fadeIn(
+                                tween(
+                                    220,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                ),
+                            ) +
                                 slideInHorizontally(
                                     spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = 380f,
+                                        dampingRatio = 0.92f,
+                                        stiffness = 330f,
                                     ),
-                                ) { it / 6 * travelSign } +
+                                ) { it / 7 * travelSign } +
                                 androidx.compose.animation.scaleIn(
-                                    initialScale = 0.99f,
-                                    animationSpec = tween(240),
+                                    initialScale = 0.985f,
+                                    transformOrigin = TransformOrigin(originX, 0.5f),
+                                    animationSpec = spring(
+                                        dampingRatio = 0.92f,
+                                        stiffness = 330f,
+                                    ),
                                 )
                             ) togetherWith (
-                            fadeOut(tween(130)) +
-                                slideOutHorizontally(tween(200)) { -it / 8 * travelSign } +
+                            fadeOut(tween(140)) +
+                                slideOutHorizontally(
+                                    tween(
+                                        220,
+                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                    ),
+                                ) { -it / 10 * travelSign } +
                                 androidx.compose.animation.scaleOut(
-                                    targetScale = 0.99f,
-                                    animationSpec = tween(200),
+                                    targetScale = 0.985f,
+                                    transformOrigin = TransformOrigin(1f - originX, 0.5f),
+                                    animationSpec = tween(220),
                                 )
                             )
                     }
@@ -299,15 +320,33 @@ fun AppRoot() {
                     fadeIn(tween(90))
                 } else {
                     slideInHorizontally(
-                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f),
-                    ) { if (rtl) -it / 4 else it / 4 } + fadeIn(tween(200))
+                        spring(dampingRatio = 0.92f, stiffness = 330f),
+                    ) { if (rtl) -it / 5 else it / 5 } +
+                        androidx.compose.animation.scaleIn(
+                            initialScale = 0.99f,
+                            animationSpec = spring(dampingRatio = 0.92f, stiffness = 330f),
+                        ) +
+                        fadeIn(
+                            tween(
+                                220,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                            ),
+                        )
                 },
                 exit = if (reduced) {
                     fadeOut(tween(90))
                 } else {
-                    androidx.compose.animation.slideOutHorizontally(tween(220)) {
-                        if (rtl) -it / 4 else it / 4
-                    } + fadeOut(tween(160))
+                    androidx.compose.animation.slideOutHorizontally(
+                        tween(
+                            240,
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                        ),
+                    ) {
+                        if (rtl) -it / 5 else it / 5
+                    } + androidx.compose.animation.scaleOut(
+                        targetScale = 0.99f,
+                        animationSpec = tween(240),
+                    ) + fadeOut(tween(160))
                 },
             ) {
                 Box(

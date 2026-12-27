@@ -149,6 +149,10 @@ object ProfileTester {
         var host: String? = null
         var port = 0
         when {
+            // Hysteria2 is QUIC/UDP: a TCP handshake to its port can
+            // never succeed, so every working hy2 config read DEAD.
+            // Honest UNKNOWN - no number is invented for it.
+            profile.method == Method.HYSTERIA2 -> Unit
             profile.method.xrayFamily && profile.xrayPort > 0 && profile.xrayAddress.isNotBlank() -> {
                 host = profile.xrayAddress
                 port = profile.xrayPort

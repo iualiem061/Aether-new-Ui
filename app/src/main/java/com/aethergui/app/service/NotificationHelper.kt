@@ -21,8 +21,14 @@ object NotificationHelper {
     const val NOTIF_ID = 4211
     const val NOTIF_RESULTS_ID = 4212
     const val NOTIF_HEALTH_ID = 4213
+    const val NOTIF_DATA_LIMIT_ID = 4214
     const val CHANNEL_STATUS = "connection_status"
     const val CHANNEL_RESULTS = "advisor_results"
+
+    // The daily data-limit warning (80% / 100% of the person's cap).
+    // IMPORTANCE_DEFAULT so it is actually seen in the shade, silent like
+    // every other Aether notice; its own channel so it can be muted alone.
+    const val CHANNEL_DATA_LIMIT = "data_limit_alerts"
 
     // v1.1.0: the quiet home of the "connection quality dropped" alert -
     // IMPORTANCE_LOW, no sound, no badge, tap just opens the app.
@@ -79,6 +85,16 @@ object NotificationHelper {
         health.setSound(null, null)
         health.setShowBadge(false)
         manager.createNotificationChannel(health)
+
+        val dataLimit = NotificationChannel(
+            CHANNEL_DATA_LIMIT,
+            context.localized().getString(R.string.data_limit_channel_name),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        )
+        dataLimit.description = context.localized().getString(R.string.data_limit_channel_desc)
+        dataLimit.setSound(null, null)
+        dataLimit.setShowBadge(false)
+        manager.createNotificationChannel(dataLimit)
     }
 
     /**
@@ -275,6 +291,52 @@ object NotificationHelper {
         runCatching {
             context.getSystemService(NotificationManager::class.java)
                 ?.notify(NOTIF_HEALTH_ID, notification)
+        }
+    }
+
+    /**
+     * The daily data-limit warning: fired once per threshold per day by
+     * [com.aethergui.app.core.DataUsageLimit] when today's real tunnel
+     * counters cross 80% (early warning) or 100% (cap reached) of the
+     * person's cap. Silent, auto-cancelling, tap opens the app. The
+     * tunnel itself is never cut by the limit.
+     */
+    fun dataLimitAlert(
+        context: Context,
+        reached: Boolean,
+        usedText: String,
+        limitText: String,
+        percent: Int,
+    ) {
+        ensureChannels(context)
+        val open = PendingIntent.getActivity(
+            context, 4,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val localized = context.localized()
+        val title = localized.getString(
+            if (reached) R.string.data_limit_notif_reached_title
+            else R.string.data_limit_notif_warning_title,
+        )
+        val body = localized.getString(
+            if (reached) R.string.data_limit_notif_reached_text
+            else R.string.data_limit_notif_warning_text,
+            usedText, limitText, percent,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_DATA_LIMIT)
+            .setSmallIcon(R.drawable.ic_aether_glyph)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIF_DATA_LIMIT_ID, notification)
         }
     }
 

@@ -1017,4 +1017,39 @@
     <string name="sub_free_update">تحديث</string>
     <string name="sub_import_failed_detail">تعذّر الجلب — %1$s</string>
     <string name="sub_import_invalid_detail">لم يُعثر على رابط صالح في هذا النص (%1$d سطر مرفوض)</string>
+
+    <!-- Tunnel route card + daily data usage/limit -->
+    <string name="route_title">مسار النفق</string>
+    <string name="route_origin">المصدر</string>
+    <string name="route_exit">الخروج</string>
+    <string name="route_origin_local">هذا الجهاز</string>
+    <string name="route_origin_unknown">الموقع غير معروف</string>
+    <string name="route_exit_checking">جارٍ فحص موقع الخروج…</string>
+    <string name="route_exit_unknown">موقع الخروج غير معروف</string>
+    <string name="route_live">مباشر</string>
+    <string name="route_connecting">جارٍ الاتصال…</string>
+    <string name="data_today_title">البيانات المستخدمة اليوم</string>
+    <string name="data_download">التنزيل</string>
+    <string name="data_upload">الرفع</string>
+    <string name="data_limit_label">حد البيانات اليومي</string>
+    <string name="data_limit_hint">ينبّه عند 80٪ و100٪ من حركة النفق اليوم. لا يُقطع الاتصال أبدًا.</string>
+    <string name="data_limit_off">إيقاف</string>
+    <string name="data_limit_5gb">5 غيغابايت يوميًا</string>
+    <string name="data_limit_10gb">10 غيغابايت يوميًا</string>
+    <string name="data_limit_custom">مخصص</string>
+    <string name="data_limit_unlimited">غير محدود</string>
+    <string name="data_limit_custom_label">الحد المخصص (غيغابايت)</string>
+    <string name="data_limit_custom_hint">مثلًا 2.5 — يُحسب التنزيل والرفع معًا</string>
+    <string name="data_usage_of_limit_fmt">%1$s من %2$s (%3$d٪)</string>
+    <string name="data_usage_remaining_fmt">تبقّى %1$s لليوم</string>
+    <string name="data_usage_no_limit_off">لم يُضبط حد يومي</string>
+    <string name="data_usage_no_limit_unlimited">غير محدود — بلا سقف يومي</string>
+    <string name="data_usage_warning_fmt">تنبيه: استُخدم %1$d٪ من حد اليوم %2$s</string>
+    <string name="data_usage_reached_fmt">بلغت الحد اليومي: استُخدم %1$s من %2$s اليوم</string>
+    <string name="data_limit_channel_name">تنبيهات حد البيانات</string>
+    <string name="data_limit_channel_desc">ينبّه عندما يقترب استخدام اليوم من الحد اليومي أو يبلغه</string>
+    <string name="data_limit_notif_warning_title">اقتربت من حد البيانات</string>
+    <string name="data_limit_notif_warning_text">استُخدم اليوم %1$s من %2$s (%3$d٪)</string>
+    <string name="data_limit_notif_reached_title">بلغت حد البيانات اليومي</string>
+    <string name="data_limit_notif_reached_text">استُخدم اليوم %1$s من %2$s (%3$d٪). يبقى النفق متصلًا.</string>
 </resources>

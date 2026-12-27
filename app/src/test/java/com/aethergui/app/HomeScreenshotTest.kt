@@ -22,6 +22,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.DailyDataLimitMode
+import com.aethergui.app.core.DayUsage
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.SpeedSample
@@ -30,6 +32,8 @@ import com.aethergui.app.ui.screens.HomeActiveConfigPill
 import com.aethergui.app.ui.screens.HomeBottomNav
 import com.aethergui.app.ui.screens.HomeCheckpointHeader
 import com.aethergui.app.ui.screens.HomeCircularStats
+import com.aethergui.app.ui.screens.HomeDataUsageCard
+import com.aethergui.app.ui.screens.HomeTunnelRouteCard
 import com.aethergui.app.ui.screens.HomeExitTicket
 import com.aethergui.app.ui.screens.HomeHeroCard
 import com.aethergui.app.ui.screens.HomeModeSegmented
@@ -124,6 +128,8 @@ state = state,
                             onClick = {},
                         )
                         HomeActiveConfigPill(profile = profile, dark = dark, onClick = {})
+                        HomeTunnelRouteCard(state = state, originLoc = "IR", exitLoc = "NL", ipLookup = true, methodLabelText = "MASQUE", latencyMs = if (connected) 84L else null, dark = dark)
+                        HomeDataUsageCard(today = DayUsage(day = "2026-12-28", rx = 3_800_000_000L, tx = 700_000_000L), limitMode = DailyDataLimitMode.FIVE_GB, limitBytes = 5L*1024*1024*1024, dark = dark)
                         if (connected) {
                             HomeExitTicket(
                                 ip = "104.28.246.164",

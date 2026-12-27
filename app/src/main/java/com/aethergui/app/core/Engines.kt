@@ -21,9 +21,12 @@ object Engines {
      * connect attempt is declared dead. The inbound listens within a
      * second, so this window is purely "can the outbound actually dial" -
      * a minute of retries absorbs a slow server handshake without leaving
-     * the user in "Connecting" for the full service deadline.
+     * the user in "Connecting" for the full service deadline. Public/free
+     * servers on a filtered line can need longer than a minute for the
+     * first dial (CDN TLS + WS upgrade + exit dial), so the window is
+     * 90 s; a truly dead server still errors honestly, just later.
      */
-    const val XRAY_VERIFY_WINDOW_MS = 60_000L
+    const val XRAY_VERIFY_WINDOW_MS = 90_000L
 
     @Volatile
     var active: Kind = Kind.AETHER
@@ -123,6 +126,16 @@ object Engines {
         resetXrayStreak: Boolean = false,
     ): Boolean = startInternal(context, profile, fresh = resetXrayStreak)
 
+    /**
+     * Start/stop are serialized on this object's monitor: a teardown
+     * running on IO (afterEngineTeardown) overlapping a fresh start used
+     * to kill the NEW core through the shared process fields - one of
+     * the ways a fast mode switch or profile switch died seconds in.
+     * The waits inside are bounded (process destroy + reap), and every
+     * caller already tolerates them off the main thread or in a service
+     * start that previously paid the same waits unsynchronized.
+     */
+    @Synchronized
     private fun startInternal(context: Context, profile: Profile, fresh: Boolean): Boolean {
         val s = ConnectionManager.settings.settings.value
         activeProfileId = profile.id
@@ -158,7 +171,9 @@ object Engines {
         }
     }
 
-    /** Stops whichever core(s) may be alive; always safe. */
+    /** Stops whichever core(s) may be alive; always safe. Serialized
+     *  with [startInternal] - see its note. */
+    @Synchronized
     fun stop() {
         XrayProcess.stop()
         AetherProcess.stop()

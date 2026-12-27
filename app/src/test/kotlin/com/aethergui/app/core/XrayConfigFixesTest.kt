@@ -304,4 +304,207 @@ class XrayConfigFixesTest {
         assertEquals("", XrayConfig.cleanConfigName("🔥 @ads https://x.y FREE VPN"))
         assertTrue(XrayConfig.cleanConfigName("A".repeat(80)).length <= 40)
     }
+
+    // -------------------------------------- public/free config shapes ----
+
+    @Test
+    fun trojanWithoutSecurityOrSniStillDialsTls() {
+        // The classic public trojan link: no security=, no sni=.
+        val p = XrayConfig.parseLink("trojan://pw@tr.example.com:443#t")!!
+        assertEquals(XraySecurity.AUTO, p.xraySecurity, "stored honestly")
+        val st = stream(p)
+        assertEquals("tls", st["security"]!!.jsonPrimitive.content)
+        // serverName falls back to the address domain, never "".
+        assertEquals(
+            "tr.example.com",
+            st["tlsSettings"]!!.jsonObject["serverName"]!!.jsonPrimitive.content,
+        )
+        // Explicit security=none (trojan over plain WS) is respected.
+        val plain = XrayConfig.parseLink(
+            "trojan://pw@tr.example.com:80?security=none&type=ws&path=%2Fws#t",
+        )!!
+        assertEquals("none", stream(plain)["security"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun tlsServerNameFallsBackToHostThenAddress() {
+        val byHost = XrayConfig.parseLink(
+            "vless://$uuid@1.2.3.4:443?security=tls&type=ws&host=cdn.example.com&path=%2Fws#a",
+        )!!
+        assertEquals(
+            "cdn.example.com",
+            stream(byHost)["tlsSettings"]!!.jsonObject["serverName"]!!.jsonPrimitive.content,
+        )
+        // WS Host header falls back to sni when host= is absent (CDN IP
+        // address + sni is the standard public shape).
+        val bySni = XrayConfig.parseLink(
+            "vless://$uuid@1.2.3.4:443?security=tls&sni=real.example.com&type=ws&path=%2Fws#a",
+        )!!
+        val headers = stream(bySni)["wsSettings"]!!.jsonObject["headers"]!!.jsonObject
+        assertEquals("real.example.com", headers["Host"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun wsAlpnH2StrippedAndEarlyDataPathKeptVerbatim() {
+        val p = XrayConfig.parseLink(
+            "vless://$uuid@ex.com:443?security=tls&sni=ex.com&type=ws" +
+                "&host=ex.com&path=%2Fws%3Fed%3D2048&alpn=h2,http/1.1#a",
+        )!!
+        val st = stream(p)
+        val alpn = st["tlsSettings"]!!.jsonObject["alpn"]!!.jsonArray
+            .map { it.jsonPrimitive.content }
+        assertEquals(listOf("http/1.1"), alpn)
+        val ws = st["wsSettings"]!!.jsonObject
+        assertEquals("/ws?ed=2048", ws["path"]!!.jsonPrimitive.content)
+        assertNull(ws["settings"], "no invented wsSettings.settings field")
+        // alpn=h2 alone becomes http/1.1 for ws, stays h2 for grpc.
+        val onlyH2 = XrayConfig.parseLink(
+            "vless://$uuid@ex.com:443?security=tls&type=ws&alpn=h2#a",
+        )!!
+        assertEquals(
+            listOf("http/1.1"),
+            stream(onlyH2)["tlsSettings"]!!.jsonObject["alpn"]!!.jsonArray
+                .map { it.jsonPrimitive.content },
+        )
+        val grpc = XrayConfig.parseLink(
+            "vless://$uuid@ex.com:443?security=tls&type=grpc&serviceName=s&alpn=h2#a",
+        )!!
+        assertEquals(
+            listOf("h2"),
+            stream(grpc)["tlsSettings"]!!.jsonObject["alpn"]!!.jsonArray
+                .map { it.jsonPrimitive.content },
+        )
+    }
+
+    @Test
+    fun passwordWithAtSignAndBracedUuidParse() {
+        val trojan = XrayConfig.parseLink("trojan://p@ss@tr.example.com:443#t")!!
+        assertEquals("p@ss", trojan.xrayId)
+        assertEquals("tr.example.com", trojan.xrayAddress)
+        val vless = XrayConfig.parseLink("vless://{$uuid}@ex.com:443?security=tls#a")!!
+        assertEquals(uuid, vless.xrayId)
+        val hy2 = XrayConfig.parseLink("hy2://p@ss@hy.example.com:443#h")!!
+        assertEquals("p@ss", hy2.xrayId)
+        assertEquals("hy.example.com", hy2.xrayAddress)
+    }
+
+    @Test
+    fun queryKeysAreCaseInsensitiveAndXtlsIsTls() {
+        val p = XrayConfig.parseLink(
+            "vless://$uuid@ex.com:443?Security=xtls&SNI=cdn.example.com&Type=WS&Host=h.example.com&Path=%2Fws&allowInsecure=1#a",
+        )!!
+        assertEquals(XraySecurity.TLS, p.xraySecurity)
+        assertEquals("cdn.example.com", p.xraySni)
+        assertEquals(XrayTransport.WS, p.xrayTransport)
+        assertEquals("h.example.com", p.xrayHost)
+        assertEquals("/ws", p.xrayPath)
+        assertTrue(p.xrayInsecure)
+    }
+
+    @Test
+    fun hy2PortHoppingAuthorityDialsFirstPort() {
+        val list = XrayConfig.parseLink("hy2://pw@hy.example.com:443,8443,9443/?sni=hy.example.com#h")!!
+        assertEquals("hy.example.com", list.xrayAddress)
+        assertEquals(443, list.xrayPort)
+        val range = XrayConfig.parseLink("hysteria2://pw@hy.example.com:20000-30000#h")!!
+        assertEquals("hy.example.com", range.xrayAddress)
+        assertEquals(20000, range.xrayPort)
+    }
+
+    @Test
+    fun vmessAlterIdAndHttpTransportSurvive() {
+        val body = java.util.Base64.getEncoder().encodeToString(
+            ("""{"v":"2","ps":"n","add":"ex.com","port":"443","id":"$uuid","aid":"64",""" +
+                """"scy":"auto","net":"h2","host":"h.example.com","path":"/h2","tls":"tls","sni":"ex.com"}""")
+                .toByteArray(Charsets.UTF_8),
+        )
+        val p = XrayConfig.parseLink("vmess://$body")!!
+        assertEquals(64, p.xrayAlterId)
+        assertEquals(XrayTransport.HTTP, p.xrayTransport)
+        val out = XrayConfig.config(p, 10808, bindAll = false)["outbounds"]!!
+            .jsonArray[0].jsonObject
+        val user = out["settings"]!!.jsonObject["vnext"]!!.jsonArray[0]
+            .jsonObject["users"]!!.jsonArray[0].jsonObject
+        assertEquals("64", user["alterId"]!!.jsonPrimitive.content)
+        val http = stream(p)["httpSettings"]!!.jsonObject
+        assertEquals(
+            "h.example.com",
+            http["host"]!!.jsonArray[0].jsonPrimitive.content,
+        )
+        assertEquals("/h2", http["path"]!!.jsonPrimitive.content)
+        // share link round-trips the alterId
+        val q = XrayConfig.parseLink(XrayConfig.shareLink(p))!!
+        assertEquals(64, q.xrayAlterId)
+    }
+
+    @Test
+    fun kcpAndQuicLinksRefusedHonestly() {
+        assertNull(XrayConfig.parseLink("vless://$uuid@ex.com:443?type=kcp#a"))
+        assertNull(XrayConfig.parseLink("vless://$uuid@ex.com:443?type=quic#a"))
+        val body = java.util.Base64.getEncoder().encodeToString(
+            """{"v":"2","ps":"n","add":"ex.com","port":"443","id":"$uuid","net":"kcp","tls":""}"""
+                .toByteArray(Charsets.UTF_8),
+        )
+        assertNull(XrayConfig.parseLink("vmess://$body"))
+    }
+
+    @Test
+    fun ssV2rayPluginMapsToWsTlsAndObfsRefused() {
+        val plugin = java.net.URLEncoder.encode(
+            "v2ray-plugin;mode=websocket;host=cdn.example.com;path=/ss;tls", "UTF-8",
+        )
+        val p = XrayConfig.parseLink("ss://aes-256-gcm:pw@ex.com:443?plugin=$plugin#s")!!
+        assertEquals(XrayTransport.WS, p.xrayTransport)
+        assertEquals(XraySecurity.TLS, p.xraySecurity)
+        assertEquals("cdn.example.com", p.xrayHost)
+        assertEquals("/ss", p.xrayPath)
+        val obfs = java.net.URLEncoder.encode("obfs-local;obfs=http;obfs-host=ex.com", "UTF-8")
+        assertNull(XrayConfig.parseLink("ss://aes-256-gcm:pw@ex.com:8388?plugin=$obfs#s"))
+    }
+
+    @Test
+    fun vlessEncryptionRidesCipherField() {
+        val p = XrayConfig.parseLink(
+            "vless://$uuid@ex.com:443?encryption=mlkem768x25519plus.native.0rtt.KEY&security=tls#a",
+        )!!
+        val out = XrayConfig.config(p, 10808, bindAll = false)["outbounds"]!!
+            .jsonArray[0].jsonObject
+        val user = out["settings"]!!.jsonObject["vnext"]!!.jsonArray[0]
+            .jsonObject["users"]!!.jsonArray[0].jsonObject
+        assertEquals(
+            "mlkem768x25519plus.native.0rtt.KEY",
+            user["encryption"]!!.jsonPrimitive.content,
+        )
+        val q = XrayConfig.parseLink(XrayConfig.shareLink(p))!!
+        assertEquals(p.xrayCipher, q.xrayCipher)
+        // plain link still renders encryption none
+        val plain = XrayConfig.parseLink("vless://$uuid@ex.com:443?security=tls#a")!!
+        val plainUser = XrayConfig.config(plain, 10808, bindAll = false)["outbounds"]!!
+            .jsonArray[0].jsonObject["settings"]!!.jsonObject["vnext"]!!
+            .jsonArray[0].jsonObject["users"]!!.jsonArray[0].jsonObject
+        assertEquals("none", plainUser["encryption"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun dedupeKeySeparatesPathHostAndRealityKey() {
+        val base = XrayConfig.parseLink(
+            "vless://$uuid@cdn.example.com:443?security=tls&sni=a.example.com&type=ws&host=a.example.com&path=%2Fone#one",
+        )!!
+        assertTrue(
+            Subscriptions.dedupeKey(base) !=
+                Subscriptions.dedupeKey(base.copy(xrayPath = "/two")),
+        )
+        assertTrue(
+            Subscriptions.dedupeKey(base) !=
+                Subscriptions.dedupeKey(base.copy(xrayHost = "b.example.com")),
+        )
+        assertTrue(
+            Subscriptions.dedupeKey(base) !=
+                Subscriptions.dedupeKey(base.copy(xrayPbk = "OTHERKEY")),
+        )
+        assertEquals(
+            Subscriptions.dedupeKey(base),
+            Subscriptions.dedupeKey(base.copy(name = "renamed")),
+        )
+    }
 }

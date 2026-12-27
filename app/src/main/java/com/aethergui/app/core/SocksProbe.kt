@@ -88,7 +88,7 @@ object SocksProbe {
      * 1.1.1.1 literal itself: resolving www.cloudflare.com happens at the
      * proxy, so this still proves end-to-end traffic, never local DNS.
      */
-    fun trafficVerified(port: Int, timeoutMs: Int = 4_000): Boolean {
+    fun trafficVerified(port: Int, timeoutMs: Int = 6_000): Boolean {
         if (connectThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), 443, timeoutMs) != null) {
             return true
         }

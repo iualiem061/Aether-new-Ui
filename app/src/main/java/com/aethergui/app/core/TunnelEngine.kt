@@ -7,6 +7,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Single choke point for every hev-socks5-tunnel JNI call.
@@ -54,7 +56,14 @@ object TunnelEngine {
     /** How long TProxyStopService() may take before we stop waiting for it. */
     internal const val STOP_WATCHDOG_MS = 2_500L
 
-    private val lock = Any()
+    // ReentrantLock, not a monitor: stats() must be able to GIVE UP
+    // (tryLock) instead of queueing behind a hung native stop that holds
+    // the lock, and the stop watchdog must never need this lock at all.
+    private val lock = ReentrantLock()
+
+    /** Bumped by every shutdown: a start still queued behind a slow
+     *  teardown must not resurrect the tunnel after disconnect. */
+    private val generation = AtomicLong(0)
     private val main = Handler(Looper.getMainLooper())
     private val watchdogTimer = ScheduledThreadPoolExecutor(1) { r ->
         Thread(r, "aether-tunnel-watchdog").apply { isDaemon = true }
@@ -82,7 +91,10 @@ object TunnelEngine {
      * from the engine thread itself.
      */
     fun start(configPath: String, fd: Int): StartResult {
-        val future = executor.submit(java.util.concurrent.Callable { startLocked(configPath, fd) })
+        val gen = generation.get()
+        val future = executor.submit(
+            java.util.concurrent.Callable { startLocked(configPath, fd, gen) },
+        )
         return runCatching { future.get(START_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
             // The future was cancelled/timed out on this thread; the engine
             // thread may still be inside the native call - stopLocked handles
@@ -97,6 +109,7 @@ object TunnelEngine {
      * native call finished or the watchdog had to bail out.
      */
     fun shutdown(afterStop: () -> Unit = {}) {
+        generation.incrementAndGet()
         val done = AtomicBoolean(false)
         val runAfter = Runnable {
             if (done.compareAndSet(false, true)) {
@@ -112,11 +125,15 @@ object TunnelEngine {
             if (!done.get()) {
                 // The native stop is stuck; flip the flags ourselves, leave
                 // the old thread to the daemon it is, and hand the next
-                // start a fresh engine thread.
-                synchronized(lock) {
-                    running = false
-                    nativeStarted = false
-                }
+                // start a fresh engine thread. NO lock here: stopLocked
+                // holds it for the whole native stop, so a watchdog that
+                // synchronized on it blocked forever behind the very hang
+                // it exists to escape - afterStop (the core kill) never
+                // ran and the next connect, SOCKS included, hit the old
+                // core still holding the proxy port. The flags are
+                // @Volatile; flipping them lock-free is safe.
+                running = false
+                nativeStarted = false
                 if (executor === stuckExecutor) {
                     executor = newEngineThread()
                 }
@@ -126,20 +143,43 @@ object TunnelEngine {
     }
 
     /** Cumulative tunnel counters, or null when the engine is not running. */
-    fun stats(): LongArray? = synchronized(lock) {
+    fun stats(): LongArray? {
         if (!running) return null
-        // hev returns [tx_packets, tx_bytes, rx_packets, rx_bytes].
-        val arr = runCatching { TProxyService.TProxyGetStats() }.getOrNull()
-        if (arr != null && arr.size >= 4) arr else null
+        // Never queue behind a hung native stop/start holding the lock:
+        // a sampler blocked there froze stats (and, via stop(), the
+        // disconnect path) for the rest of the process.
+        if (!lock.tryLock(100, TimeUnit.MILLISECONDS)) return null
+        try {
+            if (!running) return null
+            // hev returns [tx_packets, tx_bytes, rx_packets, rx_bytes].
+            val arr = runCatching { TProxyService.TProxyGetStats() }.getOrNull()
+            return if (arr != null && arr.size >= 4) arr else null
+        } finally {
+            lock.unlock()
+        }
     }
 
-    private fun startLocked(configPath: String, fd: Int): StartResult = synchronized(lock) {
+    private fun startLocked(configPath: String, fd: Int, gen: Long): StartResult {
+        lock.lock()
+        try {
+            if (gen != generation.get()) {
+                // A shutdown landed while this start sat in the queue:
+                // starting now would resurrect a tunnel nobody owns.
+                return StartResult(false, "start superseded by shutdown")
+            }
+            return startLockedInner(configPath, fd)
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private fun startLockedInner(configPath: String, fd: Int): StartResult {
         // The 1.0.1 binding returns void: a clean call (no exception) is the
         // only success signal it exposes. Anything it throws is the exact
         // native complaint (bad config, unusable fd, port conflict) - keep
         // it, the old code threw it away.
         val outcome = runCatching { TProxyService.TProxyStartService(configPath, fd) }
-        if (outcome.isSuccess) {
+        return if (outcome.isSuccess) {
             running = true
             nativeStarted = true
             StartResult.OK
@@ -150,14 +190,19 @@ object TunnelEngine {
         }
     }
 
-    private fun stopLocked() = synchronized(lock) {
-        // 1. Stop serving stats BEFORE touching the context, so no sampler
-        //    can be inside TProxyGetStats while the context is freed.
-        running = false
-        // 2. Only call into the native stop if a context actually exists.
-        if (nativeStarted) {
-            runCatching { TProxyService.TProxyStopService() }
+    private fun stopLocked() {
+        lock.lock()
+        try {
+            // 1. Stop serving stats BEFORE touching the context, so no sampler
+            //    can be inside TProxyGetStats while the context is freed.
+            running = false
+            // 2. Only call into the native stop if a context actually exists.
+            if (nativeStarted) {
+                runCatching { TProxyService.TProxyStopService() }
+            }
+            nativeStarted = false
+        } finally {
+            lock.unlock()
         }
-        nativeStarted = false
     }
 }

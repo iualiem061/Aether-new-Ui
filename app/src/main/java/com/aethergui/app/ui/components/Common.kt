@@ -289,21 +289,32 @@ fun FloatingTitleBar(
     leading: (@Composable () -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null,
 ) {
+    // Header compression fix: the title must stay on ONE line in EN and FA
+    // next to up to four action circles. The row gives the title every dp it
+    // can (16dp page padding, 6dp gaps) and the type steps down one notch
+    // on narrow phones instead of wrapping/compressing ("Locations" /
+    // «مکان‌ها» squeezed into two lines beside the icons).
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .softAppear(rise = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         leading?.invoke()
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMediumEmphasized,
+            style = if (narrow) {
+                MaterialTheme.typography.headlineSmallEmphasized
+            } else {
+                MaterialTheme.typography.headlineMediumEmphasized
+            },
             color = MaterialTheme.colorScheme.onSurface,
-            // Wrap instead of truncating: long Persian titles keep every word
-            // even at 320dp next to the action circles.
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         actions?.invoke()

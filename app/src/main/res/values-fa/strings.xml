@@ -1024,4 +1024,39 @@
     <string name="details_share_core_fmt">هسته: %1$s</string>
     <string name="details_share_latency_fmt">تأخیر فعلی/کمینه/میانگین: %1$s/%2$s/%3$s میلی‌ثانیه</string>
     <string name="details_share_exit_country_fmt">کشور خروج: %1$s</string>
+
+    <!-- Tunnel route card + daily data usage/limit -->
+    <string name="route_title">مسیر تونل</string>
+    <string name="route_origin">مبدأ</string>
+    <string name="route_exit">خروج</string>
+    <string name="route_origin_local">این دستگاه</string>
+    <string name="route_origin_unknown">موقعیت نامشخص</string>
+    <string name="route_exit_checking">در حال بررسی موقعیت خروج…</string>
+    <string name="route_exit_unknown">موقعیت خروج نامشخص</string>
+    <string name="route_live">زنده</string>
+    <string name="route_connecting">در حال اتصال…</string>
+    <string name="data_today_title">مصرف امروز</string>
+    <string name="data_download">دانلود</string>
+    <string name="data_upload">آپلود</string>
+    <string name="data_limit_label">محدودیت مصرف روزانه</string>
+    <string name="data_limit_hint">در ۸۰٪ و ۱۰۰٪ مصرف امروز تونل هشدار می‌دهد. اتصال هیچ‌وقت قطع نمی‌شود.</string>
+    <string name="data_limit_off">خاموش</string>
+    <string name="data_limit_5gb">روزانه ۵ گیگابایت</string>
+    <string name="data_limit_10gb">روزانه ۱۰ گیگابایت</string>
+    <string name="data_limit_custom">سفارشی</string>
+    <string name="data_limit_unlimited">نامحدود</string>
+    <string name="data_limit_custom_label">محدودیت سفارشی (گیگابایت)</string>
+    <string name="data_limit_custom_hint">مثلاً 2.5 — دانلود و آپلود با هم حساب می‌شوند</string>
+    <string name="data_usage_of_limit_fmt">%1$s از %2$s (%3$d٪)</string>
+    <string name="data_usage_remaining_fmt">%1$s برای امروز مانده</string>
+    <string name="data_usage_no_limit_off">محدودیت روزانه تنظیم نشده</string>
+    <string name="data_usage_no_limit_unlimited">نامحدود — بدون سقف روزانه</string>
+    <string name="data_usage_warning_fmt">هشدار: %1$d٪ از محدودیت %2$s امروز مصرف شده</string>
+    <string name="data_usage_reached_fmt">محدودیت روزانه تمام شد: %1$s از %2$s امروز مصرف شده</string>
+    <string name="data_limit_channel_name">هشدار محدودیت مصرف</string>
+    <string name="data_limit_channel_desc">وقتی مصرف امروز به محدودیت روزانه نزدیک یا تمام شود هشدار می‌دهد</string>
+    <string name="data_limit_notif_warning_title">محدودیت مصرف نزدیک است</string>
+    <string name="data_limit_notif_warning_text">امروز %1$s از %2$s مصرف شده (%3$d٪)</string>
+    <string name="data_limit_notif_reached_title">محدودیت مصرف روزانه تمام شد</string>
+    <string name="data_limit_notif_reached_text">امروز %1$s از %2$s مصرف شده (%3$d٪). تونل همچنان وصل می‌ماند.</string>
 </resources>

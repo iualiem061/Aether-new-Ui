@@ -94,16 +94,39 @@ object Subscriptions {
     private fun candidateLines(text: String): List<String> =
         decodeIfBase64(text.trim()).split('\n', '\r')
             .flatMap { raw ->
-                val line = raw.trim()
+                val line = raw.trim().trimStart('\uFEFF')
                 if (line.isEmpty() || line.startsWith("#")) {
                     emptyList()
                 } else {
                     val found = LINK_REGEX.findAll(line)
-                        .map { it.value.trimEnd('.', ',', ';', ')', ']') }
+                        .map { it.value.trimEnd('.', ',', ';', ')', ']', '*', '|') }
                         .toList()
-                    if (found.isNotEmpty()) found else listOf(line)
+                    when {
+                        found.isNotEmpty() -> found
+                        else -> expandBase64Line(line) ?: listOf(line)
+                    }
                 }
             }
+
+    /**
+     * Mixed bodies exist in the wild: a header/comment line carrying a
+     * URL (so the whole-body base64 decode above stands down) plus the
+     * actual list as one or more base64 lines. A long base64-only line
+     * that decodes to text containing share links expands into those
+     * links; anything else stays a candidate line and counts failed.
+     */
+    private fun expandBase64Line(line: String): List<String>? {
+        if (line.length < 40) return null
+        if (!line.matches(Regex("[A-Za-z0-9+/_\\-=]+"))) return null
+        val decoded = decodeIfBase64(line)
+        if (decoded == line || !decoded.contains("://")) return null
+        val links = decoded.split('\n', '\r').flatMap { raw ->
+            LINK_REGEX.findAll(raw.trim())
+                .map { it.value.trimEnd('.', ',', ';', ')', ']', '*', '|') }
+                .toList()
+        }
+        return links.ifEmpty { null }
+    }
 
     fun parseSubscriptionBody(text: String): List<Profile> =
         candidateLines(text).mapNotNull { line ->
@@ -118,8 +141,18 @@ object Subscriptions {
      * differently, and the old key silently collapsed them into one.
      */
     fun dedupeKey(p: Profile): String =
+        // Every field that changes HOW the outbound dials belongs in the
+        // key. Public lists repeat one CDN address+credential with many
+        // different WS paths/hosts, REALITY keys and flows; the old
+        // short key collapsed those into whichever came first - often
+        // the dead variant - and threw the working ones away.
         "${p.method}|${p.xrayAddress.lowercase()}|${p.xrayPort}|${p.xrayId}" +
-            "|${p.xrayTransport}|${p.xraySecurity}|${p.xraySni.lowercase()}"
+            "|${p.xrayTransport}|${p.xraySecurity}|${p.xraySni.lowercase()}" +
+            "|${p.xrayHost.lowercase()}|${p.xrayPath}|${p.xrayFlow}" +
+            "|${p.xrayPbk}|${p.xraySid}|${p.xrayFp}|${p.xrayAlpn.lowercase()}" +
+            "|${p.xrayCipher}|${p.xrayAlterId}|${p.xrayObfs.lowercase()}" +
+            "|${p.xrayObfsPassword}|${p.xrayGrpcMultiMode}|${p.xrayXhttpMode}" +
+            "|${p.xrayInsecure}"
 
     /**
      * Base64 is only tried when the text does not ALREADY look like a link
@@ -670,6 +703,7 @@ object Subscriptions {
                     xrayObfsPassword = fresh.xrayObfsPassword,
                     xrayGrpcMultiMode = fresh.xrayGrpcMultiMode,
                     xrayXhttpMode = fresh.xrayXhttpMode,
+                    xrayAlterId = fresh.xrayAlterId,
                 )
                 updated++
             }

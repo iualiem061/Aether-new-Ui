@@ -70,6 +70,17 @@ class SubscriptionsTest {
     }
 
     @Test
+    fun parsesMixedBodyWithBase64BlockAndHeaderUrl() {
+        // Header line carrying a URL stands the whole-body base64 decode
+        // down; the base64 block line must still expand.
+        val block = java.util.Base64.getEncoder()
+            .encodeToString(listOf(vlessLink, trojanLink).joinToString("\n").toByteArray(Charsets.UTF_8))
+        val body = "# source https://example.com/list\n" + block
+        val parsed = Subscriptions.parseSubscriptionBody(body)
+        assertEquals(2, parsed.size)
+    }
+
+    @Test
     fun dedupeKeyIgnoresNameOnlyChanges() {
         val a = Subscriptions.parseSubscriptionBody(vlessLink).single()
         val b = a.copy(name = "Renamed node")

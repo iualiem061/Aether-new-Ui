@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -135,7 +136,7 @@ fun AetherNavBar(
  * reporter). The measured value replaces it immediately afterwards.
  */
 fun NavStyle.barHeight(): Dp = when (this) {
-    NavStyle.ISLAND -> 94.dp
+    NavStyle.ISLAND -> 86.dp
     NavStyle.EXPRESSIVE -> 62.dp
     NavStyle.FLOATING -> 62.dp
     NavStyle.COMPACT -> 54.dp
@@ -201,7 +202,7 @@ private fun AetherIslandBar(
     // settles round on arrival.
     val discPos = animateFloatAsState(
         targetValue = current.toFloat(),
-        animationSpec = motionSpec(reduced, stiffness = 380f),
+        animationSpec = motionSpec(reduced, stiffness = 330f),
         label = "nav-disc-pos",
     )
     var barWidthPx by androidx.compose.runtime.remember {
@@ -217,7 +218,7 @@ private fun AetherIslandBar(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
-            .height(94.dp)
+            .height(86.dp)
             .onSizeChanged { barWidthPx = it.width.toFloat() },
     ) {
         // Bar body sits at the bottom; the raised disc overlaps its top.
@@ -225,10 +226,13 @@ private fun AetherIslandBar(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(66.dp)
+                .height(62.dp)
+                // No elevated shadow: the 14dp black shadow read as a dark
+                // rectangular layer behind the floating bar. The hairline
+                // rim alone separates the island from the page.
                 .glassChrome(
                     shape = RoundedCornerShape(50),
-                    elevated = true,
+                    elevated = false,
                     fallbackColor = ink,
                 )
                 .livelyGlowPulse(active = connected),
@@ -237,7 +241,7 @@ private fun AetherIslandBar(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(94.dp)
+                .height(86.dp)
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -261,7 +265,7 @@ private fun AetherIslandBar(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(94.dp)
+                        .height(86.dp)
                         .clickable(
                             interactionSource = slotInteraction,
                             indication = null,
@@ -273,21 +277,26 @@ private fun AetherIslandBar(
                 ) {
                     Column(
                         Modifier
-                            .height(66.dp)
+                            .height(62.dp)
                             .softPressed(slotInteraction, pressedScale = 0.92f)
                             .graphicsLayer {
                                 alpha = slotAlpha.value
                                 scaleX = slotScale.value
                                 scaleY = slotScale.value
                             }
-                            .padding(horizontal = 2.dp, vertical = 8.dp),
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        val slotTint by animateColorAsState(
+                            targetValue = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                            animationSpec = tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                            label = "nav-slot-tint",
+                        )
                         androidx.compose.material3.Icon(
                             imageVector = icon,
                             contentDescription = stringResource(labelRes),
-                            tint = scheme.onSurfaceVariant,
+                            tint = slotTint,
                             modifier = Modifier.size(22.dp),
                         )
                         if (showLabels) {
@@ -296,8 +305,9 @@ private fun AetherIslandBar(
                                 text = stringResource(labelRes),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = scheme.onSurfaceVariant,
-                                maxLines = 2,
-                                softWrap = true,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                         }
@@ -309,8 +319,8 @@ private fun AetherIslandBar(
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = 7.dp)
-                .size(74.dp)
+                .padding(bottom = 5.dp)
+                .size(70.dp)
                 .graphicsLayer {
                     val slotW = if (tabs.isEmpty()) {
                         0f
@@ -319,7 +329,7 @@ private fun AetherIslandBar(
                     }
                     val centreFromStart = with(density) { 6.dp.toPx() } +
                         slotW * (discPos.value + 0.5f)
-                    val discPx = with(density) { 74.dp.toPx() }
+                    val discPx = with(density) { 70.dp.toPx() }
                     // BottomStart already parks the disc at the right edge
                     // in RTL, so only the offset from that park spot differs.
                     translationX = if (rtl) {
@@ -330,14 +340,19 @@ private fun AetherIslandBar(
                     // Liquid stretch while travelling, round on arrival.
                     val travel = kotlin.math.abs(discPos.value - current)
                         .coerceIn(0f, 1f)
-                    scaleX = 1f + 0.07f * travel
-                    scaleY = 1f - 0.04f * travel
-                    shadowElevation = 18f
+                    scaleX = 1f + 0.09f * travel
+                    scaleY = 1f - 0.05f * travel
+                    // Small arc lift mid-travel, settles back on arrival.
+                    translationY = with(density) { -4.dp.toPx() } * travel
+                    // Light touch only: a heavy elevation painted the dark
+                    // slab behind the bar the user asked to remove.
+                    shadowElevation = 6f
                     shape = CircleShape
                     clip = true
                 }
                 .background(selectedBg, CircleShape)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .border(1.dp, scheme.outlineVariant, CircleShape)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -352,14 +367,20 @@ private fun AetherIslandBar(
                     if (reduced) {
                         fadeIn(tween(90)) togetherWith fadeOut(tween(90))
                     } else {
-                        (fadeIn(tween(160)) + scaleIn(
-                            initialScale = 0.8f,
-                            animationSpec = motionSpec(false, stiffness = 520f),
-                        )) togetherWith
+                        (fadeIn(tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
+                            scaleIn(
+                                initialScale = 0.72f,
+                                animationSpec = motionSpec(false, stiffness = 460f),
+                            ) +
+                            androidx.compose.animation.slideInVertically(
+                                animationSpec = motionSpec(false, stiffness = 460f),
+                            ) { it / 4 }) togetherWith
                             (fadeOut(tween(110)) + scaleOut(
-                                targetScale = 0.8f,
+                                targetScale = 0.72f,
                                 animationSpec = tween(110),
-                            ))
+                            ) + androidx.compose.animation.slideOutVertically(
+                                animationSpec = tween(110),
+                            ) { -it / 5 })
                     }
                 },
                 label = "nav-disc-content",
@@ -392,8 +413,9 @@ private fun AetherIslandBar(
                             text = stringResource(labelRes),
                             style = MaterialTheme.typography.labelMedium,
                             color = selectedFg,
-                            maxLines = 2,
-                            softWrap = true,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }

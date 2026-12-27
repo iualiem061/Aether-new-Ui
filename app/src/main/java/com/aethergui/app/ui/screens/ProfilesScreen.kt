@@ -469,26 +469,37 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             FloatingTitleBar(
                 title = stringResource(R.string.profiles_title),
                 actions = {
+                    // Compact 40dp circles (was 44dp + 3dp padding each):
+                    // four actions no longer squeeze the one-line title in
+                    // EN ("Locations") or FA («مکان‌ها») on narrow phones.
                     Row {
                         SoftIconButton(
                             onClick = { scanning = true },
                             icon = Icons.Filled.QrCodeScanner,
                             contentDescription = stringResource(R.string.qr_import),
+                            buttonSize = 40.dp, iconSize = 20.dp, outerPadding = 2.dp,
+                            modifier = Modifier.softAppear(delayMillis = 30, rise = 6.dp),
                         )
                         SoftIconButton(
                             onClick = { importPayload(clipboard.getText()?.toString()) },
                             icon = Icons.Filled.ContentCopy,
                             contentDescription = stringResource(R.string.clipboard_import),
+                            buttonSize = 40.dp, iconSize = 20.dp, outerPadding = 2.dp,
+                            modifier = Modifier.softAppear(delayMillis = 70, rise = 6.dp),
                         )
                         SoftIconButton(
                             onClick = { filePicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                             icon = Icons.Filled.FileOpen,
                             contentDescription = stringResource(R.string.file_import),
+                            buttonSize = 40.dp, iconSize = 20.dp, outerPadding = 2.dp,
+                            modifier = Modifier.softAppear(delayMillis = 110, rise = 6.dp),
                         )
                         SoftIconButton(
                             onClick = { fileSaver.launch("aethergui-profiles.json") },
                             icon = Icons.Filled.Save,
                             contentDescription = stringResource(R.string.file_export),
+                            buttonSize = 40.dp, iconSize = 20.dp, outerPadding = 2.dp,
+                            modifier = Modifier.softAppear(delayMillis = 150, rise = 6.dp),
                         )
                     }
                 },
@@ -693,9 +704,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             Box(
                                 Modifier
                                     .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
                                     )) {
                                 ProfileGridCell(
                                     profile = profile,
@@ -735,9 +746,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             Box(
                                 Modifier
                                     .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
                                     )) {
                                 ProfileGridCell(
                                     profile = profile,
@@ -779,9 +790,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         Box(
                                 Modifier
                                     .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
                                     )) {
                             ProfileGridCell(
                                 profile = profile,
@@ -812,7 +823,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 )
                             }
                         }
-                    item(key = "grid-tail", span = { GridItemSpan(2) }) { Spacer(Modifier.height(118.dp)) }
+                    item(key = "grid-tail", span = { GridItemSpan(2) }) { Spacer(Modifier.height(84.dp)) }
                 }
             } else {
                 LazyColumn(
@@ -828,9 +839,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             Box(
                                 Modifier
                                     .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
                                     )) {
                                 ProfileRow(
                                     profile = favourites[i],
@@ -885,9 +896,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             Box(
                                 Modifier
                                     .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
                                     )) {
                                 ProfileRow(
                                     profile = group[i],
@@ -928,9 +939,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             Box(
                                 Modifier
                                     .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
                                     )) {
                                 ProfileRow(
                                     profile = others[i],
@@ -981,9 +992,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             }
                         }
                     }
-                    // v1.0.22: taller tail so the floating bar and the FAB
-                    // never shade the last card.
-                    item { Spacer(Modifier.height(118.dp)) }
+                    // Tail only clears the FAB; AppRoot already reserves
+                    // the floating bar's footprint below the list.
+                    item { Spacer(Modifier.height(84.dp)) }
                 }
             }
         }

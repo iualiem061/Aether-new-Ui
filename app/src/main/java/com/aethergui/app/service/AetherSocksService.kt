@@ -43,6 +43,14 @@ class AetherSocksService : LifecycleService() {
     )
     private var liveNotifJob: kotlinx.coroutines.Job? = null
 
+    /** The ready-wait loop of the current start. Cancelled on stop and
+     *  before a new start: this service instance is reused across a fast
+     *  disconnect->connect, and the previous session's loop (its
+     *  stopping/started flags reset by the new start) otherwise kept
+     *  watching - and could markError/stopEverything under the fresh
+     *  SOCKS session. */
+    private var readyJob: kotlinx.coroutines.Job? = null
+
     // v1.1.0: the settings watcher - the moment the "speed display" switch
     // flips in Settings, the shade republishes instantly instead of waiting
     // for the next tick of the live loop.
@@ -104,10 +112,13 @@ class AetherSocksService : LifecycleService() {
             stopEverything()
             return
         }
-        lifecycleScope.launch(Dispatchers.IO) {
+        readyJob?.cancel()
+        val generation = ConnectionManager.sessionGeneration
+        readyJob = lifecycleScope.launch(Dispatchers.IO) {
             val deadline = System.currentTimeMillis() + 300_000L
             var deadMillis = 0L
             while (isActive && System.currentTimeMillis() < deadline) {
+                if (!ConnectionManager.isCurrentGeneration(generation)) return@launch
                 // Same honest retry as the VPN path: a UDP-blocked line kills
                 // every HTTP/3 candidate, so fall back to the TCP transport
                 // once before surfacing the core's reason.
@@ -345,6 +356,8 @@ class AetherSocksService : LifecycleService() {
         if (stopping) return
         stopping = true
         started = false
+        readyJob?.cancel()
+        readyJob = null
         liveNotifJob?.cancel()
         settingsWatchJob?.cancel()
         ConnectionManager.onServiceStopped(TrafficMode.SOCKS)

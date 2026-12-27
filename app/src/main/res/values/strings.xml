@@ -1026,4 +1026,39 @@
     <string name="details_share_core_fmt">Core: %1$s</string>
     <string name="details_share_latency_fmt">Latency now/min/avg: %1$s/%2$s/%3$s ms</string>
     <string name="details_share_exit_country_fmt">Exit country: %1$s</string>
+
+    <!-- Tunnel route card + daily data usage/limit -->
+    <string name="route_title">Tunnel route</string>
+    <string name="route_origin">Origin</string>
+    <string name="route_exit">Exit</string>
+    <string name="route_origin_local">This device</string>
+    <string name="route_origin_unknown">Location unknown</string>
+    <string name="route_exit_checking">Checking exit location…</string>
+    <string name="route_exit_unknown">Exit location unknown</string>
+    <string name="route_live">Live</string>
+    <string name="route_connecting">Connecting…</string>
+    <string name="data_today_title">Data used today</string>
+    <string name="data_download">Download</string>
+    <string name="data_upload">Upload</string>
+    <string name="data_limit_label">Daily data limit</string>
+    <string name="data_limit_hint">Warns at 80% and 100% of today's tunnel traffic. The tunnel is never cut.</string>
+    <string name="data_limit_off">Off</string>
+    <string name="data_limit_5gb">5 GB per day</string>
+    <string name="data_limit_10gb">10 GB per day</string>
+    <string name="data_limit_custom">Custom</string>
+    <string name="data_limit_unlimited">Unlimited</string>
+    <string name="data_limit_custom_label">Custom limit (GB)</string>
+    <string name="data_limit_custom_hint">For example 2.5 — download and upload are counted together</string>
+    <string name="data_usage_of_limit_fmt">%1$s of %2$s (%3$d%%)</string>
+    <string name="data_usage_remaining_fmt">%1$s left today</string>
+    <string name="data_usage_no_limit_off">No daily limit set</string>
+    <string name="data_usage_no_limit_unlimited">Unlimited — no daily cap</string>
+    <string name="data_usage_warning_fmt">Warning: %1$d%% of today's %2$s limit used</string>
+    <string name="data_usage_reached_fmt">Daily limit reached: %1$s of %2$s used today</string>
+    <string name="data_limit_channel_name">Data limit alerts</string>
+    <string name="data_limit_channel_desc">Warns when today's data use nears or reaches your daily limit</string>
+    <string name="data_limit_notif_warning_title">Data limit almost reached</string>
+    <string name="data_limit_notif_warning_text">%1$s of %2$s used today (%3$d%%)</string>
+    <string name="data_limit_notif_reached_title">Daily data limit reached</string>
+    <string name="data_limit_notif_reached_text">%1$s of %2$s used today (%3$d%%). The tunnel stays connected.</string>
 </resources>
