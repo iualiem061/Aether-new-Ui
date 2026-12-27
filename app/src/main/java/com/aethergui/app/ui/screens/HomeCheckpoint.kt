@@ -19,6 +19,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -229,7 +230,8 @@ fun HomeHeroCard(
     // here renders the board identically on every locale; the absolute
     // offsets below were already tuned outward for this orientation.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).softAppear(delayMillis = 30, rise = 10.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 18.dp).softAppear(delayMillis = 30, rise = 10.dp)) {
+        val compactHero = maxWidth < 360.dp
         Box(
             Modifier.fillMaxWidth().heightIn(min = 318.dp)
                 .clip(blob).background(gradient)
@@ -321,6 +323,8 @@ fun HomeHeroCard(
                     // length. Persian/Arabic titles keep the board size.
                     val latin = word.any { it in 'A'..'Z' || it in 'a'..'z' }
                     val titleSize = when {
+                        compactHero && !latin && word.length > 8 -> 30.sp
+                        compactHero -> 40.sp
                         !latin && word.length > 8 -> 36.sp
                         !latin || word.length <= 4 -> 50.sp
                         word.length <= 9 -> 36.sp
@@ -366,7 +370,7 @@ fun HomeHeroCard(
                 uploadBytesPerSec = uploadBytesPerSec,
                 modifier = Modifier.align(Alignment.BottomEnd)
                     .padding(end = 24.dp, bottom = 104.dp)
-                    .width(150.dp),
+                    .width(if (compactHero) 112.dp else 150.dp),
             )
         }
         // Diagnosis pill overlapping the blob's bottom-left edge.
