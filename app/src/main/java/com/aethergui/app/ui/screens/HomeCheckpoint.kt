@@ -229,7 +229,7 @@ fun HomeHeroCard(
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
-                Modifier.widthIn(max = 268.dp)
+                Modifier.fillMaxWidth(0.74f)
                     .padding(start = 30.dp, end = 12.dp, top = 24.dp, bottom = 96.dp),
             ) {
                 Box(
@@ -311,11 +311,12 @@ fun HomeHeroCard(
                     Text(
                         word,
                         color = if (dark) Color.White else Color(0xFF07182B),
-                        fontSize = 52.sp,
-                        lineHeight = 60.sp,
+                        fontSize = 50.sp,
+                        lineHeight = 58.sp,
+                        maxLines = 1,
                         letterSpacing = (-0.5).sp,
                         fontWeight = FontWeight.Black,
-                        softWrap = true,
+                        softWrap = false,
                     )
                 }
                 AnimatedContent(
@@ -351,7 +352,7 @@ fun HomeHeroCard(
         val diagnosisInteraction = remember { MutableInteractionSource() }
         Box(
             Modifier.align(Alignment.BottomEnd)
-                .offset(x = 36.dp, y = (-38).dp)
+                .offset(x = (-16).dp, y = (-38).dp)
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
