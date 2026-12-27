@@ -320,8 +320,8 @@ fun HomeHeroCard(
                     val latin = word.any { it in 'A'..'Z' || it in 'a'..'z' }
                     val titleSize = when {
                         !latin || word.length <= 4 -> 50.sp
-                        word.length <= 9 -> 42.sp
-                        word.length <= 13 -> 34.sp
+                        word.length <= 9 -> 36.sp
+                        word.length <= 13 -> 30.sp
                         else -> 28.sp
                     }
                     Text(
