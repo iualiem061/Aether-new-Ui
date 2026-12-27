@@ -162,7 +162,7 @@ fun HomeHeroCard(
                             fontSize = 12.sp,
                             modifier = Modifier.clip(RoundedCornerShape(50))
                                 .background(Color.Black.copy(alpha = if (dark) 0.35f else 0.06f))
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -297,7 +297,7 @@ private fun StatusChip(label: String, active: Boolean) {
     Row(
         Modifier.clip(RoundedCornerShape(50))
             .background(if (active) HomeTokens.Mint.copy(alpha = 0.22f) else Color(0xFFD9F7E3))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(HomeTokens.Mint))
@@ -395,9 +395,9 @@ fun CountryMapBackground(code: String, connected: Boolean, dark: Boolean, modifi
     }
     Canvas(modifier) {
         // Map fills the card background, centered, never cropped.
-        val mapW = size.width * 0.64f
-        val mapH = size.height * 1.02f
-        val ox = size.width * 0.30f
+        val mapW = size.width * 0.52f
+        val mapH = size.height * 0.98f
+        val ox = size.width * 0.40f
         val oy = -size.height * 0.01f
         val pts = points.map { Offset(ox + it.first * mapW, oy + it.second * mapH) }
         val path = Path()
@@ -410,7 +410,7 @@ fun CountryMapBackground(code: String, connected: Boolean, dark: Boolean, modifi
             path.quadraticBezierTo(p.x, p.y, mid.x, mid.y)
         }
         path.close()
-        drawPath(path, line.copy(alpha = if (dark) 0.20f else 0.13f))
+        drawPath(path, line.copy(alpha = if (dark) 0.14f else 0.09f))
         // Glow passes, then crisp outline.
         listOf(7.dp.toPx() to 0.10f, 4.dp.toPx() to 0.18f).forEach { (w, a) ->
             drawPath(path, line.copy(alpha = a), style = Stroke(w))
@@ -664,7 +664,7 @@ private fun SpeedCard(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column {
                         Text("Total", color = muted, fontSize = 10.sp)
-                        Text(total, color = muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                        Text(if (total == "0 B") "0 MB" else total, color = muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                     }
                     Spacer(Modifier.weight(1f))
                     BarChart(samples = samples, dark = dark)
@@ -679,16 +679,16 @@ private fun BarChart(samples: List<Double>, dark: Boolean) {
     val bars = (samples.takeLast(12).let { if (it.size < 12) List(12 - it.size) { 0.0 } + it else it })
     val max = (bars.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
     Canvas(Modifier.size(width = 74.dp, height = 30.dp)) {
-        val bw = 3.5.dp.toPx()
+        val bw = 4.dp.toPx()
         val gap = (size.width - bw * 12) / 11
         bars.forEachIndexed { i, v ->
-            val h = if (v <= 0) 4.dp.toPx() else (size.height * (0.18f + 0.82f * (v / max).toFloat()))
+            val h = if (v <= 0) 6.dp.toPx() else (size.height * (0.18f + 0.82f * (v / max).toFloat()))
             drawRoundRect(
                 brush = Brush.verticalGradient(listOf(HomeTokens.Mint, HomeTokens.Accent)),
                 topLeft = Offset(i * (bw + gap), size.height - h),
                 size = Size(bw, h),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
-                alpha = if (v <= 0) 0.40f else 1f,
+                alpha = if (v <= 0) 0.55f else 1f,
             )
         }
     }

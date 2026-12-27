@@ -13,7 +13,7 @@ object Format {
         if (value < 1024) return "$value B"
         val exp = (log10(value.toDouble()) / log10(1024.0)).toInt().coerceIn(1, units.size - 1)
         val scaled = value / 1024.0.pow(exp)
-        return String.format(Locale.US, "%.1f %s", scaled, units[exp])
+        return String.format(Locale.US, if (scaled % 1.0 == 0.0) "%.0f %s" else "%.1f %s", scaled, units[exp])
     }
 
     fun speed(bytesPerSecond: Double): String {

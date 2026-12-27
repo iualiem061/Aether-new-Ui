@@ -106,7 +106,7 @@ class HomeScreenshotTest {
                         connected = connected,
                         dark = dark,
                     )
-                    HomeDetectRow(dark = dark, onClick = {})
+                    if (!connected) HomeDetectRow(dark = dark, onClick = {})
                 }
                 Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { HomeBottomNav(dark = dark) }
                 }
