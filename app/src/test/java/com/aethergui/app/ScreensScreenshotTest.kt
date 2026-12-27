@@ -133,6 +133,7 @@ class ScreensScreenshotTest {
     }
 
     private fun capture(name: String) {
+        composeRule.mainClock.advanceTimeBy(600)
         composeRule.onRoot().captureRoboImage("src/test/snapshots/$name.png")
     }
 
@@ -245,6 +246,7 @@ class ScreensScreenshotTest {
             }
         }
         // The sheet lives in its own window root; capture the last root.
+        composeRule.mainClock.advanceTimeBy(600)
         val roots = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
         val sheetRoot: SemanticsNode = roots.last()
         composeRule.onAllNodes(isRoot())[roots.lastIndex]
@@ -263,6 +265,7 @@ class ScreensScreenshotTest {
                 )
             }
         }
+        composeRule.mainClock.advanceTimeBy(600)
         val roots = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
         composeRule.onAllNodes(isRoot())[roots.lastIndex]
             .captureRoboImage("src/test/snapshots/editor-dark.png")
