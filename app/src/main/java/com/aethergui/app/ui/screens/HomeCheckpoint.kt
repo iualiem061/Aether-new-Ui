@@ -188,13 +188,13 @@ fun HomeHeroCard(
     }
     Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 216.dp)
+            Modifier.fillMaxWidth().heightIn(min = 248.dp)
                 .clip(blob).background(gradient)
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
                 Modifier.widthIn(max = 232.dp)
-                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 56.dp),
+                    .padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 84.dp),
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
