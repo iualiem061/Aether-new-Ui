@@ -587,7 +587,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         }
                     },
                 )
-            } else if (settings.twoColumnProfiles) {
+            } else if (false) { // two-column option removed; board list layout fixed
                 // v1.0.19: the two-column grid - more configs per screen on
                 // request, with the same grouped headers as the list.
                 LazyVerticalGrid(

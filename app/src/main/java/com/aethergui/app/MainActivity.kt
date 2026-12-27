@@ -196,7 +196,7 @@ class MainActivity : AppCompatActivity() {
                 AetherThemeHost(
                     themeMode = settings.themeMode,
                     accent = settings.accent,
-                    dynamicColor = settings.dynamicColor,
+                    dynamicColor = false, // fixed palette; option removed
                     amoled = settings.amoled,
                 ) {
                     Surface(

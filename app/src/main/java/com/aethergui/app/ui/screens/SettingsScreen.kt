@@ -446,80 +446,6 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                     // the choices that really change something.
                     GroupedRow(position = RowPosition.MIDDLE) {
                         Column {
-                            // v1.0.25: the navigation style, ported from the
-                            // ZedSecure reference - a live, tappable preview
-                            // over the style picker, so the person sees exactly
-                            // what each of the six bars feels like before
-                            // choosing it.
-                            var navPreviewTab by remember { mutableStateOf(0) }
-                            Text(
-                                text = stringResource(R.string.nav_style_label),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.nav_style_preview_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 10.dp, bottom = 4.dp)
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .padding(vertical = 12.dp),
-                                // v1.0.26: the bar is wrap-content now (it
-                                // computes its own size from its pills), so
-                                // the preview centers it instead of parking it
-                                // at the start edge.
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AetherNavBar(
-                                    style = settings.navStyle,
-                                    tabs = com.aethergui.app.ui.Tab.entries.map { it.icon to it.labelRes },
-                                    current = navPreviewTab,
-                                    connected = false,
-                                    showLabels = settings.navLabels,
-                                    onSelect = { navPreviewTab = it },
-                                )
-                            }
-                            SelectionField(
-                                label = stringResource(R.string.nav_style_label),
-                                selectedKey = settings.navStyle.name,
-                                options = listOf(
-                                    DropdownOption(NavStyle.ISLAND.name, stringResource(R.string.nav_style_island)),
-                                    DropdownOption(NavStyle.EXPRESSIVE.name, stringResource(R.string.nav_style_expressive)),
-                                    DropdownOption(NavStyle.FLOATING.name, stringResource(R.string.nav_style_floating)),
-                                    DropdownOption(NavStyle.COMPACT.name, stringResource(R.string.nav_style_compact)),
-                                    DropdownOption(NavStyle.FULL.name, stringResource(R.string.nav_style_full)),
-                                    DropdownOption(NavStyle.UNDERLINE.name, stringResource(R.string.nav_style_underline)),
-                                    DropdownOption(NavStyle.MINIMAL.name, stringResource(R.string.nav_style_minimal)),
-                                ),
-                                onSelect = { key ->
-                                    haptic(ExpressiveHaptic.Tap)
-                                    ConnectionManager.settings.update {
-                                        it.copy(navStyle = NavStyle.valueOf(key))
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp),
-                            )
-                        }
-                    }
-                    // v1.1.8: the tab names under the island's nav icons -
-                    // off = the cleanest icon-only variant.
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SettingSwitch(
-                            label = stringResource(R.string.nav_labels),
-                            hint = stringResource(R.string.nav_labels_hint),
-                            checked = settings.navLabels,
-                        ) { checked ->
-                            ConnectionManager.settings.update { it.copy(navLabels = checked) }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        Column {
                             SettingSwitch(
                                 label = stringResource(R.string.amoled),
                                 hint = stringResource(R.string.amoled_hint),
@@ -527,60 +453,6 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 enabled = settings.themeMode != ThemeMode.LIGHT,
                             ) { checked ->
                                 ConnectionManager.settings.update { it.copy(amoled = checked) }
-                            }
-                        }
-                    }
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SettingSwitch(
-                            label = stringResource(R.string.dynamic_color),
-                            hint = stringResource(R.string.dynamic_color_hint),
-                            checked = settings.dynamicColor,
-                        ) { checked ->
-                            ConnectionManager.settings.update { it.copy(dynamicColor = checked) }
-                        }
-                    }
-                    // v1.0.22: the accent-color picker SECTION is GONE on the
-                    // user's request ("remove the accent section") - the
-                    // palette a person already chose keeps working (it rides
-                    // in settings), and dynamic colour stays the fast lane
-                    // for everyone else. Its seat now belongs to the aurora
-                    // intensity dial - the new option the user asked for.
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        Column {
-                            Text(stringResource(R.string.aurora_intensity), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                text = stringResource(R.string.aurora_intensity_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            val intensity = settings.auroraIntensityPct
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 10.dp, bottom = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Slider(
-                                    value = intensity.toFloat(),
-                                    onValueChange = { raw ->
-                                        // Stepped in fives so the thumb lands
-                                        // on numbers that mean something.
-                                        val stepped = ((raw / 5f).toInt() * 5).coerceIn(60, 140)
-                                        ConnectionManager.settings.update {
-                                            it.copy(auroraIntensityPct = stepped)
-                                        }
-                                    },
-                                    valueRange = 60f..140f,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "$intensity%",
-                                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.width(48.dp),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                )
                             }
                         }
                     }
@@ -667,17 +539,6 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             checked = settings.hapticFeedback,
                         ) { checked ->
                             ConnectionManager.settings.update { it.copy(hapticFeedback = checked) }
-                        }
-                    }
-                    // v1.0.19: the two-column config list, on request - more
-                    // content per screen for people with long config lists.
-                    GroupedRow(position = RowPosition.MIDDLE) {
-                        SettingSwitch(
-                            label = stringResource(R.string.appearance_two_column),
-                            hint = stringResource(R.string.appearance_two_column_hint),
-                            checked = settings.twoColumnProfiles,
-                        ) { checked ->
-                            ConnectionManager.settings.update { it.copy(twoColumnProfiles = checked) }
                         }
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {
@@ -1217,21 +1078,6 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // v1.0.16: the floating speed bubble is retired on request -
                 // it had no purpose of its own. The status notification
                 // carries the live numbers now, so no overlay layer is needed.
-
-                // Automation -----------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_automation), Modifier.padding(top = 16.dp), icon = Icons.Rounded.AutoAwesome, badgeColor = androidx.compose.ui.graphics.Color(0xFF0FA3A3)) {
-                    GroupedRow(position = RowPosition.SOLO) {
-                        Column {
-                            Text(stringResource(R.string.tasker_title), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                text = stringResource(R.string.tasker_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
-                }
 
                 // Core --------------------------------------------------------------
                 GroupedAccordionSection(stringResource(R.string.group_core), Modifier.padding(top = 16.dp), icon = Icons.Rounded.Memory, badgeColor = androidx.compose.ui.graphics.Color(0xFF334155)) {

@@ -184,7 +184,7 @@ fun AppRoot() {
         with(density) { measuredBarPx.toDp() }
     } else {
         // The per-style estimate fills in only until that first frame.
-        settings.navStyle.barHeight()
+        com.aethergui.app.core.NavStyle.ISLAND.barHeight()
     }
     // v1.1.8, pixel precision: the floating island sits ABOVE the gesture
     // inset with a 12dp gap, so the honest page-end clearance is the real
@@ -300,7 +300,7 @@ fun AppRoot() {
     // above it, and nothing behind the navigation island either way.
     Wallpaper(
         auroraMode = settings.auroraMode,
-        intensityPct = settings.auroraIntensityPct,
+        intensityPct = 100, // fixed: intensity dial removed, mode remains
         modifier = Modifier.fillMaxSize(),
     ) {
         if (compact) {
@@ -332,11 +332,11 @@ fun AppRoot() {
                 // numbers stay where they belong: the Home card, the shade's
                 // own status notification and the new home-screen widgets.
                 AetherNavBar(
-                    style = settings.navStyle,
+                    style = com.aethergui.app.core.NavStyle.ISLAND, // creative nav fixed
                     tabs = Tab.entries.map { it.icon to it.labelRes },
                     current = Tab.entries.indexOf(tab),
                     connected = state == ConnectionState.CONNECTED,
-                    showLabels = settings.navLabels,
+                    showLabels = true,
                     onSelect = { index ->
                         haptic(ExpressiveHaptic.Tap)
                         // v1.1.6, the reported stall: while the advisor sub-page
