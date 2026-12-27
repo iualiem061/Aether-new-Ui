@@ -24,6 +24,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -115,23 +117,31 @@ fun SoftIconButton(
 ) {
     val source = remember { MutableInteractionSource() }
     // Board: every icon action is a white/black circle with a hairline rim.
+    // The Box owns the layout size (IconButton's own container sizing used
+    // to shrink the slot and neighbouring circles overlapped).
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
-    IconButton(
-        onClick = onClick,
-        interactionSource = source,
+    Box(
         modifier = modifier
-            .softPressed(source)
+            .padding(horizontal = 3.dp)
             .size(44.dp)
+            .softPressed(source)
             .clip(CircleShape)
             .background(scheme.surfaceContainerLow)
             .border(1.dp, scheme.outlineVariant, CircleShape),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint ?: scheme.onSurface,
-            modifier = Modifier.size(21.dp),
-        )
+        IconButton(
+            onClick = onClick,
+            interactionSource = source,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint ?: scheme.onSurface,
+                modifier = Modifier.size(21.dp),
+            )
+        }
     }
 }
 

@@ -310,7 +310,7 @@ fun ProfileEditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        MethodAvatar(method, 60.dp, active = true)
+                        MethodAvatar(method, 60.dp)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(if (initial == null) R.string.add_profile else R.string.edit_profile),

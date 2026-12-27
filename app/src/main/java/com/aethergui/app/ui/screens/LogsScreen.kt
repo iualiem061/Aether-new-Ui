@@ -306,24 +306,24 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             )
         }
 
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(32.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         ) {
-            Text(
-                text = stringResource(R.string.autoscroll),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = follow, onCheckedChange = { follow = it })
+            Row(
+                Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.autoscroll),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = follow, onCheckedChange = { follow = it })
+            }
         }
 
         if (visible.isEmpty()) {
@@ -345,6 +345,11 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(visible.size) { index ->
+                    // Raw core lines are LTR: keep "[+]" at the left edge.
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalLayoutDirection provides
+                            androidx.compose.ui.unit.LayoutDirection.Ltr,
+                    ) {
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         verticalAlignment = Alignment.Top,
@@ -364,6 +369,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                             color = logColor(visible[index]),
                             modifier = Modifier.weight(1f),
                         )
+                    }
                     }
                 }
                 item { Spacer(Modifier.height(24.dp)) }

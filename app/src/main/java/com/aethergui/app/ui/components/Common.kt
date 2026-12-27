@@ -443,8 +443,8 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     // Board: a saturated circular badge in both themes (method seat colours),
     // white initial - the shape-system's circle, not a flag or a blob seat.
-    val seatBg = methodSeat(method).bg
-    val seatFg = Color.White
+    val seatBg = if (active) Color.White else methodSeat(method).bg
+    val seatFg = if (active) methodSeat(method).bg else Color.White
     Box(
         modifier = modifier
             .softPopOnChange(key = active)

@@ -1340,10 +1340,10 @@ private fun SubscriptionImportCard(
         animationSpec = tween(220),
         label = "subChevron",
     )
-    Column(
-        modifier
-            .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier
             .drawBehind {
                 val path = Path().apply {
                     addOutline(RoundedCornerShape(32.dp).createOutline(size, layoutDirection, this@drawBehind))
@@ -1359,8 +1359,9 @@ private fun SubscriptionImportCard(
             // v1.0.22: the cramped 12dp box the user flagged - the import
             // card now carries the same 16dp breathing room as every other
             // card on the page.
-            .padding(16.dp),
+            .padding(0.dp),
     ) {
+        Column(Modifier.padding(16.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1441,6 +1442,7 @@ private fun SubscriptionImportCard(
                 }
             }
         }
+        }
     }
 }
 
@@ -1515,19 +1517,18 @@ private fun BatchTestCard(
         animationSpec = tween(220),
         label = "batchChevron",
     )
-    Column(
-        modifier
-            .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
-            .animateContentSize(
-                animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = 0.9f,
-                    stiffness = 380f,
-                ),
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.animateContentSize(
+            animationSpec = androidx.compose.animation.core.spring(
+                dampingRatio = 0.9f,
+                stiffness = 380f,
+            ),
+        ),
     ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
         // v1.0.22: the title, the hint and the button used to share ONE row,
         // so on a narrow screen the Persian words shattered letter by letter
         // (the worst defect on the Locations screenshot). The card now splits
@@ -1540,11 +1541,19 @@ private fun BatchTestCard(
                 .softPressed(headerInteraction, pressedScale = 0.975f)
                 .clickable(interactionSource = headerInteraction, indication = null, onClick = onToggle),
         ) {
-            Text(
-                text = stringResource(R.string.batch_title),
-                style = MaterialTheme.typography.titleSmallEmphasized,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.batch_title),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                if (!progress.running && totalCount > 0) {
+                    Text(
+                        text = stringResource(R.string.batch_idle_hint, totalCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (progress.running) {
                 Text(
                     text = stringResource(
@@ -1643,3 +1652,4 @@ private fun BatchTestCard(
         }
     }
 }
+    }

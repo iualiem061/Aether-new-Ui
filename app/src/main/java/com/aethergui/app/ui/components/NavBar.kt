@@ -191,7 +191,7 @@ private fun AetherIslandBar(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     // AMOLED fallback ink, the same ladder the Expressive capsule uses.
-    val ink = lerp(Color(0xFF0E1116), scheme.primary, if (dark) 0.16f else 0.30f)
+    val ink = if (dark) Color(0xFF14171C) else Color.White
 
 
     // Board nav: the selected tab owns a wider slot (expanded pill), the
@@ -416,7 +416,7 @@ private fun ExpressivePillBar(
     // sides, the hairline specular under the top edge and a soft shadow -
     // but on the AMOLED/very-dark theme the fill leans on solid ink so the
     // capsule stays a confident dark island instead of a grey veil.
-    val ink = lerp(Color(0xFF0E1116), scheme.primary, if (dark) 0.16f else 0.30f)
+    val ink = if (dark) Color(0xFF14171C) else Color.White
     val chromeShape = RoundedCornerShape(percent = 50)
 
     Row(
