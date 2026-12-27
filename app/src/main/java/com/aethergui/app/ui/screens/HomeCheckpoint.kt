@@ -156,7 +156,7 @@ fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
 
 /**
  * Blob hero after the approved board: asymmetric blob whose bottom edge
- * sweeps up on the visual left, animated speed antenna inside on the left, the
+ * sweeps up on the visual left, circular speed gauge inside on the left, the
  * diagnosis pill overlapping the bottom-left edge and the power circle
  * overlapping the bottom-right edge. Static Canvas only, no blur.
  */
@@ -352,10 +352,10 @@ fun HomeHeroCard(
                     )
                 }
             }
-            // Animated antenna inside the hero on the visual left (end in
-            // RTL), above the diagnosis pill. Its radiating arcs and the
-            // small readout are driven by the real live tunnel speeds.
-            SpeedAntenna(
+            // Circular speed gauge (option A) inside the hero on the
+            // visual left (end in RTL), above the diagnosis pill. Its
+            // needle/arc and readout are driven by real live tunnel speeds.
+            SpeedGauge(
                 connected = connected,
                 connecting = connecting,
                 dark = dark,
@@ -503,19 +503,18 @@ fun HomeHeroCard(
 }
 
 /**
- * Animated antenna/signal speed indicator replacing the hero equalizer.
+ * Circular speed gauge (option A) replacing the hero antenna/equalizer.
  *
- * A small mast radiates arcs on both sides. When connected, the number of
- * lit arcs, their reach/alpha and the pulse strength follow the real
- * download+upload throughput on a log scale (so KB/s and MB/s both read
- * sensibly); the exact live values are printed under the mast. Connecting
- * gets a searching pulse, disconnected/error stays faint and still apart
- * from a barely-there idle breath. One capped breathing clock + one
- * animated level, all read in the draw phase: light on weak phones and
- * static under reduced motion.
+ * A 240-degree dial: track, tick marks, a blue-to-mint progress arc and a
+ * needle whose angle follows real download+upload throughput on a log
+ * scale (KB/s and MB/s both read sensibly), spring-animated via
+ * [rememberAnimatedFloatState]. Connecting sweeps the needle back and
+ * forth (searching), disconnected/error rests faint at zero. Exact live
+ * values print under the dial. One capped breathing clock read in the
+ * draw phase; static under reduced motion.
  */
 @Composable
-private fun SpeedAntenna(
+private fun SpeedGauge(
     connected: Boolean,
     dark: Boolean,
     modifier: Modifier = Modifier,
@@ -530,114 +529,114 @@ private fun SpeedAntenna(
     }
     // Log scale: ~1 KB/s -> 0, ~1 MB/s -> 0.5, ~100 MB/s -> 1.
     val targetLevel = when {
-        connecting -> 0.45f
-        !connected -> 0.08f
-        total <= 0.0 -> 0.16f
-        else -> ((log10(total) - 3.0) / 5.0).toFloat().coerceIn(0.16f, 1f)
+        connecting -> 0.5f
+        !connected -> 0f
+        total <= 0.0 -> 0.06f
+        else -> ((log10(total) - 3.0) / 5.0).toFloat().coerceIn(0.06f, 1f)
     }
     val level = rememberAnimatedFloatState(
         target = targetLevel,
-        label = "antennaSpeedLevel",
-        stiffness = 260f,
+        label = "gaugeSpeedLevel",
+        stiffness = 220f,
     )
     val breath = rememberSoftBreathing(
-        periodMillis = when {
-            connecting -> 1300
-            connected -> 1700
-            else -> 3400
-        },
+        periodMillis = if (connecting) 1500 else 2600,
     )
-    val arcColor = if (dark) Color(0xFF6DB4FF) else Color(0xFF0B6BFF)
-    val mastColor = if (dark) Color(0xFFDCEBFF) else Color(0xFF0B3D91)
+    val trackColor = if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFF0B6BFF).copy(alpha = 0.18f)
+    val tickColor = if (dark) Color(0xFFB9C9DE) else Color(0xFF0B3D91)
+    val needleColor = if (dark) Color.White else Color(0xFF07182B)
     Column(
         modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(58.dp)) {
-            val cx = size.width / 2f
-            val tipY = size.height * 0.30f
-            val baseY = size.height * 0.96f
-            val lvl = level.value
-            // Radiating arcs: three per side, lit outward as speed grows.
-            // The breathing phase sweeps alpha from the mast outward so
-            // the signal visibly travels; idle keeps only a faint inner arc.
-            for (i in 0 until 3) {
-                val reach = 0.42f + 0.30f * i
-                val lit = ((lvl * 3.4f) - i).coerceIn(0f, 1f)
-                val wave = 0.55f + 0.45f * kotlin.math.sin(
-                    (breath * 2f * Math.PI - i * 1.15).toFloat(),
-                )
-                val alpha = (0.10f + 0.90f * lit) *
-                    if (connected || connecting) wave else 0.55f
-                val r = size.height * reach * (0.82f + 0.18f * lvl)
-                val stroke = Stroke(
-                    width = (3.6f - i * 0.5f).dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-                // Right arcs (opening right) and mirrored left arcs.
+        Canvas(Modifier.size(92.dp)) {
+            // Connecting: needle sweeps 0.12..0.88 with the breath clock.
+            val sweep = if (connecting) {
+                0.12f + 0.76f * (0.5f - 0.5f * kotlin.math.cos(breath * 2f * Math.PI).toFloat())
+            } else {
+                level.value
+            }
+            val lvl = sweep.coerceIn(0f, 1f)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension / 2f - 7.dp.toPx()
+            val startAngle = 150f
+            val totalSweep = 240f
+            val arcTopLeft = Offset(center.x - radius, center.y - radius)
+            val arcSize = Size(radius * 2f, radius * 2f)
+            // Soft disc behind the dial so it reads on the gradient.
+            drawCircle(
+                color = if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.38f),
+                radius = radius + 5.dp.toPx(),
+                center = center,
+            )
+            // Track.
+            drawArc(
+                color = trackColor,
+                startAngle = startAngle,
+                sweepAngle = totalSweep,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
+            )
+            // Progress arc, blue at rest to mint at speed.
+            if (lvl > 0.01f) {
                 drawArc(
-                    color = arcColor.copy(alpha = alpha.coerceIn(0f, 1f)),
-                    startAngle = -52f,
-                    sweepAngle = 104f,
+                    brush = Brush.sweepGradient(
+                        listOf(HomeTokens.Accent, Color(0xFF19B8E6), HomeTokens.Mint),
+                        center = center,
+                    ),
+                    startAngle = startAngle,
+                    sweepAngle = totalSweep * lvl,
                     useCenter = false,
-                    topLeft = Offset(cx - r, tipY - r),
-                    size = Size(r * 2f, r * 2f),
-                    style = stroke,
-                )
-                drawArc(
-                    color = arcColor.copy(alpha = alpha.coerceIn(0f, 1f)),
-                    startAngle = 128f,
-                    sweepAngle = 104f,
-                    useCenter = false,
-                    topLeft = Offset(cx - r, tipY - r),
-                    size = Size(r * 2f, r * 2f),
-                    style = stroke,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
-            // Mast: tip dot with a soft pulse ring, tapered pole, base bar.
-            val pulseR = 5.dp.toPx() * (1f + 0.55f * breath * lvl)
+            // Tick marks every 24 degrees; lit up to the needle.
+            for (i in 0..10) {
+                val frac = i / 10f
+                val ang = Math.toRadians((startAngle + totalSweep * frac).toDouble())
+                val inner = radius - 9.dp.toPx()
+                val outer = radius - 4.dp.toPx()
+                val lit = frac <= lvl && (connected || connecting)
+                drawLine(
+                    color = tickColor.copy(alpha = if (lit) 0.95f else 0.35f),
+                    start = Offset(
+                        center.x + (inner * kotlin.math.cos(ang)).toFloat(),
+                        center.y + (inner * kotlin.math.sin(ang)).toFloat(),
+                    ),
+                    end = Offset(
+                        center.x + (outer * kotlin.math.cos(ang)).toFloat(),
+                        center.y + (outer * kotlin.math.sin(ang)).toFloat(),
+                    ),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            // Needle with a short tail, hub and centre dot.
+            val needleAng = Math.toRadians((startAngle + totalSweep * lvl).toDouble())
+            val tip = Offset(
+                center.x + ((radius - 12.dp.toPx()) * kotlin.math.cos(needleAng)).toFloat(),
+                center.y + ((radius - 12.dp.toPx()) * kotlin.math.sin(needleAng)).toFloat(),
+            )
+            val tail = Offset(
+                center.x - (9.dp.toPx() * kotlin.math.cos(needleAng)).toFloat(),
+                center.y - (9.dp.toPx() * kotlin.math.sin(needleAng)).toFloat(),
+            )
+            drawLine(
+                color = needleColor.copy(alpha = if (connected || connecting) 1f else 0.45f),
+                start = tail,
+                end = tip,
+                strokeWidth = 3.6.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(color = needleColor, radius = 6.dp.toPx(), center = center)
             drawCircle(
-                color = arcColor.copy(alpha = 0.22f * lvl + 0.05f),
-                radius = pulseR + 4.dp.toPx(),
-                center = Offset(cx, tipY),
-            )
-            drawLine(
-                color = mastColor,
-                start = Offset(cx, tipY),
-                end = Offset(cx - 9.dp.toPx(), baseY),
-                strokeWidth = 3.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = mastColor,
-                start = Offset(cx, tipY),
-                end = Offset(cx + 9.dp.toPx(), baseY),
-                strokeWidth = 3.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = mastColor.copy(alpha = 0.75f),
-                start = Offset(cx - 6.dp.toPx(), size.height * 0.68f),
-                end = Offset(cx + 6.dp.toPx(), size.height * 0.68f),
-                strokeWidth = 2.4.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = mastColor,
-                start = Offset(cx - 13.dp.toPx(), baseY),
-                end = Offset(cx + 13.dp.toPx(), baseY),
-                strokeWidth = 3.4.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawCircle(
-                color = if (connected) HomeTokens.Mint else arcColor,
-                radius = 4.6.dp.toPx(),
-                center = Offset(cx, tipY),
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 1.7.dp.toPx(),
-                center = Offset(cx, tipY),
+                color = if (connected) HomeTokens.Mint else HomeTokens.Accent,
+                radius = 2.6.dp.toPx(),
+                center = center,
             )
         }
         Spacer(Modifier.height(2.dp))
@@ -654,7 +653,7 @@ private fun SpeedAntenna(
                 transitionSpec = {
                     fadeIn(tween(160)) togetherWith fadeOut(tween(110))
                 },
-                label = "antennaSpeedText",
+                label = "gaugeSpeedText",
             ) { line ->
                 Text(
                     line,
