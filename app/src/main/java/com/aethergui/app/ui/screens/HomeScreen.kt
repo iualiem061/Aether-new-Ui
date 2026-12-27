@@ -349,6 +349,9 @@ fun HomeScreen(
                 },
             )
         }
+        // Board: connected Home shows hero/CTA/SOCKS/speed/ping only;
+        // config/method/mode stay on disconnected Home (and configs tab).
+        if (state != ConnectionState.CONNECTED) {
         HomeConfigRow(
             profile = activeProfile,
             countryCode = heroCountry,
@@ -374,6 +377,7 @@ fun HomeScreen(
                 ConnectionManager.settings.update { it.copy(defaultMode = mode) }
             },
         )
+        }
         HomeSpeedCards(
             history = speeds,
             totalRx = session.rx,
@@ -386,8 +390,11 @@ fun HomeScreen(
             locationLabel = if (state == ConnectionState.CONNECTED) heroCountryLabel else Countries.displayName(heroCountry),
             connected = state == ConnectionState.CONNECTED,
             dark = homeDark,
+            locationSubLabel = heroCountry,
         )
-        HomeDetectRow(dark = homeDark, onClick = { haptic(ExpressiveHaptic.Tap); onOpenAdvisor() })
+        if (state != ConnectionState.CONNECTED) {
+            HomeDetectRow(dark = homeDark, onClick = { haptic(ExpressiveHaptic.Tap); onOpenAdvisor() })
+        }
 
         if (confirmDisconnect) {
             AlertDialog(

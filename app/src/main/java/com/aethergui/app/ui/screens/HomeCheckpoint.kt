@@ -35,7 +35,9 @@ import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -94,8 +96,10 @@ fun HomeCheckpointHeader(dark: Boolean) {
             letterSpacing = 2.sp,
         )
         Spacer(Modifier.weight(1f))
-        Icon(Icons.Rounded.NotificationsNone, null, tint = text, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
+        if (!dark) {
+            Icon(Icons.Rounded.NotificationsNone, null, tint = text, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+        }
         Box(
             Modifier.clip(RoundedCornerShape(50))
                 .border(1.dp, HomeTokens.Accent.copy(alpha = 0.55f), RoundedCornerShape(50))
@@ -106,6 +110,14 @@ fun HomeCheckpointHeader(dark: Boolean) {
                 Spacer(Modifier.width(6.dp))
                 Text("VPN CLIENT", color = HomeTokens.Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
+        }
+        if (dark) {
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.size(34.dp).clip(CircleShape)
+                    .border(1.dp, Color(0xFF2A3648), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.NotificationsNone, null, tint = text, modifier = Modifier.size(19.dp)) }
         }
     }
 }
@@ -145,42 +157,29 @@ fun HomeHeroCard(
         )
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!connected) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("وضعیت", color = muted, fontSize = 11.sp)
-                        Text("VPN STATUS", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                if (connected) {
+                    // RTL: timer right, متصل centre, وضعیت left (board order).
+                    if (timerText != null) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row(
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF04101F).copy(alpha = 0.72f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("◷ ", color = Color.White, fontSize = 11.sp)
+                                Text(timerText, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                     Spacer(Modifier.weight(1f))
-                }
-                if (timerText != null) {
-                    Spacer(Modifier.width(8.dp))
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(
-                            timerText,
-                            color = text,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = if (dark) 0.35f else 0.06f))
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-                StatusChip(
-                    label = when {
-                        connected -> "متصل"
-                        connecting -> "در حال اتصال"
-                        state == ConnectionState.ERROR -> "خطا"
-                        else -> "قطع"
-                    },
-                    active = connected,
-                )
-                if (connected) {
+                    StatusChip(label = "متصل", active = true)
                     Spacer(Modifier.weight(1f))
                     Row(
                         Modifier.clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
+                            .background(Color(0xFF04101F).copy(alpha = 0.72f))
+                            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -188,9 +187,23 @@ fun HomeHeroCard(
                         Spacer(Modifier.width(6.dp))
                         Text("وضعیت", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
+                } else {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("وضعیت", color = if (dark) Color.White else Color(0xFF0B0D10), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("VPN STATUS", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    StatusChip(
+                        label = when {
+                            connecting -> "در حال اتصال"
+                            state == ConnectionState.ERROR -> "خطا"
+                            else -> "قطع"
+                        },
+                        active = false,
+                    )
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -201,9 +214,9 @@ fun HomeHeroCard(
                             else -> "قطع"
                         },
                         color = text,
-                        fontSize = 40.sp,
+                        fontSize = 44.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 44.sp,
+                        lineHeight = 48.sp,
                     )
                     Text(
                         if (phaseText.isNotBlank()) phaseText
@@ -214,18 +227,10 @@ fun HomeHeroCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (countryCode.length == 2) {
-                            Flag(countryCode, Modifier.size(26.dp).clip(CircleShape))
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Column {
-                            Text(countryLabel, color = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            if (endpoint.isNotBlank()) {
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Text(endpoint, color = muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
-                                }
-                            }
+                    Text(countryLabel, color = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (endpoint.isNotBlank()) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(endpoint, color = muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
                         }
                     }
                 }
@@ -252,25 +257,20 @@ fun HomeHeroCard(
             if (!connected) Box(
                 Modifier.fillMaxWidth().height(52.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (connected) Color.White else HomeTokens.Accent)
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF0A4FD6), HomeTokens.Accent, Color(0xFF2E9BFF))))
                     .clickable { onToggle() },
                 contentAlignment = Alignment.Center,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Rounded.PowerSettingsNew,
-                        null,
-                        tint = if (connected) Color(0xFF0B0D10) else Color.White,
-                        modifier = Modifier.size(19.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (connected || connecting) "قطع اتصال" else "اتصال",
-                        color = if (connected) Color(0xFF0B0D10) else Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                Text(
+                    if (connecting) "قطع اتصال" else "اتصال",
+                    color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                )
+                Box(
+                    Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterLeft).padding(start = 8.dp).size(36.dp)
+                        .clip(CircleShape).background(Color.White.copy(alpha = 0.22f))
+                        .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White, modifier = Modifier.size(19.dp)) }
             }
         }
     }
@@ -296,13 +296,13 @@ fun HomeHeroCard(
 private fun StatusChip(label: String, active: Boolean) {
     Row(
         Modifier.clip(RoundedCornerShape(50))
-            .background(if (active) HomeTokens.Mint.copy(alpha = 0.22f) else Color(0xFFD9F7E3))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .background(if (active) HomeTokens.Mint else Color(0xFFB9F2CD))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(HomeTokens.Mint))
+        Box(Modifier.size(7.dp).clip(CircleShape).background(if (active) Color(0xFF052E16) else HomeTokens.Mint))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = Color(0xFF067647), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color(0xFF052E16), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -312,55 +312,57 @@ private fun OrbitalPowerButton(connected: Boolean, connecting: Boolean, dark: Bo
     val angle by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(if (connecting) 1400 else 9000, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(if (connecting) 1400 else 16000, easing = LinearEasing), RepeatMode.Restart),
         label = "orbitalAngle",
     )
     val ring = if (connected) HomeTokens.Mint else HomeTokens.Accent
-    Box(Modifier.size(104.dp).clickable { onClick() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(122.dp).clickable { onClick() }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 5.dp.toPx()
+            val inset = 9.dp.toPx()
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+            // Thin full orbit.
             drawArc(
-                color = ring.copy(alpha = 0.18f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(stroke, stroke),
-                size = Size(size.width - stroke * 2, size.height - stroke * 2),
-                style = Stroke(stroke, cap = StrokeCap.Round),
+                color = ring.copy(alpha = 0.35f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                topLeft = Offset(inset, inset), size = arcSize, style = Stroke(1.6.dp.toPx()),
             )
-            // Segmented orbital arc.
-            for (i in 0 until 28) {
-                val start = angle + i * 9f
-                if (i % 2 == 0) {
+            if (connected) {
+                // Thick segmented gauge arc, mint -> blue (dark board).
+                val segments = 26
+                for (i in 0 until segments) {
+                    val t = i / segments.toFloat()
+                    val c = androidx.compose.ui.graphics.lerp(HomeTokens.Accent, HomeTokens.Mint, t)
                     drawArc(
-                        color = ring.copy(alpha = if (connected) 0.95f else 0.75f),
-                        startAngle = start,
-                        sweepAngle = 5f,
-                        useCenter = false,
-                        topLeft = Offset(stroke, stroke),
-                        size = Size(size.width - stroke * 2, size.height - stroke * 2),
-                        style = Stroke(stroke, cap = StrokeCap.Round),
+                        color = c, startAngle = 130f + i * (285f / segments), sweepAngle = 285f / segments - 2.2f,
+                        useCenter = false, topLeft = Offset(inset, inset), size = arcSize,
+                        style = Stroke(9.dp.toPx(), cap = StrokeCap.Butt),
                     )
                 }
+            } else {
+                // One thick blue arc over the top-right (light board).
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(HomeTokens.Accent, Color(0xFF38BDF8), HomeTokens.Accent)),
+                    startAngle = -105f, sweepAngle = 118f, useCenter = false,
+                    topLeft = Offset(inset, inset), size = arcSize,
+                    style = Stroke(10.dp.toPx(), cap = StrokeCap.Round),
+                )
             }
-            val rad = Math.toRadians((angle + 40).toDouble())
-            val cx = center.x + cos(rad).toFloat() * (size.width / 2 - stroke)
-            val cy = center.y + sin(rad).toFloat() * (size.height / 2 - stroke)
-            drawCircle(ring, 5.dp.toPx(), Offset(cx, cy))
-            val rad2 = Math.toRadians((angle + 220).toDouble())
-            drawCircle(
-                ring.copy(alpha = 0.8f),
-                3.5.dp.toPx(),
-                Offset(center.x + cos(rad2).toFloat() * (size.width / 2 - stroke), center.y + sin(rad2).toFloat() * (size.height / 2 - stroke)),
-            )
+            // Orbiting dots on the thin ring.
+            listOf(angle + 30f to 5.dp.toPx(), angle + 205f to 3.5.dp.toPx()).forEach { (deg, r) ->
+                val rad = Math.toRadians(deg.toDouble())
+                drawCircle(
+                    ring, r,
+                    Offset(center.x + cos(rad).toFloat() * (size.width / 2 - inset),
+                           center.y + sin(rad).toFloat() * (size.height / 2 - inset)),
+                )
+            }
         }
         Box(
-            Modifier.size(62.dp).clip(CircleShape)
+            Modifier.size(72.dp).clip(CircleShape)
                 .background(if (dark) Color(0xFF0A1B33) else Color.White)
                 .border(1.dp, ring.copy(alpha = 0.45f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.PowerSettingsNew, null, tint = ring, modifier = Modifier.size(30.dp))
+            Icon(Icons.Rounded.PowerSettingsNew, null, tint = ring, modifier = Modifier.size(34.dp))
         }
     }
 }
@@ -368,14 +370,21 @@ private fun OrbitalPowerButton(connected: Boolean, connecting: Boolean, dark: Bo
 /** Simplified bundled country outlines, normalized 0..1. Background only. */
 private val CountryPaths: Map<String, List<Pair<Float, Float>>> = mapOf(
     "NL" to listOf(
-        0.30f to 0.10f, 0.34f to 0.16f, 0.40f to 0.13f, 0.47f to 0.15f, 0.52f to 0.09f,
-        0.60f to 0.07f, 0.68f to 0.09f, 0.74f to 0.06f, 0.80f to 0.11f, 0.77f to 0.18f,
-        0.81f to 0.25f, 0.75f to 0.32f, 0.79f to 0.40f, 0.72f to 0.47f, 0.76f to 0.55f,
-        0.68f to 0.60f, 0.70f to 0.68f, 0.62f to 0.72f, 0.64f to 0.82f, 0.60f to 0.92f,
-        0.55f to 0.99f, 0.50f to 0.90f, 0.52f to 0.80f, 0.46f to 0.74f, 0.38f to 0.76f,
-        0.32f to 0.71f, 0.26f to 0.76f, 0.20f to 0.84f, 0.12f to 0.82f, 0.15f to 0.74f,
-        0.07f to 0.68f, 0.14f to 0.61f, 0.10f to 0.54f, 0.18f to 0.50f, 0.16f to 0.42f,
-        0.22f to 0.36f, 0.20f to 0.28f, 0.26f to 0.22f, 0.27f to 0.15f,
+        // North coast W->E: Den Helder, Friesland, Groningen.
+        0.24f to 0.20f, 0.30f to 0.14f, 0.38f to 0.16f, 0.46f to 0.11f, 0.55f to 0.13f,
+        0.64f to 0.08f, 0.73f to 0.10f, 0.82f to 0.06f, 0.90f to 0.10f, 0.96f to 0.16f,
+        // German border S: Drenthe, Twente bulge, Achterhoek, Nijmegen.
+        0.90f to 0.24f, 0.94f to 0.32f, 0.88f to 0.40f, 0.93f to 0.47f, 0.85f to 0.54f,
+        0.80f to 0.61f, 0.72f to 0.63f, 0.70f to 0.70f,
+        // Limburg tail down to Maastricht, back up its west side.
+        0.66f to 0.78f, 0.64f to 0.88f, 0.60f to 0.99f, 0.54f to 0.96f, 0.55f to 0.86f,
+        0.52f to 0.78f,
+        // South border W: Brabant, Zeeland delta islands.
+        0.44f to 0.80f, 0.35f to 0.78f, 0.27f to 0.82f, 0.19f to 0.79f, 0.12f to 0.84f,
+        0.04f to 0.80f, 0.08f to 0.73f, 0.03f to 0.68f, 0.10f to 0.63f, 0.06f to 0.57f,
+        // West coast N: Rotterdam, The Hague, IJmuiden, Alkmaar.
+        0.13f to 0.55f, 0.11f to 0.48f, 0.16f to 0.42f, 0.15f to 0.35f, 0.20f to 0.29f,
+        0.19f to 0.23f,
     ),
     "DE" to listOf(0.35f to 0.05f, 0.62f to 0.08f, 0.82f to 0.22f, 0.76f to 0.42f, 0.86f to 0.58f, 0.68f to 0.78f, 0.72f to 0.95f, 0.45f to 0.92f, 0.30f to 0.74f, 0.16f to 0.60f, 0.24f to 0.38f, 0.16f to 0.20f),
     "GB" to listOf(0.42f to 0.03f, 0.60f to 0.10f, 0.55f to 0.28f, 0.68f to 0.42f, 0.58f to 0.60f, 0.66f to 0.80f, 0.48f to 0.95f, 0.34f to 0.82f, 0.42f to 0.64f, 0.28f to 0.48f, 0.38f to 0.30f, 0.30f to 0.14f),
@@ -394,38 +403,61 @@ fun CountryMapBackground(code: String, connected: Boolean, dark: Boolean, modifi
         else -> HomeTokens.Accent
     }
     Canvas(modifier) {
-        // Map fills the card background, centered, never cropped.
-        val mapW = size.width * 0.52f
-        val mapH = size.height * 0.98f
-        val ox = size.width * 0.40f
-        val oy = -size.height * 0.01f
-        val pts = points.map { Offset(ox + it.first * mapW, oy + it.second * mapH) }
+        // Board: map fills right ~65% of hero, tilted, cropped by card edge.
+        val mapW = size.width * 0.60f
+        val mapH = size.height * 1.04f
+        val ox = size.width * 0.37f
+        val oy = -size.height * 0.03f
+        val cx = ox + mapW / 2; val cy = oy + mapH / 2
+        val tilt = Math.toRadians(-8.0)
+        val cosT = cos(tilt).toFloat(); val sinT = sin(tilt).toFloat()
+        fun map(x: Float, y: Float): Offset {
+            val px = ox + x * mapW; val py = oy + y * mapH
+            val dx = px - cx; val dy = py - cy
+            return Offset(cx + dx * cosT - dy * sinT, cy + dx * sinT + dy * cosT)
+        }
+        val pts = points.map { map(it.first, it.second) }
         val path = Path()
-        // Smooth closed outline through midpoints (recognizable country silhouette).
         val firstMid = Offset((pts.last().x + pts.first().x) / 2, (pts.last().y + pts.first().y) / 2)
         path.moveTo(firstMid.x, firstMid.y)
         pts.forEachIndexed { i, p ->
             val next = pts[(i + 1) % pts.size]
-            val mid = Offset((p.x + next.x) / 2, (p.y + next.y) / 2)
-            path.quadraticBezierTo(p.x, p.y, mid.x, mid.y)
+            path.quadraticBezierTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2)
         }
         path.close()
-        drawPath(path, line.copy(alpha = if (dark) 0.14f else 0.09f))
-        // Glow passes, then crisp outline.
-        listOf(7.dp.toPx() to 0.10f, 4.dp.toPx() to 0.18f).forEach { (w, a) ->
+        // Glowing fill.
+        drawPath(path, Brush.linearGradient(
+            listOf(line.copy(alpha = if (dark) 0.30f else 0.20f), line.copy(alpha = 0.05f)),
+        ))
+        listOf(9.dp.toPx() to 0.12f, 5.dp.toPx() to 0.20f).forEach { (w, a) ->
             drawPath(path, line.copy(alpha = a), style = Stroke(w))
         }
-        drawPath(path, line.copy(alpha = if (connected) 0.95f else 0.70f), style = Stroke(1.8.dp.toPx()))
-        // Faint internal detail lines.
-        val detail = Path().apply {
-            moveTo(ox + mapW * 0.30f, oy + mapH * 0.30f)
-            quadraticBezierTo(ox + mapW * 0.45f, oy + mapH * 0.45f, ox + mapW * 0.40f, oy + mapH * 0.68f)
-            moveTo(ox + mapW * 0.62f, oy + mapH * 0.22f)
-            quadraticBezierTo(ox + mapW * 0.55f, oy + mapH * 0.45f, ox + mapW * 0.60f, oy + mapH * 0.70f)
+        drawPath(path, line.copy(alpha = if (connected) 0.95f else 0.80f), style = Stroke(2.dp.toPx()))
+        // Internal detail: province-ish lines + IJsselmeer lake + rivers.
+        fun poly(coords: List<Pair<Float, Float>>, alpha: Float, w: Float = 1.dp.toPx()) {
+            val d = Path()
+            coords.forEachIndexed { i, (x, y) ->
+                val o = map(x, y)
+                if (i == 0) d.moveTo(o.x, o.y) else d.lineTo(o.x, o.y)
+            }
+            drawPath(d, line.copy(alpha = alpha), style = Stroke(w))
         }
-        drawPath(detail, line.copy(alpha = 0.28f), style = Stroke(1.dp.toPx()))
-        // Location pin (teardrop), Amsterdam-ish position for NL.
-        val pinC = Offset(ox + mapW * 0.38f, oy + mapH * 0.36f)
+        poly(listOf(0.30f to 0.18f, 0.42f to 0.30f, 0.40f to 0.48f, 0.34f to 0.66f), 0.35f)
+        poly(listOf(0.58f to 0.14f, 0.55f to 0.34f, 0.60f to 0.54f, 0.56f to 0.74f), 0.35f)
+        poly(listOf(0.78f to 0.16f, 0.74f to 0.38f, 0.78f to 0.58f), 0.30f)
+        poly(listOf(0.14f to 0.56f, 0.34f to 0.58f, 0.54f to 0.64f, 0.70f to 0.66f), 0.30f)
+        poly(listOf(0.20f to 0.40f, 0.40f to 0.42f, 0.62f to 0.46f, 0.84f to 0.44f), 0.25f)
+        // IJsselmeer: closed lake outline north-centre.
+        val lake = listOf(0.39f to 0.22f, 0.45f to 0.20f, 0.49f to 0.25f, 0.47f to 0.32f, 0.42f to 0.35f, 0.38f to 0.29f)
+        poly(lake + lake.first(), 0.55f, 1.4.dp.toPx())
+        // Wadden islands along the north coast.
+        listOf(0.30f to 0.09f, 0.42f to 0.06f, 0.54f to 0.07f, 0.66f to 0.03f, 0.78f to 0.04f).forEach { (x, y) ->
+            val o = map(x, y)
+            drawOval(line.copy(alpha = 0.75f), topLeft = Offset(o.x - 7.dp.toPx(), o.y - 2.5.dp.toPx()),
+                size = Size(14.dp.toPx(), 5.dp.toPx()))
+        }
+        // City pin, Amsterdam position.
+        val pinC = map(0.34f, 0.40f)
         val r = 9.dp.toPx()
         val pinPath = Path().apply {
             moveTo(pinC.x, pinC.y + r * 1.7f)
@@ -434,7 +466,7 @@ fun CountryMapBackground(code: String, connected: Boolean, dark: Boolean, modifi
             cubicTo(pinC.x + r, pinC.y - r * 0.4f, pinC.x + r * 1.1f, pinC.y + r * 0.5f, pinC.x, pinC.y + r * 1.7f)
             close()
         }
-        drawCircle(line.copy(alpha = 0.22f), r * 1.9f, pinC)
+        drawCircle(line.copy(alpha = 0.25f), r * 1.9f, pinC)
         drawPath(pinPath, if (connected) HomeTokens.Mint else HomeTokens.Accent)
         drawCircle(Color.White, r * 0.38f, Offset(pinC.x, pinC.y - r * 0.45f))
     }
@@ -471,6 +503,8 @@ fun HomeConfigRow(profile: Profile?, countryCode: String, dark: Boolean, onClick
             }
         }
         SignalBars()
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Rounded.ChevronLeft, null, tint = muted, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -592,13 +626,17 @@ fun HomeSocksRow(port: Int, dark: Boolean, onCopy: (String) -> Unit) {
                 Text(address, color = if (dark) Color(0xFF9AA3AF) else Color(0xFF6B7280), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
         }
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                .background(if (dark) Color(0xFF171B21) else Color(0xFFF1F4F8))
-                .clickable { onCopy(address) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.ContentCopy, null, tint = HomeTokens.Accent, modifier = Modifier.size(18.dp))
+        repeat(2) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (dark) Color(0xFF171B21) else Color(0xFFF1F4F8))
+                    .border(1.dp, if (dark) Color(0xFF2A2E36) else Color(0xFFE1E6EE), RoundedCornerShape(12.dp))
+                    .clickable { onCopy(address) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.ContentCopy, null, tint = if (dark) Color.White else HomeTokens.Accent, modifier = Modifier.size(19.dp))
+            }
         }
     }
 }
@@ -645,7 +683,7 @@ private fun SpeedCard(
         modifier.clip(RoundedCornerShape(20.dp))
             .background(if (dark) Color(0xFF0E1013) else Color.White)
             .border(1.dp, if (dark) Color(0xFF23262D) else Color(0xFFE6E9EF), RoundedCornerShape(20.dp))
-            .padding(horizontal = 13.dp, vertical = 11.dp),
+            .padding(horizontal = 13.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -659,8 +697,8 @@ private fun SpeedCard(
         Spacer(Modifier.height(3.dp))
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(Modifier.fillMaxWidth()) {
-                Text(value, color = text, fontFamily = FontFamily.Monospace, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.height(5.dp))
+                Text(value, color = text, fontFamily = FontFamily.Monospace, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column {
                         Text("Total", color = muted, fontSize = 10.sp)
@@ -677,18 +715,20 @@ private fun SpeedCard(
 @Composable
 private fun BarChart(samples: List<Double>, dark: Boolean) {
     val bars = (samples.takeLast(12).let { if (it.size < 12) List(12 - it.size) { 0.0 } + it else it })
-    val max = (bars.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
-    Canvas(Modifier.size(width = 74.dp, height = 30.dp)) {
-        val bw = 4.dp.toPx()
+    val max = bars.maxOrNull() ?: 0.0
+    val idle = listOf(0.38f, 0.55f, 0.42f, 0.68f, 0.50f, 0.78f, 0.58f, 0.88f, 0.64f, 0.95f, 0.72f, 1f)
+    Canvas(Modifier.size(width = 84.dp, height = 36.dp)) {
+        val bw = 4.5.dp.toPx()
         val gap = (size.width - bw * 12) / 11
         bars.forEachIndexed { i, v ->
-            val h = if (v <= 0) 6.dp.toPx() else (size.height * (0.18f + 0.82f * (v / max).toFloat()))
+            val frac = if (max <= 0.0) idle[i] else (0.16f + 0.84f * (v / max).toFloat()).coerceIn(0.16f, 1f)
+            val h = size.height * frac
             drawRoundRect(
                 brush = Brush.verticalGradient(listOf(HomeTokens.Mint, HomeTokens.Accent)),
                 topLeft = Offset(i * (bw + gap), size.height - h),
                 size = Size(bw, h),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
-                alpha = if (v <= 0) 0.55f else 1f,
+                alpha = if (max <= 0.0) 0.45f else 1f,
             )
         }
     }
@@ -700,64 +740,67 @@ fun HomePingLocationCard(
     locationLabel: String,
     connected: Boolean,
     dark: Boolean,
+    locationSubLabel: String = "",
 ) {
     val text = if (dark) Color(0xFFF5F7FA) else Color(0xFF0B0D10)
     val muted = if (dark) Color(0xFF9AA3AF) else Color(0xFF6B7280)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(116.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(if (dark) Color(0xFF0B1220) else Color.White)
-            .border(1.dp, if (dark) Color(0xFF1D2A3F) else Color(0xFFE6E9EF), RoundedCornerShape(20.dp))
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, if (dark) Color(0xFF1D2A3F) else Color(0xFFE6E9EF), RoundedCornerShape(20.dp)),
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Place, null, tint = muted, modifier = Modifier.size(15.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("موقعیت", color = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        // Wave fill across the bottom, behind the text blocks.
+        Canvas(Modifier.fillMaxSize()) {
+            val pts = listOf(0.86f, 0.72f, 0.80f, 0.62f, 0.74f, 0.58f, 0.70f, 0.60f, 0.72f)
+            val linePath = Path()
+            pts.forEachIndexed { i, p ->
+                val x = size.width * (0.16f + 0.84f * i / (pts.size - 1))
+                val y = size.height * p
+                if (i == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
             }
-            Text("LOCATION", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
-            Text(locationLabel, color = muted, fontSize = 11.sp, maxLines = 1)
-        }
-        Spacer(Modifier.weight(1f))
-        WaveLine(dark = dark)
-        Spacer(Modifier.width(12.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text("پینگ", color = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    if (latencyMs != null) String.format(java.util.Locale.US, "%d ms", latencyMs) else "— ms",
-                    color = text, fontFamily = FontFamily.Monospace,
-                    fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                )
+            val fill = Path().apply {
+                addPath(linePath); lineTo(size.width, size.height); lineTo(size.width * 0.16f, size.height); close()
             }
-            Box(
-                Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFD9F7E3))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-            ) { Text("پایدار", color = Color(0xFF067647), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            drawPath(fill, Brush.verticalGradient(listOf(
+                HomeTokens.Accent.copy(alpha = if (dark) 0.65f else 0.35f),
+                HomeTokens.Mint.copy(alpha = 0.10f),
+            )))
+            drawPath(linePath, HomeTokens.Accent.copy(alpha = 0.85f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
-    }
-}
-
-@Composable
-private fun WaveLine(dark: Boolean) {
-    Canvas(Modifier.size(width = 92.dp, height = 38.dp)) {
-        val path = Path()
-        val pts = listOf(0.65f, 0.45f, 0.58f, 0.30f, 0.48f, 0.22f, 0.40f, 0.28f)
-        pts.forEachIndexed { i, p ->
-            val x = size.width * i / (pts.size - 1)
-            val y = size.height * p
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        Row(Modifier.fillMaxSize().padding(14.dp)) {
+            // RTL first = right: location block.
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Place, null, tint = muted, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("موقعیت", color = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text("LOCATION", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(locationLabel, color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                if (locationSubLabel.isNotBlank()) {
+                    Text(locationSubLabel, color = muted, fontSize = 11.sp, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            // Left: ping block with stable chip.
+            Column(horizontalAlignment = Alignment.Start) {
+                Text("پینگ", color = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("PING", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        if (latencyMs != null) String.format(java.util.Locale.US, "%d ms", latencyMs) else "— ms",
+                        color = text, fontFamily = FontFamily.Monospace,
+                        fontSize = 26.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
+                    )
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFB9F2CD))
+                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                ) { Text("پایدار", color = Color(0xFF067647), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            }
         }
-        val fill = Path().apply {
-            addPath(path)
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
-        }
-        drawPath(fill, Brush.verticalGradient(listOf(HomeTokens.Accent.copy(alpha = 0.55f), HomeTokens.Mint.copy(alpha = 0.08f))))
-        drawPath(path, HomeTokens.Accent, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 
@@ -793,7 +836,7 @@ fun HomeBottomNav(dark: Boolean) {
     val items = listOf(
         Triple("خانه", Icons.Rounded.Home, true),
         Triple("کانفیگ‌ها", Icons.Rounded.Layers, false),
-        Triple("لاگ", Icons.Rounded.Article, false),
+        Triple("لاگ", Icons.Rounded.Code, false),
         Triple("تنظیمات", Icons.Rounded.Settings, false),
     )
     Row(

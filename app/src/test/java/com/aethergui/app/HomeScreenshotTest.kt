@@ -90,9 +90,11 @@ class HomeScreenshotTest {
                         onToggle = {},
                     )
                     if (connected) HomeSocksRow(port = 1819, dark = dark, onCopy = {})
-                    HomeConfigRow(profile = profile, countryCode = "NL", dark = dark, onClick = {})
-                    HomeMethodChips(profiles = profiles, active = profile, dark = dark, onPickMethod = {})
-                    HomeModeSegmented(mode = TrafficMode.VPN, dark = dark, onPick = {})
+                    if (!connected) {
+                        HomeConfigRow(profile = profile, countryCode = "NL", dark = dark, onClick = {})
+                        HomeMethodChips(profiles = profiles, active = profile, dark = dark, onPickMethod = {})
+                        HomeModeSegmented(mode = TrafficMode.VPN, dark = dark, onPick = {})
+                    }
                     HomeSpeedCards(
                         history = if (connected) history else emptyList(),
                         totalRx = if (connected) 448_790_528L else 0L,
@@ -102,7 +104,8 @@ class HomeScreenshotTest {
                     )
                     HomePingLocationCard(
                         latencyMs = if (connected) 84L else null,
-                        locationLabel = "هلند · آمستردام",
+                        locationLabel = "تهران، ایران",
+                        locationSubLabel = "Tehran, IR",
                         connected = connected,
                         dark = dark,
                     )
