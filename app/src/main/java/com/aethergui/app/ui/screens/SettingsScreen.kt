@@ -11,6 +11,7 @@ import com.aethergui.app.ui.components.AetherAlertDialog
 import android.Manifest
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -137,6 +138,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
     var confirmResetDefaults by remember { mutableStateOf(false) }
 
     val back: () -> Unit = { sub = SubScreen.NONE }
+    BackHandler(enabled = sub != SubScreen.NONE) { back() }
     val reduced = com.aethergui.app.ui.motion.rememberReducedMotion()
 
     // v1.0.17: sub-screens (split tunnel, hotspot, args) glide in from the
@@ -1440,6 +1442,12 @@ private fun SettingSwitch(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .androidx.compose.foundation.selection.toggleable(
+                value = checked, enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Switch,
+                onValueChange = onChange,
+            ),
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)

@@ -170,8 +170,7 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            Modifier.animateContentSize(
-                animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
+            Modifier, stiffness = 420f),
             ),
         ) {
             Row(

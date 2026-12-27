@@ -59,33 +59,10 @@ fun AetherThemeHost(
         // also carries the RESOLVED dark state, so a system light/dark flip
         // (themeMode = SYSTEM) animates exactly the same way; reduced motion
         // keeps the plain near-instant swap.
+        // One stable content tree: duplicating AppRoot for a palette
+        // crossfade reset tab/scroll state and replayed entrances.
         CompositionLocalProvider(LocalRippleConfiguration provides null) {
-            val reduced = com.aethergui.app.ui.motion.rememberReducedMotion()
-            androidx.compose.animation.AnimatedContent(
-                targetState = Triple(themeMode, accent, dynamicColor) to Pair(amoled, dark),
-                transitionSpec = {
-                    if (reduced) {
-                        androidx.compose.animation.fadeIn(tween(90)) togetherWith
-                            androidx.compose.animation.fadeOut(tween(70))
-                    } else {
-                        (
-                            androidx.compose.animation.fadeIn(
-                                tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                                initialAlpha = 0.55f,
-                            ) + androidx.compose.animation.scaleIn(
-                                initialScale = 0.965f,
-                                animationSpec = androidx.compose.animation.core.spring(
-                                    dampingRatio = 0.90f,
-                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                                ),
-                            )
-                            ) togetherWith androidx.compose.animation.fadeOut(tween(200))
-                    }
-                },
-                label = "themeSwap",
-            ) { _ ->
-                content()
-            }
+            content()
         }
     }
 }

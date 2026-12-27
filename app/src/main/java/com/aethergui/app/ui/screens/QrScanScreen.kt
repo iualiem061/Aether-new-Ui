@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -99,19 +100,22 @@ fun QrScanScreen(
                     .weight(1f)
                     .padding(horizontal = 16.dp)
                     .softAppear(delayMillis = 40, rise = 12.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                CameraScanner(
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1f),
-                    onResult = onResult,
-                )
-                ScanFrameOverlay(Modifier.matchParentSize())
+                        .aspectRatio(1f)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)),
+                ) {
+                    CameraScanner(Modifier.matchParentSize(), onResult = onResult)
+                    ScanFrameOverlay(Modifier.matchParentSize())
+                }
             }
         } else {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.camera_permission))
+                    Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.camera_permission), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                     val grantInteraction = remember {
                         androidx.compose.foundation.interaction.MutableInteractionSource()
                     }
@@ -188,7 +192,8 @@ private fun ScanFrameOverlay(modifier: Modifier = Modifier) {
         }
         // The sweep line, travelling top -> bottom -> top with soft ends.
         if (!reduced) {
-            val y = inset + frame.height * (0.06f + 0.88f * sweep)
+            val pingPong = if (sweep < 0.5f) sweep * 2f else (1f - sweep) * 2f
+            val y = inset + frame.height * (0.06f + 0.88f * pingPong)
             drawRoundRect(
                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                     0f to accent.copy(alpha = 0f),

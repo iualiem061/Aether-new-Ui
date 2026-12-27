@@ -41,7 +41,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Schedule
@@ -649,19 +649,14 @@ private fun SpeedGauge(
         Spacer(Modifier.height(2.dp))
         // Exact live readout; LTR so arrows/numbers never scramble in RTL.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            AnimatedContent(
-                targetState = if (connected) {
+            run {
+                val line = if (connected) {
                     "↓ ${Format.speed(downloadBytesPerSec)}  ↑ ${Format.speed(uploadBytesPerSec)}"
                 } else if (connecting) {
                     "…"
                 } else {
                     "↓ 0.0 MB/s  ↑ 0.0 MB/s"
-                },
-                transitionSpec = {
-                    fadeIn(tween(160)) togetherWith fadeOut(tween(110))
-                },
-                label = "gaugeSpeedText",
-            ) { line ->
+                }
                 Text(
                     line,
                     color = if (dark) Color(0xFFB9C9DE) else Color(0xFF0B3D91),
@@ -1191,7 +1186,7 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
                 .background(HomeTokens.Accent.copy(alpha = if (dark) 0.18f else 0.10f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.ChevronLeft, null, tint = HomeTokens.Accent, modifier = Modifier.size(21.dp))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = HomeTokens.Accent, modifier = Modifier.size(21.dp))
         }
     }
 }

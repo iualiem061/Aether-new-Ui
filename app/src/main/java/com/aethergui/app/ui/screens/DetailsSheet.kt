@@ -97,6 +97,7 @@ fun ConnectionDetailsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         // v1.0.21: the sheet's own surface language - a deep container with
         // 34dp top corners, the roundest of the card family.
         containerColor = MaterialTheme.colorScheme.background,

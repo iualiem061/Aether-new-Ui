@@ -157,7 +157,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     val profiles by ConnectionManager.profiles.profiles.collectAsStateWithLifecycle()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val activeId = settings.activeProfileId
-    var search by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
     var editorFor by remember { mutableStateOf<Profile?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var qrProfile by remember { mutableStateOf<Profile?>(null) }
@@ -178,9 +178,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
     val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
 
-    val filtered = profiles.filter {
-        search.isBlank() || it.name.contains(search, ignoreCase = true) ||
-            it.methodLabel.contains(search, ignoreCase = true)
+    fun norm(v: String) = v.trim().lowercase()
+        .replace('ي', 'ی').replace('ك', 'ک').replace("\u200c", " ")
+    val filtered = remember(profiles, search) {
+        val q = norm(search)
+        profiles.filter {
+            q.isBlank() || norm(it.name).contains(q) || norm(it.methodLabel).contains(q) ||
+                norm(it.peer).contains(q) || norm(it.sni).contains(q)
+        }
     }
     // v1.0.21: the LATENCY order - the batch test's verdicts, unknowns last.
     val comparator = when (settings.profileSort) {
@@ -190,10 +195,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             healthMap[it.id]?.latencyMs ?: Long.MAX_VALUE
         }
     }
-    val favourites = filtered.filter { it.favorite }.sortedWith(comparator)
+    val favourites = remember(filtered, settings.profileSort, healthMap) { filtered.filter { it.favorite }.sortedWith(comparator) }
     // v1.0.21, Feature A: the list splits by source once subscriptions exist.
-    val subs = filtered.filter { it.subscriptionId.isNotEmpty() && !it.favorite }.sortedWith(comparator)
-    val others = filtered.filter { it.favorite.not() && it.subscriptionId.isEmpty() }.sortedWith(comparator)
+    val subs = remember(filtered, settings.profileSort, healthMap) { filtered.filter { it.subscriptionId.isNotEmpty() && !it.favorite }.sortedWith(comparator) }
+    val others = remember(filtered, settings.profileSort, healthMap) { filtered.filter { it.favorite.not() && it.subscriptionId.isEmpty() }.sortedWith(comparator) }
     val subscriptions by ConnectionManager.subscriptions.subscriptions.collectAsStateWithLifecycle()
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -511,6 +516,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
                     ),
                     placeholder = { Text(stringResource(R.string.profiles_search)) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+                        autoCorrectEnabled = false,
+                    ),
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = if (search.isNotEmpty()) {
                         {
@@ -552,7 +561,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NEWEST) }
                             },
-                            modifier = Modifier.softListItem(0, stepMillis = 24),
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.profile_sort_name)) },
@@ -572,7 +580,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NAME) }
                             },
-                            modifier = Modifier.softListItem(1, stepMillis = 24),
                         )
                         // v1.0.21: the latency order - the batch test's verdicts.
                         DropdownMenuItem(
@@ -593,7 +600,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.LATENCY) }
                             },
-                            modifier = Modifier.softListItem(2, stepMillis = 24),
                         )
                     }
                 }
@@ -690,8 +696,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    )
-                                    .softListItem(favourites.indexOf(profile))) {
+                                    ))) {
                                 ProfileGridCell(
                                     profile = profile,
                                     active = profile.id == activeId,
@@ -717,6 +722,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     },
                                     onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
                                     onDelete = { requestDelete(profile) },
+                                    confirmDelete = settings.confirmDelete,
                                 )
                             }
                         }
@@ -732,8 +738,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    )
-                                    .softListItem(1)) {
+                                    )) {
                                 ProfileGridCell(
                                     profile = profile,
                                     active = profile.id == activeId,
@@ -759,6 +764,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     },
                                     onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
                                     onDelete = { requestDelete(profile) },
+                                    confirmDelete = settings.confirmDelete,
                                 )
                             }
                         }
@@ -776,8 +782,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    )
-                                    .softListItem(others.indexOf(profile) + (if (favourites.isEmpty()) 0 else 3))) {
+                                    ) + (if (favourites.isEmpty()) 0 else 3))) {
                             ProfileGridCell(
                                 profile = profile,
                                 active = profile.id == activeId,
@@ -803,6 +808,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     },
                                     onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
                                     onDelete = { requestDelete(profile) },
+                                    confirmDelete = settings.confirmDelete,
                                 )
                             }
                         }
@@ -825,8 +831,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    )
-                                    .softListItem(i)) {
+                                    )) {
                                 ProfileRow(
                                     profile = favourites[i],
                                     active = favourites[i].id == activeId,
@@ -849,6 +854,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     },
                                     onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(favourites[i].id) },
                                     onDelete = { requestDelete(favourites[i]) },
+                                    confirmDelete = settings.confirmDelete,
                                 )
                             }
                         }
@@ -882,8 +888,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    )
-                                    .softListItem(1)) {
+                                    )) {
                                 ProfileRow(
                                     profile = group[i],
                                     active = group[i].id == activeId,
@@ -906,6 +911,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     },
                                     onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(group[i].id) },
                                     onDelete = { requestDelete(group[i]) },
+                                    confirmDelete = settings.confirmDelete,
                                 )
                             }
                         }
@@ -925,8 +931,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    )
-                                    .softListItem(i + (if (favourites.isEmpty()) 0 else 3))) {
+                                    )) 0 else 3))) {
                                 ProfileRow(
                                     profile = others[i],
                                     active = others[i].id == activeId,
@@ -949,6 +954,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     },
                                     onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(others[i].id) },
                                     onDelete = { requestDelete(others[i]) },
+                                    confirmDelete = settings.confirmDelete,
                                 )
                             }
                         }
@@ -1094,7 +1100,6 @@ private fun ProfileMenuItems(
         text = { Text(stringResource(R.string.edit_profile)) },
         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
         onClick = { onMenuDismiss(); onEdit() },
-        modifier = Modifier.softListItem(0, stepMillis = 24),
     )
     // v1.0.19: one tap makes a working copy with its own identity - the
     // "same protocol, different location" workflow no longer needs a full
@@ -1103,7 +1108,6 @@ private fun ProfileMenuItems(
         text = { Text(stringResource(R.string.profile_duplicate)) },
         leadingIcon = { Icon(Icons.Filled.FileCopy, contentDescription = null) },
         onClick = { onMenuDismiss(); onDuplicate() },
-        modifier = Modifier.softListItem(1, stepMillis = 24),
     )
     // v1.0.13: copy the config as an aether:// link with one standard
     // action, the same payload the QR shows.
@@ -1111,13 +1115,11 @@ private fun ProfileMenuItems(
         text = { Text(stringResource(R.string.copy_config)) },
         leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
         onClick = { onMenuDismiss(); onCopy() },
-        modifier = Modifier.softListItem(2, stepMillis = 24),
     )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.qr_export)) },
         leadingIcon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
         onClick = { onMenuDismiss(); onQr() },
-        modifier = Modifier.softListItem(3, stepMillis = 24),
     )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.profile_favorite)) },
@@ -1129,13 +1131,11 @@ private fun ProfileMenuItems(
             )
         },
         onClick = { onMenuDismiss(); onToggleFavorite() },
-        modifier = Modifier.softListItem(4, stepMillis = 24),
     )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
         onClick = { onMenuDismiss(); onDelete() },
-        modifier = Modifier.softListItem(5, stepMillis = 24),
     )
 }
 
@@ -1156,6 +1156,7 @@ private fun ProfileRow(
     onCopy: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
+    confirmDelete: Boolean = false,
 ) {
     // v1.0.15: the active profile's globe spins while the handshake runs.
     val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
@@ -1185,6 +1186,7 @@ private fun ProfileRow(
     )
     SwipeToRevealRow(
         onDelete = onDelete,
+        confirmBeforeDelete = confirmDelete,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -1582,12 +1584,7 @@ private fun SubscriptionImportCard(
                     addOutline(RoundedCornerShape(32.dp).createOutline(size, layoutDirection, this@drawBehind))
                 }
                 drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
-            }
-            .animateContentSize(
-                animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = 0.9f,
-                    stiffness = 380f,
-                ),
+            },
             )
             // v1.0.22: the cramped 12dp box the user flagged - the import
             // card now carries the same 16dp breathing room as every other
@@ -1913,7 +1910,6 @@ private fun SubscriptionGroupHeader(
                     },
                     leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                     onClick = { onMenuDismiss(); onRefresh(subscription) },
-                    modifier = Modifier.softListItem(0, stepMillis = 24),
                 )
                 DropdownMenuItem(
                     text = {
@@ -1929,7 +1925,6 @@ private fun SubscriptionGroupHeader(
                         Icon(Icons.Filled.DeleteForever, contentDescription = null)
                     },
                     onClick = { onMenuDismiss(); onRemove(subscription) },
-                    modifier = Modifier.softListItem(1, stepMillis = 24),
                 )
             }
         }

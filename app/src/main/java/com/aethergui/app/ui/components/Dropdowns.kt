@@ -18,6 +18,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -141,7 +144,12 @@ fun SelectionField(
                     .clickable(
                         interactionSource = fieldInteraction,
                         indication = null,
-                    ) { expanded = !expanded },
+                        role = androidx.compose.ui.semantics.Role.Button,
+                    ) { expanded = !expanded }
+                    .androidx.compose.ui.semantics.semantics {
+                        contentDescription = label
+                        stateDescription = if (expanded) "expanded" else "collapsed"
+                    },
             )
         }
 
@@ -202,7 +210,7 @@ fun SelectionField(
                                 expanded = false
                                 onSelect(option.key)
                             },
-                            modifier = Modifier.softListItem(optionIndex, stepMillis = 24),
+                            modifier = Modifier.background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha=0.55f) else androidx.compose.ui.graphics.Color.Transparent),
                         )
                     }
                 }

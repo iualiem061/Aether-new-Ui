@@ -691,7 +691,7 @@ fun AetherSwitch(
         label = "switchBorder",
     )
     // Thumb travel 0..1; read in graphicsLayer so frames skip recomposition.
-    val travel = rememberAnimatedFloat(
+    val travel = rememberAnimatedFloatState(
         target = if (checked) 1f else 0f,
         label = "switchTravel",
         stiffness = 520f,
@@ -701,7 +701,7 @@ fun AetherSwitch(
         androidx.compose.ui.unit.LayoutDirection.Rtl
     Box(
         modifier = modifier
-            .size(width = 52.dp, height = 32.dp)
+            .size(width = 52.dp, height = 48.dp)
             .softPressed(interaction, pressedScale = 0.94f)
             .toggleable(
                 value = checked,
@@ -711,6 +711,7 @@ fun AetherSwitch(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
+            .padding(vertical = 8.dp)
             .clip(CircleShape)
             .background(trackColor)
             .border(2.dp, borderColor, CircleShape),
@@ -722,9 +723,9 @@ fun AetherSwitch(
                 .graphicsLayer {
                     // 52 - 4*2 padding/border room - 24 thumb = 20dp travel.
                     // Scale (16dp -> 24dp look) instead of size: no relayout.
-                    val dx = with(density) { 20.dp.toPx() } * travel
+                    val dx = with(density) { 20.dp.toPx() } * travel.value
                     translationX = if (rtl) -dx else dx
-                    val sc = 0.67f + 0.33f * travel
+                    val sc = 0.67f + 0.33f * travel.value
                     scaleX = sc
                     scaleY = sc
                 }
@@ -733,14 +734,15 @@ fun AetherSwitch(
                 .background(thumbColor),
             contentAlignment = Alignment.Center,
         ) {
-            if (travel > 0.5f) {
-                Icon(
-                    Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = 0.38f),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = null,
+                tint = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = 0.38f),
+                modifier = Modifier.size(16.dp).graphicsLayer {
+                    val p = ((travel.value - 0.45f) / 0.4f).coerceIn(0f, 1f)
+                    alpha = p; scaleX = 0.6f + 0.4f * p; scaleY = 0.6f + 0.4f * p
+                },
+            )
         }
     }
 }
@@ -766,6 +768,7 @@ fun AetherAlertDialog(
             modifier = Modifier
                 .widthIn(min = 280.dp, max = 560.dp)
                 .fillMaxWidth()
+                .heightIn(max = 640.dp)
                 .popEntrance(),
         ) {
             Column(Modifier.padding(24.dp)) {
@@ -784,17 +787,20 @@ fun AetherAlertDialog(
                     androidx.compose.material3.LocalContentColor provides
                         MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
-                    Box {
+                    Box(
+                        Modifier.heightIn(max = 420.dp)
+                            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    ) {
                         androidx.compose.material3.ProvideTextStyle(
                             MaterialTheme.typography.bodyMedium,
                         ) { text() }
                     }
                 }
                 Spacer(Modifier.height(24.dp))
-                Row(
+                androidx.compose.foundation.layout.FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     dismissButton?.invoke()
                     confirmButton()

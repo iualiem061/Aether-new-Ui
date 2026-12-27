@@ -341,6 +341,7 @@ fun Modifier.predictiveBack(progress: Float, cornerRadius: Dp = 28.dp): Modifier
 @Composable
 fun SwipeToRevealRow(
     onDelete: () -> Unit,
+    confirmBeforeDelete: Boolean = false,
     modifier: Modifier = Modifier,
     revealWidth: Dp = 80.dp,
     showHint: Boolean = false,
@@ -368,10 +369,12 @@ fun SwipeToRevealRow(
     val reduced = rememberReducedMotion()
     val haptic = rememberHaptics()
 
-    LaunchedEffect(showHint) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val sign = if (rtl) 1f else -1f
+    LaunchedEffect(showHint, sign) {
         if (!showHint || reduced) return@LaunchedEffect
         delay(350)
-        offset.animateTo(-revealPx, settle)
+        offset.animateTo(sign * revealPx, settle)
         delay(500)
         offset.animateTo(0f, settle)
         onHintShown()
@@ -383,7 +386,7 @@ fun SwipeToRevealRow(
         // is read in graphicsLayer below.
         val revealed by androidx.compose.runtime.remember {
             androidx.compose.runtime.derivedStateOf {
-                (if (dragging) dragX else offset.value) < -1f
+                kotlin.math.abs(if (dragging) dragX else offset.value) > 1f
             }
         }
         if (revealed) {
@@ -392,7 +395,11 @@ fun SwipeToRevealRow(
                     .matchParentSize()
                     .background(MaterialTheme.colorScheme.error),
             ) {
-                Box(Modifier.align(Alignment.CenterEnd).width(revealWidth).fillMaxHeight(), content = action)
+                Box(
+                    Modifier.align(Alignment.CenterEnd).width(revealWidth).fillMaxHeight()
+                        .androidx.compose.foundation.clickable { onDelete() },
+                    content = action,
+                )
             }
         }
         Box(
@@ -404,8 +411,8 @@ fun SwipeToRevealRow(
                     enabled = !deleting,
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
-                        dragX = (dragX + delta).coerceIn(-width, 0f)
-                        val nowArmed = dragX < -width * 0.55f
+                        dragX = (dragX + delta).coerceIn(minOf(0f, sign * width), maxOf(0f, sign * width))
+                        val nowArmed = sign * dragX > width * 0.55f
                         if (nowArmed != armed) {
                             armed = nowArmed
                             haptic(ExpressiveHaptic.Tick)
@@ -419,16 +426,20 @@ fun SwipeToRevealRow(
                     onDragStopped = { velocity ->
                         offset.snapTo(dragX)
                         dragging = false
-                        if (armed || (velocity < -flingPx && dragX < -revealPx * 0.3f)) {
-                            deleting = true
-                            if (reduced) {
-                                offset.snapTo(-width)
+                        if (armed || (sign * velocity > flingPx && sign * dragX > revealPx * 0.3f)) {
+                            if (confirmBeforeDelete) {
+                                // Dialog may be cancelled: settle revealed, never blank.
+                                if (reduced) offset.snapTo(sign * revealPx)
+                                else offset.animateTo(sign * revealPx, settle, initialVelocity = velocity)
+                                onDelete()
                             } else {
-                                offset.animateTo(-width, exit, initialVelocity = velocity)
+                                deleting = true
+                                if (reduced) offset.snapTo(sign * width)
+                                else offset.animateTo(sign * width, exit, initialVelocity = velocity)
+                                onDelete()
                             }
-                            onDelete()
                         } else {
-                            val target = if (velocity > flingPx || dragX > -revealPx * 0.35f) 0f else -revealPx
+                            val target = if (sign * velocity < -flingPx || sign * dragX < revealPx * 0.35f) 0f else sign * revealPx
                             if (reduced) {
                                 offset.snapTo(target)
                             } else {

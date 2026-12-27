@@ -103,9 +103,9 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
     val settingsState by com.aethergui.app.core.ConnectionManager.settings.settings
         .collectAsStateWithLifecycle()
     val redact = settingsState.redactLogs
-    var filter by remember { mutableStateOf(LogFilter.ALL) }
-    var query by remember { mutableStateOf("") }
-    var follow by remember { mutableStateOf(true) }
+    var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(LogFilter.ALL) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var follow by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val listState = rememberLazyListState()
     var crashReport by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashReport = runCatching { CrashGuard.lastReport(context) }.getOrNull() }
@@ -117,9 +117,21 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             .map { line -> if (redact) redactLine(line) else line }
     }
 
-    LaunchedEffect(logVersion, follow) {
+    val reducedLogs = com.aethergui.app.ui.motion.rememberReducedMotion()
+    LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow {
+            listState.isScrollInProgress to
+                (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1)
+        }.collect { (scrolling, lastVisible) ->
+            if (scrolling && visible.isNotEmpty() && lastVisible < visible.size - 2) follow = false
+        }
+    }
+    LaunchedEffect(logVersion, follow, filter) {
         if (follow && visible.isNotEmpty()) {
-            listState.animateScrollToItem(visible.size - 1)
+            val last = visible.size - 1
+            val current = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            if (reducedLogs || kotlin.math.abs(last - current) > 40) listState.scrollToItem(last)
+            else listState.animateScrollToItem(last)
         }
     }
 
@@ -222,7 +234,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
         // 2000-line log without scrolling.
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it; follow = true },
+            onValueChange = { query = it },
             singleLine = true,
             shape = RoundedCornerShape(50),
             colors = androidx.compose.material3.TextFieldDefaults.colors(
@@ -238,7 +250,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     SoftIconButton(
                         onClick = { query = "" },
                         icon = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.clear_logs),
+                        contentDescription = stringResource(R.string.cancel),
                     )
                 }
             },

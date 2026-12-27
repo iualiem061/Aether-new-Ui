@@ -42,7 +42,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.rounded.Speed
@@ -737,7 +737,7 @@ private fun HomeEmptyProfilesGuide(dark: Boolean, onOpenProfiles: () -> Unit) {
                         softWrap = true,
                     )
                     Icon(
-                        Icons.Rounded.ArrowForward,
+                        Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = null,
                         tint = androidx.compose.ui.graphics.Color.White,
                         modifier = Modifier.size(18.dp),
@@ -1440,7 +1440,7 @@ private fun AdvisorLauncher(
                         },
                         leadingIcon = {
                             Icon(
-                                Icons.Rounded.ArrowForward,
+                                Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
@@ -1717,7 +1717,7 @@ private fun QuickProfileSwitcher(
                         },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowForward,
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),

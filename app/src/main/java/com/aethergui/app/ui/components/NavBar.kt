@@ -341,8 +341,13 @@ private fun AetherIslandBar(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            val discIndex by androidx.compose.runtime.remember {
+                androidx.compose.runtime.derivedStateOf {
+                    kotlin.math.round(discPos.value).toInt().coerceIn(0, tabs.lastIndex)
+                }
+            }
             AnimatedContent(
-                targetState = current,
+                targetState = discIndex,
                 transitionSpec = {
                     if (reduced) {
                         fadeIn(tween(90)) togetherWith fadeOut(tween(90))

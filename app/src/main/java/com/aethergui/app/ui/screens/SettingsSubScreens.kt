@@ -299,7 +299,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .height(64.dp)
                             .livelyShimmer(),
                     ) {}
                 }
@@ -338,7 +338,11 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                                 fadeOutSpec = tween(120),
                             )
                             .fillMaxWidth()
-                            .livelyStagger(index),
+                            .clickable {
+                                val next = settings.splitPackages.toMutableSet()
+                                if (checked) next -= app.packageName else next += app.packageName
+                                ConnectionManager.settings.update { st -> st.copy(splitPackages = next) }
+                            },
                     ) {
                         Row(
                             Modifier
@@ -364,7 +368,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.tertiary,
                                 )
                             }
-                            Box(Modifier.livelyWobbleOnChange(checked)) {
+                            Box {
                                 Checkbox(
                                     checked = checked,
                                     onCheckedChange = { on ->
