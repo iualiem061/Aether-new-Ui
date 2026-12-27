@@ -109,6 +109,7 @@ import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softListItem
 import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.theme.aetherModule
@@ -1388,7 +1389,6 @@ private fun AdvisorLauncher(
                     Text(
                         text = stringResource(R.string.home_advisor_title),
                         style = MaterialTheme.typography.titleSmallEmphasized,
-                        maxLines = 1,
                     )
                     Text(
                         text = stringResource(
@@ -1397,7 +1397,6 @@ private fun AdvisorLauncher(
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
                     )
                 }
                 Icon(
@@ -1451,6 +1450,7 @@ private fun AdvisorLauncher(
                             expanded = false
                             onOpen()
                         },
+                        modifier = Modifier.softListItem(0, stepMillis = 24),
                     )
                     DropdownMenuItem(
                         text = {
@@ -1478,6 +1478,7 @@ private fun AdvisorLauncher(
                             expanded = false
                             onQuickCheck()
                         },
+                        modifier = Modifier.softListItem(1, stepMillis = 24),
                     )
                 }
             }
@@ -1520,7 +1521,7 @@ private fun QuickProfileSwitcher(
         animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "quickSwitchChevron",
     )
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).softAppear(delayMillis = 40, rise = 8.dp)) {
         // The collapsed field: the active config's own row. Tapping anywhere
         // unfolds the options; the whole surface answers the finger.
         val fieldInteraction = remember { MutableInteractionSource() }
@@ -1560,7 +1561,6 @@ private fun QuickProfileSwitcher(
                     Text(
                         text = active?.name ?: stringResource(R.string.quick_switcher_title),
                         style = MaterialTheme.typography.titleSmallEmphasized,
-                        maxLines = 1,
                     )
                     val hintRes = if (expanded) R.string.quick_switch_hint else R.string.quick_switch_tap_hint
                     Text(
@@ -1622,7 +1622,7 @@ private fun QuickProfileSwitcher(
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    ordered.forEach { profile ->
+                    ordered.forEachIndexed { profileIndex, profile ->
                         val selected = profile.id == activeId
                         val health = healthMap[profile.id]
                         val badgeText = when {
@@ -1655,7 +1655,6 @@ private fun QuickProfileSwitcher(
                                         Text(
                                             text = profile.name,
                                             style = MaterialTheme.typography.bodyLarge,
-                                            maxLines = 1,
                                         )
                                         Text(
                                             text = profile.methodLabel +
@@ -1663,7 +1662,6 @@ private fun QuickProfileSwitcher(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (badgeText != null) badgeColor
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
                                         )
                                     }
                                 }
@@ -1704,6 +1702,7 @@ private fun QuickProfileSwitcher(
                                 expanded = false
                                 if (!selected) onSwitch(profile.id)
                             },
+                            modifier = Modifier.softListItem(profileIndex, stepMillis = 24),
                         )
                     }
                     // The escape hatch into the full configs tab, as the list's

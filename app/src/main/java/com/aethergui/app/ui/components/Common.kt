@@ -80,6 +80,7 @@ import com.aethergui.app.ui.motion.rememberAnimatedFloatState
 import com.aethergui.app.ui.motion.animateContentSizeSoft
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.rememberSoftBreathing
+import com.aethergui.app.ui.motion.rememberSoftBreathingState
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softFloat
 import com.aethergui.app.ui.motion.softPopOnChange
@@ -396,7 +397,7 @@ fun EmptyState(
 /** Mono status pill with a dot, per "Badges and value pills"; [pulse] makes the dot breathe (live states). */
 @Composable
 fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, pulse: Boolean = false) {
-    val breath = if (pulse) rememberSoftBreathing(periodMillis = 2600) else 0f
+    val breath = rememberSoftBreathingState(periodMillis = 2600, active = pulse, parked = 0f)
     Surface(
         modifier = modifier,
         shape = CircleShape,
@@ -410,7 +411,7 @@ fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, pulse
             Box(
                 Modifier
                     .size(6.dp)
-                    .graphicsLayer { val s = 1f + 0.8f * breath; scaleX = s; scaleY = s }
+                    .graphicsLayer { val s = 1f + 0.8f * breath.value; scaleX = s; scaleY = s }
                     .clip(CircleShape)
                     .background(color),
             )
@@ -430,7 +431,7 @@ fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, pulse
 @Composable
 fun WarpStatusBadge(active: Boolean, modifier: Modifier = Modifier) {
     val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    val breath = if (active) rememberSoftBreathing(periodMillis = 2600) else 0f
+    val breath = rememberSoftBreathingState(periodMillis = 2600, active = active, parked = 0f)
     Surface(
         modifier = modifier,
         shape = CircleShape,
@@ -444,7 +445,7 @@ fun WarpStatusBadge(active: Boolean, modifier: Modifier = Modifier) {
             Box(
                 Modifier
                     .size(6.dp)
-                    .graphicsLayer { val s = 1f + 0.8f * breath; scaleX = s; scaleY = s }
+                    .graphicsLayer { val s = 1f + 0.8f * breath.value; scaleX = s; scaleY = s }
                     .clip(CircleShape)
                     .background(color),
             )
@@ -487,7 +488,7 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
  */
 @Composable
 fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active: Boolean = false) {
-    val breath = if (active) rememberSoftBreathing() else 0f
+    val breath = rememberSoftBreathingState(active = active, parked = 0f)
     val ring = MaterialTheme.colorScheme.primary
     // v1.0.21: on the dark theme each protocol wears its own brand seat -
     // the colour map from the spec; the light theme keeps the container pair.
@@ -502,7 +503,7 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
         modifier = modifier
             .softPopOnChange(key = active)
             .graphicsLayer {
-                val s = 1f + 0.035f * breath
+                val s = 1f + 0.035f * breath.value
                 scaleX = if (active) s else 1f
                 scaleY = if (active) s else 1f
             }
@@ -513,7 +514,7 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
                 if (active) {
                     Modifier.border(
                         width = 2.dp,
-                        color = ring.copy(alpha = softPulse(breath, floor = 0.35f)),
+                        color = ring.copy(alpha = 0.55f),
                         shape = seatShape,
                     )
                 } else {

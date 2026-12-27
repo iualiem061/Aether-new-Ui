@@ -67,6 +67,9 @@ import com.aethergui.app.ui.motion.ExpandableChevron
 import com.aethergui.app.ui.motion.ambientPeriodScale
 import com.aethergui.app.ui.motion.livelyGlowPulse
 import com.aethergui.app.ui.motion.rememberBreathing
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.rememberDeviceTier
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberReducedMotion
@@ -180,7 +183,7 @@ fun SpeedTestCard(
         running -> SpeedTest.gaugeFraction(state.liveBps)
         else -> SpeedTest.gaugeFraction(state.downBps)
     }
-    val fill by animateFloatAsState(
+    val fillState = animateFloatAsState(
         targetValue = fillTarget,
         animationSpec = if (reduced) {
             tween(0)
@@ -229,10 +232,17 @@ fun SpeedTestCard(
         ) {
             // v1.1.4: the collapsible header - the test's name and its honest
             // one-line summary, one tap unfolds the full instrument.
+            val headerInteraction = androidx.compose.runtime.remember {
+                androidx.compose.foundation.interaction.MutableInteractionSource()
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable {
+                    .softPressed(headerInteraction, pressedScale = 0.98f)
+                    .clickable(
+                        interactionSource = headerInteraction,
+                        indication = null,
+                    ) {
                         haptic(ExpressiveHaptic.Tap)
                         setExpanded(!expanded)
                     },
@@ -249,13 +259,11 @@ fun SpeedTestCard(
                     Text(
                         text = stringResource(R.string.speed_test_title),
                         style = MaterialTheme.typography.titleMediumEmphasized,
-                        maxLines = 1,
                     )
                     Text(
                         text = headerSummary,
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 1,
                     )
                 }
                 ExpandableChevron(expanded = expanded)
@@ -265,22 +273,8 @@ fun SpeedTestCard(
             // with a soft vertical grow, folds back with a quiet shrink.
             AnimatedVisibility(
                 visible = expanded,
-                enter = if (reduced) {
-                    androidx.compose.animation.EnterTransition.None
-                } else {
-                    expandVertically(
-                        animationSpec = tween(280),
-                        expandFrom = Alignment.Top,
-                    ) + fadeIn(tween(280))
-                },
-                exit = if (reduced) {
-                    androidx.compose.animation.ExitTransition.None
-                } else {
-                    shrinkVertically(
-                        animationSpec = tween(220),
-                        shrinkTowards = Alignment.Top,
-                    ) + fadeOut(tween(160))
-                },
+                enter = accordionEnter(),
+                exit = accordionExit(),
             ) {
                 Column(
                     Modifier.fillMaxWidth(),
@@ -392,7 +386,7 @@ fun SpeedTestCard(
                     )
                     // Fill: the log-mapped value, the same honest span the
                     // dial used (1 KB/s .. 1 GB/s).
-                    val w = size.width * fill.coerceIn(0f, 1f)
+                    val w = size.width * fillState.value.coerceIn(0f, 1f)
                     if (w > 0f) {
                         drawRoundRect(
                             brush = gradient,

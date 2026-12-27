@@ -89,6 +89,7 @@ import com.aethergui.app.ui.theme.auroraBackdrop
 import com.aethergui.app.ui.theme.auroraCard
 import com.aethergui.app.ui.motion.livelyGlowPulse
 import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPressed
 
 /**
  * The four top-level destinations: home, configs, the core log and settings.
@@ -500,7 +501,7 @@ private fun RailButton(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .com.aethergui.app.ui.motion.softPressed(railInteraction, pressedScale = 0.94f)
+            .softPressed(railInteraction, pressedScale = 0.94f)
             .graphicsLayer {
                 scaleX = pillScale
                 scaleY = pillScale

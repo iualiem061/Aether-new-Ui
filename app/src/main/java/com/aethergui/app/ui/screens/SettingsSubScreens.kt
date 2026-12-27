@@ -2,6 +2,12 @@ package com.aethergui.app.ui.screens
 
 import android.content.Intent
 import com.aethergui.app.ui.motion.softPressed
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.clickable
+import com.aethergui.app.ui.motion.AnimatedSection
+import com.aethergui.app.ui.motion.softListItem
+import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
@@ -505,7 +511,7 @@ fun HotspotScreen(onBack: () -> Unit) {
             Surface(
                 shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().softAppear(delayMillis = 30, rise = 8.dp),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -513,15 +519,21 @@ fun HotspotScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = if (settings.socksBindAll) {
+                    AnimatedContent(
+                        targetState = if (settings.socksBindAll) {
                             (address ?: stringResource(R.string.hotspot_no_address)) + ":" + port
                         } else {
                             stringResource(R.string.hotspot_need_bind)
                         },
-                        style = com.aethergui.app.ui.theme.AetherTextStyles.numeralSmall,
-                    )
-                    if (settings.socksBindAll && address != null) {
+                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
+                        label = "hotspotAddress",
+                    ) { current ->
+                        Text(
+                            text = current,
+                            style = com.aethergui.app.ui.theme.AetherTextStyles.numeralSmall,
+                        )
+                    }
+                    AnimatedSection(visible = settings.socksBindAll && address != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             TextButton(onClick = {
                                 clipboard.setText(
@@ -607,9 +619,17 @@ private fun GuideCard(title: String, steps: List<String>) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
+            val guideInteraction = remember {
+                androidx.compose.foundation.interaction.MutableInteractionSource()
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .softPressed(guideInteraction, pressedScale = 0.985f)
+                    .clickable(
+                        interactionSource = guideInteraction,
+                        indication = null,
+                    ) { open = !open }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -646,7 +666,7 @@ private fun GuideCard(title: String, steps: List<String>) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     steps.filter { it.isNotBlank() }.forEachIndexed { index, step ->
-                        Row(Modifier.height(IntrinsicSize.Min)) {
+                        Row(Modifier.height(IntrinsicSize.Min).softListItem(index, stepMillis = 28)) {
                             // The quote bar: the leading accent edge that makes
                             // every step read as a cited instruction.
                             Box(
@@ -711,7 +731,12 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
                 )
             },
         )
-        Column(Modifier.padding(16.dp)) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+                .softAppear(rise = 10.dp),
+        ) {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -724,7 +749,7 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
                 text = stringResource(R.string.args_flags_count, parsed.size),
                 style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 8.dp).softPopOnChange(key = parsed.size, scale = 1.08f),
             )
             Text(
                 text = "aether " + parsed.joinToString(" "),
@@ -732,7 +757,11 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            val argsSaveInteraction = remember {
+                androidx.compose.foundation.interaction.MutableInteractionSource()
+            }
             androidx.compose.material3.Button(
+                interactionSource = argsSaveInteraction,
                 onClick = {
                     ConnectionManager.settings.update { s -> s.copy(argsExtra = text.trim()) }
                     onBack()
@@ -742,7 +771,8 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
                     containerColor = MaterialTheme.colorScheme.onSurface,
                     contentColor = MaterialTheme.colorScheme.background,
                 ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 12.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 12.dp)
+                    .softPressed(argsSaveInteraction, pressedScale = 0.97f),
             ) {
                 Text(stringResource(R.string.save))
             }
