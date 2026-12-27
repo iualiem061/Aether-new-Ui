@@ -271,7 +271,7 @@ class MainActivity : AppCompatActivity() {
  * the handle pill and the daily rhythm in [InstaPageRhythm] are untouched.
  */
 @Composable
-private fun InstagramFollowPage(
+internal fun InstagramFollowPage(
     onFollow: () -> Unit,
     onDismiss: () -> Unit,
 ) {

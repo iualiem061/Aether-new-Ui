@@ -24,6 +24,11 @@ import com.aethergui.app.core.Method
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ThemeMode
+import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.components.SpeedTestCard
+import com.aethergui.app.ui.screens.ConnectionDetailsSheet
+import com.aethergui.app.ui.screens.QrDialog
+import com.aethergui.app.ui.screens.QrScanScreen
 import com.aethergui.app.ui.Tab
 import com.aethergui.app.ui.components.AetherNavBar
 import com.aethergui.app.ui.screens.AdvisorScreen
@@ -269,5 +274,101 @@ class ScreensScreenshotTest {
         val roots = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
         composeRule.onAllNodes(isRoot())[roots.lastIndex]
             .captureRoboImage("src/test/snapshots/editor-dark.png")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h3000dp-xxhdpi")
+    fun appearanceLightTall() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 3) { SettingsScreen(snackbar) }
+        }
+        capture("appearance-light")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w320dp-h1024dp-xxhdpi")
+    fun logsSmallWidth() {
+        composeRule.setContent { Screen(dark = true, tab = 2) { LogsScreen() } }
+        capture("logs-small")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w320dp-h1024dp-xxhdpi")
+    fun diagnosisSmallWidth() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 0) { AdvisorScreen(snackbar, onBack = {}) }
+        }
+        capture("diagnosis-small")
+    }
+
+    private fun captureLastRoot(name: String) {
+        composeRule.mainClock.advanceTimeBy(600)
+        val roots = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
+        composeRule.onAllNodes(isRoot())[roots.lastIndex]
+            .captureRoboImage("src/test/snapshots/$name.png")
+    }
+
+    @Test
+    fun detailsSheetDark() {
+        composeRule.setContent {
+            Screen(dark = true, tab = 0) {
+                ConnectionDetailsSheet(onDismiss = {}, onCopied = {})
+            }
+        }
+        captureLastRoot("details-dark")
+    }
+
+    @Test
+    fun qrDialogLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 1) {
+                QrDialog(text = "aether://profile/masque", title = "MASQUE", onDismiss = {})
+            }
+        }
+        captureLastRoot("qr-dialog-light")
+    }
+
+    @Test
+    fun qrScanLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 1) { QrScanScreen(onResult = {}, onDismiss = {}) }
+        }
+        capture("qr-scan-light")
+    }
+
+    @Test
+    fun instagramDialogLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 0) {
+                InstagramFollowPage(onFollow = {}, onDismiss = {})
+            }
+        }
+        captureLastRoot("instagram-light")
+    }
+
+    @Test
+    fun speedTestExpandedDark() {
+        composeRule.setContent {
+            Screen(dark = true, tab = 0) {
+                Box(Modifier.fillMaxSize().padding(16.dp)) {
+                    SpeedTestCard(mode = TrafficMode.VPN, socksPort = 1819, expandedOverride = true)
+                }
+            }
+        }
+        capture("speed-expanded-dark")
+    }
+
+    @Test
+    fun speedTestExpandedLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 0) {
+                Box(Modifier.fillMaxSize().padding(16.dp)) {
+                    SpeedTestCard(mode = TrafficMode.VPN, socksPort = 1819, expandedOverride = true)
+                }
+            }
+        }
+        capture("speed-expanded-light")
     }
 }

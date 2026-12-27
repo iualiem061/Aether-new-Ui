@@ -62,7 +62,7 @@ class HomeScreenshotTest {
     )
 
     @Composable
-    private fun HomeStack(dark: Boolean, connected: Boolean) {
+    private fun HomeStack(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED) {
         MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Box(
@@ -77,12 +77,8 @@ class HomeScreenshotTest {
                     ) {
                         HomeCheckpointHeader(dark = dark, versionLabel = "هسته v2.5.0 · نسخه v1.1.9")
                         HomeHeroCard(
-                            state = if (connected) {
-                                ConnectionState.CONNECTED
-                            } else {
-                                ConnectionState.DISCONNECTED
-                            },
-                            phaseText = "",
+state = state,
+                            phaseText = if (state == ConnectionState.CONNECTING) "برقراری تونل" else "",
                             dark = dark,
                             onToggle = {},
                             onOpenAdvisor = {},
@@ -131,8 +127,8 @@ class HomeScreenshotTest {
 
     @Test
     fun homeLightDisconnected() {
-        composeRule.setContent { HomeStack(dark = false, connected = true) }
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light.png")
+        composeRule.setContent { HomeStack(dark = false, connected = false) }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light-disconnected.png")
     }
 
     @Test
@@ -146,5 +142,35 @@ class HomeScreenshotTest {
     fun homeLightSmallWidth() {
         composeRule.setContent { HomeStack(dark = false, connected = false) }
         composeRule.onRoot().captureRoboImage("src/test/snapshots/home-small.png")
+    }
+
+    @Test
+    fun homeLightConnected() {
+        composeRule.setContent { HomeStack(dark = false, connected = true) }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light-connected.png")
+    }
+
+    @Test
+    fun homeDarkDisconnected() {
+        composeRule.setContent { HomeStack(dark = true, connected = false) }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark-disconnected.png")
+    }
+
+    @Test
+    fun homeLightConnecting() {
+        composeRule.setContent { HomeStack(dark = false, connected = false, state = ConnectionState.CONNECTING) }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light-connecting.png")
+    }
+
+    @Test
+    fun homeDarkConnecting() {
+        composeRule.setContent { HomeStack(dark = true, connected = false, state = ConnectionState.CONNECTING) }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark-connecting.png")
+    }
+
+    @Test
+    fun homeDarkError() {
+        composeRule.setContent { HomeStack(dark = true, connected = false, state = ConnectionState.ERROR) }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark-error.png")
     }
 }
