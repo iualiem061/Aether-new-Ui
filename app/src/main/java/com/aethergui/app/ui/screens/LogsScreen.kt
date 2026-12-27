@@ -2,8 +2,13 @@ package com.aethergui.app.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -180,7 +185,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .softAppear(rise = 8.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.errorContainer)
                     .padding(14.dp),
             ) {
@@ -217,6 +222,13 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             value = query,
             onValueChange = { query = it; follow = true },
             singleLine = true,
+            shape = RoundedCornerShape(50),
+            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
             placeholder = { Text(stringResource(R.string.logs_search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
@@ -230,7 +242,8 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
         )
 
         // Filter chips scroll sideways (M3 pattern) so they never push the
@@ -250,6 +263,19 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 // answered in the filter row too, not only in the list.
                 FilterChip(
                     selected = filter == f,
+                    shape = RoundedCornerShape(50),
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+                        selectedLabelColor = MaterialTheme.colorScheme.background,
+                    ),
+                    border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = filter == f,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                     onClick = {
                         haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap)
                         filter = f
@@ -283,15 +309,18 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(32.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = stringResource(R.string.autoscroll),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
             Switch(checked = follow, onCheckedChange = { follow = it })
@@ -308,18 +337,34 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(visible.size) { index ->
-                    Text(
-                        text = visible[index],
-                        style = AetherTextStyles.dataSmall,
-                        color = logColor(visible[index]),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
-                            .padding(vertical = 2.dp, horizontal = 6.dp),
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .padding(top = 6.dp)
+                                .width(7.dp)
+                                .height(7.dp)
+                                .clip(CircleShape)
+                                .background(logColor(visible[index])),
+                        )
+                        Text(
+                            text = visible[index],
+                            style = AetherTextStyles.dataSmall,
+                            color = logColor(visible[index]),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }

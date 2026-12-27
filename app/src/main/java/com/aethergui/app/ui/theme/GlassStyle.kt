@@ -44,8 +44,8 @@ import androidx.compose.ui.graphics.lerp
  *    its own atmosphere, exactly like ZedSecure's generative palettes do.
  */
 object GlassShapes {
-    val module = RoundedCornerShape(28.dp)
-    val cell = RoundedCornerShape(24.dp)
+    val module = RoundedCornerShape(32.dp)
+    val cell = RoundedCornerShape(28.dp)
     val capsule = RoundedCornerShape(percent = 50)
 }
 
@@ -64,31 +64,33 @@ data class GlassTones(
 /** The dark set - iOS tinted values, hue-washed toward the active accent. */
 @Composable
 fun darkGlassTones(): GlassTones {
-    val accent = MaterialTheme.colorScheme.primary
-    val base = Color(0xFF28282C)
+    // Board language: solid near-black cards, one hairline rim, no glass
+    // translucency (cheaper to draw, nothing shimmers over the aurora).
+    val scheme = MaterialTheme.colorScheme
     return GlassTones(
-        fill = lerp(Color(0xDB28282C), accent, 0.10f),
-        chrome = lerp(Color(0xDB242426), accent, 0.12f),
-        rimHi = Color(0x94FFFFFF),
-        rimMid = Color(0x12FFFFFF),
-        rimLo = Color(0x42FFFFFF),
-        highlight = Color(0x38FFFFFF),
-        shadow = Color(0x80000000),
+        fill = scheme.surfaceContainerLow,
+        chrome = scheme.surfaceContainer,
+        rimHi = scheme.outlineVariant,
+        rimMid = scheme.outlineVariant,
+        rimLo = scheme.outlineVariant,
+        highlight = Color.Transparent,
+        shadow = Color(0x66000000),
     )
 }
 
 /** The light set - iOS clear-chrome values washed toward the accent. */
 @Composable
 fun lightGlassTones(): GlassTones {
-    val accent = MaterialTheme.colorScheme.primary
+    // Board language: solid white cards on the pale page, hairline rim.
+    val scheme = MaterialTheme.colorScheme
     return GlassTones(
-        fill = lerp(Color(0xD6FFFFFF), accent, 0.05f),
-        chrome = lerp(Color(0xCCFFFFFF), accent, 0.06f),
-        rimHi = Color(0xFFFFFFFF),
-        rimMid = Color(0x47FFFFFF),
-        rimLo = Color(0xCCFFFFFF),
-        highlight = Color(0xF2FFFFFF),
-        shadow = Color(0x1F000000),
+        fill = scheme.surfaceContainerLow,
+        chrome = scheme.surfaceContainerLow,
+        rimHi = scheme.outlineVariant,
+        rimMid = scheme.outlineVariant,
+        rimLo = scheme.outlineVariant,
+        highlight = Color.Transparent,
+        shadow = Color(0x140B0D10),
     )
 }
 

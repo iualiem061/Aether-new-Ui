@@ -14,6 +14,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +80,7 @@ import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.components.Flag
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -137,35 +143,58 @@ fun AdvisorScreen(
         )
 
         // ---------------------------------------------------------------- hero
+        val heroDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val heroInk = if (heroDark) Color.White else Color(0xFF07182B)
+        val heroMuted = if (heroDark) Color(0xFFB9C9DE) else Color(0xFF173A5E)
         Card(
-            colors = CardDefaults.cardColors(
-                containerColor = if (state.running) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+            shape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp, bottomEnd = 48.dp, bottomStart = 24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .softAppear(rise = 10.dp),
+                .softAppear(rise = 10.dp)
+                .clip(RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp, bottomEnd = 48.dp, bottomStart = 24.dp))
+                .background(
+                    Brush.linearGradient(
+                        if (heroDark) {
+                            listOf(Color(0xFF10263F), Color(0xFF071222), Color(0xFF04070C))
+                        } else {
+                            listOf(Color(0xFFE3F1FF), Color(0xFF9CCBFF), Color(0xFF2F7FFF))
+                        },
+                    ),
+                )
+                .border(
+                    1.dp,
+                    if (heroDark) Color(0xFF1D3554) else Color(0xFFB9D9FF),
+                    RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp, bottomEnd = 48.dp, bottomStart = 24.dp),
+                ),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(
-                        Icons.Rounded.Troubleshoot,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .softPopOnChange(key = state.running),
-                    )
+                    Box(
+                        Modifier.size(52.dp).clip(CircleShape)
+                            .background(if (heroDark) Color.White else Color(0xFF0B0D10)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Troubleshoot,
+                            contentDescription = null,
+                            tint = if (heroDark) Color(0xFF0B0D10) else Color.White,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .softPopOnChange(key = state.running),
+                        )
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.advisor_title),
                             style = MaterialTheme.typography.titleLargeEmphasized,
+                            color = heroInk,
                         )
                         Text(
                             text = stringResource(R.string.advisor_subtitle),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = heroMuted,
                         )
                     }
                 }
@@ -184,6 +213,7 @@ fun AdvisorScreen(
                             Text(
                                 text = state.stepRes?.let { stringResource(it) } ?: "",
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = heroInk,
                             )
                             // The combination currently under test, with its own label.
                             state.comboResults.firstOrNull { it.status == NetworkAdvisor.ProbeStatus.RUNNING }
@@ -191,7 +221,7 @@ fun AdvisorScreen(
                                     Text(
                                         text = stringResource(running.combo.labelRes),
                                         style = AetherTextStyles.dataSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = heroMuted,
                                     )
                                 }
                         }
@@ -200,9 +230,10 @@ fun AdvisorScreen(
                     OutlinedButton(
                         onClick = { NetworkAdvisor.stop() },
                         interactionSource = stopInteraction,
-                        modifier = Modifier.fillMaxWidth().softPressed(stopInteraction),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).softPressed(stopInteraction),
                     ) {
-                        Text(stringResource(R.string.advisor_stop))
+                        Text(stringResource(R.string.advisor_stop), color = heroInk)
                     }
                 } else {
                     if (busy) {
@@ -217,7 +248,12 @@ fun AdvisorScreen(
                         enabled = !busy,
                         onClick = { startAdvisor() },
                         interactionSource = startInteraction,
-                        modifier = Modifier.fillMaxWidth().softPressed(startInteraction),
+                        shape = RoundedCornerShape(50),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = if (heroDark) Color.White else Color(0xFF0B0D10),
+                            contentColor = if (heroDark) Color(0xFF0B0D10) else Color.White,
+                        ),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).softPressed(startInteraction),
                     ) {
                         Text(
                             text = if (state.recommendation == null) stringResource(R.string.advisor_start)
@@ -228,7 +264,7 @@ fun AdvisorScreen(
                         Text(
                             text = stringResource(R.string.advisor_aborted),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = heroMuted,
                         )
                     }
                 }
@@ -238,8 +274,9 @@ fun AdvisorScreen(
         state.fingerprint?.let { fp ->
             AdvisorSection(stringResource(R.string.advisor_phase_fingerprint)) {
                 Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = RoundedCornerShape(32.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -410,8 +447,9 @@ fun AdvisorScreen(
         if (state.dnsResults.isNotEmpty()) {
             AdvisorSection(stringResource(R.string.advisor_phase_dns)) {
                 Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = RoundedCornerShape(32.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -421,14 +459,30 @@ fun AdvisorScreen(
                                     text = "${entry.label} · ${entry.ip}",
                                     style = AetherTextStyles.dataSmall,
                                     modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = if (entry.ok) stringResource(R.string.advisor_ms_fmt, entry.medianMs) else "-",
                                     style = AetherTextStyles.dataSmall,
                                     color = if (entry.ok) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        // Static proportional bars (board), remembered max.
+                        val dnsMax = remember(state.dnsResults) {
+                            state.dnsResults.filter { it.ok }.maxOfOrNull { it.medianMs }?.coerceAtLeast(1L) ?: 1L
+                        }
+                        state.dnsResults.take(6).filter { it.ok }.forEach { entry ->
+                            Box(
+                                Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth((entry.medianMs.toFloat() / dnsMax).coerceIn(0.06f, 1f))
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(MaterialTheme.colorScheme.primary),
                                 )
                             }
                         }
@@ -451,6 +505,7 @@ fun AdvisorScreen(
         if (rec != null) {
             AdvisorSection(stringResource(R.string.advisor_recommended)) {
                 Card(
+                    shape = RoundedCornerShape(32.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                     ),
@@ -526,7 +581,8 @@ fun AdvisorScreen(
                                 }
                             },
                             interactionSource = applyInteraction,
-                            modifier = Modifier.fillMaxWidth().softPressed(applyInteraction),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).softPressed(applyInteraction),
                         ) {
                             Text(stringResource(R.string.advisor_apply))
                         }
@@ -535,6 +591,7 @@ fun AdvisorScreen(
             }
         } else if (state.phase == NetworkAdvisor.Phase.DONE && state.comboResults.all { it.status == NetworkAdvisor.ProbeStatus.FAIL }) {
             Card(
+                shape = RoundedCornerShape(32.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -621,7 +678,7 @@ private fun LocationLadderSection(
 
             val running = state.locationRunning
             when {
-                running -> OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
+                running -> OutlinedButton(onClick = onStop, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.advisor_loc_stop))
                 }
                 busy -> Text(
@@ -629,7 +686,7 @@ private fun LocationLadderSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                else -> Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
+                else -> Button(onClick = onStart, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.advisor_loc_start))
                 }
             }
@@ -640,6 +697,7 @@ private fun LocationLadderSection(
 
             state.locationBest?.let { best ->
                 Card(
+                    shape = RoundedCornerShape(32.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -709,12 +767,13 @@ private fun LocationProbeRow(result: NetworkAdvisor.LocationResult) {
         else -> MaterialTheme.colorScheme.outlineVariant
     }
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -743,8 +802,6 @@ private fun LocationProbeRow(result: NetworkAdvisor.LocationResult) {
                     },
                     style = AetherTextStyles.dataSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (result.status == NetworkAdvisor.ProbeStatus.OK) {
@@ -780,7 +837,7 @@ private fun InfoRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        Text(value, style = AetherTextStyles.dataMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = AetherTextStyles.dataMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
@@ -808,8 +865,8 @@ private fun FpStatusRow(label: String, value: String, good: Boolean) {
             text = value,
             style = AetherTextStyles.dataSmall,
             color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
         )
     }
 }
@@ -819,16 +876,16 @@ private fun FpStatusRow(label: String, value: String, good: Boolean) {
 private fun FpChip(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             style = AetherTextStyles.dataSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }
@@ -847,31 +904,38 @@ private fun ComboRow(
         else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
     Surface(
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(32.dp),
         color = container,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (isBest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (running) {
-                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-            } else {
-                Icon(
-                    imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
-                    contentDescription = null,
-                    tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp),
-                )
+            Box(contentAlignment = Alignment.BottomEnd) {
+                MethodAvatar(result.combo.method, 48.dp, active = isBest)
+                if (running) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                } else {
+                    Icon(
+                        imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                        contentDescription = null,
+                        tint = if (ok) Color(0xFF22C55E) else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                    )
+                }
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     text = stringResource(result.combo.labelRes),
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 when {
                     ok -> Row(
@@ -901,15 +965,13 @@ private fun ComboRow(
                         text = result.failReason ?: stringResource(R.string.advisor_combo_fail),
                         style = AetherTextStyles.dataSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (ok && isBest) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {

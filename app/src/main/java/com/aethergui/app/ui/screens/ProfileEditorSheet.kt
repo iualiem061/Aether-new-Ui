@@ -104,6 +104,7 @@ import com.aethergui.app.core.masqueFamily
 import com.aethergui.app.core.routeFamily
 import com.aethergui.app.core.wgFamily
 import com.aethergui.app.core.xrayFamily
+import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.DropdownGroupHeader
 import com.aethergui.app.ui.components.DropdownOption
 import com.aethergui.app.ui.components.Flag
@@ -284,7 +285,11 @@ fun ProfileEditorSheet(
     val xrayPortValue = xrayPort.toIntOrNull() ?: 0
     val xrayPortError = xray && xrayPort.isNotBlank() && (xrayPortValue < 1 || xrayPortValue > 65535)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
         AnimatedContent(
             targetState = pane,
             transitionSpec = {
@@ -301,10 +306,23 @@ fun ProfileEditorSheet(
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text(
-                        text = stringResource(if (initial == null) R.string.add_profile else R.string.edit_profile),
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        MethodAvatar(method, 60.dp, active = true)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(if (initial == null) R.string.add_profile else R.string.edit_profile),
+                                style = MaterialTheme.typography.headlineSmallEmphasized,
+                            )
+                            Text(
+                                text = method.methodLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
 
                     OutlinedTextField(
                         value = name,
@@ -720,7 +738,7 @@ fun ProfileEditorSheet(
                             )
                             Surface(
                                 onClick = { manualOpen = !manualOpen },
-                                shape = MaterialTheme.shapes.large,
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 tonalElevation = 0.dp,
                                 modifier = Modifier.fillMaxWidth(),
@@ -1399,9 +1417,17 @@ fun ProfileEditorSheet(
                         Modifier
                             .fillMaxWidth()
                             .padding(bottom = 24.dp),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        TextButton(onClick = onDismiss) {
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = onDismiss,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        ) {
                             Text(stringResource(R.string.cancel))
                         }
                         Button(
@@ -1490,7 +1516,12 @@ fun ProfileEditorSheet(
                                         ),
                                 )
                             },
-                            modifier = Modifier.padding(start = 12.dp),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.onSurface,
+                                contentColor = MaterialTheme.colorScheme.background,
+                            ),
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                         ) {
                             Text(stringResource(R.string.save))
                         }
@@ -1622,7 +1653,7 @@ private fun SniRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -1749,7 +1780,7 @@ private fun CountryPane(
                 // world, not as nothing.
                 Surface(
                     onClick = { emit(false, emptySet()) },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                     color = if (current.isBlank()) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
@@ -1777,7 +1808,7 @@ private fun CountryPane(
                 // Globe row instead of a flag: "anywhere but here" is not one country.
                 Surface(
                     onClick = { emit(!foreign, emptySet()) },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                     color = if (foreign) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
@@ -1884,9 +1915,8 @@ private fun SectionDivider(label: String) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
+            style = MaterialTheme.typography.titleSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Box(
             Modifier
@@ -1944,12 +1974,12 @@ private fun CountryRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -2034,7 +2064,7 @@ private fun ScannerPane(
                     presetCidr = preset.cidr
                     rangeSpec = preset.cidr
                 },
-                shape = MaterialTheme.shapes.medium,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                 color = if (selected) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
@@ -2159,7 +2189,7 @@ private fun ScannerPane(
                     val picked = hit.ip == currentIp
                     Surface(
                         onClick = { onPick(hit.ip, port) },
-                        shape = MaterialTheme.shapes.medium,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                         color = if (picked) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
@@ -2190,12 +2220,20 @@ private fun ScannerPane(
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
     }
 }
 
@@ -2221,17 +2259,14 @@ private fun EditorFold(
         val foldInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Surface(
             onClick = { expanded = !expanded },
-            shape = MaterialTheme.shapes.extraLarge,
-            color = if (expanded) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             interactionSource = foldInteraction,
             modifier = Modifier.fillMaxWidth().softPressed(foldInteraction),
         ) {
             Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.heightIn(min = 72.dp).padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -2239,7 +2274,7 @@ private fun EditorFold(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmallEmphasized,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = subtitle,

@@ -101,7 +101,7 @@ fun SelectionField(
                 onValueChange = {},
                 readOnly = true,
                 enabled = true,
-                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(label) },
                 supportingText = if (supportingText != null) {
                     { Text(supportingText) }
                 } else {
@@ -115,7 +115,13 @@ fun SelectionField(
                         modifier = Modifier.graphicsLayer { rotationZ = chevron },
                     )
                 },
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -139,8 +145,9 @@ fun SelectionField(
             exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
         ) {
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp),

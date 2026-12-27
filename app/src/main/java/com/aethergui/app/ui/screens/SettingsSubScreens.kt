@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -173,7 +174,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
         // every connect; the button is the one-tap manual sweep. Both are
         // additive - they never remove a person's own choices.
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier
                 .fillMaxWidth()
@@ -254,7 +255,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
             value = search,
             onValueChange = { search = it },
             singleLine = true,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(50),
             placeholder = { Text(stringResource(R.string.split_search)) },
             modifier = Modifier
                 .fillMaxWidth()
@@ -278,7 +279,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                 // shimmer rows say "working", not "broken".
                 items(6) { _ ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -301,7 +302,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                     val checked = app.packageName in settings.splitPackages
                     val iranian = SmartBypass.isIranian(app)
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(28.dp),
                         color = if (checked) {
                             MaterialTheme.colorScheme.secondaryContainer
                         } else {
@@ -313,23 +314,19 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                     ) {
                         Row(
                             Modifier
-                                .height(56.dp)
-                                .padding(horizontal = 14.dp),
+                                .heightIn(min = 64.dp)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     app.label,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     app.packageName,
                                     style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                             }
                             if (iranian) {
@@ -377,19 +374,19 @@ private fun ModeCard(
         label = "splitModeBorder",
     )
     val bg by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.secondaryContainer
+        if (selected) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.surfaceContainerLow,
         label = "splitModeBg",
     )
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(32.dp),
         color = bg,
         border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
-        modifier = modifier.height(64.dp),
+        modifier = modifier.heightIn(min = 76.dp),
     ) {
         Row(
-            Modifier.padding(horizontal = 14.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -398,7 +395,7 @@ private fun ModeCard(
                     .size(18.dp)
                     .clip(CircleShape)
                     .background(
-                        if (selected) MaterialTheme.colorScheme.primary
+                        if (selected) MaterialTheme.colorScheme.onPrimary
                         else androidx.compose.ui.graphics.Color.Transparent,
                     )
                     .border(
@@ -412,10 +409,8 @@ private fun ModeCard(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else null,
-                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                color = if (selected) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }
@@ -448,9 +443,9 @@ fun HotspotScreen(onBack: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp),
     ) {
-        // v1.0.19: the round floating title bar, like every other page.
         FloatingTitleBar(
             title = stringResource(R.string.group_hotspot),
             leading = {
@@ -480,7 +475,7 @@ fun HotspotScreen(onBack: () -> Unit) {
             }
 
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -512,7 +507,7 @@ fun HotspotScreen(onBack: () -> Unit) {
             }
 
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -579,7 +574,7 @@ private fun GuideCard(title: String, steps: List<String>) {
         label = "guideChevron",
     )
     androidx.compose.material3.Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -709,12 +704,17 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            TextButton(
+            androidx.compose.material3.Button(
                 onClick = {
                     ConnectionManager.settings.update { s -> s.copy(argsExtra = text.trim()) }
                     onBack()
                 },
-                modifier = Modifier.padding(top = 8.dp),
+                shape = RoundedCornerShape(50),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.background,
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 12.dp),
             ) {
                 Text(stringResource(R.string.save))
             }

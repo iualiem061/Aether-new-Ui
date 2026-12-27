@@ -23,6 +23,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.animateContentSize
@@ -439,10 +445,16 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     value = search,
                     onValueChange = { search = it },
                     singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = androidx.compose.material3.TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                        unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
                     placeholder = { Text(stringResource(R.string.profiles_search)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                 )
                 Box {
                     SoftIconButton(
@@ -818,6 +830,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         ExtendedFloatingActionButton(
             onClick = { editorFor = null; showEditor = true },
+            shape = RoundedCornerShape(50),
+            containerColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = MaterialTheme.colorScheme.background,
             interactionSource = fabInteraction,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -996,17 +1011,32 @@ private fun ProfileRow(
         },
     ) {
         Surface(
-            shape = MaterialTheme.shapes.largeIncreased,
-            color = if (active) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(32.dp),
+            color = if (active) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+            border = if (active) null else androidx.compose.foundation.BorderStroke(
+                1.dp, MaterialTheme.colorScheme.outlineVariant,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (active) {
+                        Modifier
+                            .clip(RoundedCornerShape(32.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF2F7FFF), Color(0xFF0B6BFF)),
+                                ),
+                            )
+                    } else {
+                        Modifier
+                    },
+                ),
             onClick = onActivate,
         ) {
             Row(
-                // v1.0.22: 14dp inner padding left the status lines glued to
-                // the card edges on the screenshot - the airy 16dp the home
-                // modules already use.
-                Modifier.padding(16.dp),
+                Modifier
+                    .heightIn(min = 88.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1014,17 +1044,35 @@ private fun ProfileRow(
                 // of spinning the whole globe - the face stays readable and the
                 // motion reads as "reaching the network", not a loading wheel.
                 Box(Modifier.livelyOrbit(negotiating)) {
-                    MethodAvatar(profile.method, 44.dp, active = active)
+                    MethodAvatar(profile.method, 52.dp, active = active)
                 }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(profile.name, style = MaterialTheme.typography.titleMediumEmphasized)
+                        Text(
+                            profile.name,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                         if (active) {
-                            Text(
-                                text = stringResource(R.string.active_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Surface(shape = RoundedCornerShape(50), color = Color.White) {
+                                Row(
+                                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        Modifier.size(7.dp).clip(CircleShape)
+                                            .background(Color(0xFF22C55E)),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.active_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF0B0D10),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                     Text(
@@ -1033,7 +1081,8 @@ private fun ProfileRow(
                         text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
                             profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + profile.scanMode.name.lowercase() },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (active) Color.White.copy(alpha = 0.85f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     // v1.0.21: the batch tester's verdict pill on every row -
                     // real TCP milliseconds, or the honest UNKNOWN wording.
@@ -1044,8 +1093,21 @@ private fun ProfileRow(
                     )
                 }
                 Box {
-                    IconButton(onClick = onMenuToggle) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = null)
+                    IconButton(
+                        onClick = onMenuToggle,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (active) Color.White.copy(alpha = 0.18f)
+                                else MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                    ) {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = null,
+                            tint = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
                         ProfileMenuItems(
@@ -1091,9 +1153,11 @@ private fun ProfileGridCell(
     val negotiating = active && tunnelState == ConnectionState.CONNECTING
     val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
-        shape = MaterialTheme.shapes.largeIncreased,
-        color = if (active) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(32.dp),
+        color = if (active) Color(0xFF0B6BFF) else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = if (active) null else androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outlineVariant,
+        ),
         interactionSource = interaction,
         modifier = Modifier
             .fillMaxWidth()
@@ -1128,7 +1192,7 @@ private fun ProfileGridCell(
             Text(
                 text = profile.name,
                 style = MaterialTheme.typography.titleSmallEmphasized,
-                maxLines = 1,
+                color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 2.dp),
             )
             Text(
@@ -1136,8 +1200,8 @@ private fun ProfileGridCell(
                 text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
                     profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) },
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                color = if (active) Color.White.copy(alpha = 0.85f)
+                else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 2.dp),
             )
             HealthBadge(
@@ -1278,11 +1342,11 @@ private fun SubscriptionImportCard(
     )
     Column(
         modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.14f))
+            .clip(RoundedCornerShape(32.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .drawBehind {
                 val path = Path().apply {
-                    addOutline(RoundedCornerShape(24.dp).createOutline(size, layoutDirection, this@drawBehind))
+                    addOutline(RoundedCornerShape(32.dp).createOutline(size, layoutDirection, this@drawBehind))
                 }
                 drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
             }
@@ -1307,16 +1371,16 @@ private fun SubscriptionImportCard(
         ) {
             Box(
                 Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0B6BFF)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Filled.Link,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(19.dp),
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp),
                 )
             }
             Column(Modifier.weight(1f)) {
@@ -1324,7 +1388,7 @@ private fun SubscriptionImportCard(
                     text = stringResource(R.string.sub_import_title),
                     style = MaterialTheme.typography.titleSmallEmphasized,
                 )
-                if (expanded) {
+                run {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.sub_import_hint),
@@ -1355,7 +1419,7 @@ private fun SubscriptionImportCard(
                         onValueChange = onUrlChange,
                         singleLine = true,
                         enabled = !busy,
-                        shape = RoundedCornerShape(13.dp),
+                        shape = RoundedCornerShape(24.dp),
                         placeholder = {
                             Text(
                                 text = stringResource(R.string.sub_import_placeholder),
@@ -1370,7 +1434,7 @@ private fun SubscriptionImportCard(
                     Button(
                         onClick = onImport,
                         enabled = !busy && url.isNotBlank(),
-                        shape = RoundedCornerShape(13.dp),
+                        shape = RoundedCornerShape(24.dp),
                     ) {
                         Text(stringResource(R.string.sub_import_action))
                     }
@@ -1453,8 +1517,9 @@ private fun BatchTestCard(
     )
     Column(
         modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(32.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
             .animateContentSize(
                 animationSpec = androidx.compose.animation.core.spring(
                     dampingRatio = 0.9f,
@@ -1514,7 +1579,7 @@ private fun BatchTestCard(
                 ) {
                     if (progress.running) {
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = onCancel, shape = RoundedCornerShape(14.dp)) {
+                        Button(onClick = onCancel, shape = RoundedCornerShape(50), modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.batch_cancel))
                         }
                     } else {
@@ -1531,7 +1596,8 @@ private fun BatchTestCard(
                         Button(
                             onClick = onRun,
                             enabled = totalCount > 0,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(stringResource(R.string.batch_run))
                         }

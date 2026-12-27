@@ -96,8 +96,8 @@ fun ConnectionDetailsSheet(
         onDismissRequest = onDismiss,
         // v1.0.21: the sheet's own surface language - a deep container with
         // 34dp top corners, the roundest of the card family.
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
     ) {
         Column(
             Modifier
@@ -218,8 +218,8 @@ fun ConnectionDetailsSheet(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                        .clip(RoundedCornerShape(32.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
                 ) {
                     rows.forEachIndexed { index, row ->
                         DetailRow(row, index = index) {
@@ -361,7 +361,7 @@ private fun ChainChip(text: String, bg: androidx.compose.ui.graphics.Color, fg: 
         style = MaterialTheme.typography.labelMedium,
         color = fg,
         modifier = Modifier
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(50))
             .background(bg)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     )
@@ -380,7 +380,7 @@ private fun LatencyCard(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(32.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .padding(14.dp),
     ) {
@@ -596,7 +596,7 @@ private fun RoutingSummary(mode: SplitMode, splitCount: Int, directCount: Int, b
 private fun SummaryBox(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {

@@ -46,6 +46,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,8 +79,8 @@ import com.aethergui.app.ui.theme.methodSeat
 fun SectionEyebrow(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = AetherTextStyles.eyebrow,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmallEmphasized,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .padding(bottom = 8.dp)
             .softAppear(delayMillis = 40, rise = 6.dp),
@@ -112,6 +116,8 @@ fun GroupedAccordionSection(
     title: String,
     modifier: Modifier = Modifier,
     initiallyExpanded: Boolean = false,
+    icon: ImageVector? = null,
+    badgeColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
@@ -119,12 +125,9 @@ fun GroupedAccordionSection(
         val headerInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Surface(
             onClick = { expanded = !expanded },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-            color = if (expanded) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
                 .softPressed(headerInteraction)
@@ -132,23 +135,46 @@ fun GroupedAccordionSection(
             interactionSource = headerInteraction,
         ) {
             Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier
+                    .heightIn(min = 72.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (icon != null) {
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(badgeColor ?: MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     // Standard start alignment: right edge in Persian/Arabic,
                     // left edge in English - never centre, never forced.
+                    // No maxLines: Persian group names wrap, never truncate.
                     modifier = Modifier.weight(1f),
                 )
                 // v1.0.15: the chevron swings past its target and settles -
                 // the expressive version of "expand".
-                com.aethergui.app.ui.motion.ExpandableChevron(
-                    expanded = expanded,
-                    modifier = Modifier,
-                )
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    com.aethergui.app.ui.motion.ExpandableChevron(
+                        expanded = expanded,
+                        modifier = Modifier,
+                    )
+                }
             }
         }
         AnimatedVisibility(
@@ -162,8 +188,8 @@ fun GroupedAccordionSection(
             exit = shrinkVertically(androidx.compose.animation.core.tween(200)) + fadeOut(androidx.compose.animation.core.tween(140)),
         ) {
             Column(
-                Modifier.padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.padding(top = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 content()
             }
@@ -179,26 +205,23 @@ fun GroupedRow(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val radius = when (position) {
-        RowPosition.TOP -> 28.dp
-        RowPosition.MIDDLE -> 12.dp
-        RowPosition.BOTTOM -> 28.dp
-        RowPosition.SOLO -> 28.dp
-    }
-    val shape = when (position) {
-        RowPosition.TOP -> androidx.compose.foundation.shape.RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = 12.dp, bottomEnd = 12.dp)
-        RowPosition.BOTTOM -> androidx.compose.foundation.shape.RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = radius, bottomEnd = radius)
-        RowPosition.MIDDLE -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-        RowPosition.SOLO -> androidx.compose.foundation.shape.RoundedCornerShape(radius)
-    }
+    // Board language: every row is its own soft pill card (32dp), separated
+    // by the accordion's 8dp gap - no compressed grouped slab.
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
     Surface(
         modifier = modifier.fillMaxWidth().let { m ->
             if (onClick != null) m.clickable(onClick = onClick) else m
         },
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
+        Box(
+            Modifier
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) { content() }
     }
 }
 
@@ -223,24 +246,19 @@ fun FloatingTitleBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .softAppear(rise = 6.dp)
-            // v1.0.22: the top slab matches the bottom bar's 60% roundness -
-            // one shape language from the first row to the last, and no longer
-            // the clamped stadium the v1.0.21 "70" rendered as.
-            .aetherModule(percent = NAV_ROUNDNESS_COMPOSE)
-            .padding(start = 4.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .softAppear(rise = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         leading?.invoke()
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmallEmphasized,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = if (leading != null) 0.dp else 12.dp, end = 4.dp),
+            // Wrap instead of truncating: long Persian titles keep every word
+            // even at 320dp next to the action circles.
+            modifier = Modifier.weight(1f),
         )
         actions?.invoke()
     }
@@ -423,8 +441,10 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
     // v1.0.21: on the dark theme each protocol wears its own brand seat -
     // the colour map from the spec; the light theme keeps the container pair.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val seatBg = if (dark) methodSeat(method).bg else MaterialTheme.colorScheme.secondaryContainer
-    val seatFg = if (dark) methodSeat(method).fg else MaterialTheme.colorScheme.onSecondaryContainer
+    // Board: a saturated circular badge in both themes (method seat colours),
+    // white initial - the shape-system's circle, not a flag or a blob seat.
+    val seatBg = methodSeat(method).bg
+    val seatFg = Color.White
     Box(
         modifier = modifier
             .softPopOnChange(key = active)
@@ -434,14 +454,14 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
                 scaleY = if (active) s else 1f
             }
             .size(size)
-            .clip(method.shapeFor())
+            .clip(CircleShape)
             .background(seatBg)
             .then(
                 if (active) {
                     Modifier.border(
                         width = 2.dp,
                         color = ring.copy(alpha = softPulse(breath, floor = 0.35f)),
-                        shape = method.shapeFor(),
+                        shape = CircleShape,
                     )
                 } else {
                     Modifier
@@ -450,9 +470,10 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = method.methodLabel.take(2),
-            style = MaterialTheme.typography.labelMedium,
+            text = method.methodLabel.take(1),
+            style = MaterialTheme.typography.titleMediumEmphasized,
             color = seatFg,
+            maxLines = 1,
         )
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -74,7 +75,11 @@ fun QrScanScreen(
 
     Column(Modifier.fillMaxSize()) {
         Card(
-            Modifier.fillMaxWidth().padding(16.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            colors = androidx.compose.material3.CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
             Text(
                 text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.qr_scan_hint),
@@ -106,6 +111,7 @@ fun QrScanScreen(
                     Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.camera_permission))
                     Button(
                         onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                         modifier = Modifier.padding(top = 12.dp),
                     ) {
                         Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.grant))
@@ -115,7 +121,13 @@ fun QrScanScreen(
         }
         Button(
             onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.background,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+                .heightIn(min = 56.dp),
         ) {
             Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.close))
         }

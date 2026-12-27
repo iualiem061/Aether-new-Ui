@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -186,7 +198,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // plumbing: what the notification carries, honest link
                 // alerts, a guard before disconnect, connect-on-open, and the
                 // usage reset.
-                GroupedAccordionSection(stringResource(R.string.group_general), initiallyExpanded = true) {
+                GroupedAccordionSection(stringResource(R.string.group_general), initiallyExpanded = true, icon = Icons.Rounded.Tune, badgeColor = androidx.compose.ui.graphics.Color(0xFF0B6BFF)) {
                     // v1.0.23, the user's ask: turning the speed option ON should
                     // be enough - the standard POST_NOTIFICATIONS dialog appears
                     // right here (one tap), no hunting through system settings.
@@ -372,22 +384,62 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // v1.0.12: every settings block is a collapsible accordion -
                 // the title is a button that folds its rows open, the same
                 // language as the config editor's advanced fold.
-                GroupedAccordionSection(stringResource(R.string.group_appearance), Modifier.padding(top = 16.dp), initiallyExpanded = true) {
+                GroupedAccordionSection(stringResource(R.string.group_appearance), Modifier.padding(top = 16.dp), initiallyExpanded = true, icon = Icons.Rounded.Palette, badgeColor = androidx.compose.ui.graphics.Color(0xFF7C3AED)) {
                     GroupedRow(position = RowPosition.TOP) {
-                        SelectionField(
-                            label = stringResource(R.string.theme),
-                            selectedKey = settings.themeMode.name,
-                            options = listOf(
-                                DropdownOption(ThemeMode.SYSTEM.name, stringResource(R.string.theme_system)),
-                                DropdownOption(ThemeMode.LIGHT.name, stringResource(R.string.theme_light)),
-                                DropdownOption(ThemeMode.DARK.name, stringResource(R.string.theme_dark)),
-                            ),
-                            onSelect = { key ->
-                                haptic(ExpressiveHaptic.Tap)
-                                ConnectionManager.settings.update { it.copy(themeMode = ThemeMode.valueOf(key)) }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Column {
+                            Text(stringResource(R.string.theme), style = MaterialTheme.typography.bodyLarge)
+                            // Board: three big theme tiles, selected = blue pill.
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp)
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .padding(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                listOf(
+                                    Triple(ThemeMode.SYSTEM, R.string.theme_system, Icons.Rounded.PhoneAndroid),
+                                    Triple(ThemeMode.LIGHT, R.string.theme_light, Icons.Rounded.LightMode),
+                                    Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Rounded.DarkMode),
+                                ).forEach { (mode, labelRes, icon) ->
+                                    val selected = settings.themeMode == mode
+                                    Column(
+                                        Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 64.dp)
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(
+                                                if (selected) MaterialTheme.colorScheme.primary
+                                                else androidx.compose.ui.graphics.Color.Transparent,
+                                            )
+                                            .clickable {
+                                                haptic(ExpressiveHaptic.Tap)
+                                                ConnectionManager.settings.update { it.copy(themeMode = mode) }
+                                            }
+                                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Icon(
+                                            icon,
+                                            contentDescription = null,
+                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                        Text(
+                                            stringResource(labelRes),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            modifier = Modifier.padding(top = 4.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                     // v1.1.5: the NEW interface option is gone - the glass
                     // look IS the app's look now, so Appearance keeps only
@@ -414,7 +466,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     .fillMaxWidth()
                                     .padding(top = 10.dp, bottom = 4.dp)
                                     .clip(RoundedCornerShape(24.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
                                     .padding(vertical = 12.dp),
                                 // v1.0.26: the bar is wrap-content now (it
                                 // computes its own size from its pills), so
@@ -680,7 +732,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Connection --------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_connection), Modifier.padding(top = 16.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_connection), Modifier.padding(top = 16.dp), icon = Icons.Rounded.Link, badgeColor = androidx.compose.ui.graphics.Color(0xFF0284C7)) {
                     GroupedRow(position = RowPosition.TOP) {
                         Column {
                             Text(stringResource(R.string.default_mode), style = MaterialTheme.typography.bodyLarge)
@@ -792,7 +844,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // creator's "nothing stored" request) - zero-trace storage,
                 // third-party IP lookups, a one-tap trace wipe - plus the
                 // identity reset it already had.
-                GroupedAccordionSection(stringResource(R.string.group_privacy), Modifier.padding(top = 16.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_privacy), Modifier.padding(top = 16.dp), icon = Icons.Rounded.Shield, badgeColor = androidx.compose.ui.graphics.Color(0xFF1E9E6A)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.privacy_zero_trace),
@@ -870,7 +922,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 )
 
                 // Keep alive ----------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_reliability), Modifier.padding(top = 16.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_reliability), Modifier.padding(top = 16.dp), icon = Icons.Rounded.MonitorHeart, badgeColor = androidx.compose.ui.graphics.Color(0xFFF97316)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.auto_reconnect),
@@ -1027,7 +1079,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // variable from the v2.5.0 manual; nothing invented. v1.0.12:
                 // the cramped fixed-width segmented rows are gone - each pick
                 // is a dropdown field that sizes itself to its own words.
-                GroupedAccordionSection(stringResource(R.string.group_advanced), Modifier.padding(top = 16.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_advanced), Modifier.padding(top = 16.dp), icon = Icons.Rounded.Code, badgeColor = androidx.compose.ui.graphics.Color(0xFF9333EA)) {
                     GroupedRow(position = RowPosition.TOP) {
                         SettingSwitch(
                             label = stringResource(R.string.adv_quick_reconnect),
@@ -1167,7 +1219,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 // carries the live numbers now, so no overlay layer is needed.
 
                 // Automation -----------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_automation), Modifier.padding(top = 16.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_automation), Modifier.padding(top = 16.dp), icon = Icons.Rounded.AutoAwesome, badgeColor = androidx.compose.ui.graphics.Color(0xFF0FA3A3)) {
                     GroupedRow(position = RowPosition.SOLO) {
                         Column {
                             Text(stringResource(R.string.tasker_title), style = MaterialTheme.typography.bodyLarge)
@@ -1182,7 +1234,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // Core --------------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.group_core), Modifier.padding(top = 16.dp)) {
+                GroupedAccordionSection(stringResource(R.string.group_core), Modifier.padding(top = 16.dp), icon = Icons.Rounded.Memory, badgeColor = androidx.compose.ui.graphics.Color(0xFF334155)) {
                     GroupedRow(
                         position = RowPosition.TOP,
                         onClick = { sub = SubScreen.ARGS },
@@ -1216,7 +1268,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 // About -------------------------------------------------------------
-                GroupedAccordionSection(stringResource(R.string.about), Modifier.padding(top = 16.dp)) {
+                GroupedAccordionSection(stringResource(R.string.about), Modifier.padding(top = 16.dp), icon = Icons.Rounded.Info, badgeColor = androidx.compose.ui.graphics.Color(0xFF64748B)) {
                     GroupedRow(position = RowPosition.TOP) {
                         Column {
                             Row(
@@ -1478,36 +1530,50 @@ private fun SettingSwitch(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (!hint.isNullOrBlank()) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
-        if (!hint.isNullOrBlank()) {
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
 }
 
 @Composable
 private fun SettingLink(title: String, hint: String?, value: String) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            if (value.isNotBlank()) {
-                Text(value, style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (!hint.isNullOrBlank()) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
-        if (!hint.isNullOrBlank()) {
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (value.isNotBlank()) {
+            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Text(
+                    value,
+                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
         }
     }
 }

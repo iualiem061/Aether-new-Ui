@@ -1,0 +1,264 @@
+package com.aethergui.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.aethergui.app.core.AetherProcess
+import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.Method
+import com.aethergui.app.core.NavStyle
+import com.aethergui.app.core.Profile
+import com.aethergui.app.core.ThemeMode
+import com.aethergui.app.ui.Tab
+import com.aethergui.app.ui.components.AetherNavBar
+import com.aethergui.app.ui.screens.AdvisorScreen
+import com.aethergui.app.ui.screens.LogsScreen
+import com.aethergui.app.ui.screens.ProfileEditorSheet
+import com.aethergui.app.ui.screens.ProfilesScreen
+import com.aethergui.app.ui.screens.SettingsScreen
+import com.aethergui.app.ui.theme.AetherTheme
+import com.aethergui.app.ui.theme.LocalNeoUi
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Real-screen screenshots for the creative-shape redesign: the actual
+ * Configs / Logs / Settings / Editor / Diagnosis composables over seeded
+ * stores (generic method-named profiles, raw core-style log lines), light
+ * and dark, plus 320dp small-width guards against compressed Persian text.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h1280dp-xxhdpi")
+class ScreensScreenshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun seed() {
+            val context = RuntimeEnvironment.getApplication()
+            ConnectionManager.init(
+                context,
+                CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            )
+            if (ConnectionManager.profiles.profiles.value.isEmpty()) {
+                listOf(
+                    Profile(id = "shot-masque", name = "MASQUE", method = Method.MASQUE, exitLoc = "NL"),
+                    Profile(id = "shot-wg", name = "WireGuard", method = Method.WG, peer = "162.159.192.1:2408"),
+                    Profile(id = "shot-gool", name = "gool", method = Method.GOOL),
+                    Profile(id = "shot-vless", name = "VLESS", method = Method.VLESS, peer = "example.com:443"),
+                ).forEach { ConnectionManager.profiles.add(it) }
+            }
+            ConnectionManager.setActiveProfile("shot-masque")
+            if (AetherProcess.logSnapshot().isEmpty()) {
+                listOf(
+                    "[+] aether core starting",
+                    "[+] scanning for a usable endpoint",
+                    "[+] gateway selected, handshake in progress",
+                    "[+] tunnel up, exposing socks5 on 127.0.0.1:1819",
+                    "warn: one endpoint timed out, retrying",
+                    "[-] error: a probe failed, keeping the live tunnel",
+                ).forEach { AetherProcess.append(it) }
+            }
+        }
+    }
+
+    @Composable
+    private fun Screen(dark: Boolean, tab: Int, content: @Composable () -> Unit) {
+        AetherTheme(
+            themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
+            dynamicColor = false,
+        ) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalNeoUi provides true,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
+                    Box(Modifier.fillMaxSize().padding(bottom = 92.dp)) { content() }
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        AetherNavBar(
+                            style = NavStyle.ISLAND,
+                            tabs = Tab.entries.map { it.icon to it.labelRes },
+                            current = tab,
+                            connected = false,
+                            onSelect = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun capture(name: String) {
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/$name.png")
+    }
+
+    @Test
+    fun configsLight() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 1) { ProfilesScreen(snackbar) }
+        }
+        capture("configs-light")
+    }
+
+    @Test
+    fun configsDark() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 1) { ProfilesScreen(snackbar) }
+        }
+        capture("configs-dark")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w320dp-h1024dp-xxhdpi")
+    fun configsSmallWidth() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 1) { ProfilesScreen(snackbar) }
+        }
+        capture("configs-small")
+    }
+
+    @Test
+    fun logsLight() {
+        composeRule.setContent { Screen(dark = false, tab = 2) { LogsScreen() } }
+        capture("logs-light")
+    }
+
+    @Test
+    fun logsDark() {
+        composeRule.setContent { Screen(dark = true, tab = 2) { LogsScreen() } }
+        capture("logs-dark")
+    }
+
+    @Test
+    fun settingsLight() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 3) { SettingsScreen(snackbar) }
+        }
+        capture("settings-light")
+    }
+
+    @Test
+    fun settingsDark() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 3) { SettingsScreen(snackbar) }
+        }
+        capture("settings-dark")
+    }
+
+    /** Tall viewport so the expanded Appearance group is fully in frame. */
+    @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h3000dp-xxhdpi")
+    fun appearanceDarkTall() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 3) { SettingsScreen(snackbar) }
+        }
+        capture("appearance-dark")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w320dp-h1024dp-xxhdpi")
+    fun settingsSmallWidth() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 3) { SettingsScreen(snackbar) }
+        }
+        capture("settings-small")
+    }
+
+    @Test
+    fun diagnosisLight() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 0) { AdvisorScreen(snackbar, onBack = {}) }
+        }
+        capture("diagnosis-light")
+    }
+
+    @Test
+    fun diagnosisDark() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 0) { AdvisorScreen(snackbar, onBack = {}) }
+        }
+        capture("diagnosis-dark")
+    }
+
+    @Test
+    fun editorLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 1) {
+                ProfileEditorSheet(
+                    initial = Profile(id = "shot-masque", name = "MASQUE", method = Method.MASQUE, exitLoc = "NL"),
+                    onDismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+        // The sheet lives in its own window root; capture the last root.
+        val roots = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
+        val sheetRoot: SemanticsNode = roots.last()
+        composeRule.onAllNodes(isRoot())[roots.lastIndex]
+            .captureRoboImage("src/test/snapshots/editor-light.png")
+        check(sheetRoot.children.isNotEmpty() || roots.isNotEmpty())
+    }
+
+    @Test
+    fun editorDark() {
+        composeRule.setContent {
+            Screen(dark = true, tab = 1) {
+                ProfileEditorSheet(
+                    initial = Profile(id = "shot-masque", name = "MASQUE", method = Method.MASQUE, exitLoc = "NL"),
+                    onDismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+        val roots = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
+        composeRule.onAllNodes(isRoot())[roots.lastIndex]
+            .captureRoboImage("src/test/snapshots/editor-dark.png")
+    }
+}

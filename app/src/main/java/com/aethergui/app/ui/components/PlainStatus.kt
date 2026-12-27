@@ -160,7 +160,8 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
         label = "plainChevron",
     )
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(32.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -176,35 +177,34 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
                         haptic(ExpressiveHaptic.Tap)
                         expanded = !expanded
                     }
+                    .heightIn(min = 72.dp)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     Modifier
-                        .size(36.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Rounded.RecordVoiceOver,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(21.dp),
                     )
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.plain_title),
                         style = MaterialTheme.typography.titleSmallEmphasized,
-                        maxLines = 1,
                     )
                     Text(
                         text = lines.firstOrNull() ?: stringResource(R.string.plain_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
                     )
                 }
                 Icon(
