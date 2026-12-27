@@ -319,6 +319,7 @@ fun HomeHeroCard(
                     // length. Persian/Arabic titles keep the board size.
                     val latin = word.any { it in 'A'..'Z' || it in 'a'..'z' }
                     val titleSize = when {
+                        !latin && word.length > 8 -> 36.sp
                         !latin || word.length <= 4 -> 50.sp
                         word.length <= 9 -> 36.sp
                         word.length <= 13 -> 30.sp
