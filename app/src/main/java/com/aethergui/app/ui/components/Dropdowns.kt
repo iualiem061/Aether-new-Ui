@@ -6,6 +6,11 @@
 package com.aethergui.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import com.aethergui.app.ui.motion.softListItem
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -90,7 +95,7 @@ fun SelectionField(
     val selected = options.firstOrNull { it.key == selectedKey }
     val chevron by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(180),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "chevron",
     )
 
@@ -141,8 +146,8 @@ fun SelectionField(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(200)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             Surface(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
@@ -165,7 +170,7 @@ fun SelectionField(
                             },
                         ),
                 ) {
-                    options.forEach { option ->
+                    options.forEachIndexed { optionIndex, option ->
                         val isSelected = option.key == selectedKey
                         DropdownMenuItem(
                             text = {
@@ -196,6 +201,7 @@ fun SelectionField(
                                 expanded = false
                                 onSelect(option.key)
                             },
+                            modifier = Modifier.softListItem(optionIndex, stepMillis = 24),
                         )
                     }
                 }

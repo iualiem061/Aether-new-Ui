@@ -1,9 +1,19 @@
 package com.aethergui.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +42,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
@@ -62,6 +73,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
@@ -77,6 +90,15 @@ import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.components.MethodAvatar
+import com.aethergui.app.ui.motion.DigitRoll
+import com.aethergui.app.ui.motion.livelyBurst
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.rememberAnimatedFloatState
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.motion.rememberSoftBreathing
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.util.Format
 import kotlin.math.log10
 
@@ -101,7 +123,7 @@ private fun hairline(dark: Boolean) = if (dark) Color(0xFF262B34) else Color(0xF
 @Composable
 fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 44.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 44.dp).softAppear(rise = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -152,25 +174,26 @@ fun HomeHeroCard(
         GenericShape { size, _ ->
             val w = size.width
             val h = size.height
-            moveTo(w * 0.16f, 0f)
-            lineTo(w * 0.88f, 0f)
-            quadraticTo(w, 0f, w, h * 0.16f)
-            lineTo(w, h * 0.86f)
-            quadraticTo(w, h, w * 0.86f, h)
-            cubicTo(w * 0.55f, h, w * 0.20f, h * 0.97f, 0f, h * 0.84f)
-            lineTo(0f, h * 0.22f)
-            quadraticTo(0f, 0f, w * 0.16f, 0f)
+            moveTo(w * 0.20f, 0f)
+            lineTo(w * 0.86f, 0f)
+            quadraticTo(w, 0f, w, h * 0.15f)
+            lineTo(w, h * 0.84f)
+            quadraticTo(w, h, w * 0.84f, h)
+            cubicTo(w * 0.52f, h, w * 0.18f, h * 0.98f, 0f, h * 0.80f)
+            lineTo(0f, h * 0.24f)
+            quadraticTo(0f, 0f, w * 0.20f, 0f)
             close()
         }
     }
     val gradient = remember(dark) {
         if (dark) {
-            Brush.linearGradient(
-                listOf(Color(0xFF10263F), Color(0xFF071222), Color(0xFF04070C)),
+            Brush.horizontalGradient(
+                listOf(Color(0xFF0A1B30), Color(0xFF0E2C52), Color(0xFF14509E)),
             )
         } else {
-            Brush.linearGradient(
-                listOf(Color(0xFFE3F1FF), Color(0xFF9CCBFF), Color(0xFF2F7FFF)),
+            // Crop: near-white blue at the visual left, saturated at right.
+            Brush.horizontalGradient(
+                listOf(Color(0xFFDCEEFF), Color(0xFF8FC6FF), Color(0xFF2B7FFF)),
             )
         }
     }
@@ -181,13 +204,20 @@ fun HomeHeroCard(
         ConnectionState.ERROR -> "اتصال ناموفق بود"
         else -> "خاموش"
     }
+    // Crop wording exactly; live phase text only while transitioning.
     val hint = when {
-        phaseText.isNotBlank() -> phaseText
-        connected -> "تونل برقرار شد"
+        connecting && phaseText.isNotBlank() -> phaseText
         connecting -> "در حال برقراری تونل…"
-        else -> "بکش یا لمس کن تا وصل شه"
+        else -> "بکش یا لمس کن"
     }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+    // Root-cause fix for the mirrored device screenshot: this hero is
+    // authored Start=visual-right / End=visual-left (the Persian board),
+    // but the app never forces a layout direction, so on an LTR-locale
+    // phone Start/End flipped chip+text and power to the left. Pinning Rtl
+    // here renders the board identically on every locale; the absolute
+    // offsets below were already tuned outward for this orientation.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).softAppear(delayMillis = 30, rise = 10.dp)) {
         Box(
             Modifier.fillMaxWidth().heightIn(min = 248.dp)
                 .clip(blob).background(gradient)
@@ -195,42 +225,59 @@ fun HomeHeroCard(
         ) {
             Column(
                 Modifier.widthIn(max = 232.dp)
-                    .padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 84.dp),
+                    .padding(start = 22.dp, end = 12.dp, top = 16.dp, bottom = 80.dp),
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
-                        .background(
-                            when {
-                                connected -> HomeTokens.Mint
-                                dark -> Color.White.copy(alpha = 0.14f)
-                                else -> Color.White.copy(alpha = 0.80f)
-                            },
-                        )
-                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                        .background(Color.White)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(7.dp).clip(CircleShape)
-                                .background(
-                                    when {
-                                        connected -> Color.White
-                                        dark -> Color(0xFF9AA3AF)
-                                        else -> Color(0xFF5B6472)
-                                    },
-                                ),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            title,
-                            color = when {
-                                connected -> Color.White
-                                dark -> Color.White
-                                else -> Color(0xFF0B2A4A)
-                            },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            softWrap = true,
-                        )
+                    // Crop order, left to right: mint dot, then the word.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val dotColor by animateColorAsState(
+                                targetValue = when {
+                                    connected -> HomeTokens.Mint
+                                    connecting -> HomeTokens.Accent
+                                    else -> Color(0xFF9AA3AF)
+                                },
+                                animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
+                                label = "heroStateDot",
+                            )
+                            val dotBreath = if (connecting) {
+                                rememberSoftBreathing(periodMillis = 1400)
+                            } else {
+                                1f
+                            }
+                            Box(
+                                Modifier.size(7.dp)
+                                    .graphicsLayer {
+                                        val sc = 0.85f + 0.3f * dotBreath
+                                        scaleX = sc
+                                        scaleY = sc
+                                        alpha = 0.6f + 0.4f * dotBreath
+                                    }
+                                    .clip(CircleShape)
+                                    .background(dotColor),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            AnimatedContent(
+                                targetState = title,
+                                transitionSpec = {
+                                    fadeIn(tween(160)) togetherWith fadeOut(tween(110))
+                                },
+                                label = "heroChipWord",
+                            ) { word ->
+                                Text(
+                                    word,
+                                    color = Color(0xFF0B2A4A),
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    softWrap = true,
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -241,67 +288,104 @@ fun HomeHeroCard(
                     lineHeight = 17.sp,
                     softWrap = true,
                 )
-                Text(
-                    title,
-                    color = if (dark) Color.White else Color(0xFF07182B),
-                    fontSize = 44.sp,
-                    lineHeight = 52.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    softWrap = true,
-                )
-                Text(
-                    hint,
-                    color = if (dark) Color(0xFFB9C9DE) else Color(0xFF173A5E),
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    softWrap = true,
-                )
+                val reduced = rememberReducedMotion()
+                AnimatedContent(
+                    targetState = title,
+                    transitionSpec = {
+                        if (reduced) {
+                            fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                        } else {
+                            (slideInVertically(motionSpec(false, stiffness = 420f)) { it / 4 } +
+                                fadeIn(tween(200))) togetherWith
+                                (slideOutVertically(tween(160)) { -it / 4 } + fadeOut(tween(120)))
+                        }
+                    },
+                    label = "heroTitle",
+                ) { word ->
+                    Text(
+                        word,
+                        color = if (dark) Color.White else Color(0xFF07182B),
+                        fontSize = 44.sp,
+                        lineHeight = 52.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        softWrap = true,
+                    )
+                }
+                AnimatedContent(
+                    targetState = hint,
+                    transitionSpec = {
+                        fadeIn(tween(if (reduced) 90 else 200)) togetherWith
+                            fadeOut(tween(if (reduced) 90 else 130))
+                    },
+                    label = "heroHint",
+                ) { line ->
+                    Text(
+                        line,
+                        color = if (dark) Color(0xFFB9C9DE) else Color(0xFF173A5E),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        softWrap = true,
+                    )
+                }
             }
             // Equalizer inside the hero on the visual left (end in RTL),
             // above the diagnosis pill, exactly like the board.
             EqualizerBars(
                 connected = connected,
+                connecting = connecting,
                 dark = dark,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 24.dp, bottom = 56.dp)
-                    .width(108.dp),
+                    .padding(end = 22.dp, bottom = 58.dp)
+                    .width(118.dp),
             )
         }
         // Diagnosis pill overlapping the blob's bottom-left edge.
+        val diagnosisInteraction = remember { MutableInteractionSource() }
         Box(
             Modifier.align(Alignment.BottomEnd)
-                .offset(x = (-16).dp, y = 10.dp)
-                .heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                .offset(x = (-6).dp, y = 12.dp)
+                .softPressed(diagnosisInteraction, pressedScale = 0.96f)
+                .heightIn(min = 46.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
-                .clickable { onOpenAdvisor() }
+                .clickable(interactionSource = diagnosisInteraction, indication = null) {
+                    onOpenAdvisor()
+                }
                 .padding(horizontal = 17.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(7.dp).clip(CircleShape)
-                        .background(if (connected) HomeTokens.Mint else muted(dark)),
-                )
-                Spacer(Modifier.width(7.dp))
-                Icon(
-                    Icons.Rounded.GraphicEq, null,
-                    tint = HomeTokens.Accent,
-                    modifier = Modifier.size(17.dp),
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    "تشخیص اتصال",
-                    color = ink(dark),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    softWrap = true,
-                )
-                Icon(
-                    Icons.Rounded.ChevronLeft, null,
-                    tint = muted(dark),
-                    modifier = Modifier.size(17.dp),
-                )
+            // Crop order, left to right: dot, equalizer glyph, label, chevron.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val diagnosisDot by animateColorAsState(
+                        targetValue = if (connected) HomeTokens.Mint else muted(dark),
+                        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
+                        label = "diagnosisDot",
+                    )
+                    Box(
+                        Modifier.size(7.dp).clip(CircleShape)
+                            .background(diagnosisDot),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Icon(
+                        Icons.Rounded.GraphicEq, null,
+                        tint = HomeTokens.Accent,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        "تشخیص اتصال",
+                        color = ink(dark),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        softWrap = true,
+                    )
+                    Icon(
+                        Icons.Rounded.ChevronRight, null,
+                        tint = muted(dark),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
             }
         }
         // Large power circle exactly like the user's reference: a 92dp
@@ -310,61 +394,119 @@ fun HomeHeroCard(
         // Tap toggles; a vertical drag past the threshold toggles once,
         // preserving the real drag-or-tap behaviour without animation cost.
         var dragTotal by remember(state) { mutableFloatStateOf(0f) }
+        // Visual drag follow only: the disc leans with the finger (clamped,
+        // spring-smoothed) and springs home on release; the toggle
+        // threshold/logic above is unchanged.
+        var dragVisual by remember(state) { mutableFloatStateOf(0f) }
+        val powerInteraction = remember { MutableInteractionSource() }
+        val reducedPower = rememberReducedMotion()
+        val dragFollow = rememberAnimatedFloatState(
+            target = if (reducedPower) 0f else dragVisual,
+            label = "powerDragFollow",
+            stiffness = 620f,
+        )
+        val ringColor by animateColorAsState(
+            targetValue = when {
+                connected -> HomeTokens.Mint.copy(alpha = 0.35f)
+                dark -> Color.White.copy(alpha = 0.10f)
+                else -> Color(0xFFDCEBFF).copy(alpha = 0.65f)
+            },
+            animationSpec = motionSpec(reducedPower, stiffness = 420f),
+            label = "powerRing",
+        )
+        val glyphColor by animateColorAsState(
+            targetValue = when {
+                connected && dark -> HomeTokens.Mint
+                connected -> Color(0xFF7CF2A8)
+                dark -> Color(0xFF050607)
+                else -> Color.White
+            },
+            animationSpec = motionSpec(reducedPower, stiffness = 420f),
+            label = "powerGlyph",
+        )
         Box(
             Modifier.align(Alignment.BottomStart)
-                .offset(x = 22.dp, y = 30.dp)
-                .size(104.dp).clip(CircleShape)
-                .background(if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFFDCEBFF).copy(alpha = 0.65f)),
+                .offset(x = 18.dp, y = 28.dp)
+                .size(100.dp)
+                .livelyBurst(connected.takeIf { it })
+                .clip(CircleShape)
+                .background(ringColor),
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(92.dp)
+                Modifier.size(88.dp)
+                    .graphicsLayer { translationY = dragFollow.value }
+                    .softPressed(powerInteraction, pressedScale = 0.94f)
                     .shadow(10.dp, CircleShape, clip = false)
                     .clip(CircleShape)
                     .background(if (dark) Color.White else Color(0xFF050607))
                     .border(2.dp, if (dark) Color(0xFFDCEBFF) else Color.White, CircleShape)
                     .pointerInput(state) {
                         detectVerticalDragGestures(
-                            onDragStart = { dragTotal = 0f },
+                            onDragStart = { dragTotal = 0f; dragVisual = 0f },
+                            onDragEnd = { dragVisual = 0f },
+                            onDragCancel = { dragVisual = 0f },
                             onVerticalDrag = { change, dragAmount ->
                                 change.consume()
                                 dragTotal += dragAmount
+                                dragVisual = dragTotal.coerceIn(
+                                    -28.dp.toPx(), 28.dp.toPx(),
+                                )
                                 if (kotlin.math.abs(dragTotal) > 56.dp.toPx()) {
                                     dragTotal = 0f
+                                    dragVisual = 0f
                                     onToggle()
                                 }
                             },
                         )
                     }
-                    .clickable { onToggle() },
+                    .clickable(
+                        interactionSource = powerInteraction,
+                        indication = null,
+                    ) { onToggle() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Rounded.PowerSettingsNew, null,
-                    tint = if (dark) Color(0xFF050607) else Color.White,
-                    modifier = Modifier.size(43.dp),
+                    tint = glyphColor,
+                    modifier = Modifier.size(43.dp)
+                        .softPopOnChange(key = state, scale = 1.12f),
                 )
             }
         }
+    }
     }
     // Clearance for the overlapping pill/circle so the next card never collides.
     Spacer(Modifier.height(38.dp))
 }
 
 @Composable
-private fun EqualizerBars(connected: Boolean, dark: Boolean, modifier: Modifier = Modifier) {
+private fun EqualizerBars(
+    connected: Boolean,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+    connecting: Boolean = false,
+) {
     val heights = remember {
-        listOf(0.38f, 0.62f, 0.46f, 0.88f, 0.56f, 1f, 0.72f, 0.42f, 0.80f, 0.52f, 0.66f)
+        listOf(0.42f, 0.72f, 0.54f, 0.34f, 0.58f, 0.92f, 0.48f, 0.68f, 0.40f)
     }
-    Canvas(modifier.height(44.dp)) {
-        val bw = 4.5.dp.toPx()
+    // One animated level drives every bar (draw-phase read): idle bars sit
+    // low, connected bars rise, connecting breathes on the capped clock.
+    val level = rememberAnimatedFloatState(
+        target = if (connected) 1f else 0.45f,
+        label = "equalizerLevel",
+        stiffness = 320f,
+    )
+    val breath = if (connecting) rememberSoftBreathing(periodMillis = 1600) else 0f
+    Canvas(modifier.height(42.dp)) {
+        val bw = 5.dp.toPx()
         val gap = if (heights.size > 1) {
             (size.width - bw * heights.size) / (heights.size - 1)
         } else {
             0f
         }
         heights.forEachIndexed { i, h ->
-            val frac = if (connected) h else h * 0.45f
+            val frac = h * (level.value + if (connecting) 0.18f * breath else 0f)
             val bh = size.height * frac
             drawRoundRect(
                 color = if (dark) Color(0xFF4DA3FF) else Color(0xFF0B6BFF),
@@ -379,70 +521,127 @@ private fun EqualizerBars(connected: Boolean, dark: Boolean, modifier: Modifier 
 /** Capsule VPN/SOCKS segmented + the real hint line under it. */
 @Composable
 fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: (TrafficMode) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-        Row(
+    // Pinned RTL like the hero: crop has VPN on the visual right, SOCKS left,
+    // on every locale (LTR phones mirrored it before).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+            .softAppear(delayMillis = 60, rise = 8.dp),
+    ) {
+        val reduced = rememberReducedMotion()
+        val density = LocalDensity.current
+        var trackWidthPx by remember { mutableFloatStateOf(0f) }
+        // One indicator pill slides between the two segments (fractional
+        // index, transform-only); labels/icon colours glide with it.
+        val indicatorPos = rememberAnimatedFloatState(
+            target = if (mode == TrafficMode.VPN) 0f else 1f,
+            label = "segmentedIndicator",
+            stiffness = 420f,
+        )
+        Box(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF14171C) else Color(0xFFEEF1F5))
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
+                .onSizeChanged { trackWidthPx = it.width.toFloat() }
                 .padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            listOf(TrafficMode.VPN to "VPN", TrafficMode.SOCKS to "SOCKS").forEach { (value, label) ->
-                val selected = mode == value
-                Box(
-                    Modifier.weight(1f).heightIn(min = 46.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            when {
-                                selected && dark -> Color.White
-                                selected -> Color(0xFF0B0D10)
-                                else -> Color.Transparent
-                            },
-                        )
-                        .clickable { onPick(value) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (value == TrafficMode.VPN) {
-                            Icon(
-                                Icons.Rounded.Shield, null,
-                                tint = if (selected) {
-                                    if (dark) Color(0xFF0B0D10) else Color.White
-                                } else muted(dark),
-                                modifier = Modifier.size(16.dp),
+            // Sliding indicator behind the labels. Start is the visual
+            // right in this pinned-RTL track, so travel is negative X.
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth(0.5f)
+                    .heightIn(min = 46.dp)
+                    .graphicsLayer {
+                        val segmentW = (trackWidthPx -
+                            with(density) { 15.dp.toPx() }) / 2f
+                        translationX = -segmentW * indicatorPos.value -
+                            with(density) { 5.dp.toPx() } * indicatorPos.value
+                        val travel = kotlin.math.abs(
+                            indicatorPos.value -
+                                if (mode == TrafficMode.VPN) 0f else 1f,
+                        ).coerceIn(0f, 1f)
+                        scaleX = 1f + 0.03f * travel
+                    }
+                    // Half the inner width minus half the 5dp gap = exactly
+                    // one segment wide.
+                    .padding(end = 2.5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (dark) Color.White else Color(0xFF0B0D10)),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                listOf(TrafficMode.VPN to "VPN", TrafficMode.SOCKS to "SOCKS").forEach { (value, label) ->
+                    val selected = mode == value
+                    val segmentInteraction = remember { MutableInteractionSource() }
+                    val fg by animateColorAsState(
+                        targetValue = when {
+                            selected && dark -> Color(0xFF0B0D10)
+                            selected -> Color.White
+                            else -> muted(dark)
+                        },
+                        animationSpec = motionSpec(reduced, stiffness = 520f),
+                        label = "segmentedFg",
+                    )
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 46.dp)
+                            .softPressed(segmentInteraction, pressedScale = 0.97f)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(
+                                interactionSource = segmentInteraction,
+                                indication = null,
+                            ) { onPick(value) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (value == TrafficMode.VPN) {
+                                Icon(
+                                    Icons.Rounded.Shield, null,
+                                    tint = fg,
+                                    modifier = Modifier.size(16.dp)
+                                        .softPopOnChange(key = selected, scale = 1.15f),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(
+                                label,
+                                color = fg,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
                             )
-                            Spacer(Modifier.width(6.dp))
                         }
-                        Text(
-                            label,
-                            color = when {
-                                selected && dark -> Color(0xFF0B0D10)
-                                selected -> Color.White
-                                else -> muted(dark)
-                            },
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp,
-                        )
                     }
                 }
             }
         }
         Spacer(Modifier.height(7.dp))
-        Text(
-            if (mode == TrafficMode.VPN) {
-                "تمام ترافیک دستگاه از تونل رد می‌شود"
-            } else {
-                "اپ‌ها باید به 127.0.0.1:$socksPort وصل شوند"
+        AnimatedContent(
+            targetState = mode,
+            transitionSpec = {
+                fadeIn(tween(if (reduced) 90 else 200)) togetherWith
+                    fadeOut(tween(if (reduced) 90 else 130))
             },
-            color = muted(dark),
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            softWrap = true,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
+            label = "segmentedHint",
+        ) { currentMode ->
+            Text(
+                if (currentMode == TrafficMode.VPN) {
+                    "تمام ترافیک دستگاه از تونل رد می‌شود"
+                } else {
+                    "اپ‌ها باید به 127.0.0.1:$socksPort وصل شوند"
+                },
+                color = muted(dark),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                softWrap = true,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
+    }
     }
 }
 
@@ -488,6 +687,7 @@ fun HomeCircularStats(
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                .softAppear(delayMillis = 150, rise = 8.dp)
                 .clip(RoundedCornerShape(50))
                 .background(cardBg(dark))
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
@@ -526,10 +726,17 @@ private fun PillCell(
             )
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Text(
-                value, color = ink(dark), fontFamily = FontFamily.Monospace,
-                fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, softWrap = true,
+            DigitRoll(
+                text = value,
+                style = androidx.compose.ui.text.TextStyle(
+                    color = ink(dark),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                ),
+                contentDescription = value,
             )
         }
     }
@@ -551,14 +758,30 @@ private fun CircleStat(
     modifier: Modifier = Modifier,
 ) {
     // Log-scale bottom arc like the board: 1 KB/s..100 MB/s -> 0..1 sweep.
-    val frac = remember(bytesPerSec) {
-        if (bytesPerSec <= 0.0) 0.05f
-        else ((log10(bytesPerSec) - 3.0) / 5.0).toFloat().coerceIn(0.05f, 1f)
+    // The sweep (draw-phase read) and the numeral glide to each new sample
+    // and snap under reduce-motion, instead of jumping once a second.
+    val targetFrac = if (bytesPerSec <= 0.0) {
+        0.05f
+    } else {
+        ((log10(bytesPerSec) - 3.0) / 5.0).toFloat().coerceIn(0.05f, 1f)
     }
+    val fracState = rememberAnimatedFloatState(
+        target = targetFrac,
+        label = "statArc",
+        stiffness = 320f,
+    )
     val number = value.substringBefore(' ')
     val unit = value.substringAfter(' ', "")
+    val numberValue = number.toFloatOrNull() ?: 0f
+    val animatedNumber = rememberAnimatedFloatState(
+        target = numberValue,
+        label = "statNumber",
+        stiffness = 320f,
+    )
+    val decimals = if (number.contains('.')) 1 else 0
     Box(
         modifier.aspectRatio(1f)
+            .softAppear(delayMillis = if (down) 90 else 120, rise = 10.dp)
             .clip(CircleShape)
             .background(if (dark) Color(0xFF0C1016) else Color.White)
             .border(1.dp, hairline(dark), CircleShape),
@@ -573,6 +796,7 @@ private fun CircleStat(
                 color = hairline(dark), startAngle = 25f, sweepAngle = 130f, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
+            val frac = fracState.value
             drawArc(
                 color = HomeTokens.Accent,
                 startAngle = 90f - 65f * frac, sweepAngle = 130f * frac, useCenter = false,
@@ -597,17 +821,31 @@ private fun CircleStat(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        number, color = ink(dark),
+                        text = String.format(
+                            java.util.Locale.US,
+                            "%.${decimals}f",
+                            animatedNumber.value,
+                        ),
+                        color = ink(dark),
                         fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold,
                         softWrap = true,
                     )
                     if (unit.isNotBlank()) {
                         Spacer(Modifier.width(4.dp))
-                        Text(
-                            unit, color = muted(dark), fontSize = 12.sp, lineHeight = 16.sp,
-                            fontWeight = FontWeight.Bold, softWrap = true,
+                        AnimatedContent(
+                            targetState = unit,
+                            transitionSpec = {
+                                fadeIn(tween(160)) togetherWith fadeOut(tween(110))
+                            },
+                            label = "statUnit",
                             modifier = Modifier.padding(bottom = 4.dp),
-                        )
+                        ) { currentUnit ->
+                            Text(
+                                currentUnit, color = muted(dark), fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Bold, softWrap = true,
+                            )
+                        }
                     }
                 }
             }
@@ -618,9 +856,14 @@ private fun CircleStat(
                 )
                 Spacer(Modifier.width(4.dp))
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(
-                        total, color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
-                        softWrap = true,
+                    DigitRoll(
+                        text = total,
+                        style = androidx.compose.ui.text.TextStyle(
+                            color = muted(dark),
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        ),
+                        contentDescription = total,
                     )
                 }
             }
@@ -640,12 +883,15 @@ fun HomeSpeedPill(
     dark: Boolean,
     onClick: () -> Unit,
 ) {
+    val speedInteraction = remember { MutableInteractionSource() }
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 64.dp)
+            .softAppear(delayMillis = 180, rise = 8.dp)
+            .softPressed(speedInteraction, pressedScale = 0.98f)
             .clip(RoundedCornerShape(50))
             .background(cardBg(dark))
             .border(1.dp, hairline(dark), RoundedCornerShape(50))
-            .clickable { onClick() },
+            .clickable(interactionSource = speedInteraction, indication = null) { onClick() },
     ) {
         // Blue arc hugging the visual-left edge, like the reference.
         Canvas(Modifier.width(64.dp).height(64.dp).align(Alignment.CenterEnd)) {
@@ -704,13 +950,23 @@ fun HomeSpeedPill(
                 }
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    "$downText ↓  $upText ↑",
-                    color = ink(dark), fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center, softWrap = true,
-                    modifier = Modifier.weight(1f).padding(bottom = 10.dp),
-                )
+                Box(
+                    Modifier.weight(1f).padding(bottom = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DigitRoll(
+                        text = "$downText ↓  $upText ↑",
+                        style = androidx.compose.ui.text.TextStyle(
+                            color = ink(dark),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        ),
+                        contentDescription = "$downText ↓  $upText ↑",
+                    )
+                }
             }
         }
     }
@@ -719,11 +975,14 @@ fun HomeSpeedPill(
 /** Stadium active-config row: method avatar, name, method · peer, check. */
 @Composable
 fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
+    val configInteraction = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 72.dp)
+            .softAppear(delayMillis = 210, rise = 8.dp)
+            .softPressed(configInteraction, pressedScale = 0.98f)
             .clip(RoundedCornerShape(50)).background(cardBg(dark))
             .border(1.dp, hairline(dark), RoundedCornerShape(50))
-            .clickable { onClick() }
+            .clickable(interactionSource = configInteraction, indication = null) { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -744,10 +1003,18 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
             Text(
                 "کانفیگ فعال", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true,
             )
-            Text(
-                profile.name, color = ink(dark), fontSize = 15.sp, lineHeight = 20.sp,
-                fontWeight = FontWeight.Bold, softWrap = true,
-            )
+            AnimatedContent(
+                targetState = profile.name,
+                transitionSpec = {
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                },
+                label = "activeConfigName",
+            ) { name ->
+                Text(
+                    name, color = ink(dark), fontSize = 15.sp, lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold, softWrap = true,
+                )
+            }
             val subtitle = when {
                 profile.peer.isNotBlank() -> profile.methodLabel + " · " + profile.peer
                 profile.name.equals(profile.methodLabel, ignoreCase = true) -> "آماده اتصال"
@@ -818,6 +1085,7 @@ fun HomeExitTicket(
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 96.dp)
+            .softAppear(delayMillis = 240, rise = 10.dp)
             .clip(shape).background(cardBg(dark))
             .border(1.dp, hairline(dark), shape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -834,12 +1102,22 @@ fun HomeExitTicket(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("IP خروج", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    ip.ifBlank { "—" }, color = ink(dark), fontFamily = FontFamily.Monospace,
-                    fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
-                    softWrap = true,
-                    modifier = Modifier.clickable(enabled = ip.isNotBlank()) { onCopyIp(ip) },
-                )
+                AnimatedContent(
+                    targetState = ip.ifBlank { "—" },
+                    transitionSpec = {
+                        fadeIn(tween(200)) togetherWith fadeOut(tween(130))
+                    },
+                    label = "exitIp",
+                ) { currentIp ->
+                    Text(
+                        currentIp, color = ink(dark), fontFamily = FontFamily.Monospace,
+                        fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
+                        softWrap = true,
+                        modifier = Modifier.clickable(
+                            enabled = currentIp != "—",
+                        ) { onCopyIp(currentIp) },
+                    )
+                }
             }
             Text(
                 countryLabel, color = ink(dark), fontSize = 13.sp, lineHeight = 17.sp,

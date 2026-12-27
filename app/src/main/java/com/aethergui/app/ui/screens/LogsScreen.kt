@@ -1,6 +1,8 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.components.AetherSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
@@ -243,7 +245,8 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .softAppear(delayMillis = 30, rise = 8.dp),
         )
 
         // Filter chips scroll sideways (M3 pattern) so they never push the
@@ -259,10 +262,15 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LogFilter.entries.forEach { f ->
+                val chipInteraction = androidx.compose.runtime.remember {
+                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                }
                 // v1.0.24: the picked chip pops softly - the selection is
                 // answered in the filter row too, not only in the list.
                 FilterChip(
                     selected = filter == f,
+                    interactionSource = chipInteraction,
+                    modifier = Modifier.softPressed(chipInteraction, pressedScale = 0.94f),
                     shape = RoundedCornerShape(50),
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -310,7 +318,8 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                .softAppear(delayMillis = 90, rise = 8.dp),
         ) {
             Row(
                 Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),
@@ -322,7 +331,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = follow, onCheckedChange = { follow = it })
+                AetherSwitch(checked = follow, onCheckedChange = { follow = it })
             }
         }
 
@@ -338,6 +347,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .softAppear(delayMillis = 120, rise = 10.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))

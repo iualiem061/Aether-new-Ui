@@ -17,10 +17,18 @@ package com.aethergui.app.ui.motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -59,6 +67,65 @@ private const val SOFT_STIFFNESS = 340f
 fun <T> softSpring(stiffness: Float = SOFT_STIFFNESS): AnimationSpec<T> =
     spring(dampingRatio = SOFT_DAMPING, stiffness = stiffness)
 
+/**
+ * The one spec chooser every new animation should go through: a light,
+ * nearly critically damped spring normally (transform/alpha only, so it
+ * stays on the render thread at 60fps), an instant snap under reduce-motion.
+ * [stiffness] ~620 for press answers, ~380 for travelling indicators/discs,
+ * ~500 for value/arc changes.
+ */
+fun <T> motionSpec(reduced: Boolean, stiffness: Float = 420f): FiniteAnimationSpec<T> =
+    if (reduced) snap() else spring(dampingRatio = 0.92f, stiffness = stiffness)
+
+/** Short fade spec; reduce-motion keeps only a 90ms cross-fade, never travel. */
+fun <T> motionFadeSpec(reduced: Boolean, durationMillis: Int = 180): FiniteAnimationSpec<T> =
+    tween(durationMillis = if (reduced) 90 else durationMillis, easing = FastOutSlowInEasing)
+
+/**
+ * Accordion/dropdown enter: height grows on a no-bounce spring while the
+ * content fades in. Reduce-motion collapses it to the short fade alone -
+ * no height travel. Pair with [accordionExit].
+ */
+@Composable
+fun accordionEnter(): EnterTransition {
+    val reduced = rememberReducedMotion()
+    return if (reduced) {
+        fadeIn(motionFadeSpec(reduced = true))
+    } else {
+        expandVertically(spring(dampingRatio = 1f, stiffness = 420f)) +
+            fadeIn(tween(180, easing = FastOutSlowInEasing))
+    }
+}
+
+/** Accordion/dropdown exit, the mirror of [accordionEnter]. */
+@Composable
+fun accordionExit(): ExitTransition {
+    val reduced = rememberReducedMotion()
+    return if (reduced) {
+        fadeOut(motionFadeSpec(reduced = true))
+    } else {
+        shrinkVertically(tween(200, easing = FastOutSlowInEasing)) +
+            fadeOut(tween(130, easing = FastOutSlowInEasing))
+    }
+}
+
+/**
+ * One animated float driven by [motionSpec] - for arcs, bars, indicator
+ * fractions and other values that should glide to their new reading and
+ * snap under reduce-motion. Read the result inside a draw/graphicsLayer
+ * lambda where possible so frames skip recomposition.
+ */
+@Composable
+fun rememberAnimatedFloat(target: Float, label: String, stiffness: Float = 420f): Float {
+    val reduced = rememberReducedMotion()
+    val value by animateFloatAsState(
+        targetValue = target,
+        animationSpec = motionSpec(reduced, stiffness),
+        label = label,
+    )
+    return value
+}
+
 // ---------------------------------------------------------------------------------------------
 // Soft press — the scale-and-settle answer to every tap
 // ---------------------------------------------------------------------------------------------
@@ -71,9 +138,10 @@ fun <T> softSpring(stiffness: Float = SOFT_STIFFNESS): AnimationSpec<T> =
 @Composable
 fun Modifier.softPressed(source: MutableInteractionSource, pressedScale: Float = 0.94f): Modifier {
     val isPressed by source.collectIsPressedAsState()
+    val reduced = rememberReducedMotion()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) pressedScale else 1f,
-        animationSpec = softSpring(stiffness = 620f),
+        targetValue = if (isPressed && !reduced) pressedScale else 1f,
+        animationSpec = motionSpec(reduced, stiffness = 620f),
         label = "softPress",
     )
     return graphicsLayer {
@@ -86,14 +154,15 @@ fun Modifier.softPressed(source: MutableInteractionSource, pressedScale: Float =
 @Composable
 fun Modifier.softIconPressed(source: MutableInteractionSource): Modifier {
     val isPressed by source.collectIsPressedAsState()
+    val reduced = rememberReducedMotion()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.85f else 1f,
-        animationSpec = softSpring(stiffness = 620f),
+        targetValue = if (isPressed && !reduced) 0.85f else 1f,
+        animationSpec = motionSpec(reduced, stiffness = 620f),
         label = "softIconPress",
     )
     val alpha by animateFloatAsState(
         targetValue = if (isPressed) 0.65f else 1f,
-        animationSpec = softSpring(stiffness = 620f),
+        animationSpec = motionSpec(reduced, stiffness = 620f),
         label = "softIconPressAlpha",
     )
     return graphicsLayer {
@@ -173,7 +242,7 @@ fun SoftTextButton(
 fun Modifier.softAppear(delayMillis: Int = 0, rise: Dp = 10.dp): Modifier {
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
-    val progress = remember { Animatable(0f) }
+    val progress = remember { Animatable(if (reduced) 1f else 0f) }
     val risePx = with(density) { rise.toPx() }
     LaunchedEffect(Unit) {
         if (reduced) {
@@ -181,11 +250,15 @@ fun Modifier.softAppear(delayMillis: Int = 0, rise: Dp = 10.dp): Modifier {
             return@LaunchedEffect
         }
         if (delayMillis > 0) delay(delayMillis.toLong())
-        progress.animateTo(1f, tween(durationMillis = 340, easing = FastOutSlowInEasing))
+        progress.animateTo(1f, tween(durationMillis = 300, easing = FastOutSlowInEasing))
     }
     return graphicsLayer {
-        alpha = 0f + progress.value
+        // Layer-phase reads only: alpha/translation/scale never relayout.
+        alpha = progress.value.coerceIn(0f, 1f)
         translationY = (1f - progress.value) * risePx
+        val s = 0.985f + 0.015f * progress.value
+        scaleX = s
+        scaleY = s
     }
 }
 
@@ -196,6 +269,31 @@ fun Modifier.softAppear(delayMillis: Int = 0, rise: Dp = 10.dp): Modifier {
 @Composable
 fun Modifier.softListItem(index: Int, stepMillis: Int = 40): Modifier =
     softAppear(delayMillis = (index.coerceAtMost(7)) * stepMillis, rise = 12.dp)
+
+/**
+ * Dialog/sheet-content entrance: a small scale-up (0.95 -> 1) with a fade on
+ * a no-bounce spring - the surface settles into place instead of popping.
+ * Transform/alpha only; reduce-motion shows it instantly at full size.
+ */
+@Composable
+fun Modifier.popEntrance(delayMillis: Int = 0): Modifier {
+    val reduced = rememberReducedMotion()
+    val progress = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (reduced) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (delayMillis > 0) delay(delayMillis.toLong())
+        progress.animateTo(1f, spring(dampingRatio = 0.92f, stiffness = 420f))
+    }
+    return graphicsLayer {
+        alpha = progress.value.coerceIn(0f, 1f)
+        val s = 0.95f + 0.05f * progress.value
+        scaleX = s
+        scaleY = s
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Soft pop & spin — a reaction when a value changes
@@ -308,3 +406,22 @@ fun Modifier.softGlow(progress: Float, color: Color, radiusFraction: Float = 1.2
         )
         drawCircle(brush, radius = r, center = Offset(size.width / 2f, size.height / 2f))
     }
+
+/**
+ * [rememberAnimatedFloat] as a [androidx.compose.runtime.State], so callers
+ * can read `.value` inside a Canvas/graphicsLayer lambda and keep every
+ * animation frame in the draw/layer phase instead of recomposing.
+ */
+@Composable
+fun rememberAnimatedFloatState(
+    target: Float,
+    label: String,
+    stiffness: Float = 420f,
+): androidx.compose.runtime.State<Float> {
+    val reduced = rememberReducedMotion()
+    return animateFloatAsState(
+        targetValue = target,
+        animationSpec = motionSpec(reduced, stiffness),
+        label = label,
+    )
+}

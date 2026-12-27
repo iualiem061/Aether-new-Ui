@@ -7,6 +7,13 @@
 package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.components.AetherSwitch
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
@@ -290,11 +297,25 @@ fun ProfileEditorSheet(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
         containerColor = MaterialTheme.colorScheme.background,
     ) {
+        val reducedPane = rememberReducedMotion()
         AnimatedContent(
             targetState = pane,
             transitionSpec = {
-                (fadeIn(androidx.compose.animation.core.spring()) + scaleIn(initialScale = 0.96f))
-                    .togetherWith(fadeOut() + scaleOut(targetScale = 0.96f))
+                if (reducedPane) {
+                    fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                } else {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (fadeIn(tween(200)) + slideInHorizontally(
+                        motionSpec(false, stiffness = 420f),
+                    ) { if (forward) it / 8 else -it / 8 } +
+                        scaleIn(
+                            initialScale = 0.98f,
+                            animationSpec = motionSpec(false, stiffness = 420f),
+                        )) togetherWith
+                        (fadeOut(tween(130)) + slideOutHorizontally(tween(200)) {
+                            if (forward) -it / 8 else it / 8
+                        })
+                }
             },
             label = "editor-pane",
         ) { currentPane ->
@@ -617,7 +638,7 @@ fun ProfileEditorSheet(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    Switch(checked = xrayInsecure, onCheckedChange = { xrayInsecure = it })
+                                    AetherSwitch(checked = xrayInsecure, onCheckedChange = { xrayInsecure = it })
                                 }
                             }
                             if (xraySecurity == XraySecurity.REALITY || (xraySecurity == XraySecurity.AUTO && xrayPbk.isNotBlank())) {
@@ -668,7 +689,7 @@ fun ProfileEditorSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Switch(checked = xrayInsecure, onCheckedChange = { xrayInsecure = it })
+                                AetherSwitch(checked = xrayInsecure, onCheckedChange = { xrayInsecure = it })
                             }
                             if (xrayObfs.isNotBlank()) {
                                 Text(
@@ -734,6 +755,9 @@ fun ProfileEditorSheet(
                             var manualSni by remember { mutableStateOf("") }
                             val manualChevron by androidx.compose.animation.core.animateFloatAsState(
                                 targetValue = if (manualOpen) 180f else 0f,
+                                animationSpec = motionSpec(
+                                    rememberReducedMotion(), stiffness = 520f,
+                                ),
                                 label = "manualChainChevron",
                             )
                             Surface(
@@ -773,7 +797,11 @@ fun ProfileEditorSheet(
                                     )
                                 }
                             }
-                            androidx.compose.animation.AnimatedVisibility(visible = manualOpen) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = manualOpen,
+                                enter = accordionEnter(),
+                                exit = accordionExit(),
+                            ) {
                                 Column(
                                     Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2232,7 +2260,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = checked, onCheckedChange = onChange)
+            AetherSwitch(checked = checked, onCheckedChange = onChange)
         }
     }
 }
@@ -2252,7 +2280,7 @@ private fun EditorFold(
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val chevron by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = softSpring(stiffness = 420f),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "editorFoldChevron",
     )
     Column(Modifier.fillMaxWidth()) {
@@ -2292,8 +2320,8 @@ private fun EditorFold(
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(240)) + fadeIn(tween(200)),
-            exit = shrinkVertically(tween(220)) + fadeOut(tween(150)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             Column(
                 Modifier.padding(top = 4.dp),
@@ -2386,8 +2414,8 @@ private fun BuiltInMethodPicker(
         // impossible psiphon+layer pair says so and offers nothing.
         AnimatedVisibility(
             visible = manualOpen,
-            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(200)),
-            exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             var baseKey by rememberSaveable {
                 mutableStateOf(

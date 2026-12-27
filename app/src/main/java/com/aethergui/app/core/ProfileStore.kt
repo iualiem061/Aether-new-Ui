@@ -45,6 +45,23 @@ class ProfileStore(context: Context) {
         write(_profiles.value.map { if (it.id == profile.id) profile else it })
     }
 
+    /**
+     * Whole-list replace in ONE write, for subscription refreshes: a free
+     * source lands 500-5,000 profiles at once, and per-profile add/replace
+     * rewrote profiles.json (and re-emitted the flow) for every one.
+     * [removedIds] get the same identity-directory cleanup [delete] does.
+     */
+    fun replaceAll(list: List<Profile>, removedIds: Set<String> = emptySet()) {
+        removedIds.forEach { id ->
+            runCatching {
+                val dir = AetherArgs.identityDir(filesDir, id)
+                dir.listFiles()?.forEach { it.delete() }
+                dir.delete()
+            }
+        }
+        write(list)
+    }
+
     fun upsert(profile: Profile) {
         if (_profiles.value.any { it.id == profile.id }) replace(profile) else add(profile)
     }

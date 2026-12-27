@@ -1,6 +1,7 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import com.aethergui.app.ui.motion.softAppear
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,7 @@ fun ConnectionDetailsSheet(
         Column(
             Modifier
                 .fillMaxWidth()
+                .softAppear(rise = 14.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 28.dp),

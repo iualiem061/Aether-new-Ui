@@ -3,6 +3,7 @@
 package com.aethergui.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -13,6 +14,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +25,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -44,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,6 +58,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +69,13 @@ import com.aethergui.app.R
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.methodLabel
+import com.aethergui.app.ui.motion.DigitRoll
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.popEntrance
+import com.aethergui.app.ui.motion.rememberAnimatedFloatState
+import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.rememberSoftBreathing
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softFloat
@@ -117,7 +131,7 @@ fun GroupedSection(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).softAppear(rise = 8.dp)) {
         SectionEyebrow(title)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             content()
@@ -141,7 +155,7 @@ fun GroupedAccordionSection(
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).softAppear(rise = 8.dp)) {
         val headerInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Surface(
             onClick = { expanded = !expanded },
@@ -164,6 +178,7 @@ fun GroupedAccordionSection(
                     Box(
                         Modifier
                             .size(48.dp)
+                            .softPopOnChange(key = expanded, scale = 1.08f)
                             .clip(CircleShape)
                             .background(badgeColor ?: MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center,
@@ -199,13 +214,8 @@ fun GroupedAccordionSection(
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(
-                androidx.compose.animation.core.spring(
-                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                    stiffness = 380f,
-                ),
-            ) + fadeIn(androidx.compose.animation.core.tween(180)),
-            exit = shrinkVertically(androidx.compose.animation.core.tween(200)) + fadeOut(androidx.compose.animation.core.tween(140)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             Column(
                 Modifier.padding(top = 10.dp),
@@ -228,9 +238,20 @@ fun GroupedRow(
     // Board language: every row is its own soft pill card (32dp), separated
     // by the accordion's 8dp gap - no compressed grouped slab.
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
+    val rowInteraction = androidx.compose.runtime.remember { MutableInteractionSource() }
     Surface(
         modifier = modifier.fillMaxWidth().let { m ->
-            if (onClick != null) m.clickable(onClick = onClick) else m
+            if (onClick != null) {
+                m.softPressed(rowInteraction, pressedScale = 0.98f)
+                    .clickable(
+                        interactionSource = rowInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
+            } else {
+                m
+            }
         },
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -295,17 +316,24 @@ fun StatTile(
 ) {
     Surface(
         modifier = modifier
-            .softAppear(delayMillis = appearDelayMillis, rise = 8.dp)
-            .softPopOnChange(key = value, scale = 1.02f),
+            .softAppear(delayMillis = appearDelayMillis, rise = 8.dp),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(
+            // The number itself rolls to its new reading (DigitRoll honours
+            // reduce-motion with a plain fade); the tile stays still.
+            DigitRoll(
                 text = value,
-                style = if (emphasized) AetherTextStyles.numeralMedium else AetherTextStyles.numeralSmall,
-                color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Start,
+                style = (if (emphasized) AetherTextStyles.numeralMedium else AetherTextStyles.numeralSmall)
+                    .copy(
+                        color = if (emphasized) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    ),
+                contentDescription = value,
             )
             Text(
                 text = label,
@@ -461,10 +489,12 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
     // v1.0.21: on the dark theme each protocol wears its own brand seat -
     // the colour map from the spec; the light theme keeps the container pair.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    // Board: a saturated circular badge in both themes (method seat colours),
-    // white initial - the shape-system's circle, not a flag or a blob seat.
-    val seatBg = if (active) Color.White else methodSeat(method).bg
-    val seatFg = if (active) methodSeat(method).bg else Color.White
+    // Original app avatar (Aether-original Common.kt): each method keeps its
+    // own distinctive MaterialShapes seat (shapeFor) with a two-letter label,
+    // brand seat colours on dark, container pair on light. Not a plain circle.
+    val seatBg = if (dark) methodSeat(method).bg else MaterialTheme.colorScheme.secondaryContainer
+    val seatFg = if (dark) methodSeat(method).fg else MaterialTheme.colorScheme.onSecondaryContainer
+    val seatShape = method.shapeFor()
     Box(
         modifier = modifier
             .softPopOnChange(key = active)
@@ -474,14 +504,14 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
                 scaleY = if (active) s else 1f
             }
             .size(size)
-            .clip(CircleShape)
+            .clip(seatShape)
             .background(seatBg)
             .then(
                 if (active) {
                     Modifier.border(
                         width = 2.dp,
                         color = ring.copy(alpha = softPulse(breath, floor = 0.35f)),
-                        shape = CircleShape,
+                        shape = seatShape,
                     )
                 } else {
                     Modifier
@@ -490,8 +520,8 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = method.methodLabel.take(1),
-            style = MaterialTheme.typography.titleMediumEmphasized,
+            text = method.methodLabel.take(2),
+            style = MaterialTheme.typography.labelMedium,
             color = seatFg,
             maxLines = 1,
         )
@@ -519,6 +549,30 @@ fun SpeedChart(
     val captionColor = MaterialTheme.colorScheme.onSurfaceVariant
     val captionStyle = androidx.compose.ui.text.TextStyle(fontSize = 9.sp, fontFamily = null)
     val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
+    val reduced = rememberReducedMotion()
+    // The peak scale glides between samples instead of rescaling in one
+    // jump, and the curve reveals left-to-right once on entry. Both are
+    // draw-phase values; reduce-motion snaps them.
+    val rawMax = if (samples.size < 2) {
+        1024.0
+    } else {
+        samples.maxOf { maxOf(it.rxPerSec, it.txPerSec) }.coerceAtLeast(1024.0)
+    }
+    val animatedMax = rememberAnimatedFloatState(rawMax.toFloat(), label = "chartMax", stiffness = 260f)
+    val reveal = androidx.compose.runtime.remember {
+        androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f)
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!reduced) {
+            reveal.animateTo(
+                1f,
+                androidx.compose.animation.core.tween(
+                    480,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                ),
+            )
+        }
+    }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -526,7 +580,7 @@ fun SpeedChart(
             .semantics { this.contentDescription = description },
     ) {
         if (samples.size < 2) return@Canvas
-        val maxVal = (samples.maxOf { maxOf(it.rxPerSec, it.txPerSec) }).coerceAtLeast(1024.0)
+        val maxVal = animatedMax.value.toDouble().coerceAtLeast(1024.0)
         fun yOf(v: Double) = size.height - (v / maxVal * size.height * 0.9f).toFloat() - size.height * 0.05f
         fun xOf(i: Int) = size.width * i.toFloat() / (samples.size - 1).toFloat()
 
@@ -556,15 +610,19 @@ fun SpeedChart(
             lineTo(0f, size.height)
             close()
         }
-        drawPath(fill, lineColor.copy(alpha = 0.14f))
-        drawPath(rxPath, lineColor, style = Stroke(width = 3f))
-        drawPath(pathOf { it.txPerSec }, secondColor, style = Stroke(width = 2.5f))
+        clipRect(
+            right = size.width * reveal.value.coerceIn(0f, 1f),
+        ) {
+            drawPath(fill, lineColor.copy(alpha = 0.14f))
+            drawPath(rxPath, lineColor, style = Stroke(width = 3f))
+            drawPath(pathOf { it.txPerSec }, secondColor, style = Stroke(width = 2.5f))
+        }
 
         // Live dot on the newest download sample.
         val last = samples.last()
         val c = Offset(xOf(samples.size - 1), yOf(last.rxPerSec))
-        drawCircle(lineColor.copy(alpha = 0.25f), radius = 9f, center = c)
-        drawCircle(lineColor, radius = 4.5f, center = c)
+        drawCircle(lineColor.copy(alpha = 0.25f * reveal.value), radius = 9f, center = c)
+        drawCircle(lineColor.copy(alpha = reveal.value.coerceIn(0f, 1f)), radius = 4.5f, center = c)
 
         if (showMaxLabel) {
             // Quiet caption of the chart's peak scale, top-right.
@@ -582,6 +640,162 @@ fun SpeedChart(
                 caption,
                 topLeft = Offset(size.width - caption.size.width - 2f, 4f),
             )
+        }
+    }
+}
+
+/**
+ * The app toggle: M3 switch metrics (52x32 track, growing thumb) with the
+ * motion owned here so every toggle in the app glides the same way - thumb
+ * travel, track colour and thumb size on one no-bounce spring, a soft press
+ * squeeze, and an instant snap under reduce-motion (the stock Switch keeps
+ * animating even when the person turned animations off). Transform/colour
+ * only; semantics stay a real switch for accessibility.
+ */
+@Composable
+fun AetherSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val reduced = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val interaction = androidx.compose.runtime.remember { MutableInteractionSource() }
+    val trackColor by animateColorAsState(
+        targetValue = when {
+            checked && enabled -> scheme.primary
+            checked -> scheme.onSurface.copy(alpha = 0.12f)
+            else -> scheme.surfaceContainerHighest
+        },
+        animationSpec = motionSpec(reduced, stiffness = 520f),
+        label = "switchTrack",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = when {
+            checked && enabled -> scheme.onPrimary
+            checked -> scheme.surface
+            enabled -> scheme.outline
+            else -> scheme.onSurface.copy(alpha = 0.38f)
+        },
+        animationSpec = motionSpec(reduced, stiffness = 520f),
+        label = "switchThumb",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) Color.Transparent else scheme.outline,
+        animationSpec = motionSpec(reduced, stiffness = 520f),
+        label = "switchBorder",
+    )
+    // Thumb travel 0..1; read in graphicsLayer so frames skip recomposition.
+    val travel = rememberAnimatedFloat(
+        target = if (checked) 1f else 0f,
+        label = "switchTravel",
+        stiffness = 520f,
+    )
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
+    Box(
+        modifier = modifier
+            .size(width = 52.dp, height = 32.dp)
+            .softPressed(interaction, pressedScale = 0.94f)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(2.dp, borderColor, CircleShape),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .padding(start = 4.dp)
+                .graphicsLayer {
+                    // 52 - 4*2 padding/border room - 24 thumb = 20dp travel.
+                    // Scale (16dp -> 24dp look) instead of size: no relayout.
+                    val dx = with(density) { 20.dp.toPx() } * travel
+                    translationX = if (rtl) -dx else dx
+                    val sc = 0.67f + 0.33f * travel
+                    scaleX = sc
+                    scaleY = sc
+                }
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(thumbColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (travel > 0.5f) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = 0.38f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The app dialog: M3 alert metrics with the entrance owned here - a small
+ * scale/fade settle ([popEntrance]) that collapses to instant under
+ * reduce-motion, where the stock AlertDialog keeps animating. Same slots
+ * every call site already passes.
+ */
+@Composable
+fun AetherAlertDialog(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest) {
+        Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .widthIn(min = 280.dp, max = 560.dp)
+                .fillMaxWidth()
+                .popEntrance(),
+        ) {
+            Column(Modifier.padding(24.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides
+                        MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Box {
+                        androidx.compose.material3.ProvideTextStyle(
+                            MaterialTheme.typography.headlineSmall,
+                        ) { title() }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                ) {
+                    Box {
+                        androidx.compose.material3.ProvideTextStyle(
+                            MaterialTheme.typography.bodyMedium,
+                        ) { text() }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    dismissButton?.invoke()
+                    confirmButton()
+                }
+            }
         }
     }
 }

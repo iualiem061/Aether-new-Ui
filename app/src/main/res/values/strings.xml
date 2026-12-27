@@ -873,6 +873,9 @@
     <string name="sub_free_title">Free sources</string>
     <string name="sub_free_add">Add</string>
     <string name="sub_free_update">Update</string>
+    <string name="sub_free_fetching">Fetching…</string>
+    <string name="sub_import_failed_detail">Could not fetch — %1$s</string>
+    <string name="sub_import_invalid_detail">No usable link found in that body (%1$d lines refused)</string>
     <string name="home_no_profiles_title">No config yet</string>
     <string name="home_no_profiles_body">Add a free source or your own config in the Configs tab to get started.</string>
     <string name="home_no_profiles_action">Go to Configs</string>

@@ -1,6 +1,11 @@
 package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.components.AetherAlertDialog
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -189,8 +194,8 @@ fun HomeScreen(
         error?.let { message ->
             AnimatedVisibility(
                 visible = true,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter = accordionEnter(),
+                exit = accordionExit(),
             ) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -420,7 +425,7 @@ fun HomeScreen(
         }
 
         if (confirmDisconnect) {
-            AlertDialog(
+            AetherAlertDialog(
                 onDismissRequest = { confirmDisconnect = false },
                 title = { Text(stringResource(R.string.confirm_disconnect_title)) },
                 text = { Text(stringResource(R.string.confirm_disconnect_text)) },
@@ -919,8 +924,8 @@ private fun SpeedSparkline(
     val samples = remember(history) { history.takeLast(60) }
     androidx.compose.animation.AnimatedVisibility(
         visible = samples.isNotEmpty(),
-        enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+        enter = accordionEnter(),
+        exit = accordionExit(),
         modifier = modifier,
     ) {
         androidx.compose.foundation.Canvas(
@@ -1337,7 +1342,7 @@ private fun AdvisorLauncher(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val chevron by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(200),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "advisorChevron",
     )
     Column(modifier.fillMaxWidth()) {
@@ -1400,8 +1405,8 @@ private fun AdvisorLauncher(
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
@@ -1507,7 +1512,7 @@ private fun QuickProfileSwitcher(
     val active = ordered.firstOrNull { it.id == activeId }
     val chevron by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(200),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "quickSwitchChevron",
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -1588,8 +1593,8 @@ private fun QuickProfileSwitcher(
         // The option list: inline, scrollable when long, one row per config.
         androidx.compose.animation.AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,

@@ -132,9 +132,8 @@ fun ConnectControl(
     // home when a drag is released without crossing the threshold.
     val progress by animateFloatAsState(
         targetValue = target,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium,
+        animationSpec = com.aethergui.app.ui.motion.motionSpec(
+            reduced, stiffness = 420f,
         ),
         label = "connectDrag",
     )
@@ -502,10 +501,9 @@ fun ConnectControl(
                     // touch under the finger and settles home cleanly, the same
                     // inward answer every other surface in the app gives.
                     val knobScale by animateFloatAsState(
-                        targetValue = if (pressed) 0.94f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium,
+                        targetValue = if (pressed && !reduced) 0.94f else 1f,
+                        animationSpec = com.aethergui.app.ui.motion.motionSpec(
+                            reduced, stiffness = 620f,
                         ),
                         label = "knobScale",
                     )

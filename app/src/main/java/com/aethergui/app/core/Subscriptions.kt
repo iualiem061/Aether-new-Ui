@@ -1,6 +1,10 @@
 package com.aethergui.app.core
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,9 +14,22 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.Socket
+import java.net.URI
 import java.util.Base64
 import java.util.UUID
+import java.util.zip.GZIPInputStream
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * v1.0.21, Feature A: subscription import.
@@ -62,11 +79,31 @@ object Subscriptions {
      * skipped; anything that is not a vless/trojan/vmess/ss/hysteria2 link
      * counts as a failed line. Never throws.
      */
-    /** Candidate lines of a body: decoded, trimmed, blanks/comments out. */
+    /**
+     * A share link anywhere inside a line. Free-source bodies (HosseinKoofi
+     * above all) paste Telegram captions glued straight onto the link -
+     * "…جدیدvmess://…" with no space - so a startsWith check refused roughly
+     * half that body. Extracting the link itself rescues those lines; a line
+     * with no link at all stays a candidate so it still counts as failed.
+     */
+    private val LINK_REGEX =
+        Regex("""(?i)(?:vless|vmess|trojan|ss|hysteria2|hy2)://[^\s"'<>]+""")
+
+    /** Candidate lines of a body: decoded, trimmed, blanks/comments out,
+     *  embedded links extracted from caption-glued lines. */
     private fun candidateLines(text: String): List<String> =
         decodeIfBase64(text.trim()).split('\n', '\r')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .flatMap { raw ->
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("#")) {
+                    emptyList()
+                } else {
+                    val found = LINK_REGEX.findAll(line)
+                        .map { it.value.trimEnd('.', ',', ';', ')', ']') }
+                        .toList()
+                    if (found.isNotEmpty()) found else listOf(line)
+                }
+            }
 
     fun parseSubscriptionBody(text: String): List<Profile> =
         candidateLines(text).mapNotNull { line ->
@@ -91,8 +128,12 @@ object Subscriptions {
      */
     private fun decodeIfBase64(text: String): String {
         if (text.contains("://")) return text
-        if (!text.matches(Regex("[A-Za-z0-9+/_\\-=\r\n ]+"))) return text
-        val compact = text.replace('\n', ' ').replace('\r', ' ').trim()
+        if (!text.matches(Regex("[A-Za-z0-9+/_\\-=\\s]+"))) return text
+        // Wrapped base64 (76-column lines) must lose ALL whitespace before
+        // the padding math - keeping the breaks as spaces inflated the
+        // length, produced wrong padding and made the decoder refuse a
+        // perfectly good body.
+        val compact = text.filterNot { it.isWhitespace() }
         val normalized = compact.replace('-', '+').replace('_', '/')
         val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
         return runCatching {
@@ -143,56 +184,406 @@ object Subscriptions {
 
     // -------------------------------------------------------------- network --
 
+    /** A fetch failure whose message is safe and useful in a snackbar:
+     *  route + reason per attempt, never the URL itself (private
+     *  subscription URLs carry tokens). */
+    class FetchException(message: String) : IOException(message)
+
+    private class HttpStatusException(val code: Int) : IOException("HTTP $code")
+
+    private const val MAX_BODY_BYTES = 8 * 1024 * 1024
+    private const val USER_AGENT = "v2rayNG/1.9.5 AetherGUI/1.1.9 (Android)"
+
     /**
-     * Fetches a subscription body with the same honest plumbing as every
-     * other HTTP in the app: plain HttpURLConnection, no library, NO proxy -
-     * the subscription list is downloaded outside the tunnel so a broken
-     * config can never cut the refresh off from its own provider.
+     * Fetches a subscription body over whichever route can actually reach
+     * the provider, trying the other route before giving up:
      *
-     * v1.0.22, the "import says not found" fix: in Iran most provider domains
-     * are blocked on the DIRECT line, so the direct fetch dies and the user
-     * reads "could not be fetched" even though the app itself owns a working
-     * tunnel. When the direct attempt fails and the tunnel is live, the SAME
-     * fetch is retried through the local SOCKS port - the one path that is
-     * known to work on this network. Direct stays the first attempt, so a
-     * captive portal or a domestic provider never rides the tunnel first.
+     *  1. THROUGH THE TUNNEL (when the core's SOCKS listener is up): a
+     *     hand-rolled SOCKS5 CONNECT carrying the DOMAIN name, so DNS is
+     *     resolved at the exit, never on the filtered local line. This is
+     *     the route that works for raw.githubusercontent.com in Iran while
+     *     connected - the app's own package is excluded from the VPN
+     *     (addDisallowedApplication), so a plain HttpURLConnection from
+     *     this process ALWAYS rides the direct, filtered line no matter
+     *     what the connect button says.
+     *  2. DIRECT ON THE UNDERLYING NETWORK: [Network.openConnection] bound
+     *     to a non-VPN network (wifi/cellular) with [Proxy.NO_PROXY], so
+     *     the fetch bypasses the TUN even if split-tunneling changes, and
+     *     DNS happens on that network. This is the route for domestic
+     *     providers and for fetching while disconnected.
+     *
+     * Connected: tunnel first, direct as fallback. Disconnected: direct
+     * (plus the tunnel if a listener still answers). Every attempt is
+     * logged (host + route only) and the thrown [FetchException] carries
+     * each attempt's reason for the snackbar - never a bare "failed".
+     *
+     * The bug this replaces: the old direct attempt called
+     * `url.openConnection(proxy)` with a NULL proxy, which throws
+     * IllegalArgumentException ("proxy can not be null") before any byte
+     * moves - so the direct route never ran at all, and the SOCKS retry
+     * was gated on state==CONNECTED plus a 900ms probe, with local DNS.
+     * Disconnected it failed instantly, every time; connected it failed
+     * whenever that gate or local resolution of a blocked domain did.
      */
-    suspend fun fetchBody(url: String, timeoutConnectMs: Int = 10_000, timeoutReadMs: Int = 15_000): String =
-        withContext(Dispatchers.IO) {
-            try {
-                fetchOnce(url, null, timeoutConnectMs, timeoutReadMs)
-            } catch (first: Throwable) {
-                val throughTunnel = runCatching {
-                    val s = ConnectionManager.settings.settings.value
-                    ConnectionManager.state.value == ConnectionState.CONNECTED &&
-                        SocksProbe.answers(s.socksPort, 900)
-                }.getOrDefault(false)
-                if (!throughTunnel) throw first
-                // The tunnel is serving: the provider's domain almost certainly
-                // needs it on this line. Retry through 127.0.0.1:<socks>.
-                fetchOnce(url, ConnectionManager.settings.settings.value.socksPort, timeoutConnectMs, timeoutReadMs)
+    suspend fun fetchBody(
+        context: Context?,
+        url: String,
+        timeoutConnectMs: Int = 8_000,
+        timeoutReadMs: Int = 20_000,
+    ): String = withContext(Dispatchers.IO) {
+        val uri = runCatching { URI(url.trim()) }.getOrNull()
+        val scheme = uri?.scheme?.lowercase()
+        if (uri == null || (scheme != "http" && scheme != "https") || uri.host.isNullOrBlank()) {
+            throw FetchException("bad-url")
+        }
+        val host = uri.host
+        val connected = runCatching {
+            ConnectionManager.state.value == ConnectionState.CONNECTED
+        }.getOrDefault(false)
+        val socksPort = runCatching {
+            ConnectionManager.settings.settings.value.socksPort
+        }.getOrDefault(1819)
+        val socksUp = connected || SocksProbe.answers(socksPort, 900)
+
+        val attempts = mutableListOf<Pair<String, () -> String>>()
+        if (socksUp) {
+            attempts += "tunnel" to {
+                fetchViaSocks(uri, socksPort, timeoutConnectMs, timeoutReadMs)
+            }
+        }
+        val networks = underlyingNetworks(context)
+        if (networks.isEmpty()) {
+            attempts += "direct" to {
+                fetchDirect(uri, null, timeoutConnectMs, timeoutReadMs)
+            }
+        } else {
+            networks.forEachIndexed { i, network ->
+                attempts += (if (i == 0) "direct" else "direct${i + 1}") to {
+                    fetchDirect(uri, network, timeoutConnectMs, timeoutReadMs)
+                }
             }
         }
 
-    /** One HTTP GET, optionally through the app's own SOCKS listener. */
-    private fun fetchOnce(url: String, socksPort: Int?, timeoutConnectMs: Int, timeoutReadMs: Int): String {
-        val proxy = socksPort?.let {
-            java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", it))
+        val errors = mutableListOf<String>()
+        for ((route, attempt) in attempts) {
+            val body = runCatching { attemptWithRetry(attempt) }
+                .onFailure { e ->
+                    val reason = describe(e)
+                    errors += "$route: $reason"
+                    Log.w("AetherSubs", "fetch $host via $route failed: $reason")
+                    runCatching {
+                        AetherProcess.append("[-] subscription fetch $host via $route failed: $reason")
+                    }
+                }
+                .getOrNull()
+            if (!body.isNullOrBlank()) {
+                Log.i("AetherSubs", "fetch $host via $route ok (${body.length} chars)")
+                runCatching {
+                    AetherProcess.append("[+] subscription fetch $host via $route ok (${body.length} chars)")
+                }
+                return@withContext body
+            }
+            if (body != null) errors += "$route: empty body"
         }
-        val conn = (java.net.URI(url).toURL().openConnection(proxy) as java.net.HttpURLConnection).apply {
-            connectTimeout = timeoutConnectMs
-            readTimeout = timeoutReadMs
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "AetherGUI/1.0.24")
+        throw FetchException(errors.joinToString(" · ").ifBlank { "no route" })
+    }
+
+    /** One retry for the transient statuses raw.githubusercontent.com
+     *  really returns under load (503 Backend.max_conn, 429). */
+    private fun attemptWithRetry(attempt: () -> String): String =
+        try {
+            attempt()
+        } catch (e: HttpStatusException) {
+            if (e.code != 429 && e.code != 503) throw e
+            Thread.sleep(900)
+            attempt()
         }
-        return try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("HTTP $code")
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
+
+    private fun describe(e: Throwable): String {
+        val msg = e.message?.takeIf { it.isNotBlank() }
+        val base = if (msg != null) "${e.javaClass.simpleName}: $msg" else e.javaClass.simpleName
+        return base.take(120)
+    }
+
+    /**
+     * Non-VPN networks with internet, best first (validated, then
+     * wifi/ethernet). Binding the connection to one of these is the
+     * HttpURLConnection equivalent of VpnService.protect(): traffic and
+     * DNS stay on the real underlay, outside the TUN.
+     */
+    private fun underlyingNetworks(context: Context?): List<Network> {
+        if (context == null) return emptyList()
+        return runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager ?: return@runCatching emptyList()
+            cm.allNetworks.mapNotNull { network ->
+                val caps = cm.getNetworkCapabilities(network) ?: return@mapNotNull null
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
+                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    return@mapNotNull null
+                }
+                var score = 0
+                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) score += 2
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                ) score += 1
+                network to score
+            }.sortedByDescending { it.second }.map { it.first }.distinct().take(2)
+        }.getOrDefault(emptyList())
+    }
+
+    /** Direct GET bound to [network] (or unbound when none is known),
+     *  following redirects by hand so http->https hops work too. */
+    private fun fetchDirect(
+        start: URI,
+        network: Network?,
+        timeoutConnectMs: Int,
+        timeoutReadMs: Int,
+    ): String {
+        var current = start
+        repeat(6) {
+            val conn = (
+                if (network != null) {
+                    network.openConnection(current.toURL(), Proxy.NO_PROXY)
+                } else {
+                    current.toURL().openConnection(Proxy.NO_PROXY)
+                }
+                ) as HttpURLConnection
+            try {
+                conn.connectTimeout = timeoutConnectMs
+                conn.readTimeout = timeoutReadMs
+                conn.instanceFollowRedirects = false
+                conn.setRequestProperty("User-Agent", USER_AGENT)
+                conn.setRequestProperty("Accept", "text/plain, */*")
+                conn.setRequestProperty("Accept-Encoding", "identity")
+                conn.setRequestProperty("Cache-Control", "no-cache")
+                val code = conn.responseCode
+                if (code in 301..308) {
+                    val location = conn.getHeaderField("Location")
+                        ?: throw HttpStatusException(code)
+                    current = resolveRedirect(current, location)
+                    return@repeat
+                }
+                if (code !in 200..299) throw HttpStatusException(code)
+                val raw = conn.inputStream.use { readCapped(it) }
+                val bytes = if (conn.contentEncoding?.contains("gzip", true) == true) {
+                    gunzip(raw)
+                } else {
+                    raw
+                }
+                return String(bytes, Charsets.UTF_8)
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw FetchException("too many redirects")
+    }
+
+    private fun resolveRedirect(current: URI, location: String): URI {
+        val next = current.resolve(location.trim())
+        val scheme = next.scheme?.lowercase()
+        if ((scheme != "http" && scheme != "https") || next.host.isNullOrBlank()) {
+            throw FetchException("bad redirect")
+        }
+        return next
+    }
+
+    /**
+     * GET through the core's SOCKS5 listener with the domain name in the
+     * CONNECT (ATYP=0x03): DNS resolves at the tunnel exit. TLS is layered
+     * over the tunnel socket with SNI + hostname verification, redirects
+     * are followed, chunked/gzip bodies decoded, size capped.
+     */
+    private fun fetchViaSocks(
+        start: URI,
+        socksPort: Int,
+        timeoutConnectMs: Int,
+        timeoutReadMs: Int,
+    ): String {
+        var current = start
+        repeat(6) {
+            val host = current.host ?: throw FetchException("bad-url")
+            val https = current.scheme.equals("https", ignoreCase = true)
+            val targetPort = when {
+                current.port != -1 -> current.port
+                https -> 443
+                else -> 80
+            }
+            val raw = Socket()
+            try {
+                raw.tcpNoDelay = true
+                raw.connect(InetSocketAddress("127.0.0.1", socksPort), timeoutConnectMs)
+                raw.soTimeout = timeoutReadMs
+                socksConnect(raw, host, targetPort)
+                val socket: Socket = if (https) {
+                    val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                        .createSocket(raw, host, targetPort, true) as SSLSocket
+                    ssl.soTimeout = timeoutReadMs
+                    ssl.startHandshake()
+                    val verified = HttpsURLConnection.getDefaultHostnameVerifier()
+                        .verify(host, ssl.session)
+                    if (!verified) throw FetchException("TLS hostname mismatch for $host")
+                    ssl
+                } else {
+                    raw
+                }
+                try {
+                    val path = buildString {
+                        append(current.rawPath?.takeIf { it.isNotEmpty() } ?: "/")
+                        current.rawQuery?.let { append('?').append(it) }
+                    }
+                    val hostHeader = if (current.port != -1) "$host:${current.port}" else host
+                    val request = "GET $path HTTP/1.1\r\n" +
+                        "Host: $hostHeader\r\n" +
+                        "User-Agent: $USER_AGENT\r\n" +
+                        "Accept: text/plain, */*\r\n" +
+                        "Accept-Encoding: identity\r\n" +
+                        "Cache-Control: no-cache\r\n" +
+                        "Connection: close\r\n\r\n"
+                    socket.getOutputStream().apply {
+                        write(request.toByteArray(Charsets.US_ASCII))
+                        flush()
+                    }
+                    val input = BufferedInputStream(socket.getInputStream())
+                    val statusLine = readAsciiLine(input)
+                        ?: throw FetchException("empty response")
+                    val code = statusLine.split(' ').getOrNull(1)?.toIntOrNull()
+                        ?: throw FetchException("bad response: ${statusLine.take(60)}")
+                    val headers = mutableMapOf<String, String>()
+                    while (true) {
+                        val line = readAsciiLine(input) ?: break
+                        if (line.isEmpty()) break
+                        val colon = line.indexOf(':')
+                        if (colon > 0) {
+                            headers[line.substring(0, colon).trim().lowercase()] =
+                                line.substring(colon + 1).trim()
+                        }
+                        if (headers.size > 100) break
+                    }
+                    if (code in 301..308) {
+                        val location = headers["location"]
+                            ?: throw HttpStatusException(code)
+                        current = resolveRedirect(current, location)
+                        return@repeat
+                    }
+                    if (code !in 200..299) throw HttpStatusException(code)
+                    val body = when {
+                        headers["transfer-encoding"]?.contains("chunked", true) == true ->
+                            readChunked(input)
+                        headers["content-length"]?.toLongOrNull() != null ->
+                            readExactly(input, headers.getValue("content-length").toLong())
+                        else -> readCapped(input)
+                    }
+                    val bytes = if (headers["content-encoding"]?.contains("gzip", true) == true) {
+                        gunzip(body)
+                    } else {
+                        body
+                    }
+                    return String(bytes, Charsets.UTF_8)
+                } finally {
+                    runCatching { socket.close() }
+                }
+            } finally {
+                runCatching { raw.close() }
+            }
+        }
+        throw FetchException("too many redirects")
+    }
+
+    /** SOCKS5 greeting + CONNECT with a domain address (remote DNS). */
+    private fun socksConnect(socket: Socket, host: String, port: Int) {
+        val out = socket.getOutputStream()
+        val input = socket.getInputStream()
+        out.write(byteArrayOf(0x05, 0x01, 0x00))
+        out.flush()
+        val greeting = readExactly(input, 2L)
+        if (greeting[0] != 0x05.toByte() || greeting[1] != 0x00.toByte()) {
+            throw FetchException("SOCKS greeting refused")
+        }
+        val hostBytes = host.toByteArray(Charsets.US_ASCII)
+        require(hostBytes.size <= 255) { "host too long" }
+        out.write(
+            byteArrayOf(0x05, 0x01, 0x00, 0x03, hostBytes.size.toByte()) +
+                hostBytes +
+                byteArrayOf((port shr 8).toByte(), port.toByte()),
+        )
+        out.flush()
+        val head = readExactly(input, 4L)
+        if (head[1] != 0x00.toByte()) {
+            throw FetchException("SOCKS connect refused (code ${head[1].toInt() and 0xFF})")
+        }
+        // Drain the bound address: ATYP + address + port.
+        when (head[3].toInt() and 0xFF) {
+            0x01 -> readExactly(input, 6L)
+            0x03 -> {
+                val len = readExactly(input, 1L)[0].toInt() and 0xFF
+                readExactly(input, len.toLong() + 2L)
+            }
+            0x04 -> readExactly(input, 18L)
+            else -> throw FetchException("SOCKS bad reply")
         }
     }
+
+    private fun readAsciiLine(input: InputStream): String? {
+        val buf = ByteArrayOutputStream()
+        while (buf.size() < 8192) {
+            val b = input.read()
+            if (b < 0) return if (buf.size() == 0) null else buf.toString("US-ASCII").trimEnd('\r')
+            if (b == '\n'.code) return buf.toString("US-ASCII").trimEnd('\r')
+            buf.write(b)
+        }
+        throw FetchException("response line too long")
+    }
+
+    private fun readExactly(input: InputStream, count: Long): ByteArray {
+        if (count < 0 || count > MAX_BODY_BYTES) throw FetchException("body too large")
+        val out = ByteArrayOutputStream(count.toInt().coerceAtLeast(0))
+        val buffer = ByteArray(16 * 1024)
+        var remaining = count
+        while (remaining > 0) {
+            val n = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (n < 0) throw FetchException("truncated body")
+            out.write(buffer, 0, n)
+            remaining -= n
+        }
+        return out.toByteArray()
+    }
+
+    private fun readCapped(input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (out.size() > MAX_BODY_BYTES) throw FetchException("body too large")
+        }
+        return out.toByteArray()
+    }
+
+    private fun readChunked(input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        while (true) {
+            val sizeLine = readAsciiLine(input) ?: throw FetchException("truncated chunk")
+            val size = sizeLine.substringBefore(';').trim().toIntOrNull(16)
+                ?: throw FetchException("bad chunk size")
+            if (size == 0) {
+                // Trailer headers end with a blank line.
+                while (true) {
+                    val trailer = readAsciiLine(input)
+                    if (trailer.isNullOrEmpty()) break
+                }
+                break
+            }
+            out.write(readExactly(input, size.toLong()))
+            if (out.size() > MAX_BODY_BYTES) throw FetchException("body too large")
+            readAsciiLine(input) // CRLF after the chunk
+        }
+        return out.toByteArray()
+    }
+
+    private fun gunzip(bytes: ByteArray): ByteArray =
+        GZIPInputStream(bytes.inputStream()).use { readCapped(it) }
 
     // -------------------------------------------------------------- refresh --
 
@@ -205,7 +596,9 @@ object Subscriptions {
      */
     fun applySubscriptionBody(store: ProfileStore, subscriptionId: String, body: String): RefreshResult {
         val parsed = parseSubscriptionBody(body)
-        val failed = countFailedLines(body)
+        // Same count countFailedLines reports, without parsing a
+        // multi-thousand-link body a second time.
+        val failed = candidateLines(body).size - parsed.size
         if (parsed.isEmpty()) {
             return RefreshResult(0, 0, 0, failed, error = "no-valid-links")
         }
@@ -215,34 +608,42 @@ object Subscriptions {
         val incoming = parsed
             .map { it.copy(id = "", subscriptionId = subscriptionId) }
             .distinctBy { dedupeKey(it) }
-        val incomingKeys = incoming.map { dedupeKey(it) }.toSet()
-        val existing = store.profiles.value.filter { it.subscriptionId == subscriptionId }
+        val incomingByKey = incoming.associateBy { dedupeKey(it) }
+        val all = store.profiles.value
+        val existing = all.filter { it.subscriptionId == subscriptionId }
+        val existingKeys = existing.map { dedupeKey(it) }.toSet()
 
-        var added = 0
         var updated = 0
         var removed = 0
+        val removedIds = mutableSetOf<String>()
+        val mergedById = mutableMapOf<String, Profile>()
 
         // Update-in-place: the surviving configs keep their id (and their
         // favourite flag), so a refresh never breaks the active-profile pick.
         // Pre-existing twins (same dedupe key, from before incoming dedupe)
         // are cleaned here: the first survives, later non-favourites go.
+        // Everything is computed in memory and written ONCE at the end:
+        // free sources carry 500-5,000 links, and the old per-profile
+        // add/replace/delete rewrote the whole profiles.json (and
+        // recomposed the list) for every single one - minutes of churn
+        // that read as a hung import.
         val seenExistingKeys = mutableSetOf<String>()
         existing.forEach { current ->
             if (!seenExistingKeys.add(dedupeKey(current))) {
                 if (!current.favorite) {
-                    store.delete(current.id)
+                    removedIds += current.id
                     removed++
                 }
                 return@forEach
             }
-            val fresh = incoming.firstOrNull { dedupeKey(it) == dedupeKey(current) }
+            val fresh = incomingByKey[dedupeKey(current)]
             if (fresh == null) {
                 if (!current.favorite) {
-                    store.delete(current.id)
+                    removedIds += current.id
                     removed++
                 }
             } else {
-                val merged = current.copy(
+                mergedById[current.id] = current.copy(
                     name = fresh.name,
                     method = fresh.method,
                     xrayAddress = fresh.xrayAddress,
@@ -270,17 +671,20 @@ object Subscriptions {
                     xrayGrpcMultiMode = fresh.xrayGrpcMultiMode,
                     xrayXhttpMode = fresh.xrayXhttpMode,
                 )
-                store.replace(merged)
                 updated++
             }
         }
-        incoming.forEach { fresh ->
-            if (existing.none { dedupeKey(it) == dedupeKey(fresh) }) {
-                store.add(fresh)
-                added++
+        val newOnes = incoming
+            .filter { dedupeKey(it) !in existingKeys }
+            .map { it.copy(id = UUID.randomUUID().toString()) }
+        val final = all.mapNotNull { profile ->
+            when {
+                profile.id in removedIds -> null
+                else -> mergedById[profile.id] ?: profile
             }
-        }
-        return RefreshResult(added, updated, removed, failed)
+        } + newOnes
+        store.replaceAll(final, removedIds)
+        return RefreshResult(newOnes.size, updated, removed, failed)
     }
 
     /**

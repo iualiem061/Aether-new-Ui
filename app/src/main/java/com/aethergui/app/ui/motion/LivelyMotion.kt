@@ -141,7 +141,7 @@ fun Modifier.livelyBounceIn(key: Any?): Modifier {
         appear.snapTo(0f)
         appear.animateTo(
             1f,
-            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+            spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
         )
     }
     return graphicsLayer {
@@ -325,7 +325,7 @@ fun CountUpText(
         if (reduced) {
             anim.snapTo(value.toFloat())
         } else {
-            anim.animateTo(value.toFloat(), tween(420, easing = FastOutSlowInEasing))
+            anim.animateTo(value.toFloat(), spring(dampingRatio = 0.95f, stiffness = 420f))
         }
     }
     Text(text = format(anim.value.toLong()), style = style, color = color, modifier = modifier)
@@ -486,17 +486,21 @@ fun <T> AnimatedStateIcon(
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
+    val reduced = rememberReducedMotion()
     AnimatedContent(
         targetState = key,
         transitionSpec = {
-            // A quarter-flip feel built from available primitives: scale pop
-            // with a spring overshoot + quick fade, no rotateIn needed.
-            (
-                scaleIn(
-                    initialScale = 0.55f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                ) + fadeIn(tween(180))
-                ) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.7f, animationSpec = tween(120)))
+            if (reduced) {
+                fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+            } else {
+                // Scale settle + quick fade; no bounce, transform/alpha only.
+                (
+                    scaleIn(
+                        initialScale = 0.7f,
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f),
+                    ) + fadeIn(tween(160))
+                    ) togetherWith (fadeOut(tween(110)) + scaleOut(targetScale = 0.8f, animationSpec = tween(110)))
+            }
         },
         label = "lively-state-icon",
         modifier = modifier,
@@ -515,9 +519,10 @@ fun <T> AnimatedStateIcon(
  */
 @Composable
 fun ExpandableChevron(expanded: Boolean, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
     val angle by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = motionSpec(reduced, stiffness = 520f),
         label = "lively-chevron",
     )
     Icon(

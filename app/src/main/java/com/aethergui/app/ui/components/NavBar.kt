@@ -2,13 +2,9 @@ package com.aethergui.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -66,7 +62,9 @@ import com.aethergui.app.core.NavStyle
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.livelyGlowPulse
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.theme.glassChrome
 import kotlin.math.abs
 
@@ -191,6 +189,23 @@ private fun AetherIslandBar(
     val ink = if (dark) Color(0xFF14171C) else Color.White
     val selectedBg = if (dark) Color.White else Color(0xFF0B0D10)
     val selectedFg = if (dark) Color(0xFF0B0D10) else Color.White
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = androidx.compose.ui.platform.LocalDensity.current
+
+    // ONE raised disc travels between slots on a no-bounce spring (snap
+    // under reduce-motion) instead of teleporting: its position is a
+    // fractional slot index read only in graphicsLayer, so the travel is
+    // pure transform - no relayout, no redraw of the bar body. While it
+    // travels it stretches a touch along the direction of motion and
+    // settles round on arrival.
+    val discPos by animateFloatAsState(
+        targetValue = current.toFloat(),
+        animationSpec = motionSpec(reduced, stiffness = 380f),
+        label = "nav-disc-pos",
+    )
+    var barWidthPx by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableFloatStateOf(0f)
+    }
 
     // Reference nav: floating pill bar, selected tab is a large raised
     // circle overlapping the bar's top edge (white disc in dark mode,
@@ -201,7 +216,8 @@ private fun AetherIslandBar(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
-            .height(94.dp),
+            .height(94.dp)
+            .onSizeChanged { barWidthPx = it.width.toFloat() },
     ) {
         // Bar body sits at the bottom; the raised disc overlaps its top.
         Box(
@@ -226,95 +242,153 @@ private fun AetherIslandBar(
         ) {
             tabs.forEachIndexed { index, (icon, labelRes) ->
                 val selected = current == index
-                val scale by animateFloatAsState(
-                    targetValue = if (selected) 1f else 0.92f,
-                    animationSpec = if (reduced) tween(150) else spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    label = "nav-disc-scale",
+                val slotInteraction = androidx.compose.runtime.remember {
+                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                }
+                // The in-bar copy fades/scales down as the disc takes over
+                // the slot, and returns as the disc leaves.
+                val slotAlpha by animateFloatAsState(
+                    targetValue = if (selected) 0f else 1f,
+                    animationSpec = motionSpec(reduced, stiffness = 520f),
+                    label = "nav-slot-alpha",
+                )
+                val slotScale by animateFloatAsState(
+                    targetValue = if (selected) 0.9f else 1f,
+                    animationSpec = motionSpec(reduced, stiffness = 520f),
+                    label = "nav-slot-scale",
                 )
                 Box(
                     Modifier
                         .weight(1f)
                         .height(94.dp)
-                        .clickable {
+                        .clickable(
+                            interactionSource = slotInteraction,
+                            indication = null,
+                        ) {
                             haptic(ExpressiveHaptic.Tap)
                             onSelect(index)
                         },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    if (selected) {
-                        Column(
-                            Modifier
-                                .padding(bottom = 7.dp)
-                                .size(74.dp)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    shadowElevation = 18f
-                                    shape = CircleShape
-                                    clip = true
-                                }
-                                .background(selectedBg, CircleShape)
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Box {
-                                androidx.compose.material3.Icon(
-                                    imageVector = icon,
-                                    contentDescription = stringResource(labelRes),
-                                    tint = selectedFg,
-                                    modifier = Modifier.size(25.dp),
-                                )
-                                if (connected && index == 0) {
-                                    IslandLiveDot(
-                                        color = scheme.primary,
-                                        pulsing = !reduced,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .size(6.dp),
-                                    )
-                                }
+                    Column(
+                        Modifier
+                            .height(66.dp)
+                            .softPressed(slotInteraction, pressedScale = 0.92f)
+                            .graphicsLayer {
+                                alpha = slotAlpha
+                                scaleX = slotScale
+                                scaleY = slotScale
                             }
-                            if (showLabels) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = selectedFg,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    } else {
-                        Column(
-                            Modifier
-                                .height(66.dp)
-                                .padding(horizontal = 2.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = icon,
-                                contentDescription = stringResource(labelRes),
-                                tint = scheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp),
+                            .padding(horizontal = 2.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = icon,
+                            contentDescription = stringResource(labelRes),
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        if (showLabels) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = true,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
-                            if (showLabels) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = scheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = true,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                )
-                            }
                         }
+                    }
+                }
+            }
+        }
+        // The travelling disc itself, above the slots.
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = 7.dp)
+                .size(74.dp)
+                .graphicsLayer {
+                    val slotW = if (tabs.isEmpty()) {
+                        0f
+                    } else {
+                        (barWidthPx - with(density) { 12.dp.toPx() }) / tabs.size
+                    }
+                    val centreFromStart = with(density) { 6.dp.toPx() } +
+                        slotW * (discPos + 0.5f)
+                    val discPx = with(density) { 74.dp.toPx() }
+                    // BottomStart already parks the disc at the right edge
+                    // in RTL, so only the offset from that park spot differs.
+                    translationX = if (rtl) {
+                        discPx / 2f - centreFromStart
+                    } else {
+                        centreFromStart - discPx / 2f
+                    }
+                    // Liquid stretch while travelling, round on arrival.
+                    val travel = kotlin.math.abs(discPos - current)
+                        .coerceIn(0f, 1f)
+                    scaleX = 1f + 0.07f * travel
+                    scaleY = 1f - 0.04f * travel
+                    shadowElevation = 18f
+                    shape = CircleShape
+                    clip = true
+                }
+                .background(selectedBg, CircleShape)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            AnimatedContent(
+                targetState = current,
+                transitionSpec = {
+                    if (reduced) {
+                        fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                    } else {
+                        (fadeIn(tween(160)) + scaleIn(
+                            initialScale = 0.8f,
+                            animationSpec = motionSpec(false, stiffness = 520f),
+                        )) togetherWith
+                            (fadeOut(tween(110)) + scaleOut(
+                                targetScale = 0.8f,
+                                animationSpec = tween(110),
+                            ))
+                    }
+                },
+                label = "nav-disc-content",
+            ) { index ->
+                val (icon, labelRes) = tabs[index]
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box {
+                        androidx.compose.material3.Icon(
+                            imageVector = icon,
+                            contentDescription = stringResource(labelRes),
+                            tint = selectedFg,
+                            modifier = Modifier.size(25.dp),
+                        )
+                        if (connected && index == 0) {
+                            IslandLiveDot(
+                                color = scheme.primary,
+                                pulsing = !reduced,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(6.dp),
+                            )
+                        }
+                    }
+                    if (showLabels) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = selectedFg,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             }
@@ -332,22 +406,18 @@ private val SEAM_RHYTHM = floatArrayOf(0.30f, 0.11f, 0.16f, 0.13f, 0.19f, 0.11f)
  */
 @Composable
 private fun IslandLiveDot(color: Color, pulsing: Boolean, modifier: Modifier = Modifier) {
-    val alpha = if (!pulsing) {
-        0.95f
+    // Frame-capped ambient breath (no infinite transition ticking at vsync);
+    // reduce-motion keeps a quiet solid dot.
+    val breath = if (pulsing) {
+        com.aethergui.app.ui.motion.rememberSoftBreathing(periodMillis = 1800)
     } else {
-        val breath = rememberInfiniteTransition(label = "island-dot")
-        val a by breath.animateFloat(
-            initialValue = 0.45f,
-            targetValue = 0.95f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(900),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "island-dot-breath",
-        )
-        a
+        1f
     }
-    Box(modifier.background(color.copy(alpha = alpha), CircleShape))
+    Box(
+        modifier
+            .graphicsLayer { alpha = 0.45f + 0.5f * breath }
+            .background(color, CircleShape),
+    )
 }
 
 /**
@@ -370,6 +440,7 @@ private fun ExpressivePillBar(
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
     val haptic = rememberHaptics()
+    val reduced = rememberReducedMotion()
 
     // Liquid Glass chrome (the ZedSecure Glass tab-bar language): a
     // translucent fill over the aurora, the bright top rim fading to the
@@ -434,8 +505,12 @@ private fun ExpressivePillBar(
                     AnimatedContent(
                         targetState = selected,
                         transitionSpec = {
-                            (fadeIn(tween(200)) + scaleIn(initialScale = 0.9f, animationSpec = tween(200))) togetherWith
-                                (fadeOut(tween(140)) + scaleOut(targetScale = 0.9f, animationSpec = tween(140)))
+                            if (reduced) {
+                                fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                            } else {
+                                (fadeIn(tween(200)) + scaleIn(initialScale = 0.9f, animationSpec = tween(200))) togetherWith
+                                    (fadeOut(tween(140)) + scaleOut(targetScale = 0.9f, animationSpec = tween(140)))
+                            }
                         },
                         label = "exp-label",
                     ) { show ->
@@ -527,8 +602,15 @@ private fun FloatingDockBar(
                 AnimatedContent(
                     targetState = selected,
                     transitionSpec = {
-                        (scaleIn(initialScale = 0.85f) + fadeIn()) togetherWith
-                            (scaleOut(targetScale = 0.85f) + fadeOut())
+                        if (reduced) {
+                            fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                        } else {
+                            (scaleIn(
+                                initialScale = 0.85f,
+                                animationSpec = motionSpec(false, stiffness = 520f),
+                            ) + fadeIn(tween(160))) togetherWith
+                                (scaleOut(targetScale = 0.85f, animationSpec = tween(110)) + fadeOut(tween(110)))
+                        }
                     },
                     label = "nav-pill",
                     modifier = if (compact) Modifier.padding(horizontal = 3.dp) else Modifier,
@@ -678,13 +760,21 @@ private fun MinimalBar(
                         modifier = Modifier.size(24.dp),
                     )
                 }
+                val dotScale by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0f,
+                    animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
+                    label = "min-dot",
+                )
                 Box(
                     Modifier
                         .size(5.dp)
+                        .graphicsLayer {
+                            scaleX = dotScale
+                            scaleY = dotScale
+                            alpha = dotScale
+                        }
                         .clip(CircleShape)
-                        .background(
-                            if (selected) scheme.primary else Color.Transparent,
-                        ),
+                        .background(scheme.primary),
                 )
             }
         }

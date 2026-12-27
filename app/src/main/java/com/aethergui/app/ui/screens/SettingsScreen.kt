@@ -4,6 +4,10 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.components.AetherSwitch
+import com.aethergui.app.ui.components.AetherAlertDialog
 import android.Manifest
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -361,7 +365,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 }
 
                 if (confirmClearUsage) {
-                    AlertDialog(
+                    AetherAlertDialog(
                         onDismissRequest = { confirmClearUsage = false },
                         title = { Text(stringResource(R.string.general_clear_usage)) },
                         text = { Text(stringResource(R.string.general_clear_usage_confirm)) },
@@ -560,8 +564,15 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     .fillMaxWidth()
                                     .padding(top = 8.dp),
                             ) {
+                                val segInteraction0 = androidx.compose.runtime.remember {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                }
                                 SegmentedButton(
                                     selected = settings.auroraMode == AuroraMode.ANIMATED,
+                                    interactionSource = segInteraction0,
+                                    modifier = Modifier
+                                        .softPressed(segInteraction0, pressedScale = 0.96f)
+                                        .softPopOnChange(key = settings.auroraMode == AuroraMode.ANIMATED, scale = 1.04f),
                                     onClick = {
                                         haptic(ExpressiveHaptic.Tap)
                                         ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.ANIMATED) }
@@ -569,8 +580,15 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     shape = SegmentedButtonDefaults.itemShape(0, 3),
                                     label = { Text(stringResource(R.string.aurora_mode_animated)) },
                                 )
+                                val segInteraction1 = androidx.compose.runtime.remember {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                }
                                 SegmentedButton(
                                     selected = settings.auroraMode == AuroraMode.STATIC,
+                                    interactionSource = segInteraction1,
+                                    modifier = Modifier
+                                        .softPressed(segInteraction1, pressedScale = 0.96f)
+                                        .softPopOnChange(key = settings.auroraMode == AuroraMode.STATIC, scale = 1.04f),
                                     onClick = {
                                         haptic(ExpressiveHaptic.Tap)
                                         ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.STATIC) }
@@ -578,8 +596,15 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     shape = SegmentedButtonDefaults.itemShape(1, 3),
                                     label = { Text(stringResource(R.string.aurora_mode_static)) },
                                 )
+                                val segInteraction2 = androidx.compose.runtime.remember {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                }
                                 SegmentedButton(
                                     selected = settings.auroraMode == AuroraMode.OFF,
+                                    interactionSource = segInteraction2,
+                                    modifier = Modifier
+                                        .softPressed(segInteraction2, pressedScale = 0.96f)
+                                        .softPopOnChange(key = settings.auroraMode == AuroraMode.OFF, scale = 1.04f),
                                     onClick = {
                                         haptic(ExpressiveHaptic.Tap)
                                         ConnectionManager.settings.update { it.copy(auroraMode = AuroraMode.OFF) }
@@ -600,14 +625,28 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             SingleChoiceSegmentedButtonRow(
                                 Modifier.fillMaxWidth().padding(top = 8.dp),
                             ) {
+                                val segInteraction3 = androidx.compose.runtime.remember {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                }
                                 SegmentedButton(
                                     selected = settings.defaultMode == TrafficMode.VPN,
+                                    interactionSource = segInteraction3,
+                                    modifier = Modifier
+                                        .softPressed(segInteraction3, pressedScale = 0.96f)
+                                        .softPopOnChange(key = settings.defaultMode == TrafficMode.VPN, scale = 1.04f),
                                     onClick = { ConnectionManager.settings.update { it.copy(defaultMode = TrafficMode.VPN) } },
                                     shape = SegmentedButtonDefaults.itemShape(0, 2),
                                     label = { Text(stringResource(R.string.mode_vpn)) },
                                 )
+                                val segInteraction4 = androidx.compose.runtime.remember {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                }
                                 SegmentedButton(
                                     selected = settings.defaultMode == TrafficMode.SOCKS,
+                                    interactionSource = segInteraction4,
+                                    modifier = Modifier
+                                        .softPressed(segInteraction4, pressedScale = 0.96f)
+                                        .softPopOnChange(key = settings.defaultMode == TrafficMode.SOCKS, scale = 1.04f),
                                     onClick = { ConnectionManager.settings.update { it.copy(defaultMode = TrafficMode.SOCKS) } },
                                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                                     label = { Text(stringResource(R.string.mode_socks)) },
@@ -1232,7 +1271,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
         }
     }
     if (showUpdateDialog) {
-        AlertDialog(
+        AetherAlertDialog(
             onDismissRequest = { showUpdateDialog = false },
             title = { Text(stringResource(R.string.check_updates)) },
             text = {
@@ -1258,7 +1297,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
     }
 
     if (confirmResetIdentities) {
-        AlertDialog(
+        AetherAlertDialog(
             onDismissRequest = { confirmResetIdentities = false },
             title = { Text(stringResource(R.string.reset_identity)) },
             text = { Text(stringResource(R.string.reset_identity_confirm)) },
@@ -1275,7 +1314,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
     }
 
     if (confirmEraseTraces) {
-        AlertDialog(
+        AetherAlertDialog(
             onDismissRequest = { confirmEraseTraces = false },
             title = { Text(stringResource(R.string.privacy_erase)) },
             text = { Text(stringResource(R.string.privacy_erase_confirm)) },
@@ -1303,7 +1342,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
     // v1.1.4: the back-to-defaults confirmation. The body says exactly what
     // the reset touches and what it does NOT, so the tap is never a surprise.
     if (confirmResetDefaults) {
-        AlertDialog(
+        AetherAlertDialog(
             onDismissRequest = { confirmResetDefaults = false },
             title = { Text(stringResource(R.string.privacy_reset_defaults)) },
             text = { Text(stringResource(R.string.privacy_reset_defaults_confirm)) },
@@ -1391,7 +1430,7 @@ private fun SettingSwitch(
                 )
             }
         }
-        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+        AetherSwitch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
 }
 

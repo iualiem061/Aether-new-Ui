@@ -1,6 +1,10 @@
 package com.aethergui.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -156,7 +160,7 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
     val lines = remember(logVersion, state) { PlainStatus.explanations(context) }
     val chevron by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(200),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "plainChevron",
     )
     Surface(
@@ -165,7 +169,11 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.animateContentSize()) {
+        Column(
+            Modifier.animateContentSize(
+                animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
+            ),
+        ) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -216,8 +224,8 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+                enter = accordionEnter(),
+                exit = accordionExit(),
             ) {
                 Column(
                     Modifier

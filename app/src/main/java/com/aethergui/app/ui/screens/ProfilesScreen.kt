@@ -1,6 +1,11 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.components.AetherAlertDialog
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
@@ -128,7 +134,9 @@ import com.aethergui.app.ui.motion.softListItem
 import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.util.Qr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Profiles tab, v1.0.19: search that finally says what it searches (the old
@@ -140,6 +148,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProfilesScreen(snackbar: SnackbarHostState) {
+    val reducedMotion = rememberReducedMotion()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = rememberHaptics()
@@ -256,16 +265,23 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         subBusy = true
         subBusyUrl = sub.url.trim()
         scope.launch {
+            // Fetch + parse + apply on IO: a free source is up to ~5,000
+            // links / 1.7 MB, and parsing that on the main thread froze
+            // the screen (and the spinner) for the whole import.
             val outcome = runCatching {
-                val body = Subscriptions.fetchBody(sub.url)
-                Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+                withContext(Dispatchers.IO) {
+                    val body = Subscriptions.fetchBody(context.applicationContext, sub.url)
+                    Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+                }
             }
             subBusy = false
             subBusyUrl = null
             outcome.fold(
                 onSuccess = { res ->
                     if (res.error != null) {
-                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
+                        snackbar.showSnackbar(
+                            context.getString(R.string.sub_import_invalid_detail, res.failedLines),
+                        )
                     } else {
                         ConnectionManager.subscriptions.markRefreshed(sub.id)
                         haptic(ExpressiveHaptic.Confirm)
@@ -275,8 +291,16 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         maybeAutoTest()
                     }
                 },
-                onFailure = {
-                    snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
+                onFailure = { e ->
+                    // The reason, not a bare "failed": route + error per
+                    // attempt (tunnel/direct), so a blocked domain, a dead
+                    // tunnel and an HTTP 503 no longer look identical.
+                    snackbar.showSnackbar(
+                        context.getString(
+                            R.string.sub_import_failed_detail,
+                            e.message?.take(160) ?: e.javaClass.simpleName,
+                        ),
+                    )
                 },
             )
         }
@@ -298,23 +322,28 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         subBusyUrl = url
         scope.launch {
             val outcome = runCatching {
-                val body = Subscriptions.fetchBody(url)
-                // v1.0.22 honesty fix: the subscription is SAVED only when its
-                // body actually parses. Until now an unusable body still left
-                // an empty subscription row behind, which read as a broken
-                // import on every later screen.
-                if (Subscriptions.parseSubscriptionBody(body).isEmpty()) {
-                    return@runCatching Subscriptions.RefreshResult(
-                        0, 0, 0, Subscriptions.countFailedLines(body), error = "no-valid-links",
-                    )
+                withContext(Dispatchers.IO) {
+                    val body = Subscriptions.fetchBody(context.applicationContext, url)
+                    // v1.0.22 honesty fix: the subscription is SAVED only when its
+                    // body actually parses. Until now an unusable body still left
+                    // an empty subscription row behind, which read as a broken
+                    // import on every later screen.
+                    if (Subscriptions.parseSubscriptionBody(body).isEmpty()) {
+                        Subscriptions.RefreshResult(
+                            0, 0, 0, Subscriptions.countFailedLines(body), error = "no-valid-links",
+                        )
+                    } else {
+                        val name = displayName?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: runCatching { java.net.URI(url).host ?: "" }.getOrDefault("")
+                                .ifBlank { "Subscription" }
+                        val sub = ConnectionManager.subscriptions.add(name = name, url = url)
+                        val res = Subscriptions.applySubscriptionBody(
+                            ConnectionManager.profiles, sub.id, body,
+                        )
+                        ConnectionManager.subscriptions.markRefreshed(sub.id)
+                        res
+                    }
                 }
-                val name = displayName?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: runCatching { java.net.URI(url).host ?: "" }.getOrDefault("")
-                        .ifBlank { "Subscription" }
-                val sub = ConnectionManager.subscriptions.add(name = name, url = url)
-                val res = Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
-                ConnectionManager.subscriptions.markRefreshed(sub.id)
-                res
             }
             subBusy = false
             subBusyUrl = null
@@ -322,7 +351,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             outcome.fold(
                 onSuccess = { res ->
                     if (res.error != null) {
-                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
+                        snackbar.showSnackbar(
+                            context.getString(R.string.sub_import_invalid_detail, res.failedLines),
+                        )
                     } else {
                         haptic(ExpressiveHaptic.Confirm)
                         snackbar.showSnackbar(
@@ -333,8 +364,16 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         maybeAutoTest()
                     }
                 },
-                onFailure = {
-                    snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
+                onFailure = { e ->
+                    // The reason, not a bare "failed": route + error per
+                    // attempt (tunnel/direct), so a blocked domain, a dead
+                    // tunnel and an HTTP 503 no longer look identical.
+                    snackbar.showSnackbar(
+                        context.getString(
+                            R.string.sub_import_failed_detail,
+                            e.message?.take(160) ?: e.javaClass.simpleName,
+                        ),
+                    )
                 },
             )
         }
@@ -641,7 +680,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp))
                         }
                         items(favourites, key = { "fav" + it.id }) { profile ->
-                            Box(Modifier.softListItem(favourites.indexOf(profile))) {
+                            Box(
+                                Modifier
+                                    .animateItem(
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                    )
+                                    .softListItem(favourites.indexOf(profile))) {
                                 ProfileGridCell(
                                     profile = profile,
                                     active = profile.id == activeId,
@@ -676,7 +722,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             SectionEyebrow(stringResource(R.string.sub_group_title), Modifier.padding(top = 16.dp))
                         }
                         items(subs, key = { "sub" + it.id }) { profile ->
-                            Box(Modifier.softListItem(1)) {
+                            Box(
+                                Modifier
+                                    .animateItem(
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                    )
+                                    .softListItem(1)) {
                                 ProfileGridCell(
                                     profile = profile,
                                     active = profile.id == activeId,
@@ -713,7 +766,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         )
                     }
                     items(others, key = { "all" + it.id }) { profile ->
-                        Box(Modifier.softListItem(others.indexOf(profile) + (if (favourites.isEmpty()) 0 else 3))) {
+                        Box(
+                                Modifier
+                                    .animateItem(
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                    )
+                                    .softListItem(others.indexOf(profile) + (if (favourites.isEmpty()) 0 else 3))) {
                             ProfileGridCell(
                                 profile = profile,
                                 active = profile.id == activeId,
@@ -755,7 +815,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     if (favourites.isNotEmpty()) {
                         item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp), count = favourites.size) }
                         items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
-                            Box(Modifier.softListItem(i)) {
+                            Box(
+                                Modifier
+                                    .animateItem(
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                    )
+                                    .softListItem(i)) {
                                 ProfileRow(
                                     profile = favourites[i],
                                     active = favourites[i].id == activeId,
@@ -805,7 +872,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             )
                         }
                         items(group.size, key = { "sub" + group[it].id }) { i ->
-                            Box(Modifier.softListItem(1)) {
+                            Box(
+                                Modifier
+                                    .animateItem(
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                    )
+                                    .softListItem(1)) {
                                 ProfileRow(
                                     profile = group[i],
                                     active = group[i].id == activeId,
@@ -841,7 +915,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             )
                         }
                         items(others.size, key = { "all" + others[it].id }) { i ->
-                            Box(Modifier.softListItem(i + (if (favourites.isEmpty()) 0 else 3))) {
+                            Box(
+                                Modifier
+                                    .animateItem(
+                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                        placementSpec = motionSpec(reducedMotion, stiffness = 380f),
+                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
+                                    )
+                                    .softListItem(i + (if (favourites.isEmpty()) 0 else 3))) {
                                 ProfileRow(
                                     profile = others[i],
                                     active = others[i].id == activeId,
@@ -976,7 +1057,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     // v1.0.19: the confirmation dialog only appears when its switch is on;
     // with the switch off the delete is immediate and the snackbar confirms.
     deleteFor?.let { profile ->
-        AlertDialog(
+        AetherAlertDialog(
             onDismissRequest = { deleteFor = null },
             title = { Text(stringResource(R.string.delete_profile)) },
             text = { Text(stringResource(R.string.delete_confirm, profile.name)) },
@@ -1009,6 +1090,7 @@ private fun ProfileMenuItems(
         text = { Text(stringResource(R.string.edit_profile)) },
         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
         onClick = { onMenuDismiss(); onEdit() },
+        modifier = Modifier.softListItem(0, stepMillis = 24),
     )
     // v1.0.19: one tap makes a working copy with its own identity - the
     // "same protocol, different location" workflow no longer needs a full
@@ -1017,6 +1099,7 @@ private fun ProfileMenuItems(
         text = { Text(stringResource(R.string.profile_duplicate)) },
         leadingIcon = { Icon(Icons.Filled.FileCopy, contentDescription = null) },
         onClick = { onMenuDismiss(); onDuplicate() },
+        modifier = Modifier.softListItem(1, stepMillis = 24),
     )
     // v1.0.13: copy the config as an aether:// link with one standard
     // action, the same payload the QR shows.
@@ -1024,11 +1107,13 @@ private fun ProfileMenuItems(
         text = { Text(stringResource(R.string.copy_config)) },
         leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
         onClick = { onMenuDismiss(); onCopy() },
+        modifier = Modifier.softListItem(2, stepMillis = 24),
     )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.qr_export)) },
         leadingIcon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
         onClick = { onMenuDismiss(); onQr() },
+        modifier = Modifier.softListItem(3, stepMillis = 24),
     )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.profile_favorite)) },
@@ -1040,11 +1125,13 @@ private fun ProfileMenuItems(
             )
         },
         onClick = { onMenuDismiss(); onToggleFavorite() },
+        modifier = Modifier.softListItem(4, stepMillis = 24),
     )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
         onClick = { onMenuDismiss(); onDelete() },
+        modifier = Modifier.softListItem(5, stepMillis = 24),
     )
 }
 
@@ -1069,6 +1156,29 @@ private fun ProfileRow(
     // v1.0.15: the active profile's globe spins while the handshake runs.
     val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
     val negotiating = active && tunnelState == ConnectionState.CONNECTING
+    val rowInteraction = remember { MutableInteractionSource() }
+    val reduced = rememberReducedMotion()
+    // Active gradient fades in/out over the quiet card instead of swapping
+    // in one frame when another config is picked.
+    val activeAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = motionSpec(reduced, stiffness = 420f),
+        label = "profileActiveAlpha",
+    )
+    val titleColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+        animationSpec = motionSpec(reduced, stiffness = 420f),
+        label = "profileTitleColor",
+    )
+    val subColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (active) {
+            Color.White.copy(alpha = 0.85f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = motionSpec(reduced, stiffness = 420f),
+        label = "profileSubColor",
+    )
     SwipeToRevealRow(
         onDelete = onDelete,
         action = {
@@ -1083,24 +1193,23 @@ private fun ProfileRow(
     ) {
         Surface(
             shape = RoundedCornerShape(32.dp),
-            color = if (active) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
-            border = if (active) null else androidx.compose.foundation.BorderStroke(
-                1.dp, MaterialTheme.colorScheme.outlineVariant,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 1f - activeAlpha),
             ),
+            interactionSource = rowInteraction,
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (active) {
-                        Modifier
-                            .clip(RoundedCornerShape(32.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF2F7FFF), Color(0xFF0B6BFF)),
-                                ),
-                            )
-                    } else {
-                        Modifier
-                    },
+                .softPressed(rowInteraction, pressedScale = 0.98f)
+                .clip(RoundedCornerShape(32.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFF2F7FFF).copy(alpha = activeAlpha),
+                            Color(0xFF0B6BFF).copy(alpha = activeAlpha),
+                        ),
+                    ),
                 ),
             onClick = onActivate,
         ) {
@@ -1122,10 +1231,22 @@ private fun ProfileRow(
                         Text(
                             profile.name,
                             style = MaterialTheme.typography.titleMediumEmphasized,
-                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                            color = titleColor,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (active) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = active,
+                            enter = androidx.compose.animation.fadeIn(tween(180)) +
+                                androidx.compose.animation.scaleIn(
+                                    initialScale = 0.8f,
+                                    animationSpec = motionSpec(reduced, stiffness = 520f),
+                                ),
+                            exit = androidx.compose.animation.fadeOut(tween(120)) +
+                                androidx.compose.animation.scaleOut(
+                                    targetScale = 0.8f,
+                                    animationSpec = tween(120),
+                                ),
+                        ) {
                             Surface(shape = RoundedCornerShape(50), color = Color.White) {
                                 Row(
                                     Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1152,15 +1273,13 @@ private fun ProfileRow(
                         text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
                             profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + profile.scanMode.name.lowercase() },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (active) Color.White.copy(alpha = 0.85f)
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = subColor,
                     )
                     if (!sourceName.isNullOrBlank()) {
                         Text(
                             text = stringResource(R.string.profile_source, subscriptionDisplayName(sourceName)),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (active) Color.White.copy(alpha = 0.85f)
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = subColor,
                         )
                     }
                     // v1.0.21: the batch tester's verdict pill on every row -
@@ -1172,6 +1291,11 @@ private fun ProfileRow(
                     )
                 }
                 Box {
+                    val menuRotation by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (menuOpen) 90f else 0f,
+                        animationSpec = motionSpec(reduced, stiffness = 520f),
+                        label = "profileMenuRotation",
+                    )
                     IconButton(
                         onClick = onMenuToggle,
                         modifier = Modifier
@@ -1186,6 +1310,7 @@ private fun ProfileRow(
                             Icons.Filled.MoreVert,
                             contentDescription = null,
                             tint = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.graphicsLayer { rotationZ = menuRotation },
                         )
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
@@ -1232,9 +1357,14 @@ private fun ProfileGridCell(
     val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
     val negotiating = active && tunnelState == ConnectionState.CONNECTING
     val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val cellColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (active) Color(0xFF0B6BFF) else MaterialTheme.colorScheme.surfaceContainerLow,
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
+        label = "profileCellColor",
+    )
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = if (active) Color(0xFF0B6BFF) else MaterialTheme.colorScheme.surfaceContainerLow,
+        color = cellColor,
         border = if (active) null else androidx.compose.foundation.BorderStroke(
             1.dp, MaterialTheme.colorScheme.outlineVariant,
         ),
@@ -1306,7 +1436,7 @@ private fun ProfileGridCell(
 @Composable
 fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    AlertDialog(
+    AetherAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.qr_title)) },
         text = {
@@ -1433,7 +1563,7 @@ private fun SubscriptionImportCard(
     val headerInteraction = remember { MutableInteractionSource() }
     val chevron by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(220),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "subChevron",
     )
     Surface(
@@ -1501,10 +1631,8 @@ private fun SubscriptionImportCard(
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = expanded,
-            enter = androidx.compose.animation.expandVertically(tween(220)) +
-                androidx.compose.animation.fadeIn(tween(180)),
-            exit = androidx.compose.animation.shrinkVertically(tween(180)) +
-                androidx.compose.animation.fadeOut(tween(120)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             Column {
                 Spacer(Modifier.height(12.dp))
@@ -1531,6 +1659,16 @@ private fun SubscriptionImportCard(
                         enabled = !busy && url.isNotBlank(),
                         shape = RoundedCornerShape(24.dp),
                     ) {
+                        // Spinner here only for a manual import; a free
+                        // source spins on its own row instead.
+                        if (busy && FREE_SOURCES.none { it.url == busyUrl }) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
                         Text(stringResource(R.string.sub_import_action))
                     }
                 }
@@ -1560,7 +1698,21 @@ private fun SubscriptionImportCard(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // The 14 sources scroll INSIDE the card. This card sits in a
+                // plain (non-scrolling) Column above the configs LazyColumn,
+                // so an unbounded 14-row column (~810dp) overflowed the
+                // screen and every source past the fourth was clipped and
+                // unreachable - no gesture could ever reveal it. A bounded
+                // viewport (5 rows + a peek of the next, which is the
+                // scroll affordance) with its own verticalScroll fixes it
+                // without moving the card into the LazyColumn.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 302.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     FREE_SOURCES.forEach { source ->
                         FreeSourceRow(
                             source = source,
@@ -1661,10 +1813,16 @@ private fun FreeSourceRow(
                 onClick = onClick,
                 enabled = !busy,
                 shape = RoundedCornerShape(50),
-                colors = if (added) {
-                    androidx.compose.material3.ButtonDefaults.filledTonalButtonColors()
-                } else {
-                    androidx.compose.material3.ButtonDefaults.buttonColors()
+                // While THIS source fetches, its button stays full-strength
+                // (disabled colours would grey the spinner out); the other
+                // rows keep the normal disabled look.
+                colors = when {
+                    spinning -> androidx.compose.material3.ButtonDefaults.buttonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.primary,
+                        disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    added -> androidx.compose.material3.ButtonDefaults.filledTonalButtonColors()
+                    else -> androidx.compose.material3.ButtonDefaults.buttonColors()
                 },
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     horizontal = 14.dp,
@@ -1688,7 +1846,11 @@ private fun FreeSourceRow(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = stringResource(
-                        if (added) R.string.sub_free_update else R.string.sub_free_add,
+                        when {
+                            spinning -> R.string.sub_free_fetching
+                            added -> R.string.sub_free_update
+                            else -> R.string.sub_free_add
+                        },
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -1778,7 +1940,7 @@ private fun BatchTestCard(
     val headerInteraction = remember { MutableInteractionSource() }
     val chevron by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(220),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "batchChevron",
     )
     Surface(
@@ -1839,10 +2001,8 @@ private fun BatchTestCard(
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = expanded,
-            enter = androidx.compose.animation.expandVertically(tween(220)) +
-                androidx.compose.animation.fadeIn(tween(180)),
-            exit = androidx.compose.animation.shrinkVertically(tween(180)) +
-                androidx.compose.animation.fadeOut(tween(120)),
+            enter = accordionEnter(),
+            exit = accordionExit(),
         ) {
             Column {
                 Spacer(Modifier.height(8.dp))

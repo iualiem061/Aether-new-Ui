@@ -379,8 +379,14 @@ fun SwipeToRevealRow(
 
     BoxWithConstraints(modifier.clip(MaterialTheme.shapes.large)) {
         val width = constraints.maxWidth.toFloat()
-        val x = if (dragging) dragX else offset.value
-        if (x < -1f) {
+        // Only the revealed/not-revealed flip recomposes; the travel itself
+        // is read in graphicsLayer below.
+        val revealed by androidx.compose.runtime.remember {
+            androidx.compose.runtime.derivedStateOf {
+                (if (dragging) dragX else offset.value) < -1f
+            }
+        }
+        if (revealed) {
             Box(
                 Modifier
                     .matchParentSize()
@@ -391,7 +397,9 @@ fun SwipeToRevealRow(
         }
         Box(
             Modifier
-                .offset { IntOffset(x.roundToInt(), 0) }
+                .graphicsLayer {
+                    translationX = if (dragging) dragX else offset.value
+                }
                 .draggable(
                     enabled = !deleting,
                     orientation = Orientation.Horizontal,
@@ -413,15 +421,40 @@ fun SwipeToRevealRow(
                         dragging = false
                         if (armed || (velocity < -flingPx && dragX < -revealPx * 0.3f)) {
                             deleting = true
-                            offset.animateTo(-width, exit, initialVelocity = velocity)
+                            if (reduced) {
+                                offset.snapTo(-width)
+                            } else {
+                                offset.animateTo(-width, exit, initialVelocity = velocity)
+                            }
                             onDelete()
                         } else {
                             val target = if (velocity > flingPx || dragX > -revealPx * 0.35f) 0f else -revealPx
-                            offset.animateTo(target, settle, initialVelocity = velocity)
+                            if (reduced) {
+                                offset.snapTo(target)
+                            } else {
+                                offset.animateTo(target, settle, initialVelocity = velocity)
+                            }
                         }
                         armed = false
                     },
                 ),
         ) { content() }
     }
+}
+
+/**
+ * [predictiveBack] reading the Animatable inside the layer block, so a back
+ * gesture re-layers the panel per frame instead of recomposing the screen.
+ */
+fun Modifier.predictiveBack(
+    progress: Animatable<Float, AnimationVector1D>,
+    cornerRadius: Dp = 28.dp,
+): Modifier = graphicsLayer {
+    val p = progress.value
+    val scale = 1f - 0.1f * p
+    scaleX = scale
+    scaleY = scale
+    translationX = 8.dp.toPx() * p
+    shape = RoundedCornerShape(lerp(0.dp, cornerRadius, p))
+    clip = p > 0f
 }

@@ -49,6 +49,27 @@ class SubscriptionsTest {
     }
 
     @Test
+    fun extractsLinksGluedToCaptions() {
+        // Free-source bodies paste Telegram captions straight onto links.
+        val body = listOf(
+            "کانفیگ جدید$trojanLink",
+            "prefix $vlessLink suffix",
+            "junk with no link",
+        ).joinToString("\n")
+        val parsed = Subscriptions.parseSubscriptionBody(body)
+        assertEquals(2, parsed.size)
+        assertEquals(1, Subscriptions.countFailedLines(body))
+    }
+
+    @Test
+    fun parsesWrappedBase64Body() {
+        val encoded = java.util.Base64.getMimeEncoder()
+            .encodeToString(listOf(vlessLink, trojanLink).joinToString("\n").toByteArray(Charsets.UTF_8))
+        assertTrue(encoded.contains("\r\n") || encoded.contains("\n") || encoded.length < 76)
+        assertEquals(2, Subscriptions.parseSubscriptionBody(encoded).size)
+    }
+
+    @Test
     fun dedupeKeyIgnoresNameOnlyChanges() {
         val a = Subscriptions.parseSubscriptionBody(vlessLink).single()
         val b = a.copy(name = "Renamed node")

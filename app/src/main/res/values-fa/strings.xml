@@ -870,6 +870,9 @@
     <string name="sub_free_title">منابع رایگان</string>
     <string name="sub_free_add">افزودن</string>
     <string name="sub_free_update">به‌روزرسانی</string>
+    <string name="sub_free_fetching">در حال دریافت…</string>
+    <string name="sub_import_failed_detail">دریافت نشد — %1$s</string>
+    <string name="sub_import_invalid_detail">لینک قابل استفاده‌ای در این متن پیدا نشد (%1$d خط رد شد)</string>
     <string name="home_no_profiles_title">هنوز کانفیگی ندارید</string>
     <string name="home_no_profiles_body">برای شروع، از بخش کانفیگ‌ها یک منبع رایگان اضافه کنید یا کانفیگ خودتان را وارد کنید.</string>
     <string name="home_no_profiles_action">رفتن به کانفیگ‌ها</string>

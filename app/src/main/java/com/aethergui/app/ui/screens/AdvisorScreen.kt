@@ -7,6 +7,7 @@
 package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.aethergui.app.ui.components.AetherSwitch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -561,7 +562,7 @@ fun AdvisorScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Switch(checked = enforceForeign, onCheckedChange = { enforceForeign = it })
+                                AetherSwitch(checked = enforceForeign, onCheckedChange = { enforceForeign = it })
                             }
                         }
                         val applyInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

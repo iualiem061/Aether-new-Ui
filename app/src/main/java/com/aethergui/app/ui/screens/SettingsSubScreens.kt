@@ -1,6 +1,14 @@
 package com.aethergui.app.ui.screens
 
 import android.content.Intent
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.components.AetherSwitch
+import com.aethergui.app.ui.components.AetherAlertDialog
+import com.aethergui.app.ui.motion.accordionEnter
+import com.aethergui.app.ui.motion.accordionExit
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
@@ -212,7 +220,7 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    AetherSwitch(
                         checked = settings.smartIranianBypass,
                         enabled = settings.splitMode == SplitMode.BLACKLIST,
                         onCheckedChange = { on ->
@@ -380,12 +388,17 @@ private fun ModeCard(
         else MaterialTheme.colorScheme.surfaceContainerLow,
         label = "splitModeBg",
     )
+    val modeInteraction = androidx.compose.runtime.remember {
+        androidx.compose.foundation.interaction.MutableInteractionSource()
+    }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(32.dp),
         color = bg,
         border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
-        modifier = modifier.heightIn(min = 76.dp),
+        interactionSource = modeInteraction,
+        modifier = modifier.heightIn(min = 76.dp)
+            .softPressed(modeInteraction, pressedScale = 0.97f),
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -395,6 +408,7 @@ private fun ModeCard(
             Box(
                 Modifier
                     .size(18.dp)
+                    .softPopOnChange(key = selected, scale = 1.25f)
                     .clip(CircleShape)
                     .background(
                         if (selected) MaterialTheme.colorScheme.onPrimary
@@ -468,7 +482,7 @@ fun HotspotScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                AetherSwitch(
                     checked = settings.socksBindAll,
                     onCheckedChange = { on ->
                         ConnectionManager.settings.update { s -> s.copy(socksBindAll = on) }
@@ -541,7 +555,7 @@ fun HotspotScreen(onBack: () -> Unit) {
     }
 
     if (showQr && address != null) {
-        AlertDialog(
+        AetherAlertDialog(
             onDismissRequest = { showQr = false },
             title = { Text(stringResource(R.string.hotspot_qr)) },
             text = {
@@ -572,7 +586,7 @@ private fun GuideCard(title: String, steps: List<String>) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     val chevron by animateFloatAsState(
         targetValue = if (open) 180f else 0f,
-        animationSpec = tween(200),
+        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
         label = "guideChevron",
     )
     androidx.compose.material3.Surface(
@@ -612,8 +626,8 @@ private fun GuideCard(title: String, steps: List<String>) {
             }
             AnimatedVisibility(
                 visible = open,
-                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+                enter = accordionEnter(),
+                exit = accordionExit(),
             ) {
                 Column(
                     Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),

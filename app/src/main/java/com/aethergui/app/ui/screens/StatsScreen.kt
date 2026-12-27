@@ -1,6 +1,13 @@
 package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softListItem
+import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.motion.rememberAnimatedFloatState
+import com.aethergui.app.ui.motion.motionSpec
+import com.aethergui.app.ui.components.AetherAlertDialog
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -113,7 +120,8 @@ fun StatsScreen(snackbar: SnackbarHostState) {
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .softAppear(rise = 10.dp),
         ) {
             Row(
                 Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
@@ -273,9 +281,9 @@ fun StatsScreen(snackbar: SnackbarHostState) {
                 Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                apps.take(12).forEach { usage ->
+                apps.take(12).forEachIndexed { appIndex, usage ->
                     val total = usage.rx + usage.tx
-                    Column {
+                    Column(Modifier.softListItem(appIndex, stepMillis = 32)) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -312,7 +320,7 @@ fun StatsScreen(snackbar: SnackbarHostState) {
     }
 
     if (confirmReset) {
-        AlertDialog(
+        AetherAlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text(stringResource(R.string.reset_stats)) },
             text = { Text(stringResource(R.string.delete_confirm, stringResource(R.string.stats_week))) },
@@ -374,15 +382,29 @@ private fun ConnectionHealthCard(modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(1f),
                 )
                 SingleChoiceSegmentedButtonRow {
+                    val segInteraction0 = androidx.compose.runtime.remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    }
                     SegmentedButton(
                         selected = window == 24,
+                        interactionSource = segInteraction0,
+                        modifier = Modifier
+                            .softPressed(segInteraction0, pressedScale = 0.96f)
+                            .softPopOnChange(key = window == 24, scale = 1.04f),
                         onClick = { window = 24 },
                         shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                     ) {
                         Text(stringResource(R.string.health_window_24h), maxLines = 1)
                     }
+                    val segInteraction1 = androidx.compose.runtime.remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    }
                     SegmentedButton(
                         selected = window == 168,
+                        interactionSource = segInteraction1,
+                        modifier = Modifier
+                            .softPressed(segInteraction1, pressedScale = 0.96f)
+                            .softPopOnChange(key = window == 168, scale = 1.04f),
                         onClick = { window = 168 },
                         shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                     ) {
@@ -410,6 +432,7 @@ private fun ConnectionHealthCard(modifier: Modifier = Modifier) {
                     Modifier
                         .fillMaxWidth()
                         .height(30.dp)
+                        .softAppear(rise = 6.dp)
                         .semantics { contentDescription = desc },
                 ) {
                     val count = data.slots.size
@@ -536,7 +559,23 @@ private fun WeeklyBars(days: List<DayUsage>, modifier: Modifier = Modifier) {
     val txColor = MaterialTheme.colorScheme.tertiary
     val track = MaterialTheme.colorScheme.surfaceContainerLow
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val reducedBars = rememberReducedMotion()
+    val grow = androidx.compose.runtime.remember {
+        androidx.compose.animation.core.Animatable(if (reducedBars) 1f else 0f)
+    }
+    androidx.compose.runtime.LaunchedEffect(maxVal) {
+        if (!reducedBars) {
+            grow.snapTo(0f)
+            grow.animateTo(
+                1f,
+                androidx.compose.animation.core.tween(
+                    520,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                ),
+            )
+        }
+    }
+    Column(modifier = modifier.fillMaxWidth().softAppear(delayMillis = 80, rise = 10.dp)) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -560,7 +599,7 @@ private fun WeeklyBars(days: List<DayUsage>, modifier: Modifier = Modifier) {
                     )
                     return@forEachIndexed
                 }
-                val h = (total.toFloat() / maxVal) * (size.height * 0.8f)
+                val h = (total.toFloat() / maxVal) * (size.height * 0.8f) * grow.value
                 val rxH = h * (day.rx.toFloat() / total)
                 val txH = h - rxH
                 val corner = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
@@ -610,7 +649,11 @@ private fun ShareBar(fraction: Float, downFraction: Float) {
     val down = MaterialTheme.colorScheme.primary
     val up = MaterialTheme.colorScheme.tertiary
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    val animate by animateFloatAsState(fraction, tween(280), label = "shareBar")
+    val animate by animateFloatAsState(
+        fraction,
+        motionSpec(rememberReducedMotion(), stiffness = 420f),
+        label = "shareBar",
+    )
     Canvas(
         Modifier
             .fillMaxWidth()

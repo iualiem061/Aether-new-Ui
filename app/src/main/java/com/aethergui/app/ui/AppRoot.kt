@@ -194,10 +194,14 @@ fun AppRoot() {
     val navInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarFootprint by animateDpAsState(
         targetValue = measuredBarHeight + navInsetBottom + NAV_BAR_MARGIN + 8.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = if (reduced) {
+            androidx.compose.animation.core.snap()
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        },
         label = "nav-footprint",
     )
 
@@ -234,48 +238,41 @@ fun AppRoot() {
     // nothing whips across the whole bar.
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.fillMaxSize()) {
-            if (advisorOpen) {
-                // The detection sub-page: full-bleed, with its own back arrow
-                // and the system back gesture wired to the same close.
-                // v1.1.0: the gesture is PREDICTIVE now - the page shrinks,
-                // nudges and rounds while the finger drags, springs back on
-                // cancel, closes on commit (the motion kit's own pattern).
-                val advisorBack = rememberPredictiveBackProgress(enabled = true) {
-                    advisorOpen = false
-                }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .predictiveBack(advisorBack.value),
-                ) {
-                    AdvisorScreen(
-                        snackbar = snackbar,
-                        onBack = { advisorOpen = false },
-                    )
-                }
-            } else {
-                AnimatedContent(
+            // Tab pages ride a short directional slide+fade+settle (transform
+            // and alpha only); multi-slot jumps and reduce-motion cross-fade.
+            AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
                     val from = initialState.ordinal
                     val to = targetState.ordinal
                     val directional = kotlin.math.abs(to - from) == 1
-                    if (reduced || !directional) {
-                        fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                    if (reduced) {
+                        fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                    } else if (!directional) {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
                     } else {
                         val forward = (to - from) > 0
                         val travelSign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
                         (
                             fadeIn(tween(200)) +
-                                slideInHorizontally(tween(260)) { it / 5 * travelSign } +
+                                slideInHorizontally(
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 380f,
+                                    ),
+                                ) { it / 6 * travelSign } +
                                 androidx.compose.animation.scaleIn(
-                                    initialScale = 0.985f,
-                                    animationSpec = tween(260),
+                                    initialScale = 0.99f,
+                                    animationSpec = tween(240),
                                 )
                             ) togetherWith (
-                            fadeOut(tween(140)) +
-                                slideOutHorizontally(tween(200)) { -it / 5 * travelSign }
-                        )
+                            fadeOut(tween(130)) +
+                                slideOutHorizontally(tween(200)) { -it / 8 * travelSign } +
+                                androidx.compose.animation.scaleOut(
+                                    targetScale = 0.99f,
+                                    animationSpec = tween(200),
+                                )
+                            )
                     }
                 },
                 label = "tab-content",
@@ -290,6 +287,49 @@ fun AppRoot() {
                     Tab.LOGS -> LogsScreen()
                     Tab.SETTINGS -> SettingsScreen(snackbar = snackbar)
                 }
+            }
+            // The detection sub-page slides over the tabs (and back out the
+            // same way) instead of swapping in one frame; the tab page stays
+            // composed underneath so its scroll/state survive the trip. The
+            // predictive-back shrink still rides on top of the enter/exit.
+            val advisorBack = rememberPredictiveBackProgress(enabled = advisorOpen) {
+                advisorOpen = false
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = advisorOpen,
+                enter = if (reduced) {
+                    fadeIn(tween(90))
+                } else {
+                    slideInHorizontally(
+                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f),
+                    ) { if (rtl) -it / 4 else it / 4 } + fadeIn(tween(200))
+                },
+                exit = if (reduced) {
+                    fadeOut(tween(90))
+                } else {
+                    androidx.compose.animation.slideOutHorizontally(tween(220)) {
+                        if (rtl) -it / 4 else it / 4
+                    } + fadeOut(tween(160))
+                },
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        // Consume taps on empty areas so the tab page
+                        // underneath never answers through the overlay.
+                        .clickable(
+                            interactionSource = androidx.compose.runtime.remember {
+                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                            },
+                            indication = null,
+                        ) {}
+                        .predictiveBack(advisorBack),
+                ) {
+                    AdvisorScreen(
+                        snackbar = snackbar,
+                        onBack = { advisorOpen = false },
+                    )
                 }
             }
         }
@@ -408,7 +448,7 @@ fun AppRoot() {
     // service, it keeps running either way, and the dialog says exactly
     // that so nobody leaves by accident OR kills anything by leaving.
     if (confirmExitOpen) {
-        androidx.compose.material3.AlertDialog(
+        com.aethergui.app.ui.components.AetherAlertDialog(
             onDismissRequest = { confirmExitOpen = false },
             title = { Text(stringResource(R.string.exit_confirm_title)) },
             text = { Text(stringResource(R.string.exit_confirm_body)) },
@@ -447,20 +487,15 @@ private fun RailButton(
     )
     // v1.0.13: the rail answer the finger the same soft way the floating
     // bar does - the active pill swells gently, the icon hops a little.
+    val reduced = rememberReducedMotion()
     val pillScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.96f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy * 0.92f,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = com.aethergui.app.ui.motion.motionSpec(reduced, stiffness = 380f),
         label = "railPillScale",
     )
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1.1f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy * 0.92f,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = com.aethergui.app.ui.motion.motionSpec(reduced, stiffness = 520f),
         label = "railIconScale",
     )
     Column(

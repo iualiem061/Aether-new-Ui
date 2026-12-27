@@ -186,7 +186,7 @@ fun SpeedTestCard(
             tween(0)
         } else {
             spring(
-                dampingRatio = Spring.DampingRatioLowBouncy * 0.8f,
+                dampingRatio = 0.9f,
                 stiffness = Spring.StiffnessMedium * tier.ambientPeriodScale,
             )
         },
