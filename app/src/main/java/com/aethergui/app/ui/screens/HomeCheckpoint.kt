@@ -658,7 +658,7 @@ fun HomeSpeedPill(
             )
         }
         // Static wave hugging the bottom edge, like the board.
-        Canvas(Modifier.fillMaxWidth().height(22.dp).align(Alignment.BottomCenter)) {
+        Canvas(Modifier.fillMaxWidth().height(16.dp).align(Alignment.BottomCenter)) {
             val path = Path()
             val midY = size.height * 0.55f
             val amp = size.height * 0.42f
@@ -676,7 +676,7 @@ fun HomeSpeedPill(
             }
             drawPath(
                 path,
-                color = HomeTokens.Accent.copy(alpha = if (dark) 0.9f else 0.75f),
+                color = HomeTokens.Accent.copy(alpha = if (dark) 0.65f else 0.55f),
                 style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
         }
@@ -709,7 +709,7 @@ fun HomeSpeedPill(
                     color = ink(dark), fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, softWrap = true,
-                    modifier = Modifier.weight(1f).padding(bottom = 8.dp),
+                    modifier = Modifier.weight(1f).padding(bottom = 10.dp),
                 )
             }
         }
@@ -748,8 +748,13 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
                 profile.name, color = ink(dark), fontSize = 15.sp, lineHeight = 20.sp,
                 fontWeight = FontWeight.Bold, softWrap = true,
             )
+            val subtitle = when {
+                profile.peer.isNotBlank() -> profile.methodLabel + " · " + profile.peer
+                profile.name.equals(profile.methodLabel, ignoreCase = true) -> "آماده اتصال"
+                else -> profile.methodLabel
+            }
             Text(
-                profile.methodLabel + if (profile.peer.isNotBlank()) " · " + profile.peer else "",
+                subtitle,
                 color = muted(dark), fontSize = 12.sp, lineHeight = 16.sp, softWrap = true,
             )
         }
@@ -841,11 +846,12 @@ fun HomeExitTicket(
                 fontWeight = FontWeight.SemiBold, softWrap = true,
             )
             Text(
-                buildString {
-                    append(if (warpOn) "WARP فعال" else "WARP غیرفعال")
-                    if (colo.isNotBlank()) append(" · لبه Cloudflare: ").append(colo)
-                    append(" · بررسی نشتی: ").append(leakLabel)
-                },
+                (if (warpOn) "WARP فعال" else "WARP غیرفعال") +
+                    if (colo.isNotBlank()) " · لبه Cloudflare: $colo" else "",
+                color = muted(dark), fontSize = 12.sp, lineHeight = 17.sp, softWrap = true,
+            )
+            Text(
+                "بررسی نشتی: $leakLabel",
                 color = muted(dark), fontSize = 12.sp, lineHeight = 17.sp, softWrap = true,
             )
         }
@@ -914,7 +920,7 @@ fun HomeBottomNav(dark: Boolean) {
                 ) {
                     if (selected) {
                         Column(
-                            Modifier.padding(bottom = 5.dp).size(78.dp)
+                            Modifier.padding(bottom = 7.dp).size(74.dp)
                                 .clip(CircleShape)
                                 .background(if (dark) Color.White else Color(0xFF0B0D10))
                                 .padding(horizontal = 4.dp, vertical = 8.dp),
