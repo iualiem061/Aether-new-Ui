@@ -31,7 +31,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Troubleshoot
+import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Layers
@@ -214,9 +214,9 @@ fun HomeHeroCard(
                             else -> "قطع"
                         },
                         color = text,
-                        fontSize = 44.sp,
+                        fontSize = 54.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 48.sp,
+                        lineHeight = 56.sp,
                     )
                     Text(
                         if (phaseText.isNotBlank()) phaseText
@@ -370,21 +370,17 @@ private fun OrbitalPowerButton(connected: Boolean, connecting: Boolean, dark: Bo
 /** Simplified bundled country outlines, normalized 0..1. Background only. */
 private val CountryPaths: Map<String, List<Pair<Float, Float>>> = mapOf(
     "NL" to listOf(
-        // North coast W->E: Den Helder, Friesland, Groningen.
-        0.24f to 0.20f, 0.30f to 0.14f, 0.38f to 0.16f, 0.46f to 0.11f, 0.55f to 0.13f,
-        0.64f to 0.08f, 0.73f to 0.10f, 0.82f to 0.06f, 0.90f to 0.10f, 0.96f to 0.16f,
-        // German border S: Drenthe, Twente bulge, Achterhoek, Nijmegen.
-        0.90f to 0.24f, 0.94f to 0.32f, 0.88f to 0.40f, 0.93f to 0.47f, 0.85f to 0.54f,
-        0.80f to 0.61f, 0.72f to 0.63f, 0.70f to 0.70f,
-        // Limburg tail down to Maastricht, back up its west side.
-        0.66f to 0.78f, 0.64f to 0.88f, 0.60f to 0.99f, 0.54f to 0.96f, 0.55f to 0.86f,
-        0.52f to 0.78f,
-        // South border W: Brabant, Zeeland delta islands.
-        0.44f to 0.80f, 0.35f to 0.78f, 0.27f to 0.82f, 0.19f to 0.79f, 0.12f to 0.84f,
-        0.04f to 0.80f, 0.08f to 0.73f, 0.03f to 0.68f, 0.10f to 0.63f, 0.06f to 0.57f,
-        // West coast N: Rotterdam, The Hague, IJmuiden, Alkmaar.
-        0.13f to 0.55f, 0.11f to 0.48f, 0.16f to 0.42f, 0.15f to 0.35f, 0.20f to 0.29f,
-        0.19f to 0.23f,
+        0.22f to 0.18f, 0.26f to 0.13f, 0.31f to 0.15f, 0.35f to 0.11f, 0.40f to 0.14f,
+        0.45f to 0.10f, 0.51f to 0.12f, 0.57f to 0.08f, 0.63f to 0.11f, 0.69f to 0.07f,
+        0.75f to 0.09f, 0.81f to 0.05f, 0.87f to 0.08f, 0.93f to 0.06f, 0.98f to 0.12f,
+        0.94f to 0.18f, 0.97f to 0.24f, 0.92f to 0.30f, 0.95f to 0.36f, 0.90f to 0.42f,
+        0.94f to 0.48f, 0.88f to 0.53f, 0.83f to 0.58f, 0.86f to 0.63f, 0.79f to 0.65f,
+        0.74f to 0.62f, 0.71f to 0.68f, 0.67f to 0.74f, 0.65f to 0.82f, 0.62f to 0.90f,
+        0.59f to 0.99f, 0.54f to 0.97f, 0.55f to 0.90f, 0.52f to 0.84f, 0.54f to 0.78f,
+        0.48f to 0.80f, 0.42f to 0.77f, 0.36f to 0.80f, 0.30f to 0.77f, 0.24f to 0.81f,
+        0.18f to 0.78f, 0.12f to 0.83f, 0.05f to 0.80f, 0.09f to 0.74f, 0.03f to 0.69f,
+        0.09f to 0.64f, 0.05f to 0.58f, 0.12f to 0.55f, 0.10f to 0.49f, 0.15f to 0.44f,
+        0.13f to 0.38f, 0.17f to 0.33f, 0.15f to 0.27f, 0.19f to 0.22f,
     ),
     "DE" to listOf(0.35f to 0.05f, 0.62f to 0.08f, 0.82f to 0.22f, 0.76f to 0.42f, 0.86f to 0.58f, 0.68f to 0.78f, 0.72f to 0.95f, 0.45f to 0.92f, 0.30f to 0.74f, 0.16f to 0.60f, 0.24f to 0.38f, 0.16f to 0.20f),
     "GB" to listOf(0.42f to 0.03f, 0.60f to 0.10f, 0.55f to 0.28f, 0.68f to 0.42f, 0.58f to 0.60f, 0.66f to 0.80f, 0.48f to 0.95f, 0.34f to 0.82f, 0.42f to 0.64f, 0.28f to 0.48f, 0.38f to 0.30f, 0.30f to 0.14f),
@@ -404,10 +400,10 @@ fun CountryMapBackground(code: String, connected: Boolean, dark: Boolean, modifi
     }
     Canvas(modifier) {
         // Board: map fills right ~65% of hero, tilted, cropped by card edge.
-        val mapW = size.width * 0.60f
-        val mapH = size.height * 1.04f
-        val ox = size.width * 0.37f
-        val oy = -size.height * 0.03f
+        val mapW = size.width * 0.54f
+        val mapH = size.height * 0.98f
+        val ox = size.width * 0.42f
+        val oy = size.height * 0.01f
         val cx = ox + mapW / 2; val cy = oy + mapH / 2
         val tilt = Math.toRadians(-8.0)
         val cosT = cos(tilt).toFloat(); val sinT = sin(tilt).toFloat()
@@ -717,7 +713,7 @@ private fun BarChart(samples: List<Double>, dark: Boolean) {
     val bars = (samples.takeLast(12).let { if (it.size < 12) List(12 - it.size) { 0.0 } + it else it })
     val max = bars.maxOrNull() ?: 0.0
     val idle = listOf(0.38f, 0.55f, 0.42f, 0.68f, 0.50f, 0.78f, 0.58f, 0.88f, 0.64f, 0.95f, 0.72f, 1f)
-    Canvas(Modifier.size(width = 84.dp, height = 36.dp)) {
+    Canvas(Modifier.size(width = 84.dp, height = if (dark) 36.dp else 28.dp)) {
         val bw = 4.5.dp.toPx()
         val gap = (size.width - bw * 12) / 11
         bars.forEachIndexed { i, v ->
@@ -728,7 +724,7 @@ private fun BarChart(samples: List<Double>, dark: Boolean) {
                 topLeft = Offset(i * (bw + gap), size.height - h),
                 size = Size(bw, h),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
-                alpha = if (max <= 0.0) 0.45f else 1f,
+                alpha = if (max <= 0.0) 0.28f else 1f,
             )
         }
     }
@@ -745,22 +741,22 @@ fun HomePingLocationCard(
     val text = if (dark) Color(0xFFF5F7FA) else Color(0xFF0B0D10)
     val muted = if (dark) Color(0xFF9AA3AF) else Color(0xFF6B7280)
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(116.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(128.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(if (dark) Color(0xFF0B1220) else Color.White)
             .border(1.dp, if (dark) Color(0xFF1D2A3F) else Color(0xFFE6E9EF), RoundedCornerShape(20.dp)),
     ) {
         // Wave fill across the bottom, behind the text blocks.
         Canvas(Modifier.fillMaxSize()) {
-            val pts = listOf(0.86f, 0.72f, 0.80f, 0.62f, 0.74f, 0.58f, 0.70f, 0.60f, 0.72f)
+            val pts = listOf(0.94f, 0.86f, 0.90f, 0.80f, 0.88f, 0.78f, 0.86f, 0.82f, 0.88f)
             val linePath = Path()
             pts.forEachIndexed { i, p ->
-                val x = size.width * (0.16f + 0.84f * i / (pts.size - 1))
+                val x = size.width * (0.30f + 0.70f * i / (pts.size - 1))
                 val y = size.height * p
                 if (i == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
             }
             val fill = Path().apply {
-                addPath(linePath); lineTo(size.width, size.height); lineTo(size.width * 0.16f, size.height); close()
+                addPath(linePath); lineTo(size.width, size.height); lineTo(size.width * 0.30f, size.height); close()
             }
             drawPath(fill, Brush.verticalGradient(listOf(
                 HomeTokens.Accent.copy(alpha = if (dark) 0.65f else 0.35f),
@@ -821,7 +817,7 @@ fun HomeDetectRow(dark: Boolean, onClick: () -> Unit) {
             Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
                 .background(HomeTokens.Accent.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Troubleshoot, null, tint = HomeTokens.Accent, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Icons.Rounded.CropFree, null, tint = HomeTokens.Accent, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("تشخیص اتصال", color = text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
