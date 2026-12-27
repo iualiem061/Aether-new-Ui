@@ -367,6 +367,26 @@ private val CENTROIDS: Map<String, Pair<Float, Float>> = mapOf(
 private fun pinFraction(code: String): Pair<Float, Float>? =
     CENTROIDS[code]?.let { (lon, lat) -> (lon + 180f) / 360f to (78f - lat) / 136f }
 
+// ---- Pseudo-3D globe (motion-graphic tunnel route) ----
+// Orthographic projection of the dotted continents onto a shaded sphere,
+// centred between the measured endpoints, with a subtle parallax sway.
+// The tunnel arc is lifted above the surface (altitude bulge) and packets
+// ride it; pins sit at real country centroids on the sphere. An endpoint
+// with no measured country gets a ghost "?" chip at the panel edge and its
+// arc end parked off-globe - never placed on a country.
+
+private data class Vec3(val x: Float, val y: Float, val z: Float)
+
+private fun lonLatToVec(lonDeg: Float, latDeg: Float): Vec3 {
+    val lon = Math.toRadians(lonDeg.toDouble())
+    val lat = Math.toRadians(latDeg.toDouble())
+    return Vec3(
+        (kotlin.math.cos(lat) * kotlin.math.sin(lon)).toFloat(),
+        kotlin.math.sin(lat).toFloat(),
+        (kotlin.math.cos(lat) * kotlin.math.cos(lon)).toFloat(),
+    )
+}
+
 @Composable
 private fun TunnelWorldMap(
     originCode: String,
@@ -377,43 +397,156 @@ private fun TunnelWorldMap(
     reduced: Boolean,
     arcColor: Color,
 ) {
-    // Ghost pins for unmeasured ends: parked at the panel edges, off-country.
-    val originFrac = pinFraction(originCode) ?: (0.06f to 0.78f)
-    val exitFrac = pinFraction(exitCode) ?: (0.94f to 0.30f)
-    val mapBg = if (dark) {
-        Brush.verticalGradient(listOf(Color(0xFF0A1626), Color(0xFF0D2138)))
+    val originLL = CENTROIDS[originCode]
+    val exitLL = CENTROIDS[exitCode]
+    // Globe centre: midpoint of measured ends (clamped so the sphere reads
+    // upright), else a neutral Atlantic/Europe view.
+    val centerLon = when {
+        originLL != null && exitLL != null -> (originLL.first + exitLL.first) / 2f
+        exitLL != null -> exitLL.first
+        originLL != null -> originLL.first
+        else -> 20f
+    }.coerceIn(-60f, 90f)
+    val centerLat = when {
+        originLL != null && exitLL != null -> (originLL.second + exitLL.second) / 2f
+        exitLL != null -> exitLL.second
+        originLL != null -> originLL.second
+        else -> 30f
+    }.coerceIn(5f, 55f)
+
+    val panelBg = if (dark) {
+        Brush.verticalGradient(listOf(Color(0xFF060D18), Color(0xFF0B1C30)))
     } else {
-        Brush.verticalGradient(listOf(Color(0xFFDCEEFF), Color(0xFFB9D9FB)))
+        Brush.verticalGradient(listOf(Color(0xFFEAF4FF), Color(0xFFCFE5FC)))
     }
-    val dotColor = if (dark) Color(0xFF7FB2E8) else Color(0xFF5B93D6)
+    val dotColor = if (dark) Color(0xFF8FBEF2) else Color(0xFF3E7CC4)
+    val height = 216.dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(196.dp)
+            Modifier.fillMaxWidth().height(height)
                 .clip(RoundedCornerShape(26.dp))
-                .background(mapBg)
+                .background(panelBg)
                 .border(1.dp, routeHairline(dark), RoundedCornerShape(26.dp)),
         ) {
-            Canvas(Modifier.fillMaxWidth().height(196.dp)) {
-                fun at(f: Pair<Float, Float>) = Offset(f.first * size.width, f.second * size.height)
-                // Graticule
-                for (i in 1..5) {
-                    val x = size.width * i / 6f
-                    drawLine(dotColor.copy(alpha = 0.10f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                    val y = size.height * i / 6f
-                    drawLine(dotColor.copy(alpha = 0.10f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                }
-                // Dotted landmass in one draw call.
-                drawPoints(
-                    points = LAND_DOTS.map { at(it) },
-                    pointMode = PointMode.Points,
-                    color = dotColor.copy(alpha = if (dark) 0.55f else 0.65f),
-                    strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round,
+            // Projected pin positions (fractions) for the flag chips; the
+            // canvas recomputes the same projection with the live sway.
+            fun projectFrac(ll: Pair<Float, Float>?): Pair<Float, Float>? {
+                if (ll == null) return null
+                val v = rotateGlobe(lonLatToVec(ll.first, ll.second), centerLon, centerLat, 0f)
+                if (v.z < -0.05f) return null
+                val r = 0.44f // sphere radius as fraction of height
+                val aspect = maxWidth.value / height.value
+                return (0.5f + v.x * r / aspect) to (0.52f - v.y * r)
+            }
+            val originFrac = projectFrac(originLL)
+            val exitFrac = projectFrac(exitLL)
+
+            Canvas(Modifier.fillMaxWidth().height(height)) {
+                val sway = if (reduced) 0f
+                    else kotlin.math.sin(phase.value * 2f * Math.PI).toFloat() * 4.5f
+                val center = Offset(size.width / 2f, size.height * 0.52f)
+                val radius = size.height * 0.44f
+                fun project(v: Vec3): Offset =
+                    Offset(center.x + v.x * radius, center.y - v.y * radius)
+                fun surf(lon: Float, lat: Float): Vec3 =
+                    rotateGlobe(lonLatToVec(lon, lat), centerLon, centerLat, sway)
+
+                // Soft floor shadow + atmosphere halo.
+                drawOval(
+                    Color.Black.copy(alpha = if (dark) 0.45f else 0.16f),
+                    topLeft = Offset(center.x - radius * 0.72f, center.y + radius * 0.88f),
+                    size = androidx.compose.ui.geometry.Size(radius * 1.44f, radius * 0.22f),
                 )
-                val start = at(originFrac); val end = at(exitFrac)
-                val lift = minOf(size.height * 0.42f, kotlin.math.abs(end.x - start.x) * 0.9f + size.height * 0.10f)
-                val mid = Offset((start.x + end.x) / 2f,
-                    (minOf(start.y, end.y) - lift).coerceAtLeast(size.height * 0.06f))
-                fun pointAt(t: Float): Offset {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(HomeTokens.Accent.copy(alpha = 0.30f), Color.Transparent),
+                        center, radius * 1.35f,
+                    ),
+                    radius = radius * 1.35f, center = center,
+                )
+                // Sphere body with depth shading (light from upper-left).
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = if (dark) listOf(
+                            Color(0xFF1D3E63), Color(0xFF10263F), Color(0xFF081627),
+                        ) else listOf(
+                            Color(0xFFFFFFFF), Color(0xFFD6E9FC), Color(0xFFA9CDF3),
+                        ),
+                        center = Offset(center.x - radius * 0.42f, center.y - radius * 0.46f),
+                        radius = radius * 1.55f,
+                    ),
+                    radius = radius, center = center,
+                )
+                // Graticule: latitude ellipses + longitude arcs, front only.
+                val grat = dotColor.copy(alpha = if (dark) 0.20f else 0.22f)
+                for (lat in -60..60 step 30) {
+                    val pts = (0..48).mapNotNull { i ->
+                        val v = surf(centerLon - 90f + i * 3.75f, lat.toFloat())
+                        if (v.z > 0.02f) project(v) else null
+                    }
+                    if (pts.size > 1) drawPoints(pts, PointMode.Polygon, grat, 1.dp.toPx())
+                }
+                for (off in -60..60 step 30) {
+                    val pts = (0..48).mapNotNull { i ->
+                        val v = surf(centerLon + off, -84f + i * 3.5f)
+                        if (v.z > 0.02f) project(v) else null
+                    }
+                    if (pts.size > 1) drawPoints(pts, PointMode.Polygon, grat, 1.dp.toPx())
+                }
+                // Dotted continents with depth: nearer dots bigger/brighter,
+                // limb dots fade into the shading.
+                for ((fx, fy) in LAND_DOTS) {
+                    val lon = fx * 360f - 180f
+                    val lat = 78f - fy * 136f
+                    val v = surf(lon, lat)
+                    if (v.z <= 0.015f) continue
+                    val depth = v.z.coerceIn(0f, 1f)
+                    drawCircle(
+                        dotColor.copy(alpha = (0.18f + 0.72f * depth) * if (dark) 0.95f else 0.9f),
+                        radius = (0.9f + 1.5f * depth).dp.toPx(),
+                        center = project(v),
+                    )
+                }
+                // Rim light.
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.0f),
+                            Color.White.copy(alpha = if (dark) 0.35f else 0.65f),
+                            HomeTokens.Accent.copy(alpha = 0.25f),
+                            Color.White.copy(alpha = 0.0f),
+                        ), center,
+                    ),
+                    radius = radius, center = center,
+                    style = Stroke(1.6.dp.toPx()),
+                )
+
+                // Arc endpoints in 3D; ghost ends park off-globe at edges.
+                val startV = originLL?.let { surf(it.first, it.second) }
+                val endV = exitLL?.let { surf(it.first, it.second) }
+                val start = startV?.let { project(it) }
+                    ?: Offset(size.width * 0.07f, size.height * 0.82f)
+                val end = endV?.let { project(it) }
+                    ?: Offset(size.width * 0.93f, size.height * 0.24f)
+                fun arcPoint(t: Float): Offset {
+                    if (startV != null && endV != null) {
+                        // Slerp over the sphere, lifted by an altitude bulge.
+                        val dot = (startV.x * endV.x + startV.y * endV.y + startV.z * endV.z)
+                            .coerceIn(-1f, 1f)
+                        val ang = kotlin.math.acos(dot)
+                        val s = kotlin.math.sin(ang).coerceAtLeast(0.0001f)
+                        val a = kotlin.math.sin((1f - t) * ang) / s
+                        val b = kotlin.math.sin(t * ang) / s
+                        val lift = 1f + 0.30f * kotlin.math.sin(t * Math.PI).toFloat()
+                        val v = Vec3(
+                            (startV.x * a + endV.x * b) * lift,
+                            (startV.y * a + endV.y * b) * lift,
+                            (startV.z * a + endV.z * b) * lift,
+                        )
+                        return project(v)
+                    }
+                    val mid = Offset((start.x + end.x) / 2f,
+                        minOf(start.y, end.y) - size.height * 0.30f)
                     val u = 1f - t
                     return Offset(
                         u * u * start.x + 2f * u * t * mid.x + t * t * end.x,
@@ -421,56 +554,76 @@ private fun TunnelWorldMap(
                     )
                 }
                 val arc = Path().apply {
-                    moveTo(start.x, start.y); quadraticTo(mid.x, mid.y, end.x, end.y)
+                    moveTo(start.x, start.y)
+                    for (i in 1..48) {
+                        val p = arcPoint(i / 48f); lineTo(p.x, p.y)
+                    }
                 }
-                // Glow underlay + bright core (dashed while forming).
-                drawPath(arc, arcColor.copy(alpha = 0.28f),
-                    style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
+                // Shadow of the arc on the surface, then glow + core.
+                drawPath(arc, Color.Black.copy(alpha = if (dark) 0.35f else 0.14f),
+                    style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(arc, arcColor.copy(alpha = 0.30f),
+                    style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
                 drawPath(
                     arc,
                     brush = Brush.linearGradient(
                         listOf(HomeTokens.Accent, arcColor), start, end,
                     ),
                     style = Stroke(
-                        3.2.dp.toPx(), cap = StrokeCap.Round,
+                        3.4.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = if (connected) null else PathEffect.dashPathEffect(
                             floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
                             phase = -phase.value * 30.dp.toPx(),
                         ),
                     ),
                 )
-                // Packet dots with short fading trails.
+                // Packet dots with fading trails, swelling at the arc apex.
                 val base = if (reduced) 0.35f else phase.value
                 for (i in 0..3) {
                     val t = (base + i / 4f) % 1f
                     val fade = kotlin.math.sin(t * Math.PI).toFloat().coerceIn(0f, 1f)
+                    val swell = 0.8f + 0.55f * fade
                     for (k in 1..4) {
                         val tt = t - k * 0.018f
                         if (tt < 0f) continue
                         drawCircle(arcColor.copy(alpha = 0.30f * fade * (1f - k / 5f)),
-                            (3.4f - k * 0.55f).dp.toPx(), pointAt(tt))
+                            (3.4f - k * 0.55f).dp.toPx() * swell, arcPoint(tt))
                     }
-                    drawCircle(Color.White.copy(alpha = fade), 4.6.dp.toPx(), pointAt(t))
-                    drawCircle(arcColor.copy(alpha = fade), 3.4.dp.toPx(), pointAt(t))
+                    drawCircle(Color.White.copy(alpha = fade), 4.8.dp.toPx() * swell, arcPoint(t))
+                    drawCircle(arcColor.copy(alpha = fade), 3.5.dp.toPx() * swell, arcPoint(t))
                 }
-                // Pulsing pins.
+                // Pulsing pins with a raised bead (depth shadow + highlight).
                 val pulse = if (reduced) 0.5f else phase.value
                 listOf(start to HomeTokens.Accent, end to arcColor).forEach { (c, col) ->
                     for (r in 0..1) {
                         val u = (pulse + r * 0.5f) % 1f
-                        drawCircle(col.copy(alpha = 0.35f * (1f - u)),
-                            (7f + u * 17f).dp.toPx(), c,
+                        drawCircle(col.copy(alpha = 0.38f * (1f - u)),
+                            (7f + u * 18f).dp.toPx(), c,
                             style = Stroke(2.dp.toPx()))
                     }
-                    drawCircle(col.copy(alpha = 0.25f), 11.dp.toPx(), c)
-                    drawCircle(col, 6.dp.toPx(), c)
-                    drawCircle(Color.White, 2.6.dp.toPx(), c)
+                    drawCircle(Color.Black.copy(alpha = 0.22f), 7.dp.toPx(),
+                        Offset(c.x + 1.5.dp.toPx(), c.y + 2.5.dp.toPx()))
+                    drawCircle(col.copy(alpha = 0.28f), 11.dp.toPx(), c)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(Color.White, col, col),
+                            Offset(c.x - 2.dp.toPx(), c.y - 2.5.dp.toPx()),
+                            9.dp.toPx(),
+                        ),
+                        radius = 6.2.dp.toPx(), center = c,
+                    )
+                    drawCircle(Color.White, 2.2.dp.toPx(),
+                        Offset(c.x - 1.6.dp.toPx(), c.y - 2.dp.toPx()))
                 }
             }
-            // Flag chips floating above measured pins; "?" over ghost pins.
-            listOf(Triple(originFrac, originCode, 14.dp), Triple(exitFrac, exitCode, (-48).dp)).forEach { (frac, code, shift) ->
-                val x = (maxWidth * frac.first + shift).coerceIn(4.dp, maxWidth - 38.dp)
-                val y = (196.dp * frac.second - 34.dp).coerceIn(4.dp, 196.dp - 30.dp)
+            // Flag chips floating above measured pins; "?" at ghost edges.
+            val chips = listOf(
+                Triple(originFrac ?: (0.07f to 0.82f), originCode, originLL != null),
+                Triple(exitFrac ?: (0.93f to 0.24f), exitCode, exitLL != null),
+            )
+            chips.forEach { (frac, code, measured) ->
+                val x = (maxWidth * frac.first - 17.dp).coerceIn(4.dp, maxWidth - 38.dp)
+                val y = (height * frac.second - 36.dp).coerceIn(4.dp, height - 30.dp)
                 Box(
                     Modifier.offset(x = x, y = y)
                         .clip(RoundedCornerShape(9.dp))
@@ -478,7 +631,7 @@ private fun TunnelWorldMap(
                         .border(1.dp, routeHairline(dark), RoundedCornerShape(9.dp))
                         .padding(horizontal = 5.dp, vertical = 3.dp),
                 ) {
-                    if (code.isNotBlank() && pinFraction(code) != null) {
+                    if (measured && code.isNotBlank()) {
                         Flag(code, Modifier.size(width = 24.dp, height = 16.dp))
                     } else {
                         Text("?", color = routeMuted(dark), fontSize = 12.sp,
@@ -488,6 +641,20 @@ private fun TunnelWorldMap(
             }
         }
     }
+}
+
+/** Rotate a surface vector so (centerLon, centerLat) faces the viewer,
+ *  plus a subtle parallax sway in degrees of longitude. */
+private fun rotateGlobe(v: Vec3, centerLon: Float, centerLat: Float, swayDeg: Float): Vec3 {
+    val lonR = Math.toRadians((centerLon + swayDeg).toDouble())
+    val latR = Math.toRadians(centerLat.toDouble())
+    // Yaw around Y so centre longitude comes to z+.
+    val x1 = (v.x * kotlin.math.cos(lonR) - v.z * kotlin.math.sin(lonR)).toFloat()
+    val z1 = (v.x * kotlin.math.sin(lonR) + v.z * kotlin.math.cos(lonR)).toFloat()
+    // Pitch around X so centre latitude comes to the equator.
+    val y2 = (v.y * kotlin.math.cos(latR) - z1 * kotlin.math.sin(latR)).toFloat()
+    val z2 = (v.y * kotlin.math.sin(latR) + z1 * kotlin.math.cos(latR)).toFloat()
+    return Vec3(x1, y2, z2)
 }
 
 /**
