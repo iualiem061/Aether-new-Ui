@@ -193,27 +193,28 @@ private fun AetherIslandBar(
     // AMOLED fallback ink, the same ladder the Expressive capsule uses.
     val ink = lerp(Color(0xFF0E1116), scheme.primary, if (dark) 0.16f else 0.30f)
 
-    // The sliding pill's position as a float slot index (0..n-1), so ONE
-    // animation drives the pill, the seam dimming and the landing feel.
-    val pillPos by animateFloatAsState(
-        targetValue = current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)).toFloat(),
-        animationSpec = if (reduced) {
-            tween(180)
-        } else {
-            spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
+
+    // Board nav: the selected tab owns a wider slot (expanded pill), the
+    // rest share what is left. Weights sum to tabs.size so the bar width
+    // never changes; labels keep room at 320dp.
+    val slotWeights = tabs.indices.map { index ->
+        val w by animateFloatAsState(
+            targetValue = if (current == index) 1.38f else 0.873f,
+            animationSpec = if (reduced) tween(180) else spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow,
-            )
-        },
-        label = "island-pill",
-    )
+            ),
+            label = "island-slot-weight",
+        )
+        w
+    }
 
     Box(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
             .glassChrome(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(50),
                 elevated = true,
                 fallbackColor = ink,
             )
@@ -225,16 +226,23 @@ private fun AetherIslandBar(
                 .drawBehind {
                     val n = tabs.size
                     if (n < 2) return@drawBehind
-                    val slotW = size.width / n
-
-                    // ---- the sliding pill, RTL-aware ----------------------
-                    val pillCx = if (rtl) {
-                        size.width - slotW * (pillPos + 0.5f)
-                    } else {
-                        slotW * (pillPos + 0.5f)
+                    val totalW = slotWeights.sum().coerceAtLeast(0.01f)
+                    val unit = size.width / totalW
+                    // Visual slot boundaries from the left edge; in RTL the
+                    // first tab sits rightmost, so walk tabs in reverse.
+                    val visualOrder = if (rtl) (n - 1 downTo 0).toList() else (0 until n).toList()
+                    val lefts = FloatArray(n)
+                    val widths = FloatArray(n)
+                    var acc = 0f
+                    for (idx in visualOrder) {
+                        lefts[idx] = acc
+                        widths[idx] = slotWeights[idx] * unit
+                        acc += widths[idx]
                     }
-                    val pillW = slotW - 12.dp.toPx()
-                    val pillH = size.height - 12.dp.toPx()
+                    val sel = current.coerceIn(0, n - 1)
+                    val pillCx = lefts[sel] + widths[sel] / 2f
+                    val pillW = (widths[sel] - 10.dp.toPx()).coerceAtLeast(24.dp.toPx())
+                    val pillH = size.height - 10.dp.toPx()
                     val pillTopLeft = Offset(pillCx - pillW / 2f, (size.height - pillH) / 2f)
                     val pillCorner = CornerRadius(pillH / 2f)
                     drawRoundRect(
@@ -243,8 +251,6 @@ private fun AetherIslandBar(
                         size = Size(pillW, pillH),
                         cornerRadius = pillCorner,
                     )
-                    // The hairline ring on the pill - the detail that makes
-                    // it read as a pressed key instead of a colour wash.
                     drawRoundRect(
                         color = if (dark) Color.White.copy(alpha = 0.35f) else Color(0xFF0B0D10).copy(alpha = 0.35f),
                         topLeft = pillTopLeft,
@@ -253,18 +259,14 @@ private fun AetherIslandBar(
                         style = Stroke(width = 1.dp.toPx()),
                     )
 
-                    // ---- the irregular dashed stitch seams ---------------
-                    // One rhythm fills the seam height EXACTLY: the six
-                    // fractions sum to 1.0, so every seam ends on the grid
-                    // whatever the bar height - dash, gap, dash, gap...
+                    // Stitch seams on the real slot boundaries, dimming
+                    // while the pill crosses them.
                     val lineH = size.height * 0.56f
                     val seamTop = (size.height - lineH) / 2f
                     val rhythm = SEAM_RHYTHM
-                    for (i in 1 until n) {
-                        val x = size.width * i / n
-                        // The parting detail: a seam dims to 38% while the
-                        // pill is crossing it, then breathes back to full.
-                        val dist = abs(x - pillCx) / slotW
+                    for (idx in visualOrder.drop(1)) {
+                        val x = lefts[idx]
+                        val dist = abs(x - pillCx) / (size.width / n)
                         val dim = 0.38f + 0.62f * ((dist - 0.55f).coerceIn(0f, 1f))
                         val seamColor = scheme.outlineVariant.copy(alpha = 0.55f * dim)
                         var y = seamTop
@@ -310,8 +312,8 @@ private fun AetherIslandBar(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .weight(slotWeights[index])
+                        .clip(RoundedCornerShape(50))
                         .clickable {
                             haptic(ExpressiveHaptic.Tap)
                             onSelect(index)

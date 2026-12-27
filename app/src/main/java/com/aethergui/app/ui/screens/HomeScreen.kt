@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -171,10 +173,13 @@ fun HomeScreen(
         if (state == ConnectionState.CONNECTED) R.string.drag_hint_disconnect else R.string.drag_hint_connect,
     )
 
+    val homeScroll = rememberScrollState()
+    var speedExpanded by rememberSaveable { mutableStateOf(false) }
+    var speedCardTop by remember { mutableStateOf(0) }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(homeScroll)
             .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -353,6 +358,20 @@ fun HomeScreen(
             methodLabelText = activeProfile?.methodLabel ?: "—",
             dark = homeDark,
         )
+        // Board speed pill: expands the REAL speed test card below and
+        // scrolls to it; values are the live tunnel speeds.
+        HomeSpeedPill(
+            downText = Format.speed(speeds.lastOrNull()?.rxPerSec ?: 0.0),
+            upText = Format.speed(speeds.lastOrNull()?.txPerSec ?: 0.0),
+            dark = homeDark,
+            onClick = {
+                haptic(ExpressiveHaptic.Tap)
+                speedExpanded = true
+                scope.launch {
+                    homeScroll.animateScrollTo((speedCardTop - 12).coerceAtLeast(0))
+                }
+            },
+        )
         activeProfile?.let { profile ->
             HomeActiveConfigPill(
                 profile = profile,
@@ -466,9 +485,12 @@ fun HomeScreen(
         SpeedTestCard(
             mode = settings.defaultMode,
             socksPort = settings.socksPort,
+            expandedOverride = speedExpanded,
+            onExpandedChange = { speedExpanded = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .onGloballyPositioned { speedCardTop = it.positionInParent().y.toInt() }
                 .softAppear(delayMillis = 90, rise = 10.dp),
         )
 

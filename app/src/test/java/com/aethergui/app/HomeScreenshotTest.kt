@@ -33,6 +33,7 @@ import com.aethergui.app.ui.screens.HomeCircularStats
 import com.aethergui.app.ui.screens.HomeExitTicket
 import com.aethergui.app.ui.screens.HomeHeroCard
 import com.aethergui.app.ui.screens.HomeModeSegmented
+import com.aethergui.app.ui.screens.HomeSpeedPill
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -43,7 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h1024dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h1280dp-xxhdpi")
 class HomeScreenshotTest {
 
     @get:Rule
@@ -101,6 +102,12 @@ class HomeScreenshotTest {
                             methodLabelText = "MASQUE",
                             dark = dark,
                         )
+                        HomeSpeedPill(
+                            downText = if (connected) "11.8 MB/s" else "0.0 MB/s",
+                            upText = if (connected) "3.6 MB/s" else "0.0 MB/s",
+                            dark = dark,
+                            onClick = {},
+                        )
                         HomeActiveConfigPill(profile = profile, dark = dark, onClick = {})
                         if (connected) {
                             HomeExitTicket(
@@ -124,7 +131,7 @@ class HomeScreenshotTest {
 
     @Test
     fun homeLightDisconnected() {
-        composeRule.setContent { HomeStack(dark = false, connected = false) }
+        composeRule.setContent { HomeStack(dark = false, connected = true) }
         composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light.png")
     }
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
@@ -27,12 +30,14 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,9 +51,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -116,7 +123,12 @@ fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
     }
 }
 
-/** Blob hero: asymmetric corners, overlapping power circle, diagnosis pill. */
+/**
+ * Blob hero after the approved board: asymmetric blob whose bottom edge
+ * sweeps up on the visual left, equalizer bars inside on the left, the
+ * diagnosis pill overlapping the bottom-left edge and the power circle
+ * overlapping the bottom-right edge. Static Canvas only, no blur.
+ */
 @Composable
 fun HomeHeroCard(
     state: ConnectionState,
@@ -127,14 +139,32 @@ fun HomeHeroCard(
 ) {
     val connected = state == ConnectionState.CONNECTED
     val connecting = state == ConnectionState.CONNECTING || state == ConnectionState.DISCONNECTING
-    val blob = RoundedCornerShape(
-        topStart = 38.dp, topEnd = 38.dp, bottomStart = 28.dp, bottomEnd = 96.dp,
-    )
-    val gradient = remember(dark, connected) {
+    // Asymmetric blob: generous top corners, full right side, and a concave
+    // sweep that lifts the bottom-left corner (the board's signature cut).
+    val blob = remember {
+        GenericShape { size, _ ->
+            val w = size.width
+            val h = size.height
+            moveTo(w * 0.16f, 0f)
+            lineTo(w * 0.88f, 0f)
+            quadraticTo(w, 0f, w, h * 0.16f)
+            lineTo(w, h * 0.86f)
+            quadraticTo(w, h, w * 0.86f, h)
+            cubicTo(w * 0.55f, h, w * 0.22f, h * 0.94f, 0f, h * 0.70f)
+            lineTo(0f, h * 0.20f)
+            quadraticTo(0f, 0f, w * 0.16f, 0f)
+            close()
+        }
+    }
+    val gradient = remember(dark) {
         if (dark) {
-            Brush.linearGradient(listOf(Color(0xFF0A1B33), Color(0xFF06101F), Color(0xFF04070C)))
+            Brush.linearGradient(
+                listOf(Color(0xFF10263F), Color(0xFF071222), Color(0xFF04070C)),
+            )
         } else {
-            Brush.linearGradient(listOf(Color(0xFFDCEEFF), Color(0xFF9CCBFF), Color(0xFF3D8BFF)))
+            Brush.linearGradient(
+                listOf(Color(0xFFE3F1FF), Color(0xFF9CCBFF), Color(0xFF2F7FFF)),
+            )
         }
     }
     val title = when (state) {
@@ -151,93 +181,126 @@ fun HomeHeroCard(
         else -> "بکش یا لمس کن تا وصل شه"
     }
     Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = 204.dp)
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 216.dp)
                 .clip(blob).background(gradient)
-                .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob)
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp),
+                .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 56.dp),
+            ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
-                        .background(if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.75f))
+                        .background(
+                            when {
+                                connected -> HomeTokens.Mint
+                                dark -> Color.White.copy(alpha = 0.14f)
+                                else -> Color.White.copy(alpha = 0.80f)
+                            },
+                        )
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier.size(7.dp).clip(CircleShape)
-                                .background(if (connected) HomeTokens.Mint else muted(dark)),
+                                .background(
+                                    when {
+                                        connected -> Color.White
+                                        dark -> Color(0xFF9AA3AF)
+                                        else -> Color(0xFF5B6472)
+                                    },
+                                ),
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             title,
-                            color = if (dark) Color.White else Color(0xFF0B2A4A),
+                            color = when {
+                                connected -> Color.White
+                                dark -> Color.White
+                                else -> Color(0xFF0B2A4A)
+                            },
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                title,
-                color = if (dark) Color.White else Color(0xFF07182B),
-                fontSize = 42.sp,
-                lineHeight = 48.sp,
-                fontWeight = FontWeight.ExtraBold,
-                softWrap = true,
-            )
-            Text(
-                hint,
-                color = if (dark) Color(0xFFB9C9DE) else Color(0xFF173A5E),
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                softWrap = true,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Space reserved for the overlapping power circle (start side).
-                Spacer(Modifier.size(76.dp))
-                EqualizerBars(connected = connected, dark = dark, modifier = Modifier.weight(1f))
-                Box(
-                    Modifier.heightIn(min = 42.dp).clip(RoundedCornerShape(50))
-                        .background(Color.White)
-                        .clickable { onOpenAdvisor() }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.Troubleshoot, null,
-                            tint = Color(0xFF0B0D10),
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "تشخیص اتصال",
-                            color = Color(0xFF0B0D10),
-                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             softWrap = true,
                         )
-                        Icon(
-                            Icons.Rounded.ChevronLeft, null,
-                            tint = Color(0xFF0B0D10),
-                            modifier = Modifier.size(17.dp),
-                        )
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "تونل",
+                    color = if (dark) Color(0xFFB9C9DE) else Color(0xFF173A5E),
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    softWrap = true,
+                )
+                Text(
+                    title,
+                    color = if (dark) Color.White else Color(0xFF07182B),
+                    fontSize = 42.sp,
+                    lineHeight = 50.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    softWrap = true,
+                )
+                Text(
+                    hint,
+                    color = if (dark) Color(0xFFB9C9DE) else Color(0xFF173A5E),
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    softWrap = true,
+                )
+            }
+            // Equalizer inside the hero on the visual left (end in RTL),
+            // above the diagnosis pill, exactly like the board.
+            EqualizerBars(
+                connected = connected,
+                dark = dark,
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 52.dp)
+                    .width(116.dp),
+            )
+        }
+        // Diagnosis pill overlapping the blob's bottom-left edge.
+        Box(
+            Modifier.align(Alignment.BottomEnd)
+                .offset(x = (-16).dp, y = 16.dp)
+                .heightIn(min = 42.dp).clip(RoundedCornerShape(50))
+                .background(if (dark) Color(0xFF161B22) else Color.White)
+                .border(1.dp, hairline(dark), RoundedCornerShape(50))
+                .clickable { onOpenAdvisor() }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(7.dp).clip(CircleShape)
+                        .background(if (connected) HomeTokens.Mint else muted(dark)),
+                )
+                Spacer(Modifier.width(7.dp))
+                Icon(
+                    Icons.Rounded.GraphicEq, null,
+                    tint = HomeTokens.Accent,
+                    modifier = Modifier.size(17.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    "تشخیص اتصال",
+                    color = ink(dark),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    softWrap = true,
+                )
+                Icon(
+                    Icons.Rounded.ChevronLeft, null,
+                    tint = muted(dark),
+                    modifier = Modifier.size(17.dp),
+                )
             }
         }
-        // Overlapping power circle, half over the blob's bottom edge.
+        // Power circle overlapping the blob's bottom-right edge.
         Box(
             Modifier.align(Alignment.BottomStart)
-                .offset(x = 20.dp, y = 20.dp)
-                .size(76.dp).clip(CircleShape)
+                .offset(x = 18.dp, y = 22.dp)
+                .size(78.dp).clip(CircleShape)
                 .background(if (dark) Color.White else Color(0xFF0B0D10))
                 .border(3.dp, if (dark) Color(0xFF0A1B33) else Color.White, CircleShape)
                 .clickable { onToggle() },
@@ -246,20 +309,26 @@ fun HomeHeroCard(
             Icon(
                 Icons.Rounded.PowerSettingsNew, null,
                 tint = if (connected) HomeTokens.Mint else if (dark) Color(0xFF0B0D10) else Color.White,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(35.dp),
             )
         }
     }
-    // Clearance for the overlapping circle so the next card never collides.
-    Spacer(Modifier.height(22.dp))
+    // Clearance for the overlapping pill/circle so the next card never collides.
+    Spacer(Modifier.height(24.dp))
 }
 
 @Composable
 private fun EqualizerBars(connected: Boolean, dark: Boolean, modifier: Modifier = Modifier) {
-    val heights = remember { listOf(0.35f, 0.6f, 0.45f, 0.85f, 0.55f, 1f, 0.7f, 0.4f, 0.8f, 0.5f) }
-    Canvas(modifier.height(42.dp)) {
-        val bw = 4.dp.toPx()
-        val gap = if (heights.size > 1) (size.width - bw * heights.size) / (heights.size - 1) else 0f
+    val heights = remember {
+        listOf(0.38f, 0.62f, 0.46f, 0.88f, 0.56f, 1f, 0.72f, 0.42f, 0.80f, 0.52f, 0.66f)
+    }
+    Canvas(modifier.height(44.dp)) {
+        val bw = 4.5.dp.toPx()
+        val gap = if (heights.size > 1) {
+            (size.width - bw * heights.size) / (heights.size - 1)
+        } else {
+            0f
+        }
         heights.forEachIndexed { i, h ->
             val frac = if (connected) h else h * 0.45f
             val bh = size.height * frac
@@ -343,7 +412,7 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
     }
 }
 
-/** Circular download/upload stats + duration/latency/method pill row. */
+/** Compact circular download/upload stats + duration/latency/method pill row. */
 @Composable
 fun HomeCircularStats(
     history: List<SpeedSample>,
@@ -359,50 +428,69 @@ fun HomeCircularStats(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Compact true circles like the board (capped diameter, never the
+        // huge ovals a full-width row produced); they shrink on 320dp.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             CircleStat(
                 title = "دریافت", down = true,
                 value = Format.speed(last?.rxPerSec ?: 0.0),
                 total = Format.bytes(totalRx),
                 bytesPerSec = last?.rxPerSec ?: 0.0,
-                dark = dark, modifier = Modifier.weight(1f),
+                dark = dark,
+                modifier = Modifier.weight(1f, fill = false).widthIn(max = 154.dp),
             )
             CircleStat(
                 title = "ارسال", down = false,
                 value = Format.speed(last?.txPerSec ?: 0.0),
                 total = Format.bytes(totalTx),
                 bytesPerSec = last?.txPerSec ?: 0.0,
-                dark = dark, modifier = Modifier.weight(1f),
+                dark = dark,
+                modifier = Modifier.weight(1f, fill = false).widthIn(max = 154.dp),
             )
         }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 66.dp)
+            Modifier.fillMaxWidth().heightIn(min = 64.dp)
                 .clip(RoundedCornerShape(50))
                 .background(cardBg(dark))
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PillCell("مدت اتصال", durationText, dark, Modifier.weight(1f))
+            PillCell("مدت اتصال", durationText, Icons.Rounded.Schedule, dark, Modifier.weight(1f))
             PillDivider(dark)
             PillCell(
                 "تأخیر تونل",
                 latencyMs?.let { "$it ms" } ?: "— ms",
+                Icons.Rounded.GraphicEq,
                 dark, Modifier.weight(1f),
             )
             PillDivider(dark)
-            PillCell("تونل", methodLabelText, dark, Modifier.weight(1f))
+            PillCell("تونل", methodLabelText, Icons.Rounded.Shield, dark, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun PillCell(label: String, value: String, dark: Boolean, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            label, color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
-            textAlign = TextAlign.Center, softWrap = true,
-        )
+private fun PillCell(
+    label: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = muted(dark), modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(
+                label, color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
+                textAlign = TextAlign.Center, softWrap = true,
+            )
+        }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Text(
                 value, color = ink(dark), fontFamily = FontFamily.Monospace,
@@ -428,33 +516,37 @@ private fun CircleStat(
     dark: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Log-scale arc: 1 KB/s..100 MB/s maps to a calm 0..1 sweep.
+    // Log-scale bottom arc like the board: 1 KB/s..100 MB/s -> 0..1 sweep.
     val frac = remember(bytesPerSec) {
-        if (bytesPerSec <= 0.0) 0.04f
-        else ((log10(bytesPerSec) - 3.0) / 5.0).toFloat().coerceIn(0.04f, 1f)
+        if (bytesPerSec <= 0.0) 0.05f
+        else ((log10(bytesPerSec) - 3.0) / 5.0).toFloat().coerceIn(0.05f, 1f)
     }
+    val number = value.substringBefore(' ')
+    val unit = value.substringAfter(' ', "")
     Box(
-        modifier.height(168.dp)
-            .clip(CircleShape).background(cardBg(dark))
+        modifier.aspectRatio(1f)
+            .clip(CircleShape)
+            .background(if (dark) Color(0xFF0C1016) else Color.White)
             .border(1.dp, hairline(dark), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize().padding(7.dp)) {
-            val stroke = 5.dp.toPx()
+        Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+            val stroke = 4.dp.toPx()
             val arcSize = Size(size.width - stroke, size.height - stroke)
             val topLeft = Offset(stroke / 2, stroke / 2)
+            // Board arc: only the bottom sweep is accent, over a faint track.
             drawArc(
-                color = hairline(dark), startAngle = 130f, sweepAngle = 280f, useCenter = false,
+                color = hairline(dark), startAngle = 25f, sweepAngle = 130f, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
             drawArc(
-                brush = Brush.sweepGradient(listOf(HomeTokens.Accent, HomeTokens.Mint, HomeTokens.Accent)),
-                startAngle = 130f, sweepAngle = 280f * frac, useCenter = false,
+                color = HomeTokens.Accent,
+                startAngle = 25f, sweepAngle = 130f * frac, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
         }
         Column(
-            Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -463,17 +555,117 @@ private fun CircleStat(
                     null, tint = HomeTokens.Accent, modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(title, color = ink(dark), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, softWrap = true)
+                Text(
+                    title, color = ink(dark), fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold, softWrap = true,
+                )
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        number, color = ink(dark),
+                        fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold,
+                        softWrap = true,
+                    )
+                    if (unit.isNotBlank()) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            unit, color = muted(dark), fontSize = 12.sp, lineHeight = 16.sp,
+                            fontWeight = FontWeight.Bold, softWrap = true,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "مجموع", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
+                    softWrap = true,
+                )
+                Spacer(Modifier.width(4.dp))
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        total, color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
+                        softWrap = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Board speed-test pill bar: blue «تست سرعت» button, live down/up values and
+ * a static wave along the bottom. It is wired to the REAL existing speed
+ * test card below (expands it and scrolls to it) - never a fake button.
+ */
+@Composable
+fun HomeSpeedPill(
+    downText: String,
+    upText: String,
+    dark: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(50))
+            .background(cardBg(dark))
+            .border(1.dp, hairline(dark), RoundedCornerShape(50))
+            .clickable { onClick() },
+    ) {
+        // Static wave hugging the bottom edge, like the board.
+        Canvas(Modifier.fillMaxWidth().height(22.dp).align(Alignment.BottomCenter)) {
+            val path = Path()
+            val midY = size.height * 0.55f
+            val amp = size.height * 0.30f
+            path.moveTo(0f, midY)
+            val steps = 6
+            for (i in 1..steps) {
+                val x0 = size.width * (i - 1) / steps
+                val x1 = size.width * i / steps
+                val dir = if (i % 2 == 1) -1f else 1f
+                path.cubicTo(
+                    x0 + (x1 - x0) * 0.33f, midY + dir * amp,
+                    x0 + (x1 - x0) * 0.66f, midY + dir * amp,
+                    x1, midY,
+                )
+            }
+            drawPath(
+                path,
+                color = HomeTokens.Accent.copy(alpha = if (dark) 0.75f else 0.55f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50))
+                    .background(HomeTokens.Accent)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Speed, null, tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "تست سرعت", color = Color.White, fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold, softWrap = true,
+                    )
+                }
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(
-                    value, color = ink(dark), fontFamily = FontFamily.Monospace,
-                    fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold,
+                    "$downText ↓  $upText ↑",
+                    color = ink(dark), fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, softWrap = true,
-                )
-                Text(
-                    "مجموع $total", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
-                    textAlign = TextAlign.Center, softWrap = true,
+                    modifier = Modifier.weight(1f).padding(bottom = 8.dp),
                 )
             }
         }
@@ -492,7 +684,18 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MethodAvatar(profile.method, 44.dp)
+        Box {
+            MethodAvatar(profile.method, 48.dp)
+            Box(
+                Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 3.dp)
+                    .size(18.dp).clip(CircleShape)
+                    .background(HomeTokens.Mint)
+                    .border(2.dp, cardBg(dark), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(11.dp))
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 "کانفیگ فعال", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true,
@@ -507,13 +710,12 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
             )
         }
         Box(
-            Modifier.size(34.dp).clip(CircleShape)
-                .background(HomeTokens.Mint.copy(alpha = 0.16f)),
+            Modifier.size(38.dp).clip(CircleShape)
+                .background(HomeTokens.Accent.copy(alpha = if (dark) 0.18f else 0.10f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Check, null, tint = HomeTokens.Mint, modifier = Modifier.size(19.dp))
+            Icon(Icons.Rounded.ChevronLeft, null, tint = HomeTokens.Accent, modifier = Modifier.size(21.dp))
         }
-        Icon(Icons.Rounded.ChevronLeft, null, tint = muted(dark), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -528,7 +730,43 @@ fun HomeExitTicket(
     dark: Boolean,
     onCopyIp: (String) -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    // Ticket silhouette: rounded card with semicircular notches where the
+    // perforated stub (visual left) meets the body, like the board.
+    val density = LocalDensity.current
+    val shape = remember(density) {
+        GenericShape { size, _ ->
+            val w = size.width
+            val h = size.height
+            val r = with(density) { 24.dp.toPx() }
+            // Stub is fixed-width on the visual left: padding + signal + gap.
+            val notchX = with(density) { 53.dp.toPx() }
+            val notchR = with(density) { 9.dp.toPx() }
+            moveTo(r, 0f)
+            lineTo(notchX - notchR, 0f)
+            arcTo(
+                androidx.compose.ui.geometry.Rect(
+                    notchX - notchR, -notchR, notchX + notchR, notchR,
+                ),
+                180f, -180f, false,
+            )
+            lineTo(w - r, 0f)
+            quadraticTo(w, 0f, w, r)
+            lineTo(w, h - r)
+            quadraticTo(w, h, w - r, h)
+            lineTo(notchX + notchR, h)
+            arcTo(
+                androidx.compose.ui.geometry.Rect(
+                    notchX - notchR, h - notchR, notchX + notchR, h + notchR,
+                ),
+                0f, -180f, false,
+            )
+            lineTo(r, h)
+            quadraticTo(0f, h, 0f, h - r)
+            lineTo(0f, r)
+            quadraticTo(0f, 0f, r, 0f)
+            close()
+        }
+    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 96.dp)
             .clip(shape).background(cardBg(dark))

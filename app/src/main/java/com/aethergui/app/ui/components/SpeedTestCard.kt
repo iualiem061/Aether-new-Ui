@@ -113,6 +113,8 @@ fun SpeedTestCard(
     mode: TrafficMode,
     socksPort: Int,
     modifier: Modifier = Modifier,
+    expandedOverride: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     val state by SpeedTest.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
@@ -122,7 +124,12 @@ fun SpeedTestCard(
 
     // v1.1.4: the accordion state. Collapsed by default - the test is an
     // option the person opens when they want it, not a permanent billboard.
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expandedState by rememberSaveable { mutableStateOf(false) }
+    val expanded = expandedOverride ?: expandedState
+    fun setExpanded(value: Boolean) {
+        expandedState = value
+        onExpandedChange?.invoke(value)
+    }
 
     val running = state.phase == SpeedTest.Phase.PING ||
         state.phase == SpeedTest.Phase.DOWNLOAD ||
@@ -227,7 +234,7 @@ fun SpeedTestCard(
                     .fillMaxWidth()
                     .clickable {
                         haptic(ExpressiveHaptic.Tap)
-                        expanded = !expanded
+                        setExpanded(!expanded)
                     },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
