@@ -400,12 +400,12 @@ fun CountryMapBackground(code: String, connected: Boolean, dark: Boolean, modifi
     }
     Canvas(modifier) {
         // Board: map fills right ~65% of hero, tilted, cropped by card edge.
-        val mapW = size.width * 0.54f
-        val mapH = size.height * 0.98f
-        val ox = size.width * 0.42f
+        val mapW = size.width * 0.66f
+        val mapH = size.height * 0.92f
+        val ox = size.width * 0.31f
         val oy = size.height * 0.01f
         val cx = ox + mapW / 2; val cy = oy + mapH / 2
-        val tilt = Math.toRadians(-8.0)
+        val tilt = Math.toRadians(-13.0)
         val cosT = cos(tilt).toFloat(); val sinT = sin(tilt).toFloat()
         fun map(x: Float, y: Float): Offset {
             val px = ox + x * mapW; val py = oy + y * mapH
@@ -751,12 +751,12 @@ fun HomePingLocationCard(
             val pts = listOf(0.94f, 0.86f, 0.90f, 0.80f, 0.88f, 0.78f, 0.86f, 0.82f, 0.88f)
             val linePath = Path()
             pts.forEachIndexed { i, p ->
-                val x = size.width * (0.30f + 0.70f * i / (pts.size - 1))
+                val x = size.width * (0.30f + 0.52f * i / (pts.size - 1))
                 val y = size.height * p
                 if (i == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
             }
             val fill = Path().apply {
-                addPath(linePath); lineTo(size.width, size.height); lineTo(size.width * 0.30f, size.height); close()
+                addPath(linePath); lineTo(size.width * 0.82f, size.height); lineTo(size.width * 0.30f, size.height); close()
             }
             drawPath(fill, Brush.verticalGradient(listOf(
                 HomeTokens.Accent.copy(alpha = if (dark) 0.65f else 0.35f),
