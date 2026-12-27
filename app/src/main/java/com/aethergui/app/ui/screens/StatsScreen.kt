@@ -626,10 +626,11 @@ private fun WeeklyBars(days: List<DayUsage>, modifier: Modifier = Modifier) {
                 .padding(top = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val appLocale = LocalConfiguration.current.locales[0]
             last7.forEach { day ->
                 val label = runCatching {
                     LocalDate.parse(day.day).dayOfWeek.getDisplayName(
-                        java.time.format.TextStyle.NARROW, LocalConfiguration.current.locales[0],
+                        java.time.format.TextStyle.NARROW, appLocale,
                     )
                 }.getOrNull() ?: day.day.takeLast(2)
                 Text(
