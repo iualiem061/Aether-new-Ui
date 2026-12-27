@@ -77,6 +77,7 @@ import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.popEntrance
 import com.aethergui.app.ui.motion.rememberAnimatedFloat
 import com.aethergui.app.ui.motion.rememberAnimatedFloatState
+import com.aethergui.app.ui.motion.animateContentSizeSoft
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.rememberSoftBreathing
 import com.aethergui.app.ui.motion.softAppear
@@ -242,7 +243,7 @@ fun GroupedRow(
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
     val rowInteraction = androidx.compose.runtime.remember { MutableInteractionSource() }
     Surface(
-        modifier = modifier.fillMaxWidth().let { m ->
+        modifier = modifier.fillMaxWidth().animateContentSizeSoft().let { m ->
             if (onClick != null) {
                 m.softPressed(rowInteraction, pressedScale = 0.98f)
                     .clickable(

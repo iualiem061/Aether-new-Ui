@@ -332,17 +332,40 @@ fun ProfileEditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        MethodAvatar(method, 60.dp)
+                        AnimatedContent(
+                            targetState = method,
+                            transitionSpec = {
+                                (fadeIn(tween(160)) + scaleIn(
+                                    initialScale = 0.88f,
+                                    animationSpec = motionSpec(false, stiffness = 520f),
+                                )) togetherWith
+                                    (fadeOut(tween(110)) + scaleOut(
+                                        targetScale = 0.88f,
+                                        animationSpec = tween(110),
+                                    ))
+                            },
+                            label = "editorMethodAvatar",
+                        ) { currentMethod ->
+                            MethodAvatar(currentMethod, 60.dp)
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(if (initial == null) R.string.add_profile else R.string.edit_profile),
                                 style = MaterialTheme.typography.headlineSmallEmphasized,
                             )
-                            Text(
-                                text = method.methodLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            AnimatedContent(
+                                targetState = method.methodLabel,
+                                transitionSpec = {
+                                    fadeIn(tween(160)) togetherWith fadeOut(tween(110))
+                                },
+                                label = "editorMethodLabel",
+                            ) { label ->
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
 
@@ -1448,19 +1471,24 @@ fun ProfileEditorSheet(
                             .padding(bottom = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        val cancelInteraction = remember { MutableInteractionSource() }
+                        val saveInteraction = remember { MutableInteractionSource() }
                         androidx.compose.material3.FilledTonalButton(
                             onClick = onDismiss,
+                            interactionSource = cancelInteraction,
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                             colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                                .softPressed(cancelInteraction, pressedScale = 0.96f),
                         ) {
                             Text(stringResource(R.string.cancel))
                         }
                         Button(
                             enabled = !nameError && !peerError,
+                            interactionSource = saveInteraction,
                             onClick = {
                                 onSave(
                                     (initial ?: Profile(id = UUID.randomUUID().toString(), name = ""))
@@ -1550,7 +1578,8 @@ fun ProfileEditorSheet(
                                 containerColor = MaterialTheme.colorScheme.onSurface,
                                 contentColor = MaterialTheme.colorScheme.background,
                             ),
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                                .softPressed(saveInteraction, pressedScale = 0.96f),
                         ) {
                             Text(stringResource(R.string.save))
                         }

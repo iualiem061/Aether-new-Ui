@@ -65,6 +65,8 @@ import com.aethergui.app.core.methodLabel
 import com.aethergui.app.core.xrayFamily
 import com.aethergui.app.ui.motion.softListItem
 import com.aethergui.app.ui.motion.softPopOnChange
+import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.animateContentSizeSoft
 import com.aethergui.app.ui.components.Flag
 import com.aethergui.app.ui.theme.Aether
 import com.aethergui.app.ui.theme.AetherTextStyles
@@ -220,6 +222,7 @@ fun ConnectionDetailsSheet(
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .animateContentSizeSoft()
                         .clip(RoundedCornerShape(32.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow),
                 ) {
@@ -246,19 +249,27 @@ fun ConnectionDetailsSheet(
 
                 // Actions: copy the whole report, or share it out of the app.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val copyInteraction = remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    }
                     Button(
+                        interactionSource = copyInteraction,
                         onClick = {
                             val text = buildReportText(context, profile, rows, samples, ip)
                             clipboard.setText(AnnotatedString(text))
                             onCopied(text)
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).softPressed(copyInteraction, pressedScale = 0.96f),
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.details_action_copy_all))
                     }
+                    val shareInteraction = remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    }
                     OutlinedButton(
+                        interactionSource = shareInteraction,
                         onClick = {
                             val text = buildReportText(context, profile, rows, samples, ip)
                             // v1.1.1: guarded - some OEM skins strip the chooser.
@@ -273,7 +284,7 @@ fun ConnectionDetailsSheet(
                                 )
                             }
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).softPressed(shareInteraction, pressedScale = 0.96f),
                     ) {
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))

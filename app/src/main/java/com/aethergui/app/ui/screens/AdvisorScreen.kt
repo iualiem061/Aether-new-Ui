@@ -88,6 +88,8 @@ import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.rememberAnimatedFloat
+import com.aethergui.app.ui.motion.AnimatedSection
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.util.Format
 import kotlinx.coroutines.launch
@@ -445,7 +447,7 @@ fun AdvisorScreen(
         }
 
         // ------------------------------------------------------------ DNS rows
-        if (state.dnsResults.isNotEmpty()) {
+        AnimatedSection(visible = state.dnsResults.isNotEmpty()) {
             AdvisorSection(stringResource(R.string.advisor_phase_dns)) {
                 Surface(
                     shape = RoundedCornerShape(32.dp),
@@ -474,13 +476,18 @@ fun AdvisorScreen(
                             state.dnsResults.filter { it.ok }.maxOfOrNull { it.medianMs }?.coerceAtLeast(1L) ?: 1L
                         }
                         state.dnsResults.take(6).filter { it.ok }.forEach { entry ->
+                            val barFraction = rememberAnimatedFloat(
+                                target = (entry.medianMs.toFloat() / dnsMax).coerceIn(0.06f, 1f),
+                                label = "dnsBar",
+                                stiffness = 300f,
+                            )
                             Box(
                                 Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                             ) {
                                 Box(
                                     Modifier
-                                        .fillMaxWidth((entry.medianMs.toFloat() / dnsMax).coerceIn(0.06f, 1f))
+                                        .fillMaxWidth(barFraction)
                                         .height(8.dp)
                                         .clip(RoundedCornerShape(50))
                                         .background(MaterialTheme.colorScheme.primary),

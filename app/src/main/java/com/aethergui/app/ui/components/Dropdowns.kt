@@ -7,6 +7,7 @@ package com.aethergui.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import com.aethergui.app.ui.motion.softListItem
+import com.aethergui.app.ui.motion.popEntrance
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.accordionEnter
@@ -241,6 +242,6 @@ fun SelectedCheck(
         imageVector = Icons.Rounded.Check,
         contentDescription = null,
         tint = tint,
-        modifier = modifier.size(size),
+        modifier = modifier.size(size).popEntrance(),
     )
 }

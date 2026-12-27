@@ -84,10 +84,11 @@ fun Modifier.livelyShimmer(enabled: Boolean = true, bandAlpha: Float = 0.10f): M
     if (!enabled) return this
     // v1.1.6: frame-capped ambient clock - the same sweep, far less draw work.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val fraction = -0.6f + 2.2f * rememberCappedPhase((1_650 * ambient).toInt())
+    val phase = rememberCappedPhaseState((1_650 * ambient).toInt())
     val band = MaterialTheme.colorScheme.onSurface
     return drawWithContent {
         drawContent()
+        val fraction = -0.6f + 2.2f * phase.value
         val bandWidth = size.width * 0.45f
         val startX = size.width * fraction
         drawRect(
@@ -212,10 +213,10 @@ fun Modifier.livelyGlowPulse(active: Boolean, color: Color? = null): Modifier {
     val glowColor = color ?: MaterialTheme.colorScheme.primary
     // v1.1.6: frame-capped ambient clock - the same breathing rim, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val breath = rememberCappedBreath((2_600 * ambient).toInt())
-    val alpha = if (reduced) 0.18f else 0.16f + 0.14f * breath
+    val breath = rememberCappedBreathState((2_600 * ambient).toInt(), active = !reduced)
     return drawWithContent {
         drawContent()
+        val alpha = if (reduced) 0.18f else 0.16f + 0.14f * breath.value
         drawRoundRect(
             color = glowColor.copy(alpha = alpha),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(28.dp.toPx()),
@@ -234,8 +235,9 @@ fun Modifier.livelyHeartbeat(active: Boolean): Modifier {
     if (!active || reduced) return this
     // v1.1.6: frame-capped ambient clock - the same thump cycle, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val scale = keyframeBeat(rememberCappedPhase((1_600 * ambient).toInt()))
+    val phase = rememberCappedPhaseState((1_600 * ambient).toInt())
     return graphicsLayer {
+        val scale = keyframeBeat(phase.value)
         scaleX = scale
         scaleY = scale
     }
@@ -265,9 +267,10 @@ fun Modifier.livelyRings(active: Boolean, color: Color? = null): Modifier {
     val ringColor = color ?: MaterialTheme.colorScheme.primary
     // v1.1.6: frame-capped ambient clock - the same ripple, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val t = if (reduced) 0f else rememberCappedPhase((1_900 * ambient).toInt())
+    val phaseState = rememberCappedPhaseState((1_900 * ambient).toInt(), active = !reduced)
     return drawWithContent {
         drawContent()
+        val t = if (reduced) 0f else phaseState.value
         val maxRadius = size.minDimension * 0.9f
         repeat(3) { i ->
             val phase = (t + i / 3f) % 1f
@@ -347,13 +350,16 @@ fun TypingDots(
     // "pulse in sequence" stagger is now a true sustained offset, and the
     // per-second recomposition count drops from ~120 to the ambient fps).
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val elapsed = rememberCappedElapsed(rememberDeviceTier().ambientFps)
+    val elapsedState = rememberCappedElapsedState(
+        rememberDeviceTier().ambientFps,
+        active = !reduced,
+    )
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
         Text(text = label, style = style, color = color)
         Spacer(Modifier.width(4.dp))
         repeat(3) { i ->
             val dotLap = (560 * ambient).toInt()
-            val shifted = (elapsed - i * 180L).coerceAtLeast(0L)
+            val shifted = (elapsedState.value - i * 180L).coerceAtLeast(0L)
             val raw = 0.5f - 0.5f * kotlin.math.cos(
                 ((shifted % dotLap.toLong()).toFloat() / dotLap) * 2f * kotlin.math.PI.toFloat(),
             )
@@ -387,9 +393,10 @@ fun Modifier.livelyOrbit(active: Boolean, color: Color? = null): Modifier {
     val orbitColor = color ?: MaterialTheme.colorScheme.primary
     // v1.1.6: frame-capped ambient clock - the same satellite loop, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val angle = if (reduced) 0f else 360f * rememberCappedPhase((1_900 * ambient).toInt())
+    val phaseState = rememberCappedPhaseState((1_900 * ambient).toInt(), active = !reduced)
     return drawWithContent {
         drawContent()
+        val angle = if (reduced) 0f else 360f * phaseState.value
         val cx = size.width / 2f
         val cy = size.height / 2f
         val rx = size.width * 0.46f
@@ -444,9 +451,12 @@ fun Modifier.livelySpin(active: Boolean): Modifier {
     // v1.1.6: frame-capped ambient clock, and the loop now exists only while
     // active (the old transition kept ticking for parked spins too).
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val angle = if (active && !reduced) 360f * rememberCappedPhase((2_200 * ambient).toInt()) else 0f
+    val phaseState = rememberCappedPhaseState(
+        (2_200 * ambient).toInt(),
+        active = active && !reduced,
+    )
     if (!active) return this
-    return graphicsLayer { rotationZ = if (reduced) 0f else angle }
+    return graphicsLayer { rotationZ = if (reduced) 0f else 360f * phaseState.value }
 }
 
 /**
@@ -464,12 +474,15 @@ fun SpinningIcon(
     val reduced = rememberReducedMotion()
     // v1.1.6: frame-capped ambient clock - the same slow spin, lighter.
     val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val angle = if (active && !reduced) 360f * rememberCappedPhase((2_200 * ambient).toInt()) else 0f
+    val phaseState = rememberCappedPhaseState(
+        (2_200 * ambient).toInt(),
+        active = active && !reduced,
+    )
     Icon(
         imageVector = icon,
         contentDescription = contentDescription,
         tint = tint,
-        modifier = modifier.graphicsLayer { rotationZ = angle },
+        modifier = modifier.graphicsLayer { rotationZ = if (active && !reduced) 360f * phaseState.value else 0f },
     )
 }
 
@@ -528,7 +541,7 @@ fun ExpandableChevron(expanded: Boolean, modifier: Modifier = Modifier) {
     Icon(
         imageVector = Icons.Rounded.ExpandMore,
         contentDescription = null,
-        modifier = modifier.graphicsLayer { rotationZ = angle },
+        modifier = modifier.graphicsLayer { rotationZ = if (active && !reduced) 360f * phaseState.value else 0f },
     )
 }
 
@@ -568,15 +581,15 @@ fun Modifier.livelySheen(active: Boolean, bandAlpha: Float = 0.07f): Modifier {
     val reduced = rememberReducedMotion()
     val ambient = rememberAmbientScale()
     // v1.1.6: frame-capped ambient clock, and no clock at all while parked.
-    val fraction = if (active && !reduced) {
-        -0.7f + 2.4f * rememberCappedPhase((7_000 * ambient).toInt())
-    } else {
-        -0.7f
-    }
+    val phaseState = rememberCappedPhaseState(
+        (7_000 * ambient).toInt(),
+        active = active && !reduced,
+    )
     if (!active || reduced) return this
     val sheen = MaterialTheme.colorScheme.onSurface
     return drawWithContent {
         drawContent()
+        val fraction = -0.7f + 2.4f * phaseState.value
         val bandWidth = size.width * 0.55f
         val startX = size.width * fraction
         drawRect(
@@ -603,7 +616,10 @@ fun Modifier.livelyBorderGlow(active: Boolean, cornerRadius: androidx.compose.ui
     val reduced = rememberReducedMotion()
     val ambient = rememberAmbientScale()
     // v1.1.6: frame-capped ambient clock, and no clock at all while parked.
-    val angle = if (active && !reduced) 360f * rememberCappedPhase((8_000 * ambient).toInt()) else 0f
+    val phaseState = rememberCappedPhaseState(
+        (8_000 * ambient).toInt(),
+        active = active && !reduced,
+    )
     if (!active) return this
     val glow = MaterialTheme.colorScheme.primary
     val second = MaterialTheme.colorScheme.tertiary
@@ -617,6 +633,7 @@ fun Modifier.livelyBorderGlow(active: Boolean, cornerRadius: androidx.compose.ui
         val w = size.width
         val h = size.height
         val rad = kotlin.math.PI.toFloat()
+        val angle = if (reduced) 0f else 360f * phaseState.value
         val t = (angle / 360f) * 2f * rad
         fun pointOnPerimeter(p: Float): Offset {
             // Parametrize the rounded-rect perimeter 0..1 (a plain rect
@@ -677,11 +694,10 @@ fun TrafficEqualizer(
     val ambient = rememberAmbientScale()
     // v1.1.6: frame-capped ambient clock - the same bar wave, lighter, and
     // no ticking clock at all when the traffic is zero or motion is reduced.
-    val phase = if (reduced || bps <= 0.0) {
-        0f
-    } else {
-        rememberCappedPhase((1_900 * ambient).toInt()) * (2f * Math.PI.toFloat())
-    }
+    val phaseState = rememberCappedPhaseState(
+        (1_900 * ambient).toInt(),
+        active = !reduced && bps > 0.0,
+    )
     val traffic = if (bps <= 0.0) {
         0f
     } else {
@@ -689,6 +705,11 @@ fun TrafficEqualizer(
             .toFloat().coerceIn(0f, 1f)
     }
     Canvas(modifier) {
+        val phase = if (reduced || bps <= 0.0) {
+            0f
+        } else {
+            phaseState.value * (2f * Math.PI.toFloat())
+        }
         val bars = 5
         val gap = 2.5.dp.toPx()
         val barW = (size.width - gap * (bars - 1)) / bars

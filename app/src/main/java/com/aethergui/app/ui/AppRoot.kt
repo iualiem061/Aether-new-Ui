@@ -245,11 +245,8 @@ fun AppRoot() {
                 transitionSpec = {
                     val from = initialState.ordinal
                     val to = targetState.ordinal
-                    val directional = kotlin.math.abs(to - from) == 1
                     if (reduced) {
                         fadeIn(tween(90)) togetherWith fadeOut(tween(90))
-                    } else if (!directional) {
-                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
                     } else {
                         val forward = (to - from) > 0
                         val travelSign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
@@ -418,6 +415,7 @@ fun AppRoot() {
                                 label = stringResource(t.labelRes),
                                 onClick = {
                                     haptic(ExpressiveHaptic.Tap)
+                                    if (advisorOpen) advisorOpen = false
                                     tab = t
                                 },
                             )
@@ -498,9 +496,11 @@ private fun RailButton(
         animationSpec = com.aethergui.app.ui.motion.motionSpec(reduced, stiffness = 520f),
         label = "railIconScale",
     )
+    val railInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .com.aethergui.app.ui.motion.softPressed(railInteraction, pressedScale = 0.94f)
             .graphicsLayer {
                 scaleX = pillScale
                 scaleY = pillScale
@@ -508,7 +508,7 @@ private fun RailButton(
             // v1.0.22: same 60% roundness on the wide-format rail.
             .clip(RoundedCornerShape(percent = NAV_ROUNDNESS_COMPOSE))
             .background(bg)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = railInteraction, indication = null, onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

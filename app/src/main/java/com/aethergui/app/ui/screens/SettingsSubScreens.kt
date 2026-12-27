@@ -311,14 +311,26 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
                     val app = filtered[index]
                     val checked = app.packageName in settings.splitPackages
                     val iranian = SmartBypass.isIranian(app)
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = if (checked) {
+                    val rowColor by animateColorAsState(
+                        targetValue = if (checked) {
                             MaterialTheme.colorScheme.secondaryContainer
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerLow
                         },
+                        label = "splitRowColor",
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = rowColor,
                         modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = tween(160),
+                                placementSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 1f,
+                                    stiffness = 420f,
+                                ),
+                                fadeOutSpec = tween(120),
+                            )
                             .fillMaxWidth()
                             .livelyStagger(index),
                     ) {

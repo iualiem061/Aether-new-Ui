@@ -354,14 +354,29 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                items(visible.size) { index ->
+                items(
+                    count = visible.size,
+                    // Index identity is stable for append/clear/filter; placement
+                    // springs instead of rows teleporting when lines arrive.
+                    key = { it },
+                ) { index ->
                     // Raw core lines are LTR: keep "[+]" at the left edge.
                     androidx.compose.runtime.CompositionLocalProvider(
                         androidx.compose.ui.platform.LocalLayoutDirection provides
                             androidx.compose.ui.unit.LayoutDirection.Ltr,
                     ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        Modifier
+                            .animateItem(
+                                fadeInSpec = androidx.compose.animation.core.tween(160),
+                                placementSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 1f,
+                                    stiffness = 420f,
+                                ),
+                                fadeOutSpec = androidx.compose.animation.core.tween(120),
+                            )
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {

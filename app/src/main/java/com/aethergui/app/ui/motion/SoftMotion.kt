@@ -20,7 +20,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -42,6 +44,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -424,4 +428,46 @@ fun rememberAnimatedFloatState(
         animationSpec = motionSpec(reduced, stiffness),
         label = label,
     )
+}
+
+
+/** State form of [rememberSoftBreathing]; inactive/reduced parks at [parked]. */
+@Composable
+fun rememberSoftBreathingState(
+    periodMillis: Int = 3200,
+    active: Boolean = true,
+    parked: Float = 0.5f,
+): State<Float> {
+    val reduced = rememberReducedMotion()
+    val tier = rememberDeviceTier()
+    val breath = rememberCappedBreathState(
+        (periodMillis * tier.ambientPeriodScale).toInt(),
+        active = active && !reduced,
+        fps = tier.ambientFps,
+    )
+    return remember(breath, active, reduced, parked) {
+        derivedStateOf { if (active && !reduced) breath.value else parked }
+    }
+}
+
+/** Smooth size changes for conditional rows/cards; snap under reduce-motion. */
+@Composable
+fun Modifier.animateContentSizeSoft(): Modifier {
+    val reduced = rememberReducedMotion()
+    return animateContentSize(animationSpec = motionSpec(reduced, stiffness = 420f))
+}
+
+/** Conditional section with the shared accordion motion everywhere. */
+@Composable
+fun AnimatedSection(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = accordionEnter(),
+        exit = accordionExit(),
+    ) { content() }
 }

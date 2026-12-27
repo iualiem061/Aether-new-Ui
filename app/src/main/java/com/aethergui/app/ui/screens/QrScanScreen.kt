@@ -50,6 +50,8 @@ import com.google.zxing.common.HybridBinarizer
 import com.aethergui.app.ui.motion.rememberCappedBreath
 import com.aethergui.app.ui.motion.rememberCappedPhase
 import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.ui.motion.softAppear
+import com.aethergui.app.ui.motion.softPressed
 import java.util.concurrent.Executors
 
 /** Camera QR scanner built on CameraX + zxing core (no external scanner app). */
@@ -79,7 +81,7 @@ fun QrScanScreen(
             colors = androidx.compose.material3.CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             ),
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp).softAppear(rise = 10.dp),
         ) {
             Text(
                 text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.qr_scan_hint),
@@ -95,7 +97,8 @@ fun QrScanScreen(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
+                    .softAppear(delayMillis = 40, rise = 12.dp),
             ) {
                 CameraScanner(
                     modifier = Modifier
@@ -109,25 +112,36 @@ fun QrScanScreen(
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.camera_permission))
+                    val grantInteraction = remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    }
                     Button(
                         onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        interactionSource = grantInteraction,
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                        modifier = Modifier.padding(top = 12.dp),
+                        modifier = Modifier.padding(top = 12.dp)
+                            .softPressed(grantInteraction, pressedScale = 0.96f),
                     ) {
                         Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.grant))
                     }
                 }
             }
         }
+        val closeInteraction = remember {
+            androidx.compose.foundation.interaction.MutableInteractionSource()
+        }
         Button(
             onClick = onDismiss,
+            interactionSource = closeInteraction,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.onSurface,
                 contentColor = MaterialTheme.colorScheme.background,
             ),
             modifier = Modifier.fillMaxWidth().padding(16.dp)
-                .heightIn(min = 56.dp),
+                .heightIn(min = 56.dp)
+                .softAppear(delayMillis = 60, rise = 10.dp)
+                .softPressed(closeInteraction, pressedScale = 0.97f),
         ) {
             Text(text = androidx.compose.ui.res.stringResource(com.aethergui.app.R.string.close))
         }

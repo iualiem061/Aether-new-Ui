@@ -98,6 +98,7 @@ import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberAnimatedFloatState
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.motion.rememberSoftBreathing
+import com.aethergui.app.ui.motion.rememberSoftBreathingState
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
@@ -255,18 +256,19 @@ fun HomeHeroCard(
                                 animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
                                 label = "heroStateDot",
                             )
-                            val dotBreath = if (connecting) {
-                                rememberSoftBreathing(periodMillis = 1400)
-                            } else {
-                                1f
-                            }
+                            val dotBreath = rememberSoftBreathingState(
+                                periodMillis = 1400,
+                                active = connecting,
+                                parked = 1f,
+                            )
                             Box(
                                 Modifier.size(8.dp)
                                     .graphicsLayer {
-                                        val sc = 0.85f + 0.3f * dotBreath
+                                        val breath = dotBreath.value
+                                        val sc = 0.85f + 0.3f * breath
                                         scaleX = sc
                                         scaleY = sc
-                                        alpha = 0.6f + 0.4f * dotBreath
+                                        alpha = 0.6f + 0.4f * breath
                                     }
                                     .clip(CircleShape)
                                     .background(dotColor),
@@ -540,8 +542,12 @@ private fun SpeedGauge(
         label = "gaugeSpeedLevel",
         stiffness = 220f,
     )
-    val breath = rememberSoftBreathing(
-        periodMillis = if (connecting) 1500 else 2600,
+    // Only the connecting sweep needs an ambient clock. Connected speed is
+    // spring-driven and disconnected is parked, so neither recomposes here.
+    val breath = rememberSoftBreathingState(
+        periodMillis = 1500,
+        active = connecting,
+        parked = 0f,
     )
     val trackColor = if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFF0B6BFF).copy(alpha = 0.18f)
     val tickColor = if (dark) Color(0xFFB9C9DE) else Color(0xFF0B3D91)
@@ -553,7 +559,7 @@ private fun SpeedGauge(
         Canvas(Modifier.size(92.dp)) {
             // Connecting: needle sweeps 0.12..0.88 with the breath clock.
             val sweep = if (connecting) {
-                0.12f + 0.76f * (0.5f - 0.5f * kotlin.math.cos(breath * 2f * Math.PI).toFloat())
+                0.12f + 0.76f * (0.5f - 0.5f * kotlin.math.cos(breath.value * 2f * Math.PI).toFloat())
             } else {
                 level.value
             }

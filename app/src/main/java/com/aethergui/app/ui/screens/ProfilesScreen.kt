@@ -552,6 +552,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NEWEST) }
                             },
+                            modifier = Modifier.softListItem(0, stepMillis = 24),
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.profile_sort_name)) },
@@ -571,6 +572,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NAME) }
                             },
+                            modifier = Modifier.softListItem(1, stepMillis = 24),
                         )
                         // v1.0.21: the latency order - the batch test's verdicts.
                         DropdownMenuItem(
@@ -591,6 +593,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.LATENCY) }
                             },
+                            modifier = Modifier.softListItem(2, stepMillis = 24),
                         )
                     }
                 }
@@ -1906,11 +1909,11 @@ private fun SubscriptionGroupHeader(
                                 R.string.sub_group_refresh_named,
                                 subscriptionDisplayName(subscription.name),
                             ),
-                            maxLines = 1,
                         )
                     },
                     leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                     onClick = { onMenuDismiss(); onRefresh(subscription) },
+                    modifier = Modifier.softListItem(0, stepMillis = 24),
                 )
                 DropdownMenuItem(
                     text = {
@@ -1920,13 +1923,13 @@ private fun SubscriptionGroupHeader(
                                 subscriptionDisplayName(subscription.name),
                             ),
                             color = MaterialTheme.colorScheme.error,
-                            maxLines = 1,
                         )
                     },
                     leadingIcon = {
                         Icon(Icons.Filled.DeleteForever, contentDescription = null)
                     },
                     onClick = { onMenuDismiss(); onRemove(subscription) },
+                    modifier = Modifier.softListItem(1, stepMillis = 24),
                 )
             }
         }

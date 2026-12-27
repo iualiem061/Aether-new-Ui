@@ -14,6 +14,9 @@ import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -408,16 +411,37 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Rounded.DarkMode),
                                 ).forEach { (mode, labelRes, icon) ->
                                     val selected = settings.themeMode == mode
+                                    val tileInteraction = remember {
+                                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                                    }
+                                    val tileBg by animateColorAsState(
+                                        targetValue = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            androidx.compose.ui.graphics.Color.Transparent
+                                        },
+                                        label = "themeTileBg",
+                                    )
+                                    val tileFg by animateColorAsState(
+                                        targetValue = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        label = "themeTileFg",
+                                    )
                                     Column(
                                         Modifier
                                             .weight(1f)
                                             .heightIn(min = 64.dp)
+                                            .softPressed(tileInteraction, pressedScale = 0.95f)
+                                            .softPopOnChange(key = selected, scale = 1.03f)
                                             .clip(RoundedCornerShape(22.dp))
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.primary
-                                                else androidx.compose.ui.graphics.Color.Transparent,
-                                            )
-                                            .clickable {
+                                            .background(tileBg)
+                                            .clickable(
+                                                interactionSource = tileInteraction,
+                                                indication = null,
+                                            ) {
                                                 haptic(ExpressiveHaptic.Tap)
                                                 ConnectionManager.settings.update { it.copy(themeMode = mode) }
                                             }
@@ -428,15 +452,13 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                         Icon(
                                             icon,
                                             contentDescription = null,
-                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = tileFg,
                                             modifier = Modifier.size(22.dp),
                                         )
                                         Text(
                                             stringResource(labelRes),
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = tileFg,
                                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                             modifier = Modifier.padding(top = 4.dp),
                                         )
@@ -1451,13 +1473,22 @@ private fun SettingLink(title: String, hint: String?, value: String) {
                 )
             }
         }
-        if (value.isNotBlank()) {
-            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Text(
-                    value,
-                    style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = {
+                fadeIn(androidx.compose.animation.core.tween(160)) togetherWith
+                    fadeOut(androidx.compose.animation.core.tween(110))
+            },
+            label = "settingLinkValue",
+        ) { current ->
+            if (current.isNotBlank()) {
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Text(
+                        current,
+                        style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
     }

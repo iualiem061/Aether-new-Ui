@@ -199,7 +199,7 @@ private fun AetherIslandBar(
     // pure transform - no relayout, no redraw of the bar body. While it
     // travels it stretches a touch along the direction of motion and
     // settles round on arrival.
-    val discPos by animateFloatAsState(
+    val discPos = animateFloatAsState(
         targetValue = current.toFloat(),
         animationSpec = motionSpec(reduced, stiffness = 380f),
         label = "nav-disc-pos",
@@ -248,12 +248,12 @@ private fun AetherIslandBar(
                 }
                 // The in-bar copy fades/scales down as the disc takes over
                 // the slot, and returns as the disc leaves.
-                val slotAlpha by animateFloatAsState(
+                val slotAlpha = animateFloatAsState(
                     targetValue = if (selected) 0f else 1f,
                     animationSpec = motionSpec(reduced, stiffness = 520f),
                     label = "nav-slot-alpha",
                 )
-                val slotScale by animateFloatAsState(
+                val slotScale = animateFloatAsState(
                     targetValue = if (selected) 0.9f else 1f,
                     animationSpec = motionSpec(reduced, stiffness = 520f),
                     label = "nav-slot-scale",
@@ -276,9 +276,9 @@ private fun AetherIslandBar(
                             .height(66.dp)
                             .softPressed(slotInteraction, pressedScale = 0.92f)
                             .graphicsLayer {
-                                alpha = slotAlpha
-                                scaleX = slotScale
-                                scaleY = slotScale
+                                alpha = slotAlpha.value
+                                scaleX = slotScale.value
+                                scaleY = slotScale.value
                             }
                             .padding(horizontal = 2.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -296,7 +296,7 @@ private fun AetherIslandBar(
                                 text = stringResource(labelRes),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = scheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 softWrap = true,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
@@ -318,7 +318,7 @@ private fun AetherIslandBar(
                         (barWidthPx - with(density) { 12.dp.toPx() }) / tabs.size
                     }
                     val centreFromStart = with(density) { 6.dp.toPx() } +
-                        slotW * (discPos + 0.5f)
+                        slotW * (discPos.value + 0.5f)
                     val discPx = with(density) { 74.dp.toPx() }
                     // BottomStart already parks the disc at the right edge
                     // in RTL, so only the offset from that park spot differs.
@@ -328,7 +328,7 @@ private fun AetherIslandBar(
                         centreFromStart - discPx / 2f
                     }
                     // Liquid stretch while travelling, round on arrival.
-                    val travel = kotlin.math.abs(discPos - current)
+                    val travel = kotlin.math.abs(discPos.value - current)
                         .coerceIn(0f, 1f)
                     scaleX = 1f + 0.07f * travel
                     scaleY = 1f - 0.04f * travel
@@ -387,8 +387,9 @@ private fun AetherIslandBar(
                             text = stringResource(labelRes),
                             style = MaterialTheme.typography.labelMedium,
                             color = selectedFg,
-                            maxLines = 1,
-                            softWrap = false,
+                            maxLines = 2,
+                            softWrap = true,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }

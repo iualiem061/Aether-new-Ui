@@ -76,10 +76,14 @@ private const val FROZEN_B = 0.58f
  * same picture, zero moving parts.
  */
 @Composable
-private fun rememberAuroraPhases(animated: Boolean, fps: Int): Pair<Float, Float> {
+private fun rememberAuroraPhases(animated: Boolean, fps: Int): Pair<androidx.compose.runtime.State<Float>, androidx.compose.runtime.State<Float>> {
     val phaseA = remember { mutableFloatStateOf(FROZEN_A) }
     val phaseB = remember { mutableFloatStateOf(FROZEN_B) }
-    if (!animated) return FROZEN_A to FROZEN_B
+    if (!animated) {
+        phaseA.floatValue = FROZEN_A
+        phaseB.floatValue = FROZEN_B
+        return phaseA to phaseB
+    }
     LaunchedEffect(fps) {
         val intervalNanos = 1_000_000_000L / fps
         var lastFrame = 0L
@@ -97,7 +101,7 @@ private fun rememberAuroraPhases(animated: Boolean, fps: Int): Pair<Float, Float
             }
         }
     }
-    return phaseA.floatValue to phaseB.floatValue
+    return phaseA to phaseB
 }
 
 /**
@@ -113,7 +117,7 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
     val dark = scheme.background.luminance() < 0.5f
     val tier = rememberDeviceTier()
     val moving = animated && !com.aethergui.app.ui.motion.rememberReducedMotion()
-    val (tA, tB) = rememberAuroraPhases(animated = moving, fps = tier.ambientFps)
+    val (phaseA, phaseB) = rememberAuroraPhases(animated = moving, fps = tier.ambientFps)
 
     // The sky masses: strong enough to see on paper, deep enough to glow at night.
     val skyTop = lerp(scheme.background, scheme.primary, if (dark) 0.10f else 0.055f)
@@ -133,6 +137,9 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
     val dotColor = scheme.onSurfaceVariant
 
     return drawBehind {
+        // Read phases only in draw phase: ambient ticks redraw, never recompose the app.
+        val tA = phaseA.value
+        val tB = phaseB.value
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@drawBehind

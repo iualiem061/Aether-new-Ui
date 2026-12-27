@@ -30,6 +30,8 @@ package com.aethergui.app.ui.motion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.isActive
@@ -93,4 +95,64 @@ fun rememberCappedBreath(
     val ms = rememberCappedElapsed(fps = fps, active = active)
     val u = (ms % periodMillis.toLong()).toFloat() / periodMillis // 0..1, full ping-pong lap
     return 0.5f - 0.5f * kotlin.math.cos(u * 2f * kotlin.math.PI.toFloat())
+}
+
+
+/** State form of [rememberCappedElapsed]: read `.value` in draw/layer phase. */
+@Composable
+fun rememberCappedElapsedState(fps: Int, active: Boolean = true): State<Long> {
+    val elapsed = remember { mutableLongStateOf(0L) }
+    if (active && fps > 0) {
+        LaunchedEffect(fps) {
+            val intervalNanos = 1_000_000_000L / fps
+            var lastFrame = 0L
+            var sum = 0L
+            while (isActive) {
+                withFrameNanos { now ->
+                    if (lastFrame == 0L) lastFrame = now
+                    val delta = now - lastFrame
+                    if (delta >= intervalNanos) {
+                        lastFrame = now
+                        sum += delta
+                        elapsed.longValue = sum / 1_000_000L
+                    }
+                }
+            }
+        }
+    }
+    return elapsed
+}
+
+/** State form of [rememberCappedPhase], for Canvas/graphicsLayer reads. */
+@Composable
+fun rememberCappedPhaseState(
+    lapMillis: Int,
+    active: Boolean = true,
+    fps: Int = rememberDeviceTier().ambientFps,
+): State<Float> {
+    val elapsed = rememberCappedElapsedState(fps = fps, active = active && lapMillis > 0)
+    return remember(elapsed, lapMillis) {
+        derivedStateOf {
+            if (lapMillis <= 0) 0f
+            else (elapsed.value % lapMillis.toLong()).toFloat() / lapMillis
+        }
+    }
+}
+
+/** State form of [rememberCappedBreath], for Canvas/graphicsLayer reads. */
+@Composable
+fun rememberCappedBreathState(
+    periodMillis: Int,
+    active: Boolean = true,
+    fps: Int = rememberDeviceTier().ambientFps,
+): State<Float> {
+    val elapsed = rememberCappedElapsedState(fps = fps, active = active && periodMillis > 0)
+    return remember(elapsed, periodMillis) {
+        derivedStateOf {
+            if (periodMillis <= 0) 0f else {
+                val u = (elapsed.value % periodMillis.toLong()).toFloat() / periodMillis
+                0.5f - 0.5f * kotlin.math.cos(u * 2f * kotlin.math.PI.toFloat())
+            }
+        }
+    }
 }
