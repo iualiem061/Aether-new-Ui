@@ -126,6 +126,7 @@ import com.aethergui.app.ui.theme.AetherTextStyles
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 import java.util.UUID
 
@@ -1061,7 +1062,7 @@ fun ProfileEditorSheet(
                                 // NoSuchElementException on editor open.
                                 val codes = exitLoc.split(',').map { it.trim().uppercase(Locale.US) }.filter { it.isNotEmpty() }
                                 val firstCode = codes.firstOrNull() ?: "IR"
-                                val first = Countries.displayName(firstCode)
+                                val first = Countries.displayName(firstCode, LocalConfiguration.current.locales[0])
                                 if (codes.size > 1) "$first (+${codes.size - 1})" else "$first · $firstCode"
                             }
                         }
@@ -1307,7 +1308,7 @@ fun ProfileEditorSheet(
                                 DropdownOption(
                                     c,
                                     if (c.isEmpty()) stringResource(R.string.psiphon_region_auto)
-                                    else Countries.displayName(c) + " \u00b7 " + c,
+                                    else Countries.displayName(c, LocalConfiguration.current.locales[0]) + " \u00b7 " + c,
                                 )
                             },
                             onSelect = { psiphonRegion = it },
@@ -1725,7 +1726,7 @@ private fun CountryPane(
     onBack: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val foreign = current.startsWith("!")
     // In foreign (block-list) mode NO country is selected - without this the
     // "!IR" rule used to light the Iran row up as if it were picked.

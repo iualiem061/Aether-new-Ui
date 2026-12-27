@@ -60,9 +60,9 @@ class HomeScreenshotTest {
         composeRule.onRoot().captureRoboImage("src/test/snapshots/$name")
     }
 
-    private fun setHome(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED) {
+    private fun setHome(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED, english: Boolean = false) {
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { HomeStack(dark = dark, connected = connected, state = state) }
+        composeRule.setContent { HomeStack(dark = dark, connected = connected, state = state, english = english) }
     }
 
     private val profile = Profile(
@@ -77,9 +77,9 @@ class HomeScreenshotTest {
     )
 
     @Composable
-    private fun HomeStack(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED) {
+    private fun HomeStack(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED, english: Boolean = false) {
         MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                 Box(
                     Modifier.fillMaxSize()
                         .background(if (dark) Color(0xFF050607) else Color(0xFFF7F8FA)),
@@ -90,10 +90,12 @@ class HomeScreenshotTest {
                             .padding(top = 12.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        HomeCheckpointHeader(dark = dark, versionLabel = "هسته v2.5.0 · نسخه v1.1.9")
+                        HomeCheckpointHeader(dark = dark, versionLabel = if (english) "Core v2.5.0 · App v1.1.9" else "هسته v2.5.0 · نسخه v1.1.9")
                         HomeHeroCard(
 state = state,
-                            phaseText = if (state == ConnectionState.CONNECTING) "برقراری تونل" else "",
+                            phaseText = if (state == ConnectionState.CONNECTING) {
+                                if (english) "Establishing tunnel" else "برقراری تونل"
+                            } else "",
                             dark = dark,
                             onToggle = {},
                             onOpenAdvisor = {},
@@ -125,10 +127,10 @@ state = state,
                         if (connected) {
                             HomeExitTicket(
                                 ip = "104.28.246.164",
-                                countryLabel = "هلند · NL",
+                                countryLabel = if (english) "Netherlands · NL" else "هلند · NL",
                                 warpOn = true,
                                 colo = "AMS",
-                                leakLabel = "محافظت‌شده",
+                                leakLabel = if (english) "Protected" else "محافظت‌شده",
                                 dark = dark,
                                 onCopyIp = {},
                             )
@@ -191,5 +193,20 @@ state = state,
     fun homeDarkError() {
         setHome(dark = true, connected = false, state = ConnectionState.ERROR)
         capture("home-dark-error.png")
+    }
+
+    // Language purity: the same Home in English must carry no Persian.
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h1280dp-xxhdpi")
+    fun homeEnglishLightDisconnected() {
+        setHome(dark = false, connected = false, english = true)
+        capture("home-en-light-disconnected.png")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h1280dp-xxhdpi")
+    fun homeEnglishDarkConnected() {
+        setHome(dark = true, connected = true, english = true)
+        capture("home-en-dark-connected.png")
     }
 }

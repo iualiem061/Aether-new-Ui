@@ -76,7 +76,7 @@
     <string name="ip_country">بلد الخروج</string>
     <string name="ip_address">عنوان IP للخروج</string>
     <string name="warp_status_on">WARP مفعّل</string>
-    <string name="warp_status_off">WARP غیر مفعّل</string>
+    <string name="warp_status_off">WARP غير مفعّل</string>
     <!-- v1.0.18: شارة WARP في بطاقة الخروج تفصل الكلمة اللاتينية عن
          الكلمة العربية حتى لا تنضغط أي منهما. -->
     <string name="warp_word_on">مفعّل</string>
@@ -985,4 +985,36 @@
     <string name="profile_source">المصدر: %1$s</string>
     <string name="sub_group_refresh_named">تحديث %1$s</string>
     <string name="sub_group_remove_named">إزالة الاشتراك %1$s</string>
+
+    <!-- Language purity: creative Home + share/args labels -->
+    <string name="home_hero_tunnel">النفق</string>
+    <string name="home_hero_connecting_hint">جارٍ إنشاء النفق…</string>
+    <string name="home_hero_drag_hint">اسحب أو المس</string>
+    <string name="home_diagnosis">تشخيص الاتصال</string>
+    <string name="home_mode_vpn_hint">تمرّ كل حركة الجهاز عبر النفق</string>
+    <string name="home_mode_socks_hint">يجب أن تتصل التطبيقات بـ 127.0.0.1:%1$d</string>
+    <string name="home_duration">مدة الاتصال</string>
+    <string name="home_total">المجموع</string>
+    <string name="home_active_config">الإعداد النشط</string>
+    <string name="home_ready_to_connect">جاهز للاتصال</string>
+    <string name="home_exit_ip">IP الخروج</string>
+    <string name="home_cloudflare_edge_fmt">" · حافة Cloudflare: %1$s"</string>
+    <string name="home_leak_check_fmt">فحص التسريب: %1$s</string>
+    <string name="home_checking_exit">جارٍ فحص عنوان الخروج</string>
+    <string name="args_flags_count">%1$d أعلام</string>
+    <string name="free_source_iran_fmt">%1$s إيران</string>
+    <string name="free_source_germany_fmt">%1$s ألمانيا</string>
+    <string name="details_share_profile_fmt">الإعداد: %1$s (%2$s)</string>
+    <string name="details_share_core_fmt">النواة: %1$s</string>
+    <string name="details_share_latency_fmt">زمن الاستجابة الآن/الأدنى/المتوسط: %1$s/%2$s/%3$s م.ث</string>
+    <string name="details_share_exit_country_fmt">بلد الخروج: %1$s</string>
+    <string name="home_no_profiles_action">الذهاب إلى الإعدادات</string>
+    <string name="home_no_profiles_body">أضف مصدرًا مجانيًا أو إعدادك الخاص من تبويب الإعدادات للبدء.</string>
+    <string name="home_no_profiles_title">لا يوجد إعداد بعد</string>
+    <string name="sub_free_add">إضافة</string>
+    <string name="sub_free_fetching">جارٍ الجلب…</string>
+    <string name="sub_free_title">المصادر المجانية</string>
+    <string name="sub_free_update">تحديث</string>
+    <string name="sub_import_failed_detail">تعذّر الجلب — %1$s</string>
+    <string name="sub_import_invalid_detail">لم يُعثر على رابط صالح في هذا النص (%1$d سطر مرفوض)</string>
 </resources>

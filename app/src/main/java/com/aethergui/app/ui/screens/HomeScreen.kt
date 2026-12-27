@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -165,18 +166,6 @@ fun HomeScreen(
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
     val latency by ConnectionManager.latencyMs.collectAsStateWithLifecycle()
 
-    val stateLabel = stringResource(
-        when (state) {
-            ConnectionState.CONNECTED -> R.string.status_connected
-            ConnectionState.CONNECTING -> R.string.status_connecting
-            ConnectionState.DISCONNECTING -> R.string.status_disconnecting
-            ConnectionState.ERROR -> R.string.status_error
-            else -> R.string.connect_state_off
-        },
-    )
-    val dragHint = stringResource(
-        if (state == ConnectionState.CONNECTED) R.string.drag_hint_disconnect else R.string.drag_hint_connect,
-    )
 
     val homeScroll = rememberScrollState()
     var speedExpanded by rememberSaveable { mutableStateOf(false) }
@@ -189,7 +178,14 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val homeDark = rememberHomeDark()
-        HomeCheckpointHeader(dark = homeDark, versionLabel = "هسته " + BuildConfig.AETHER_CORE_VERSION + " · نسخه v" + BuildConfig.VERSION_NAME)
+        HomeCheckpointHeader(
+            dark = homeDark,
+            versionLabel = stringResource(
+                R.string.core_version_fmt,
+                BuildConfig.AETHER_CORE_VERSION,
+                BuildConfig.VERSION_NAME,
+            ),
+        )
 
         error?.let { message ->
             AnimatedVisibility(
@@ -406,15 +402,18 @@ fun HomeScreen(
             HomeExitTicket(
                 ip = ip?.ip ?: "",
                 countryLabel = if (heroCountry.isNotBlank()) {
-                    Countries.displayName(heroCountry) + " · " + heroCountry
+                    Countries.displayName(
+                        heroCountry,
+                        LocalConfiguration.current.locales[0],
+                    ) + " · " + heroCountry
                 } else {
-                    "بررسی آدرس خروج"
+                    stringResource(R.string.home_checking_exit)
                 },
                 warpOn = ip?.warpOn == true,
                 colo = ip?.colo ?: "",
                 leakLabel = when (ipProtected) {
-                    true -> "محافظت‌شده"
-                    false -> "نشتی!"
+                    true -> stringResource(R.string.leak_protected_short)
+                    false -> stringResource(R.string.leak_detected_short)
                     null -> "-"
                 },
                 dark = homeDark,
@@ -1052,7 +1051,7 @@ private fun ExitCard(
                         // instead of dying mid-word with an ellipsis.
                         MarqueeText(
                             text = if (ip.loc.isBlank()) "-"
-                            else Countries.displayName(ip.loc) + " · " + ip.loc,
+                            else Countries.displayName(ip.loc, LocalConfiguration.current.locales[0]) + " · " + ip.loc,
                             style = MaterialTheme.typography.titleMediumEmphasized,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.widthIn(max = 210.dp),

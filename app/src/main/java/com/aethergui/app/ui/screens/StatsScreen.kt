@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +80,6 @@ import com.aethergui.app.ui.motion.rememberBreathing
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.util.Format
 import java.time.LocalDate
-import java.util.Locale
 
 /**
  * Speed tab, rebuilt around one clear story per block:
@@ -629,7 +629,7 @@ private fun WeeklyBars(days: List<DayUsage>, modifier: Modifier = Modifier) {
             last7.forEach { day ->
                 val label = runCatching {
                     LocalDate.parse(day.day).dayOfWeek.getDisplayName(
-                        java.time.format.TextStyle.NARROW, Locale.getDefault(),
+                        java.time.format.TextStyle.NARROW, LocalConfiguration.current.locales[0],
                     )
                 }.getOrNull() ?: day.day.takeLast(2)
                 Text(

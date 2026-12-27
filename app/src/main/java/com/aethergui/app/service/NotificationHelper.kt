@@ -1,5 +1,7 @@
 package com.aethergui.app.service
 
+import com.aethergui.app.core.localized
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -44,14 +46,14 @@ object NotificationHelper {
         // notification itself stays silent, so nothing ever pings.
         val channel = NotificationChannel(
             CHANNEL_STATUS,
-            context.getString(R.string.notif_channel_vpn),
+            context.localized().getString(R.string.notif_channel_vpn),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 NotificationManager.IMPORTANCE_DEFAULT
             } else {
                 NotificationManager.IMPORTANCE_DEFAULT
             },
         )
-        channel.description = context.getString(R.string.notif_channel_vpn_desc)
+        channel.description = context.localized().getString(R.string.notif_channel_vpn_desc)
         channel.setShowBadge(false)
         manager.createNotificationChannel(channel)
 
@@ -59,10 +61,10 @@ object NotificationHelper {
         // analysis finishes, tappable straight back into the app.
         val results = NotificationChannel(
             CHANNEL_RESULTS,
-            context.getString(R.string.notif_channel_results),
+            context.localized().getString(R.string.notif_channel_results),
             NotificationManager.IMPORTANCE_DEFAULT,
         )
-        results.description = context.getString(R.string.notif_channel_results_desc)
+        results.description = context.localized().getString(R.string.notif_channel_results_desc)
         results.setShowBadge(true)
         manager.createNotificationChannel(results)
 
@@ -70,10 +72,10 @@ object NotificationHelper {
         // from Settings ("connection quality alerts").
         val health = NotificationChannel(
             CHANNEL_HEALTH,
-            context.getString(R.string.health_channel_name),
+            context.localized().getString(R.string.health_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         )
-        health.description = context.getString(R.string.health_channel_desc)
+        health.description = context.localized().getString(R.string.health_channel_desc)
         health.setSound(null, null)
         health.setShowBadge(false)
         manager.createNotificationChannel(health)
@@ -163,6 +165,16 @@ object NotificationHelper {
                 setViewVisibility(R.id.notif_verdict, View.VISIBLE)
                 setTextViewText(R.id.notif_verdict, content.verdict)
             }
+            // Captions explicitly, so they follow the app language even
+            // where RemoteViews inflation would use the system locale.
+            setTextViewText(
+                R.id.notif_cap_down,
+                context.localized().getString(R.string.notif_down_label),
+            )
+            setTextViewText(
+                R.id.notif_cap_up,
+                context.localized().getString(R.string.notif_up_label),
+            )
             applyInk(this, darkShade)
         }
 
@@ -190,7 +202,7 @@ object NotificationHelper {
                 Intent(context, serviceClass).setAction(stopActionFor(serviceClass)),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            builder.addAction(0, context.getString(R.string.notif_action_disconnect), stop)
+            builder.addAction(0, context.localized().getString(R.string.notif_action_disconnect), stop)
         }
         // v1.0.26: the live-island request - Android 16's promoted ongoing
         // seat. Only the connected state asks for it (a handshake that is
@@ -249,10 +261,10 @@ object NotificationHelper {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val body = context.getString(R.string.health_alert_text, pingMs.toInt())
+        val body = context.localized().getString(R.string.health_alert_text, pingMs.toInt())
         val notification = NotificationCompat.Builder(context, CHANNEL_HEALTH)
             .setSmallIcon(R.drawable.ic_aether_glyph)
-            .setContentTitle(context.getString(R.string.health_alert_title))
+            .setContentTitle(context.localized().getString(R.string.health_alert_title))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)

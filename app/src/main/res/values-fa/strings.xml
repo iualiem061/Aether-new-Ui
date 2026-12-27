@@ -66,7 +66,7 @@
 
     <!-- Connection progress -->
     <string name="phase_starting">راه‌اندازی هسته</string>
-    <string name="phase_scanning">پیدا کردن endpoint</string>
+    <string name="phase_scanning">پیدا کردن نقطهٔ اتصال</string>
     <string name="phase_registering">ثبت دستگاه</string>
     <string name="phase_handshake">برقراری تونل</string>
     <string name="phase_ready">تونل برقرار شد</string>
@@ -98,14 +98,14 @@
     <string name="edit_profile">ویرایش کانفیگ</string>
     <string name="profile_name">نام</string>
     <string name="profile_method">روش</string>
-    <string name="profile_peer">Endpoint (ip:port)</string>
+    <string name="profile_peer">نقطهٔ اتصال (ip:port)</string>
     <string name="profile_peer_hint">خالی بگذارید تا اسکن پیدا کند</string>
     <string name="profile_sni">SNI</string>
     <string name="profile_sni_hint">چند نام با ویرگول مجاز است</string>
     <string name="profile_scan_mode">حالت اسکن</string>
-    <string name="profile_scan_mode_hint">فقط وقتی endpoint خالی باشد استفاده می‌شود</string>
+    <string name="profile_scan_mode_hint">فقط وقتی نقطهٔ اتصال خالی باشد استفاده می‌شود</string>
     <string name="scan_turbo">توربو</string>
-    <string name="scan_turbo_hint">اولین endpoint پاسخ‌دهنده</string>
+    <string name="scan_turbo_hint">اولین نقطهٔ اتصال پاسخ‌دهنده</string>
     <string name="scan_balanced">متعادل</string>
     <string name="scan_balanced_hint">چند گزینه بررسی و سریع‌ترین انتخاب می‌شود</string>
     <string name="scan_thorough">کامل</string>
@@ -148,8 +148,8 @@
     <string name="active_badge">فعال</string>
     <string name="favorites_header">علاقه‌مندی‌ها</string>
     <string name="empty_profiles_title">هنوز کانفیگی نیست</string>
-    <string name="empty_profiles_body">اولین کانفیگ مشخص می‌کند از چه روشی استفاده شود و endpoint چطور پیدا شود.</string>
-    <string name="profiles_invalid_peer">Endpoint باید به شکل ip:port باشد</string>
+    <string name="empty_profiles_body">اولین کانفیگ مشخص می‌کند از چه روشی استفاده شود و نقطهٔ اتصال چطور پیدا شود.</string>
+    <string name="profiles_invalid_peer">نقطهٔ اتصال باید به شکل ip:port باشد</string>
     <string name="profiles_missing_name">برای کانفیگ یک نام بگذارید</string>
     <string name="qr_import">اسکن QR</string>
     <string name="qr_export">نمایش QR</string>
@@ -639,7 +639,7 @@
     <string name="opener_off">خاموش</string>
     <string name="opener_off_hint">هیچ چیزی قبل از هندشیک نمی‌رود</string>
     <string name="editor_tunnel_dns">DNS تونل</string>
-    <string name="editor_tunnel_dns_hint">Resolverهای داخل تونل مثل 1.1.1.1,8.8.8.8 — خالی یعنی پیش‌فرض هسته</string>
+    <string name="editor_tunnel_dns_hint">حل‌کننده‌های داخل تونل مثل 1.1.1.1,8.8.8.8 — خالی یعنی پیش‌فرض هسته</string>
 
     <!-- پنل کشور خروجی -->
     <string name="exit_loc_foreign">خروجی خارجی</string>
@@ -648,10 +648,10 @@
     <string name="exit_loc_multi_hint">یک یا چند کشور را انتخاب کنید — تونل از اولین کشور جواب‌دهنده استفاده می‌کند</string>
     <!-- v1.0.18: انتخابگر فقط کشورهایی را نشان می‌دهد که آن حالت واقعاً
          می‌تواند به آن‌ها برسد (طبق مستندات هسته). -->
-    <string name="exit_loc_hint_masque">همه کشورها قابل انتخاب‌اند. نشانِ روی هر کشور می‌گوید کدام پروتکل واقعاً به آن وصل می‌شود؛ MASQUE و MiM از طریق دستیار handshake به آلمان (DE) می‌رسند. اگر هیچ انتخابی در دسترس نباشد، موقع اتصال با پیام روشن رد می‌شود.</string>
+    <string name="exit_loc_hint_masque">همه کشورها قابل انتخاب‌اند. نشانِ روی هر کشور می‌گوید کدام پروتکل واقعاً به آن وصل می‌شود؛ MASQUE و MiM از طریق دستیار دست‌دهی به آلمان (DE) می‌رسند. اگر هیچ انتخابی در دسترس نباشد، موقع اتصال با پیام روشن رد می‌شود.</string>
     <string name="exit_loc_hint_gool">همه کشورها قابل انتخاب‌اند. gool از طریق NAT64های عمومی به کشورهای نشان‌دار می‌رسد: هلند، بریتانیا، فنلاند یا آمریکا. اگر هیچ انتخابی در دسترس نباشد، موقع اتصال با پیام روشن رد می‌شود.</string>
     <string name="error_exit_unsupported">این کشور در این حالت قابل دریافت نیست</string>
-    <string name="hint_exit_unsupported_masque">در MASQUE و MiM خروجی خارجی فقط از طریق دستیار handshake در آلمان (DE) ممکن است. DE، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
+    <string name="hint_exit_unsupported_masque">در MASQUE و MiM خروجی خارجی فقط از طریق دستیار دست‌دهی در آلمان (DE) ممکن است. DE، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
     <string name="hint_exit_unsupported_gool">در gool خروجی خارجی فقط از طریق NAT64های عمومی ممکن است: هلند، بریتانیا، فنلاند یا آمریکا. یکی از این‌ها، «خروجی خارجی» یا «خودکار» را انتخاب کنید.</string>
     <string name="error_exit_policy">موقعیت خروجی انتخاب‌شده در دسترس نیست</string>
     <string name="hint_exit_policy_masque">دستیار آلمان (DE) الان خروجی نمی‌دهد. «خروجی خارجی» یا «خودکار» را انتخاب کنید یا بعداً دوباره امتحان کنید.</string>
@@ -713,10 +713,10 @@
     <string name="advisor_loc_apply">اعمال</string>
     <string name="advisor_loc_applied">لوکیشن روی کانفیگ فعال اعمال شد</string>
     <string name="advisor_loc_none">هیچ مسیری روی این شبکه به خروج خارجی نرسید.</string>
-    <string name="advisor_loc_hv">MASQUE + هلپر %1$s</string>
+    <string name="advisor_loc_hv">MASQUE + دستیار %1$s</string>
     <string name="advisor_loc_nat64">gool + NAT64 %1$s</string>
-    <string name="editor_handshake_h2">هلپر خارجی فقط روی HTTP/3 کار می‌کند — برای استفاده، H2 را خاموش کن.</string>
-    <string name="editor_handshake_v6">هلپر خارجی درگاه IPv4 می‌خواهد — نسخه IP را عوض کن.</string>
+    <string name="editor_handshake_h2">دستیار خارجی فقط روی HTTP/3 کار می‌کند — برای استفاده، H2 را خاموش کن.</string>
+    <string name="editor_handshake_v6">دستیار خارجی درگاه IPv4 می‌خواهد — نسخه IP را عوض کن.</string>
     <!-- v1.0.20: هسته Xray (تزریق‌شده از PattNG) -->
     <string name="method_vless">VLESS</string>
     <string name="method_vless_hint">سرور واقعی (هسته Xray): لینک را بچسبان یا فیلدها را پر کن</string>
@@ -1001,4 +1001,27 @@
     <string name="profile_source">منبع: %1$s</string>
     <string name="sub_group_refresh_named">به‌روزرسانی %1$s</string>
     <string name="sub_group_remove_named">حذف اشتراک %1$s</string>
+
+    <!-- Language purity: creative Home + share/args labels -->
+    <string name="home_hero_tunnel">تونل</string>
+    <string name="home_hero_connecting_hint">در حال برقراری تونل…</string>
+    <string name="home_hero_drag_hint">بکش یا لمس کن</string>
+    <string name="home_diagnosis">تشخیص اتصال</string>
+    <string name="home_mode_vpn_hint">تمام ترافیک دستگاه از تونل رد می‌شود</string>
+    <string name="home_mode_socks_hint">اپ‌ها باید به 127.0.0.1:%1$d وصل شوند</string>
+    <string name="home_duration">مدت اتصال</string>
+    <string name="home_total">مجموع</string>
+    <string name="home_active_config">کانفیگ فعال</string>
+    <string name="home_ready_to_connect">آماده اتصال</string>
+    <string name="home_exit_ip">IP خروج</string>
+    <string name="home_cloudflare_edge_fmt">" · لبه Cloudflare: %1$s"</string>
+    <string name="home_leak_check_fmt">بررسی نشتی: %1$s</string>
+    <string name="home_checking_exit">بررسی آدرس خروج</string>
+    <string name="args_flags_count">%1$d فلگ</string>
+    <string name="free_source_iran_fmt">%1$s ایران</string>
+    <string name="free_source_germany_fmt">%1$s آلمان</string>
+    <string name="details_share_profile_fmt">کانفیگ: %1$s (%2$s)</string>
+    <string name="details_share_core_fmt">هسته: %1$s</string>
+    <string name="details_share_latency_fmt">تأخیر فعلی/کمینه/میانگین: %1$s/%2$s/%3$s میلی‌ثانیه</string>
+    <string name="details_share_exit_country_fmt">کشور خروج: %1$s</string>
 </resources>

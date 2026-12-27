@@ -110,13 +110,13 @@ class ScreensScreenshotTest {
     }
 
     @Composable
-    private fun Screen(dark: Boolean, tab: Int, content: @Composable () -> Unit) {
+    private fun Screen(dark: Boolean, tab: Int, english: Boolean = false, content: @Composable () -> Unit) {
         AetherTheme(
             themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
             dynamicColor = false,
         ) {
             CompositionLocalProvider(
-                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl,
                 LocalNeoUi provides true,
             ) {
                 Box(
@@ -364,6 +364,27 @@ class ScreensScreenshotTest {
             }
         }
         capture("speed-expanded-dark")
+    }
+
+    // Language purity: Configs/Settings in English must carry no Persian.
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h1280dp-xxhdpi")
+    fun configsEnglishLight() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 1, english = true) { ProfilesScreen(snackbar) }
+        }
+        capture("configs-en-light")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h1280dp-xxhdpi")
+    fun settingsEnglishLight() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = false, tab = 3, english = true) { SettingsScreen(snackbar) }
+        }
+        capture("settings-en-light")
     }
 
     @Test

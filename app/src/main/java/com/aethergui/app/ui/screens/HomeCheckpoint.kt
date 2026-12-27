@@ -77,12 +77,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.Countries
 import com.aethergui.app.core.Profile
@@ -204,18 +206,20 @@ fun HomeHeroCard(
             )
         }
     }
-    val title = when (state) {
-        ConnectionState.CONNECTED -> "متصل"
-        ConnectionState.CONNECTING -> "در حال اتصال"
-        ConnectionState.DISCONNECTING -> "در حال قطع"
-        ConnectionState.ERROR -> "اتصال ناموفق بود"
-        else -> "خاموش"
-    }
+    val title = stringResource(
+        when (state) {
+            ConnectionState.CONNECTED -> R.string.status_connected
+            ConnectionState.CONNECTING -> R.string.status_connecting
+            ConnectionState.DISCONNECTING -> R.string.status_disconnecting
+            ConnectionState.ERROR -> R.string.status_error
+            else -> R.string.connect_state_off
+        },
+    )
     // Crop wording exactly; live phase text only while transitioning.
     val hint = when {
         connecting && phaseText.isNotBlank() -> phaseText
-        connecting -> "در حال برقراری تونل…"
-        else -> "بکش یا لمس کن"
+        connecting -> stringResource(R.string.home_hero_connecting_hint)
+        else -> stringResource(R.string.home_hero_drag_hint)
     }
     // Root-cause fix for the mirrored device screenshot: this hero is
     // authored Start=visual-right / End=visual-left (the Persian board),
@@ -289,7 +293,7 @@ fun HomeHeroCard(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "تونل",
+                    stringResource(R.string.home_hero_tunnel),
                     color = if (dark) Color(0xFFB9C9DE) else Color.White.copy(alpha = 0.94f),
                     fontSize = 15.sp,
                     lineHeight = 19.sp,
@@ -387,7 +391,7 @@ fun HomeHeroCard(
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        "تشخیص اتصال",
+                        stringResource(R.string.home_diagnosis),
                         color = ink(dark),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -712,7 +716,10 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                listOf(TrafficMode.VPN to "VPN", TrafficMode.SOCKS to "SOCKS").forEach { (value, label) ->
+                listOf(
+                        TrafficMode.VPN to stringResource(R.string.mode_vpn),
+                        TrafficMode.SOCKS to stringResource(R.string.mode_socks),
+                    ).forEach { (value, label) ->
                     val selected = mode == value
                     val segmentInteraction = remember { MutableInteractionSource() }
                     val fg by animateColorAsState(
@@ -768,9 +775,9 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
         ) { currentMode ->
             Text(
                 if (currentMode == TrafficMode.VPN) {
-                    "تمام ترافیک دستگاه از تونل رد می‌شود"
+                    stringResource(R.string.home_mode_vpn_hint)
                 } else {
-                    "اپ‌ها باید به 127.0.0.1:$socksPort وصل شوند"
+                    stringResource(R.string.home_mode_socks_hint, socksPort)
                 },
                 color = muted(dark),
                 fontSize = 12.sp,
@@ -807,7 +814,7 @@ fun HomeCircularStats(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircleStat(
-                title = "دریافت", down = true,
+                title = stringResource(R.string.speed_test_phase_down), down = true,
                 value = Format.speed(last?.rxPerSec ?: 0.0),
                 total = Format.bytes(totalRx),
                 bytesPerSec = last?.rxPerSec ?: 0.0,
@@ -815,7 +822,7 @@ fun HomeCircularStats(
                 modifier = Modifier.weight(1f, fill = false).widthIn(max = 154.dp),
             )
             CircleStat(
-                title = "ارسال", down = false,
+                title = stringResource(R.string.speed_test_phase_up), down = false,
                 value = Format.speed(last?.txPerSec ?: 0.0),
                 total = Format.bytes(totalTx),
                 bytesPerSec = last?.txPerSec ?: 0.0,
@@ -832,16 +839,16 @@ fun HomeCircularStats(
                 .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PillCell("مدت اتصال", durationText, Icons.Rounded.Schedule, dark, Modifier.weight(1f))
+            PillCell(stringResource(R.string.home_duration), durationText, Icons.Rounded.Schedule, dark, Modifier.weight(1f))
             PillDivider(dark)
             PillCell(
-                "تأخیر تونل",
+                stringResource(R.string.tunnel_latency),
                 latencyMs?.let { "$it ms" } ?: "— ms",
                 Icons.Rounded.GraphicEq,
                 dark, Modifier.weight(1f),
             )
             PillDivider(dark)
-            PillCell("تونل", methodLabelText, Icons.Rounded.Shield, dark, Modifier.weight(1f))
+            PillCell(stringResource(R.string.home_hero_tunnel), methodLabelText, Icons.Rounded.Shield, dark, Modifier.weight(1f))
         }
     }
 }
@@ -989,7 +996,7 @@ private fun CircleStat(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "مجموع", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
+                    stringResource(R.string.home_total), color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp,
                     softWrap = true,
                 )
                 Spacer(Modifier.width(4.dp))
@@ -1082,7 +1089,7 @@ fun HomeSpeedPill(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "تست سرعت", color = Color.White, fontSize = 13.sp,
+                        stringResource(R.string.speed_test_title), color = Color.White, fontSize = 13.sp,
                         fontWeight = FontWeight.Bold, softWrap = true,
                     )
                 }
@@ -1139,7 +1146,7 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f)) {
             Text(
-                "کانفیگ فعال", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true,
+                stringResource(R.string.home_active_config), color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true,
             )
             AnimatedContent(
                 targetState = profile.name,
@@ -1155,7 +1162,7 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
             }
             val subtitle = when {
                 profile.peer.isNotBlank() -> profile.methodLabel + " · " + profile.peer
-                profile.name.equals(profile.methodLabel, ignoreCase = true) -> "آماده اتصال"
+                profile.name.equals(profile.methodLabel, ignoreCase = true) -> stringResource(R.string.home_ready_to_connect)
                 else -> profile.methodLabel
             }
             Text(
@@ -1238,7 +1245,7 @@ fun HomeExitTicket(
             Icon(Icons.Rounded.Place, null, tint = HomeTokens.Accent, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("IP خروج", color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true)
+            Text(stringResource(R.string.home_exit_ip), color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 AnimatedContent(
                     targetState = ip.ifBlank { "—" },
@@ -1262,12 +1269,12 @@ fun HomeExitTicket(
                 fontWeight = FontWeight.SemiBold, softWrap = true,
             )
             Text(
-                (if (warpOn) "WARP فعال" else "WARP غیرفعال") +
-                    if (colo.isNotBlank()) " · لبه Cloudflare: $colo" else "",
+                stringResource(if (warpOn) R.string.warp_status_on else R.string.warp_status_off) +
+                    if (colo.isNotBlank()) stringResource(R.string.home_cloudflare_edge_fmt, colo) else "",
                 color = muted(dark), fontSize = 12.sp, lineHeight = 17.sp, softWrap = true,
             )
             Text(
-                "بررسی نشتی: $leakLabel",
+                stringResource(R.string.home_leak_check_fmt, leakLabel),
                 color = muted(dark), fontSize = 12.sp, lineHeight = 17.sp, softWrap = true,
             )
         }
@@ -1310,10 +1317,10 @@ private fun SignalBars() {
 @Composable
 fun HomeBottomNav(dark: Boolean) {
     val items = listOf(
-        Triple("خانه", Icons.Rounded.Home, true),
-        Triple("کانفیگ‌ها", Icons.Filled.Public, false),
-        Triple("لاگ‌ها", Icons.AutoMirrored.Rounded.Article, false),
-        Triple("تنظیمات", Icons.Rounded.Settings, false),
+        Triple(stringResource(R.string.tab_home), Icons.Rounded.Home, true),
+        Triple(stringResource(R.string.tab_profiles), Icons.Filled.Public, false),
+        Triple(stringResource(R.string.tab_logs), Icons.AutoMirrored.Rounded.Article, false),
+        Triple(stringResource(R.string.tab_settings), Icons.Rounded.Settings, false),
     )
     // Mirror of real nav: floating pill, selected raised large circle
     // overlapping top edge (black disc light / white disc dark).

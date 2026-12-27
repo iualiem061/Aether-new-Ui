@@ -248,7 +248,7 @@ fun ConnectionDetailsSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = {
-                            val text = buildReportText(profile, rows, samples, ip)
+                            val text = buildReportText(context, profile, rows, samples, ip)
                             clipboard.setText(AnnotatedString(text))
                             onCopied(text)
                         },
@@ -260,7 +260,7 @@ fun ConnectionDetailsSheet(
                     }
                     OutlinedButton(
                         onClick = {
-                            val text = buildReportText(profile, rows, samples, ip)
+                            val text = buildReportText(context, profile, rows, samples, ip)
                             // v1.1.1: guarded - some OEM skins strip the chooser.
                             runCatching {
                                 context.startActivity(
@@ -618,23 +618,34 @@ private fun SummaryBox(value: String, label: String, modifier: Modifier = Modifi
 
 /** The copy-all / share text: every fact the sheet shows, in one block. */
 private fun buildReportText(
+    context: android.content.Context,
     profile: com.aethergui.app.core.Profile,
     rows: List<DetailRowData>,
     samples: List<Long>,
     ip: com.aethergui.app.core.IpInfo?,
 ): String = buildString {
     appendLine("Aether ${BuildConfig.VERSION_NAME}")
-    appendLine("profile: ${profile.name} (${profile.methodLabel})")
+    appendLine(context.getString(R.string.details_share_profile_fmt, profile.name, profile.methodLabel))
     appendLine(
-        "core: " + if (profile.method.xrayFamily) {
-            "Xray ${BuildConfig.XRAY_CORE_VERSION}"
-        } else {
-            "aether ${BuildConfig.AETHER_CORE_VERSION}"
-        },
+        context.getString(
+            R.string.details_share_core_fmt,
+            if (profile.method.xrayFamily) {
+                "Xray ${BuildConfig.XRAY_CORE_VERSION}"
+            } else {
+                "aether ${BuildConfig.AETHER_CORE_VERSION}"
+            },
+        ),
     )
     rows.forEach { appendLine("${it.label}: ${it.value}") }
     if (samples.isNotEmpty()) {
-        appendLine("latency now/min/avg: ${samples.lastOrNull()}/${samples.minOrNull()}/${samples.sum() / samples.size} ms")
+        appendLine(
+            context.getString(
+                R.string.details_share_latency_fmt,
+                samples.lastOrNull().toString(),
+                samples.minOrNull().toString(),
+                (samples.sum() / samples.size).toString(),
+            ),
+        )
     }
-    ip?.loc?.takeIf { it.isNotBlank() }?.let { appendLine("exit country: $it") }
+    ip?.loc?.takeIf { it.isNotBlank() }?.let { appendLine(context.getString(R.string.details_share_exit_country_fmt, it)) }
 }

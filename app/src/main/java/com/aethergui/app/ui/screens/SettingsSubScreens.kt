@@ -709,7 +709,7 @@ fun ArgsEditorScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "${parsed.size} flags",
+                text = stringResource(R.string.args_flags_count, parsed.size),
                 style = com.aethergui.app.ui.theme.AetherTextStyles.ltrDataSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),

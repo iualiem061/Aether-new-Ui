@@ -1,5 +1,7 @@
 package com.aethergui.app.service
 
+import com.aethergui.app.core.localized
+
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.VpnService
@@ -81,11 +83,11 @@ class VpnTileService : TileService() {
         val tile = qsTile ?: return
         val state = ConnectionManager.state.value
         tile.icon = Icon.createWithResource(this, R.drawable.ic_aether_glyph)
-        tile.label = getString(R.string.app_name)
+        tile.label = localized().getString(R.string.app_name)
         tile.subtitle = when (state) {
-            ConnectionState.CONNECTED -> getString(R.string.status_connected)
-            ConnectionState.CONNECTING -> getString(R.string.status_connecting)
-            else -> getString(R.string.status_disconnected)
+            ConnectionState.CONNECTED -> localized().getString(R.string.status_connected)
+            ConnectionState.CONNECTING -> localized().getString(R.string.status_connecting)
+            else -> localized().getString(R.string.status_disconnected)
         }
         tile.state = when (state) {
             ConnectionState.CONNECTED, ConnectionState.CONNECTING ->

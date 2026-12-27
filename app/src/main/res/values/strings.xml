@@ -1003,4 +1003,27 @@
     <string name="profile_source">Source: %1$s</string>
     <string name="sub_group_refresh_named">Update %1$s</string>
     <string name="sub_group_remove_named">Remove subscription %1$s</string>
+
+    <!-- Language purity: creative Home + share/args labels -->
+    <string name="home_hero_tunnel">Tunnel</string>
+    <string name="home_hero_connecting_hint">Establishing the tunnel…</string>
+    <string name="home_hero_drag_hint">Drag or tap</string>
+    <string name="home_diagnosis">Connection diagnosis</string>
+    <string name="home_mode_vpn_hint">All device traffic goes through the tunnel</string>
+    <string name="home_mode_socks_hint">Apps must connect to 127.0.0.1:%1$d</string>
+    <string name="home_duration">Connection time</string>
+    <string name="home_total">Total</string>
+    <string name="home_active_config">Active config</string>
+    <string name="home_ready_to_connect">Ready to connect</string>
+    <string name="home_exit_ip">Exit IP</string>
+    <string name="home_cloudflare_edge_fmt">" · Cloudflare edge: %1$s"</string>
+    <string name="home_leak_check_fmt">Leak check: %1$s</string>
+    <string name="home_checking_exit">Checking exit address</string>
+    <string name="args_flags_count">%1$d flags</string>
+    <string name="free_source_iran_fmt">%1$s Iran</string>
+    <string name="free_source_germany_fmt">%1$s Germany</string>
+    <string name="details_share_profile_fmt">Profile: %1$s (%2$s)</string>
+    <string name="details_share_core_fmt">Core: %1$s</string>
+    <string name="details_share_latency_fmt">Latency now/min/avg: %1$s/%2$s/%3$s ms</string>
+    <string name="details_share_exit_country_fmt">Exit country: %1$s</string>
 </resources>

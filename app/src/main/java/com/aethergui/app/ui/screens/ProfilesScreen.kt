@@ -1734,6 +1734,15 @@ private fun SubscriptionImportCard(
  *  fetched or added until the user taps that source's own button. */
 private data class FreeSource(val name: String, val url: String)
 
+/** Display-only localization of the two country-tagged source names; the
+ *  stored subscription name keeps the canonical source name. */
+@Composable
+private fun freeSourceDisplayName(name: String): String = when (name) {
+    "10ium Iran" -> stringResource(R.string.free_source_iran_fmt, "10ium")
+    "Argh94 Germany" -> stringResource(R.string.free_source_germany_fmt, "Argh94")
+    else -> name
+}
+
 /** Stored name from before the rename still displays consistently. */
 private fun subscriptionDisplayName(name: String): String =
     if (name == "liketolivefree") "kobabi" else name
@@ -1804,7 +1813,7 @@ private fun FreeSourceRow(
                 )
             }
             Text(
-                text = source.name,
+                text = freeSourceDisplayName(source.name),
                 style = MaterialTheme.typography.titleSmallEmphasized,
                 softWrap = true,
                 modifier = Modifier.weight(1f),

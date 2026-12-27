@@ -1,5 +1,7 @@
 package com.aethergui.app.service
 
+import com.aethergui.app.core.localized
+
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.VpnService
@@ -101,7 +103,7 @@ class AetherVpnService : VpnService() {
         stopping = false
         val profile = ConnectionManager.activeProfile()
         if (profile == null) {
-            ConnectionManager.markError(getString(R.string.error_no_profile))
+            ConnectionManager.markError(localized().getString(R.string.error_no_profile))
             stopEverything()
             return
         }
@@ -113,7 +115,7 @@ class AetherVpnService : VpnService() {
         val settings = ConnectionManager.settings.settings.value
         val fd = establishTunnel(settings)
         if (fd == null) {
-            ConnectionManager.markError(getString(R.string.error_vpn_permission))
+            ConnectionManager.markError(localized().getString(R.string.error_vpn_permission))
             stopEverything()
             return
         }
@@ -143,7 +145,7 @@ class AetherVpnService : VpnService() {
                 val offline = !LinkMonitor.isOnline(this@AetherVpnService)
                 val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_engine_local
                 ConnectionManager.markError(
-                    getString(R.string.error_tunnel_start),
+                    localized().getString(R.string.error_tunnel_start),
                     getString(hintRes),
                 )
                 stopEverything()
@@ -176,7 +178,7 @@ class AetherVpnService : VpnService() {
                         if (ConnectionManager.tryPeerFallback(this@AetherVpnService, TrafficMode.VPN)) {
                             deadMillis = 0L
                         } else {
-                            ConnectionManager.markError(getString(R.string.error_endpoint_dead))
+                            ConnectionManager.markError(localized().getString(R.string.error_endpoint_dead))
                             stopEverything()
                             return@launch
                         }
@@ -194,7 +196,7 @@ class AetherVpnService : VpnService() {
                     AetherProcess.CoreFatal.PSIPHON -> {
                         // The psiphon companion itself failed; the h2 retry is a
                         // masque move and would only burn time here.
-                        ConnectionManager.markError(getString(R.string.error_psiphon))
+                        ConnectionManager.markError(localized().getString(R.string.error_psiphon))
                         stopEverything()
                         return@launch
                     }
@@ -210,7 +212,7 @@ class AetherVpnService : VpnService() {
                                 R.string.hint_exit_policy_masque
                             }
                         ConnectionManager.markError(
-                            getString(R.string.error_exit_policy),
+                            localized().getString(R.string.error_exit_policy),
                             getString(hintRes),
                         )
                         stopEverything()
@@ -241,7 +243,7 @@ class AetherVpnService : VpnService() {
                                     ),
                                 )
                             ) {
-                                ConnectionManager.markError(getString(R.string.error_no_gateway))
+                                ConnectionManager.markError(localized().getString(R.string.error_no_gateway))
                                 stopEverything()
                                 return@launch
                             }
@@ -271,7 +273,7 @@ class AetherVpnService : VpnService() {
                 // Xray instant-exit cap: surface its last log line now
                 // instead of watching the watchdog restart-loop it.
                 Engines.xrayFatalError()?.let { detail ->
-                    ConnectionManager.markError(getString(R.string.error_generic) + "\n" + detail)
+                    ConnectionManager.markError(localized().getString(R.string.error_generic) + "\n" + detail)
                     stopEverything()
                     return@launch
                 }
@@ -297,7 +299,7 @@ class AetherVpnService : VpnService() {
                         val offline = !LinkMonitor.isOnline(this@AetherVpnService)
                         val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
                         ConnectionManager.markError(
-                            getString(R.string.error_connect_timeout) +
+                            localized().getString(R.string.error_connect_timeout) +
                                 (Engines.xrayErrorDetail()?.let { "\n$it" } ?: ""),
                             getString(hintRes),
                         )
@@ -314,7 +316,7 @@ class AetherVpnService : VpnService() {
                 val offline = !LinkMonitor.isOnline(this@AetherVpnService)
                 val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
                 ConnectionManager.markError(
-                    getString(R.string.error_connect_timeout),
+                    localized().getString(R.string.error_connect_timeout),
                     getString(hintRes),
                 )
                 stopEverything()
@@ -378,7 +380,7 @@ class AetherVpnService : VpnService() {
     private fun establishTunnel(settings: Settings): ParcelFileDescriptor? {
         return runCatching {
             val builder = Builder()
-                .setSession(getString(R.string.app_name))
+                .setSession(localized().getString(R.string.app_name))
                 .setMtu(settings.tunMtu.coerceIn(576, 9000))
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
@@ -460,7 +462,7 @@ class AetherVpnService : VpnService() {
             runCatching {
                 androidx.core.app.NotificationCompat.Builder(this, NotificationHelper.CHANNEL_STATUS)
                     .setSmallIcon(R.drawable.ic_aether_glyph)
-                    .setContentTitle(getString(R.string.app_name))
+                    .setContentTitle(localized().getString(R.string.app_name))
                     .setOngoing(true)
                     .build()
             }.getOrNull()?.let { minimal -> runCatching { postForeground(minimal) } }

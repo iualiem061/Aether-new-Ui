@@ -1,5 +1,7 @@
 package com.aethergui.app.service
 
+import com.aethergui.app.core.localized
+
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -87,7 +89,7 @@ class AetherSocksService : LifecycleService() {
         stopping = false
         val profile = ConnectionManager.activeProfile()
         if (profile == null) {
-            ConnectionManager.markError(getString(R.string.error_no_profile))
+            ConnectionManager.markError(localized().getString(R.string.error_no_profile))
             stopEverything()
             return
         }
@@ -111,7 +113,7 @@ class AetherSocksService : LifecycleService() {
                 // once before surfacing the core's reason.
                 when (Engines.fatal()) {
                     AetherProcess.CoreFatal.PSIPHON -> {
-                        ConnectionManager.markError(getString(R.string.error_psiphon))
+                        ConnectionManager.markError(localized().getString(R.string.error_psiphon))
                         stopEverything()
                         return@launch
                     }
@@ -126,7 +128,7 @@ class AetherSocksService : LifecycleService() {
                                 R.string.hint_exit_policy_masque
                             }
                         ConnectionManager.markError(
-                            getString(R.string.error_exit_policy),
+                            localized().getString(R.string.error_exit_policy),
                             getString(hintRes),
                         )
                         stopEverything()
@@ -157,7 +159,7 @@ class AetherSocksService : LifecycleService() {
                                     ),
                                 )
                             ) {
-                                ConnectionManager.markError(getString(R.string.error_no_gateway))
+                                ConnectionManager.markError(localized().getString(R.string.error_no_gateway))
                                 stopEverything()
                                 return@launch
                             }
@@ -181,7 +183,7 @@ class AetherSocksService : LifecycleService() {
                 // Xray instant-exit cap: surface its last log line now
                 // instead of watching the watchdog restart-loop it.
                 Engines.xrayFatalError()?.let { detail ->
-                    ConnectionManager.markError(getString(R.string.error_generic) + "\n" + detail)
+                    ConnectionManager.markError(localized().getString(R.string.error_generic) + "\n" + detail)
                     stopEverything()
                     return@launch
                 }
@@ -221,7 +223,7 @@ class AetherSocksService : LifecycleService() {
                         val offline = !LinkMonitor.isOnline(this@AetherSocksService)
                         val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
                         ConnectionManager.markError(
-                            getString(R.string.error_connect_timeout) +
+                            localized().getString(R.string.error_connect_timeout) +
                                 (Engines.xrayErrorDetail()?.let { "\n$it" } ?: ""),
                             getString(hintRes),
                         )
@@ -246,7 +248,7 @@ class AetherSocksService : LifecycleService() {
                     val offline = !LinkMonitor.isOnline(this@AetherSocksService)
                     val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
                     ConnectionManager.markError(
-                        getString(R.string.error_connect_timeout) +
+                        localized().getString(R.string.error_connect_timeout) +
                             (Engines.xrayErrorDetail()?.let { "\n$it" } ?: ""),
                         getString(hintRes),
                     )
@@ -322,7 +324,7 @@ class AetherSocksService : LifecycleService() {
             runCatching {
                 androidx.core.app.NotificationCompat.Builder(this, NotificationHelper.CHANNEL_STATUS)
                     .setSmallIcon(R.drawable.ic_aether_glyph)
-                    .setContentTitle(getString(R.string.app_name))
+                    .setContentTitle(localized().getString(R.string.app_name))
                     .setOngoing(true)
                     .build()
             }.getOrNull()?.let { minimal -> runCatching { postForeground(minimal) } }

@@ -187,7 +187,7 @@ object ConnectionManager {
             val profile = activeProfile()
                 ?: profiles.profiles.value.firstOrNull()
             if (profile == null) {
-                markError(appContext.getString(com.aethergui.app.R.string.error_no_profile))
+                markError(appContext.localized().getString(com.aethergui.app.R.string.error_no_profile))
                 return false
             }
             val effectiveMode = mode ?: settings.settings.value.defaultMode
@@ -221,8 +221,8 @@ object ConnectionManager {
                         com.aethergui.app.R.string.hint_exit_unsupported_masque
                     }
                     markError(
-                        appContext.getString(com.aethergui.app.R.string.error_exit_unsupported),
-                        appContext.getString(hintRes),
+                        appContext.localized().getString(com.aethergui.app.R.string.error_exit_unsupported),
+                        appContext.localized().getString(hintRes),
                     )
                     return false
                 }
@@ -394,7 +394,7 @@ object ConnectionManager {
                                             "the outbound never dialed through",
                                     )
                                     markError(
-                                        appContext.getString(
+                                        appContext.localized().getString(
                                             com.aethergui.app.R.string.error_connect_timeout,
                                         ) + xrayDetailSuffix(),
                                     )
@@ -404,9 +404,9 @@ object ConnectionManager {
                             }
                             delay(1000)
                         }
-                        markError(appContext.getString(com.aethergui.app.R.string.error_connect_timeout))
+                        markError(appContext.localized().getString(com.aethergui.app.R.string.error_connect_timeout))
                     } else {
-                        markError(appContext.getString(com.aethergui.app.R.string.error_process_start))
+                        markError(appContext.localized().getString(com.aethergui.app.R.string.error_process_start))
                     }
                 }.onFailure {
                     markError(it.message ?: it.javaClass.simpleName)
@@ -429,7 +429,7 @@ object ConnectionManager {
         // Never seed a default profile here either: a core launch with no
         // profile is the same honest error connect() reports.
         val profile = override ?: activeProfile() ?: run {
-            markError(appContext.getString(com.aethergui.app.R.string.error_no_profile))
+            markError(appContext.localized().getString(com.aethergui.app.R.string.error_no_profile))
             return false
         }
         val s = settings.settings.value
@@ -467,7 +467,7 @@ object ConnectionManager {
                     AetherProcess.append(
                         "[-] SOCKS port ${s.socksPort} still held; cannot start",
                     )
-                    _error.value = appContext.getString(com.aethergui.app.R.string.error_port_busy)
+                    _error.value = appContext.localized().getString(com.aethergui.app.R.string.error_port_busy)
                     _state.value = ConnectionState.ERROR
                     return false
                 }
@@ -479,7 +479,7 @@ object ConnectionManager {
         // so both services and the watchdog stay core-agnostic.
         val started = Engines.start(context, mode, profile)
         if (!started) {
-            _error.value = appContext.getString(com.aethergui.app.R.string.error_process_start)
+            _error.value = appContext.localized().getString(com.aethergui.app.R.string.error_process_start)
             _state.value = ConnectionState.ERROR
             return false
         }
@@ -734,7 +734,7 @@ object ConnectionManager {
                                 Engines.stop()
                                 _state.value = ConnectionState.CONNECTING
                             } else {
-                                markError(appContext.getString(com.aethergui.app.R.string.error_tunnel_dead))
+                                markError(appContext.localized().getString(com.aethergui.app.R.string.error_tunnel_dead))
                             }
                             return@launch
                         }
@@ -845,7 +845,7 @@ object ConnectionManager {
                     }
                     if (!s.autoReconnect || lastLaunchArgs == null) {
                         markError(
-                            appContext.getString(com.aethergui.app.R.string.error_generic) +
+                            appContext.localized().getString(com.aethergui.app.R.string.error_generic) +
                                 xrayDetailSuffix(),
                         )
                         return@launch
@@ -914,7 +914,7 @@ object ConnectionManager {
                                     )
                                     failXray(
                                         Engines.xrayErrorDetail()
-                                            ?: appContext.getString(
+                                            ?: appContext.localized().getString(
                                                 com.aethergui.app.R.string.error_connect_timeout,
                                             ),
                                     )
@@ -932,7 +932,7 @@ object ConnectionManager {
     /** Generic banner + Xray's own last log line: the line is what tells
      *  the user WHICH server field is wrong, so it rides along verbatim. */
     private fun xrayErrorMessage(detail: String): String =
-        appContext.getString(com.aethergui.app.R.string.error_generic) + "\n" + detail
+        appContext.localized().getString(com.aethergui.app.R.string.error_generic) + "\n" + detail
 
     /** "\n<last xray log line>" when Xray said anything, else empty. */
     private fun xrayDetailSuffix(): String =
@@ -1003,7 +1003,7 @@ object ConnectionManager {
             val alive = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 5_000) }.getOrNull()
             if (alive != null && alive.ip.isNotBlank()) return@launch
             if (!settings.settings.value.autoReconnect || lastLaunchArgs == null) {
-                markError(appContext.getString(com.aethergui.app.R.string.error_network_switch))
+                markError(appContext.localized().getString(com.aethergui.app.R.string.error_network_switch))
                 return@launch
             }
             AetherProcess.append("[-] network changed and the tunnel stopped answering; restarting the core")

@@ -298,10 +298,10 @@ object NetworkAdvisor {
                 if (rec != null) {
                     notifyAdvisor(
                         appContext,
-                        title = appContext.getString(R.string.advisor_notif_rec_title),
-                        body = appContext.getString(
+                        title = appContext.localized().getString(R.string.advisor_notif_rec_title),
+                        body = appContext.localized().getString(
                             R.string.advisor_notif_body_fmt,
-                            appContext.getString(rec.combo.labelRes),
+                            appContext.localized().getString(rec.combo.labelRes),
                             rec.exitCountry,
                             java.lang.String.format(
                                 java.util.Locale.US,
@@ -313,8 +313,8 @@ object NetworkAdvisor {
                 } else {
                     notifyAdvisor(
                         appContext,
-                        title = appContext.getString(R.string.advisor_notif_none_title),
-                        body = appContext.getString(R.string.advisor_notif_none_body),
+                        title = appContext.localized().getString(R.string.advisor_notif_none_title),
+                        body = appContext.localized().getString(R.string.advisor_notif_none_body),
                     )
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -916,8 +916,8 @@ object NetworkAdvisor {
                 if (best != null) {
                     notifyAdvisor(
                         appContext,
-                        title = appContext.getString(R.string.advisor_notif_loc_title),
-                        body = appContext.getString(
+                        title = appContext.localized().getString(R.string.advisor_notif_loc_title),
+                        body = appContext.localized().getString(
                             R.string.advisor_notif_body_fmt,
                             probeLabel(appContext, best.probe),
                             best.exitCountry,
@@ -927,8 +927,8 @@ object NetworkAdvisor {
                 } else {
                     notifyAdvisor(
                         appContext,
-                        title = appContext.getString(R.string.advisor_notif_none_title),
-                        body = appContext.getString(R.string.advisor_notif_none_body),
+                        title = appContext.localized().getString(R.string.advisor_notif_none_title),
+                        body = appContext.localized().getString(R.string.advisor_notif_none_body),
                     )
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -949,11 +949,11 @@ object NetworkAdvisor {
      *  the completion notification. */
     fun probeLabel(context: Context, probe: LocationProbe): String = when {
         probe.method == Method.MASQUE || probe.method == Method.MIM ->
-            context.getString(R.string.advisor_loc_hv, probe.handshakeVia)
+            context.localized().getString(R.string.advisor_loc_hv, probe.handshakeVia)
         probe.method == Method.PSIPHON_ONLY ->
-            context.getString(R.string.advisor_loc_psiphon, probe.region)
+            context.localized().getString(R.string.advisor_loc_psiphon, probe.region)
         else ->
-            context.getString(R.string.advisor_loc_nat64, probe.nat64)
+            context.localized().getString(R.string.advisor_loc_nat64, probe.nat64)
     }
 
     /** Quiet completion notification; creative, brief, and tappable. */
@@ -1069,7 +1069,7 @@ object NetworkAdvisor {
                         LocationResult(
                             probe = probe,
                             status = ProbeStatus.FAIL,
-                            failReason = context.getString(R.string.advisor_loc_unstable),
+                            failReason = context.localized().getString(R.string.advisor_loc_unstable),
                         )
                     } else {
                         val steady = followUps.sorted().let {

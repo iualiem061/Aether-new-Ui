@@ -1,5 +1,7 @@
 package com.aethergui.app.service
 
+import com.aethergui.app.core.localized
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -77,7 +79,7 @@ object SupportNotifier {
         ensureChannel(app)
         val dark = isSystemDark(app)
         val views = RemoteViews(app.packageName, R.layout.notification_support).apply {
-            setTextViewText(R.id.support_text, app.getString(R.string.support_notif_text))
+            setTextViewText(R.id.support_text, app.localized().getString(R.string.support_notif_text))
             setInt(R.id.support_gradient, "setBackgroundResource", R.drawable.support_gradient)
             val ink = if (dark) 0xFFECECEE.toInt() else 0xFF22262D.toInt()
             setTextColor(R.id.support_text, ink)
@@ -120,10 +122,10 @@ object SupportNotifier {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL,
-            context.getString(R.string.support_channel_name),
+            context.localized().getString(R.string.support_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         )
-        channel.description = context.getString(R.string.support_channel_desc)
+        channel.description = context.localized().getString(R.string.support_channel_desc)
         channel.setSound(null, null)
         channel.setShowBadge(false)
         manager.createNotificationChannel(channel)

@@ -1,5 +1,7 @@
 package com.aethergui.app.service
 
+import com.aethergui.app.core.localized
+
 import android.content.Context
 import android.os.SystemClock
 import com.aethergui.app.R
@@ -62,7 +64,7 @@ object NotificationStats {
             CorePhase.HANDSHAKE -> R.string.phase_handshake
             CorePhase.READY -> R.string.phase_ready
         }
-        return context.getString(res)
+        return context.localized().getString(res)
     }
 
     /**
@@ -88,8 +90,8 @@ object NotificationStats {
         val tunnel = (last?.rxPerSec ?: 0.0) + (last?.txPerSec ?: 0.0)
         return when {
             direct == null -> null
-            tunnel >= direct.rxPerSec + direct.txPerSec -> context.getString(R.string.notif_verdict_proxy)
-            else -> context.getString(R.string.notif_verdict_direct)
+            tunnel >= direct.rxPerSec + direct.txPerSec -> context.localized().getString(R.string.notif_verdict_proxy)
+            else -> context.localized().getString(R.string.notif_verdict_direct)
         }
     }
 
@@ -108,10 +110,10 @@ object NotificationStats {
         }
         val duration = durationRow()
         if (!s.notifSpeed) {
-            return Content(context.getString(R.string.status_connected), null, null, duration, null)
+            return Content(context.localized().getString(R.string.status_connected), null, null, duration, null)
         }
         if (s.linkAlerts && !LinkMonitor.isOnline(context)) {
-            return Content(context.getString(R.string.link_status_offline), null, null, duration, null)
+            return Content(context.localized().getString(R.string.link_status_offline), null, null, duration, null)
         }
         val last = ConnectionManager.stats.speeds.value.lastOrNull()
         return Content(
