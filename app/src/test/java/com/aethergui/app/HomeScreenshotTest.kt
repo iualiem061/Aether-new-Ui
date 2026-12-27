@@ -157,6 +157,20 @@ state = state,
     }
 
     @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h2100dp-xxhdpi")
+    fun homeRouteUsageTall() {
+        setHome(dark = false, connected = true)
+        capture("home-route-usage-tall.png")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h2100dp-xxhdpi")
+    fun homeRouteUsageEnglishDarkTall() {
+        setHome(dark = true, connected = true, english = true)
+        capture("home-route-usage-en-dark-tall.png")
+    }
+
+    @Test
     fun homeDarkConnected() {
         setHome(dark = true, connected = true)
         capture("home-dark.png")
