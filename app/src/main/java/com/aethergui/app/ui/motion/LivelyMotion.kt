@@ -533,7 +533,7 @@ fun <T> AnimatedStateIcon(
 @Composable
 fun ExpandableChevron(expanded: Boolean, modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()
-    val angle by animateFloatAsState(
+    val angle = animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = motionSpec(reduced, stiffness = 520f),
         label = "lively-chevron",
@@ -541,7 +541,7 @@ fun ExpandableChevron(expanded: Boolean, modifier: Modifier = Modifier) {
     Icon(
         imageVector = Icons.Rounded.ExpandMore,
         contentDescription = null,
-        modifier = modifier.graphicsLayer { rotationZ = if (active && !reduced) 360f * phaseState.value else 0f },
+        modifier = modifier.graphicsLayer { rotationZ = angle.value },
     )
 }
 

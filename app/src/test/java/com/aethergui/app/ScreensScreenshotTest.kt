@@ -36,6 +36,9 @@ import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfileEditorSheet
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
+import com.aethergui.app.ui.screens.SplitTunnelScreen
+import com.aethergui.app.ui.screens.HotspotScreen
+import com.aethergui.app.ui.screens.ArgsEditorScreen
 import com.aethergui.app.ui.theme.AetherTheme
 import com.aethergui.app.ui.theme.LocalNeoUi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -385,6 +388,45 @@ class ScreensScreenshotTest {
             Screen(dark = false, tab = 3, english = true) { SettingsScreen(snackbar) }
         }
         capture("settings-en-light")
+    }
+
+    @Test
+    fun hotspotLight() {
+        composeRule.setContent { Screen(dark = false, tab = 3) { HotspotScreen(onBack = {}) } }
+        capture("hotspot-light")
+    }
+
+    @Test
+    fun argsEditorDark() {
+        composeRule.setContent { Screen(dark = true, tab = 3) { ArgsEditorScreen(onBack = {}) } }
+        capture("args-dark")
+    }
+
+    @Test
+    fun splitTunnelLight() {
+        composeRule.setContent { Screen(dark = false, tab = 3) { SplitTunnelScreen(onBack = {}) } }
+        capture("split-light")
+    }
+
+    @Test
+    fun editorVlessLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 1) {
+                ProfileEditorSheet(
+                    initial = Profile(
+                        id = "shot-vless-editor",
+                        name = "VLESS",
+                        method = Method.VLESS,
+                        peer = "example.com:443",
+                        xrayAddress = "example.com",
+                        xrayPort = 443,
+                    ),
+                    onDismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+        captureLastRoot("editor-vless-light")
     }
 
     @Test
