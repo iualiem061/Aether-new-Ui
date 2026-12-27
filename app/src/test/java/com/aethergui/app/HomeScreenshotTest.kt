@@ -82,6 +82,8 @@ state = state,
                             dark = dark,
                             onToggle = {},
                             onOpenAdvisor = {},
+                            downloadBytesPerSec = if (connected) 12_400_000.0 else 0.0,
+                            uploadBytesPerSec = if (connected) 3_800_000.0 else 0.0,
                         )
                         HomeModeSegmented(
                             mode = TrafficMode.VPN,

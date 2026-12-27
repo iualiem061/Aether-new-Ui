@@ -154,7 +154,7 @@ fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
 
 /**
  * Blob hero after the approved board: asymmetric blob whose bottom edge
- * sweeps up on the visual left, equalizer bars inside on the left, the
+ * sweeps up on the visual left, animated speed antenna inside on the left, the
  * diagnosis pill overlapping the bottom-left edge and the power circle
  * overlapping the bottom-right edge. Static Canvas only, no blur.
  */
@@ -165,6 +165,8 @@ fun HomeHeroCard(
     dark: Boolean,
     onToggle: () -> Unit,
     onOpenAdvisor: () -> Unit,
+    downloadBytesPerSec: Double = 0.0,
+    uploadBytesPerSec: Double = 0.0,
 ) {
     val connected = state == ConnectionState.CONNECTED
     val connecting = state == ConnectionState.CONNECTING || state == ConnectionState.DISCONNECTING
@@ -336,15 +338,18 @@ fun HomeHeroCard(
                     )
                 }
             }
-            // Equalizer inside the hero on the visual left (end in RTL),
-            // above the diagnosis pill, exactly like the board.
-            EqualizerBars(
+            // Animated antenna inside the hero on the visual left (end in
+            // RTL), above the diagnosis pill. Its radiating arcs and the
+            // small readout are driven by the real live tunnel speeds.
+            SpeedAntenna(
                 connected = connected,
                 connecting = connecting,
                 dark = dark,
+                downloadBytesPerSec = downloadBytesPerSec,
+                uploadBytesPerSec = uploadBytesPerSec,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 30.dp, bottom = 112.dp)
-                    .width(140.dp),
+                    .padding(end = 24.dp, bottom = 104.dp)
+                    .width(150.dp),
             )
         }
         // Diagnosis pill overlapping the blob's bottom-left edge.
@@ -483,40 +488,170 @@ fun HomeHeroCard(
     Spacer(Modifier.height(38.dp))
 }
 
+/**
+ * Animated antenna/signal speed indicator replacing the hero equalizer.
+ *
+ * A small mast radiates arcs on both sides. When connected, the number of
+ * lit arcs, their reach/alpha and the pulse strength follow the real
+ * download+upload throughput on a log scale (so KB/s and MB/s both read
+ * sensibly); the exact live values are printed under the mast. Connecting
+ * gets a searching pulse, disconnected/error stays faint and still apart
+ * from a barely-there idle breath. One capped breathing clock + one
+ * animated level, all read in the draw phase: light on weak phones and
+ * static under reduced motion.
+ */
 @Composable
-private fun EqualizerBars(
+private fun SpeedAntenna(
     connected: Boolean,
     dark: Boolean,
     modifier: Modifier = Modifier,
     connecting: Boolean = false,
+    downloadBytesPerSec: Double = 0.0,
+    uploadBytesPerSec: Double = 0.0,
 ) {
-    val heights = remember {
-        listOf(0.55f, 0.96f, 0.70f, 0.44f, 0.60f, 1f, 0.72f, 0.50f, 0.68f, 0.92f, 0.62f, 0.48f, 0.70f)
+    val total = if (connected) {
+        (downloadBytesPerSec.coerceAtLeast(0.0) + uploadBytesPerSec.coerceAtLeast(0.0))
+    } else {
+        0.0
     }
-    // One animated level drives every bar (draw-phase read): idle bars sit
-    // low, connected bars rise, connecting breathes on the capped clock.
+    // Log scale: ~1 KB/s -> 0, ~1 MB/s -> 0.5, ~100 MB/s -> 1.
+    val targetLevel = when {
+        connecting -> 0.45f
+        !connected -> 0.08f
+        total <= 0.0 -> 0.16f
+        else -> ((log10(total) - 3.0) / 5.0).toFloat().coerceIn(0.16f, 1f)
+    }
     val level = rememberAnimatedFloatState(
-        target = if (connected) 1f else 0.45f,
-        label = "equalizerLevel",
-        stiffness = 320f,
+        target = targetLevel,
+        label = "antennaSpeedLevel",
+        stiffness = 260f,
     )
-    val breath = if (connecting) rememberSoftBreathing(periodMillis = 1600) else 0f
-    Canvas(modifier.height(48.dp)) {
-        val bw = 4.dp.toPx()
-        val gap = if (heights.size > 1) {
-            (size.width - bw * heights.size) / (heights.size - 1)
-        } else {
-            0f
-        }
-        heights.forEachIndexed { i, h ->
-            val frac = h * (level.value + if (connecting) 0.18f * breath else 0f)
-            val bh = size.height * frac
-            drawRoundRect(
-                color = if (dark) Color(0xFF4DA3FF) else Color(0xFF0B6BFF),
-                topLeft = Offset(i * (bw + gap), size.height - bh),
-                size = Size(bw, bh),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+    val breath = rememberSoftBreathing(
+        periodMillis = when {
+            connecting -> 1300
+            connected -> 1700
+            else -> 3400
+        },
+    )
+    val arcColor = if (dark) Color(0xFF6DB4FF) else Color(0xFF0B6BFF)
+    val mastColor = if (dark) Color(0xFFDCEBFF) else Color(0xFF0B3D91)
+    Column(
+        modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(58.dp)) {
+            val cx = size.width / 2f
+            val tipY = size.height * 0.30f
+            val baseY = size.height * 0.96f
+            val lvl = level.value
+            // Radiating arcs: three per side, lit outward as speed grows.
+            // The breathing phase sweeps alpha from the mast outward so
+            // the signal visibly travels; idle keeps only a faint inner arc.
+            for (i in 0 until 3) {
+                val reach = 0.42f + 0.30f * i
+                val lit = ((lvl * 3.4f) - i).coerceIn(0f, 1f)
+                val wave = 0.55f + 0.45f * kotlin.math.sin(
+                    (breath * 2f * Math.PI - i * 1.15).toFloat(),
+                )
+                val alpha = (0.10f + 0.90f * lit) *
+                    if (connected || connecting) wave else 0.55f
+                val r = size.height * reach * (0.82f + 0.18f * lvl)
+                val stroke = Stroke(
+                    width = (3.6f - i * 0.5f).dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                // Right arcs (opening right) and mirrored left arcs.
+                drawArc(
+                    color = arcColor.copy(alpha = alpha.coerceIn(0f, 1f)),
+                    startAngle = -52f,
+                    sweepAngle = 104f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r, tipY - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = stroke,
+                )
+                drawArc(
+                    color = arcColor.copy(alpha = alpha.coerceIn(0f, 1f)),
+                    startAngle = 128f,
+                    sweepAngle = 104f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r, tipY - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = stroke,
+                )
+            }
+            // Mast: tip dot with a soft pulse ring, tapered pole, base bar.
+            val pulseR = 5.dp.toPx() * (1f + 0.55f * breath * lvl)
+            drawCircle(
+                color = arcColor.copy(alpha = 0.22f * lvl + 0.05f),
+                radius = pulseR + 4.dp.toPx(),
+                center = Offset(cx, tipY),
             )
+            drawLine(
+                color = mastColor,
+                start = Offset(cx, tipY),
+                end = Offset(cx - 9.dp.toPx(), baseY),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = mastColor,
+                start = Offset(cx, tipY),
+                end = Offset(cx + 9.dp.toPx(), baseY),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = mastColor.copy(alpha = 0.75f),
+                start = Offset(cx - 6.dp.toPx(), size.height * 0.68f),
+                end = Offset(cx + 6.dp.toPx(), size.height * 0.68f),
+                strokeWidth = 2.4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = mastColor,
+                start = Offset(cx - 13.dp.toPx(), baseY),
+                end = Offset(cx + 13.dp.toPx(), baseY),
+                strokeWidth = 3.4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(
+                color = if (connected) HomeTokens.Mint else arcColor,
+                radius = 4.6.dp.toPx(),
+                center = Offset(cx, tipY),
+            )
+            drawCircle(
+                color = Color.White,
+                radius = 1.7.dp.toPx(),
+                center = Offset(cx, tipY),
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        // Exact live readout; LTR so arrows/numbers never scramble in RTL.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            AnimatedContent(
+                targetState = if (connected) {
+                    "↓ ${Format.speed(downloadBytesPerSec)}  ↑ ${Format.speed(uploadBytesPerSec)}"
+                } else if (connecting) {
+                    "…"
+                } else {
+                    "↓ 0.0 MB/s  ↑ 0.0 MB/s"
+                },
+                transitionSpec = {
+                    fadeIn(tween(160)) togetherWith fadeOut(tween(110))
+                },
+                label = "antennaSpeedText",
+            ) { line ->
+                Text(
+                    line,
+                    color = if (dark) Color(0xFFB9C9DE) else Color(0xFF0B3D91),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }

@@ -352,6 +352,8 @@ fun HomeScreen(
             dark = homeDark,
             onToggle = toggleConnection,
             onOpenAdvisor = { haptic(ExpressiveHaptic.Tap); onOpenAdvisor() },
+            downloadBytesPerSec = speeds.lastOrNull()?.rxPerSec ?: 0.0,
+            uploadBytesPerSec = speeds.lastOrNull()?.txPerSec ?: 0.0,
         )
         if (allProfiles.isEmpty()) {
             HomeEmptyProfilesGuide(
