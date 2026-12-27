@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -646,6 +647,16 @@ fun HomeSpeedPill(
             .border(1.dp, hairline(dark), RoundedCornerShape(50))
             .clickable { onClick() },
     ) {
+        // Blue arc hugging the visual-left edge, like the reference.
+        Canvas(Modifier.width(54.dp).fillMaxHeight().align(Alignment.CenterStart)) {
+            drawArc(
+                color = HomeTokens.Accent,
+                startAngle = 90f, sweepAngle = 180f, useCenter = false,
+                topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
+                size = Size(size.height - 12.dp.toPx(), size.height - 12.dp.toPx()),
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
         // Static wave hugging the bottom edge, like the board.
         Canvas(Modifier.fillMaxWidth().height(22.dp).align(Alignment.BottomCenter)) {
             val path = Path()
@@ -882,48 +893,59 @@ fun HomeBottomNav(dark: Boolean) {
         Triple("لاگ‌ها", Icons.AutoMirrored.Rounded.Article, false),
         Triple("تنظیمات", Icons.Rounded.Settings, false),
     )
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 72.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (dark) Color(0xFF14171C) else Color.White)
-            .border(1.dp, hairline(dark), RoundedCornerShape(50))
-            .padding(7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items.forEach { (label, icon, selected) ->
-            if (selected) {
-                Column(
-                    Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(50))
-                        .background(if (dark) Color.White else Color(0xFF0B0D10))
-                        .padding(horizontal = 26.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+    // Mirror of real nav: floating pill, selected raised large circle
+    // overlapping top edge (black disc light / white disc dark).
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(94.dp)) {
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (dark) Color(0xFF14171C) else Color.White)
+                .border(1.dp, hairline(dark), RoundedCornerShape(50)),
+        )
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(94.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            items.forEach { (label, icon, selected) ->
+                Box(
+                    Modifier.weight(1f).height(94.dp),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
-                    Icon(
-                        icon, null,
-                        tint = if (dark) Color(0xFF0B0D10) else Color.White,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Text(
-                        label,
-                        color = if (dark) Color(0xFF0B0D10) else Color.White,
-                        fontSize = 11.sp, lineHeight = 14.sp,
-                        fontWeight = FontWeight.Bold, softWrap = true,
-                    )
-                }
-            } else {
-                Column(
-                    Modifier.weight(1f).heightIn(min = 56.dp)
-                        .padding(horizontal = 2.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(icon, null, tint = muted(dark), modifier = Modifier.size(21.dp))
-                    Text(
-                        label, color = muted(dark), fontSize = 10.sp, lineHeight = 13.sp,
-                        textAlign = TextAlign.Center, softWrap = true,
-                    )
+                    if (selected) {
+                        Column(
+                            Modifier.padding(bottom = 14.dp).size(76.dp)
+                                .clip(CircleShape)
+                                .background(if (dark) Color.White else Color(0xFF0B0D10))
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                icon, null,
+                                tint = if (dark) Color(0xFF0B0D10) else Color.White,
+                                modifier = Modifier.size(25.dp),
+                            )
+                            Text(
+                                label,
+                                color = if (dark) Color(0xFF0B0D10) else Color.White,
+                                fontSize = 11.sp, lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold, softWrap = false,
+                            )
+                        }
+                    } else {
+                        Column(
+                            Modifier.height(66.dp).padding(horizontal = 2.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(icon, null, tint = muted(dark), modifier = Modifier.size(22.dp))
+                            Text(
+                                label, color = muted(dark), fontSize = 10.sp, lineHeight = 13.sp,
+                                textAlign = TextAlign.Center, softWrap = true,
+                            )
+                        }
+                    }
                 }
             }
         }

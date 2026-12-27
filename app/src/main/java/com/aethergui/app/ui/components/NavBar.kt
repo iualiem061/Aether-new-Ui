@@ -136,7 +136,7 @@ fun AetherNavBar(
  * reporter). The measured value replaces it immediately afterwards.
  */
 fun NavStyle.barHeight(): Dp = when (this) {
-    NavStyle.ISLAND -> 66.dp
+    NavStyle.ISLAND -> 94.dp
     NavStyle.EXPRESSIVE -> 62.dp
     NavStyle.FLOATING -> 62.dp
     NavStyle.COMPACT -> 54.dp
@@ -188,173 +188,133 @@ private fun AetherIslandBar(
     val dark = scheme.background.luminance() < 0.5f
     val haptic = rememberHaptics()
     val reduced = rememberReducedMotion()
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-
-    // AMOLED fallback ink, the same ladder the Expressive capsule uses.
     val ink = if (dark) Color(0xFF14171C) else Color.White
+    val selectedBg = if (dark) Color.White else Color(0xFF0B0D10)
+    val selectedFg = if (dark) Color(0xFF0B0D10) else Color.White
 
-
-    // Board nav: the selected tab owns a wider slot (expanded pill), the
-    // rest share what is left. Weights sum to tabs.size so the bar width
-    // never changes; labels keep room at 320dp.
-    val slotWeights = tabs.indices.map { index ->
-        val w by animateFloatAsState(
-            targetValue = if (current == index) 1.38f else 0.873f,
-            animationSpec = if (reduced) tween(180) else spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-            label = "island-slot-weight",
-        )
-        w
-    }
-
+    // Reference nav: floating pill bar, selected tab is a large raised
+    // circle overlapping the bar's top edge (white disc in dark mode,
+    // black disc in light), other tabs icon + label inside the bar.
+    // Equal slots, no duplicates; Row order follows layout direction,
+    // so RTL puts خانه at the right exactly like the reference.
     Box(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
-            .glassChrome(
-                shape = RoundedCornerShape(50),
-                elevated = true,
-                fallbackColor = ink,
-            )
-            .livelyGlowPulse(active = connected),
+            .height(94.dp),
     ) {
+        // Bar body sits at the bottom; the raised disc overlaps its top.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(66.dp)
+                .glassChrome(
+                    shape = RoundedCornerShape(50),
+                    elevated = true,
+                    fallbackColor = ink,
+                )
+                .livelyGlowPulse(active = connected),
+        )
         Row(
             Modifier
-                .padding(horizontal = 4.dp, vertical = 8.dp)
-                .drawBehind {
-                    val n = tabs.size
-                    if (n < 2) return@drawBehind
-                    val totalW = slotWeights.sum().coerceAtLeast(0.01f)
-                    val unit = size.width / totalW
-                    // Visual slot boundaries from the left edge; in RTL the
-                    // first tab sits rightmost, so walk tabs in reverse.
-                    val visualOrder = if (rtl) (n - 1 downTo 0).toList() else (0 until n).toList()
-                    val lefts = FloatArray(n)
-                    val widths = FloatArray(n)
-                    var acc = 0f
-                    for (idx in visualOrder) {
-                        lefts[idx] = acc
-                        widths[idx] = slotWeights[idx] * unit
-                        acc += widths[idx]
-                    }
-                    val sel = current.coerceIn(0, n - 1)
-                    val pillCx = lefts[sel] + widths[sel] / 2f
-                    val pillW = (widths[sel] - 10.dp.toPx()).coerceAtLeast(24.dp.toPx())
-                    val pillH = size.height - 10.dp.toPx()
-                    val pillTopLeft = Offset(pillCx - pillW / 2f, (size.height - pillH) / 2f)
-                    val pillCorner = CornerRadius(pillH / 2f)
-                    drawRoundRect(
-                        color = if (dark) Color.White else Color(0xFF0B0D10),
-                        topLeft = pillTopLeft,
-                        size = Size(pillW, pillH),
-                        cornerRadius = pillCorner,
-                    )
-                    drawRoundRect(
-                        color = if (dark) Color.White.copy(alpha = 0.35f) else Color(0xFF0B0D10).copy(alpha = 0.35f),
-                        topLeft = pillTopLeft,
-                        size = Size(pillW, pillH),
-                        cornerRadius = pillCorner,
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-
-                    // Stitch seams on the real slot boundaries, dimming
-                    // while the pill crosses them.
-                    val lineH = size.height * 0.56f
-                    val seamTop = (size.height - lineH) / 2f
-                    val rhythm = SEAM_RHYTHM
-                    for (idx in visualOrder.drop(1)) {
-                        val x = lefts[idx]
-                        val dist = abs(x - pillCx) / (size.width / n)
-                        val dim = 0.38f + 0.62f * ((dist - 0.55f).coerceIn(0f, 1f))
-                        val seamColor = scheme.outlineVariant.copy(alpha = 0.55f * dim)
-                        var y = seamTop
-                        var k = 0
-                        while (y < seamTop + lineH) {
-                            val seg = lineH * rhythm[k % rhythm.size]
-                            if (k % 2 == 0) {
-                                drawLine(
-                                    color = seamColor,
-                                    start = Offset(x, y),
-                                    end = Offset(x, minOf(y + seg, seamTop + lineH)),
-                                    strokeWidth = 1.5.dp.toPx(),
-                                )
-                            }
-                            y += seg
-                            k++
-                        }
-                    }
-                },
-            verticalAlignment = Alignment.CenterVertically,
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(94.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
             tabs.forEachIndexed { index, (icon, labelRes) ->
                 val selected = current == index
-                val tint by animateColorAsState(
-                    if (selected) {
-                        if (dark) Color(0xFF0B0D10) else Color.White
-                    } else scheme.onSurfaceVariant,
-                    animationSpec = tween(220),
-                    label = "island-tint",
+                val scale by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0.92f,
+                    animationSpec = if (reduced) tween(150) else spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "nav-disc-scale",
                 )
-                val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.10f else 1f,
-                    animationSpec = if (reduced) {
-                        tween(150)
-                    } else {
-                        spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        )
-                    },
-                    label = "island-icon-scale",
-                )
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .weight(slotWeights[index])
-                        .clip(RoundedCornerShape(50))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(94.dp)
                         .clickable {
                             haptic(ExpressiveHaptic.Tap)
                             onSelect(index)
-                        }
-                        .padding(top = 4.dp, bottom = if (showLabels) 4.dp else 6.dp),
+                        },
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
-                    Box {
-                        androidx.compose.material3.Icon(
-                            imageVector = icon,
-                            contentDescription = stringResource(labelRes),
-                            tint = tint,
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .size(24.dp)
+                    if (selected) {
+                        Column(
+                            Modifier
+                                .padding(bottom = 14.dp)
+                                .size(76.dp)
                                 .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
-                        )
-                        // The live dot: only on the first tab (home), only
-                        // while the tunnel is up - breathing, never blinking.
-                        if (connected && index == 0) {
-                            IslandLiveDot(
-                                color = scheme.primary,
-                                pulsing = !reduced,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(end = 8.dp, top = 0.dp)
-                                    .size(5.dp),
-                            )
+                                    scaleX = scale
+                                    scaleY = scale
+                                    shadowElevation = 18f
+                                    shape = CircleShape
+                                    clip = true
+                                }
+                                .background(selectedBg, CircleShape)
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Box {
+                                androidx.compose.material3.Icon(
+                                    imageVector = icon,
+                                    contentDescription = stringResource(labelRes),
+                                    tint = selectedFg,
+                                    modifier = Modifier.size(25.dp),
+                                )
+                                if (connected && index == 0) {
+                                    IslandLiveDot(
+                                        color = scheme.primary,
+                                        pulsing = !reduced,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(6.dp),
+                                    )
+                                }
+                            }
+                            if (showLabels) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = selectedFg,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
-                    }
-                    if (showLabels) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    } else {
+                        Column(
+                            Modifier
+                                .height(66.dp)
+                                .padding(horizontal = 2.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = icon,
+                                contentDescription = stringResource(labelRes),
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            if (showLabels) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = true,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                )
+                            }
+                        }
                     }
                 }
             }
