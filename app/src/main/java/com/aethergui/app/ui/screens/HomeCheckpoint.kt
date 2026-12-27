@@ -314,7 +314,6 @@ fun HomeHeroCard(
                         fontSize = 50.sp,
                         lineHeight = 58.sp,
                         maxLines = 1,
-                        letterSpacing = (-0.5).sp,
                         fontWeight = FontWeight.Black,
                         softWrap = false,
                     )
