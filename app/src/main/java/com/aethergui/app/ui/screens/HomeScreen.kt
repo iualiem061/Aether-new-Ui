@@ -338,6 +338,17 @@ fun HomeScreen(
             dark = homeDark,
             onToggle = toggleConnection,
         )
+        if (state == ConnectionState.CONNECTED) {
+            HomeSocksRow(
+                port = settings.socksPort,
+                dark = homeDark,
+                onCopy = { text ->
+                    clipboard.setText(AnnotatedString(text))
+                    haptic(ExpressiveHaptic.Confirm)
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
+                },
+            )
+        }
         HomeConfigRow(
             profile = activeProfile,
             countryCode = heroCountry,
@@ -363,22 +374,12 @@ fun HomeScreen(
                 ConnectionManager.settings.update { it.copy(defaultMode = mode) }
             },
         )
-        if (state == ConnectionState.CONNECTED) {
-            HomeSocksRow(
-                port = settings.socksPort,
-                dark = homeDark,
-                onCopy = { text ->
-                    clipboard.setText(AnnotatedString(text))
-                    haptic(ExpressiveHaptic.Confirm)
-                    scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
-                },
-            )
-        }
         HomeSpeedCards(
             history = speeds,
             totalRx = session.rx,
             totalTx = session.tx,
             dark = homeDark,
+            connected = state == ConnectionState.CONNECTED,
         )
         HomePingLocationCard(
             latencyMs = latency,
