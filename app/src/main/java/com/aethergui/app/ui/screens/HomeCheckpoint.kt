@@ -664,8 +664,8 @@ private fun SpeedGauge(
                 Text(
                     line,
                     color = if (dark) Color(0xFFB9C9DE) else Color(0xFF0B3D91),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 9.5.sp,
+                    lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
