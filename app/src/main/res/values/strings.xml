@@ -1041,7 +1041,7 @@
     <string name="data_download">Download</string>
     <string name="data_upload">Upload</string>
     <string name="data_limit_label">Daily data limit</string>
-    <string name="data_limit_hint">Warns at 80% and 100% of today's tunnel traffic. The tunnel is never cut.</string>
+    <string name="data_limit_hint">Warns at 80%% and 100%% of today's tunnel traffic. The tunnel is never cut.</string>
     <string name="data_limit_off">Off</string>
     <string name="data_limit_5gb">5 GB per day</string>
     <string name="data_limit_10gb">10 GB per day</string>
