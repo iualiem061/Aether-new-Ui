@@ -25,6 +25,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -397,7 +398,7 @@ fun SwipeToRevealRow(
             ) {
                 Box(
                     Modifier.align(Alignment.CenterEnd).width(revealWidth).fillMaxHeight()
-                        .androidx.compose.foundation.clickable { onDelete() },
+                        .clickable { onDelete() },
                     content = action,
                 )
             }

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -302,13 +303,13 @@ fun ProfileEditorSheet(
         modifier = Modifier.imePadding(),
     ) {
         val reducedPane = rememberReducedMotion()
+        val rtlPane = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
         AnimatedContent(
             targetState = pane,
             transitionSpec = {
                 if (reducedPane) {
                     fadeIn(tween(90)) togetherWith fadeOut(tween(90))
                 } else {
-                    val rtlPane = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
                     val forward = (targetState.ordinal > initialState.ordinal) != rtlPane
                     (fadeIn(tween(200)) + slideInHorizontally(
                         motionSpec(false, stiffness = 420f),
@@ -2286,7 +2287,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().androidx.compose.foundation.selection.toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
+        modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
     ) {
         Row(
             Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),

@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -146,7 +147,7 @@ fun SelectionField(
                         indication = null,
                         role = androidx.compose.ui.semantics.Role.Button,
                     ) { expanded = !expanded }
-                    .androidx.compose.ui.semantics.semantics {
+                    .semantics {
                         contentDescription = label
                         stateDescription = if (expanded) "expanded" else "collapsed"
                     },

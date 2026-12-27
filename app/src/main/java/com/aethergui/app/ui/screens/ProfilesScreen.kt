@@ -696,7 +696,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    ))) {
+                                    )) {
                                 ProfileGridCell(
                                     profile = profile,
                                     active = profile.id == activeId,
@@ -782,7 +782,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    ) + (if (favourites.isEmpty()) 0 else 3))) {
+                                    )) {
                             ProfileGridCell(
                                 profile = profile,
                                 active = profile.id == activeId,
@@ -931,7 +931,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         fadeInSpec = motionSpec(reducedMotion, stiffness = 420f),
                                         placementSpec = motionSpec(reducedMotion, stiffness = 380f),
                                         fadeOutSpec = motionSpec(reducedMotion, stiffness = 420f),
-                                    )) 0 else 3))) {
+                                    )) {
                                 ProfileRow(
                                     profile = others[i],
                                     active = others[i].id == activeId,
@@ -1362,6 +1362,7 @@ private fun ProfileGridCell(
     onCopy: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
+    confirmDelete: Boolean = false,
 ) {
     val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
     val negotiating = active && tunnelState == ConnectionState.CONNECTING
@@ -1584,8 +1585,7 @@ private fun SubscriptionImportCard(
                     addOutline(RoundedCornerShape(32.dp).createOutline(size, layoutDirection, this@drawBehind))
                 }
                 drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
-            },
-            )
+            }
             // v1.0.22: the cramped 12dp box the user flagged - the import
             // card now carries the same 16dp breathing room as every other
             // card on the page.

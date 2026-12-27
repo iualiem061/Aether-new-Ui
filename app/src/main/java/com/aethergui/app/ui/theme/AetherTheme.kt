@@ -108,10 +108,10 @@ fun jetbrainsMono(weight: Int): FontFamily = monoCache.getOrPut(weight) {
 private fun expressiveTypography(): Typography {
     fun sans(size: Float): FontFamily = vazirmatn(weightFor(size))
     return Typography(
-        displayLarge = TextStyle(fontFamily = sans(57f), fontSize = 57.sp, lineHeight = 64.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp).sp),
-        displayMedium = TextStyle(fontFamily = sans(45f), fontSize = 45.sp, lineHeight = 52.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp).sp),
+        displayLarge = TextStyle(fontFamily = sans(57f), fontSize = 57.sp, lineHeight = 64.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
+        displayMedium = TextStyle(fontFamily = sans(45f), fontSize = 45.sp, lineHeight = 52.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
         displaySmall = TextStyle(fontFamily = sans(36f), fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
-        headlineLarge = TextStyle(fontFamily = sans(32f), fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp).sp),
+        headlineLarge = TextStyle(fontFamily = sans(32f), fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp),
         headlineMedium = TextStyle(fontFamily = sans(28f), fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
         headlineSmall = TextStyle(fontFamily = sans(24f), fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
         titleLarge = TextStyle(fontFamily = sans(22f), fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
@@ -123,10 +123,10 @@ private fun expressiveTypography(): Typography {
         labelLarge = TextStyle(fontFamily = sans(14f), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
         labelMedium = TextStyle(fontFamily = sans(12f), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
         labelSmall = TextStyle(fontFamily = sans(11f), fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight(600), letterSpacing = 0.sp),
-        displayLargeEmphasized = TextStyle(fontFamily = sans(57f), fontSize = 57.sp, lineHeight = 64.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp).sp),
-        displayMediumEmphasized = TextStyle(fontFamily = sans(45f), fontSize = 45.sp, lineHeight = 52.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp).sp),
+        displayLargeEmphasized = TextStyle(fontFamily = sans(57f), fontSize = 57.sp, lineHeight = 64.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp),
+        displayMediumEmphasized = TextStyle(fontFamily = sans(45f), fontSize = 45.sp, lineHeight = 52.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp),
         displaySmallEmphasized = TextStyle(fontFamily = sans(36f), fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp),
-        headlineLargeEmphasized = TextStyle(fontFamily = sans(32f), fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight(800), letterSpacing = 0.sp).sp),
+        headlineLargeEmphasized = TextStyle(fontFamily = sans(32f), fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight(800), letterSpacing = 0.sp),
         headlineMediumEmphasized = TextStyle(fontFamily = sans(28f), fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp),
         headlineSmallEmphasized = TextStyle(fontFamily = sans(24f), fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp),
         titleLargeEmphasized = TextStyle(fontFamily = sans(22f), fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp),
@@ -149,9 +149,9 @@ private fun weightFor(size: Float): Int = when {
 
 /** Styles beyond the Material scale: hero numerals and mono data labels. */
 object AetherTextStyles {
-    val numeralLarge = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp).sp)
-    val numeralMedium = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp).sp)
-    val numeralSmall = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp).sp)
+    val numeralLarge = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp)
+    val numeralMedium = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp)
+    val numeralSmall = TextStyle(fontFamily = spaceGrotesk(700), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight(700), letterSpacing = 0.sp)
     val eyebrow = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp)
     val dataMedium = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp)
     val dataSmall = TextStyle(fontFamily = jetbrainsMono(500), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight(500), letterSpacing = 0.sp)

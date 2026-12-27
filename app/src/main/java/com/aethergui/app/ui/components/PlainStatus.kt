@@ -169,10 +169,7 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(
-            Modifier, stiffness = 420f),
-            ),
-        ) {
+        Column {
             Row(
                 Modifier
                     .fillMaxWidth()
