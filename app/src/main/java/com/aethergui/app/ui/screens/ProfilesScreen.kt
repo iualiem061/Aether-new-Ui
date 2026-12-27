@@ -4,6 +4,7 @@ import android.content.Intent
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.components.AetherAlertDialog
+import com.aethergui.app.ui.components.labelRes
 import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1271,7 +1272,10 @@ private fun ProfileRow(
                         // v1.0.22: the protocol-combination badge - "VLESS → Trojan"
                         // when this config tunnels through another saved one.
                         text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
-                            profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + profile.scanMode.name.lowercase() },
+                            profile.peer.ifBlank {
+                                    stringResource(R.string.profile_scan_mode) + ": " +
+                                        stringResource(profile.scanMode.labelRes)
+                                },
                         style = MaterialTheme.typography.bodySmall,
                         color = subColor,
                     )

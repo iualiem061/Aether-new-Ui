@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aethergui.app.R
 import com.aethergui.app.core.Method
+import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.motion.DigitRoll
@@ -800,3 +801,13 @@ fun AetherAlertDialog(
         }
     }
 }
+
+/** Localized scan-mode label (the core arg spelling stays in AetherArgs). */
+val ScanMode.labelRes: Int
+    get() = when (this) {
+        ScanMode.TURBO -> R.string.scan_turbo
+        ScanMode.BALANCED -> R.string.scan_balanced
+        ScanMode.THOROUGH -> R.string.scan_thorough
+        ScanMode.VERIFIED, ScanMode.STEALTH -> R.string.scan_verified
+        ScanMode.IRONCLAD -> R.string.scan_ironclad
+    }

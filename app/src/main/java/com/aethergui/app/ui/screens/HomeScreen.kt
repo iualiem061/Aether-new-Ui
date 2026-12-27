@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.components.AetherAlertDialog
+import com.aethergui.app.ui.components.labelRes
 import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.core.animateFloatAsState
@@ -622,7 +623,10 @@ fun HomeScreen(
                         Text(profile.name, style = MaterialTheme.typography.titleMediumEmphasized)
                         Text(
                             text = profile.methodLabel + " · " +
-                                profile.peer.ifBlank { stringResource(R.string.profile_scan_mode) + ": " + AetherArgs.scanArg(profile.scanMode) },
+                                profile.peer.ifBlank {
+                                    stringResource(R.string.profile_scan_mode) + ": " +
+                                        stringResource(profile.scanMode.labelRes)
+                                },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
