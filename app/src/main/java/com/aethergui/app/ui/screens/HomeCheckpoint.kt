@@ -314,11 +314,21 @@ fun HomeHeroCard(
                     },
                     label = "heroTitle",
                 ) { word ->
+                    // Long Latin state words (Connected/Disconnecting)
+                    // clip at the board's 50sp; step the size down by
+                    // length. Persian/Arabic titles keep the board size.
+                    val latin = word.any { it in 'A'..'Z' || it in 'a'..'z' }
+                    val titleSize = when {
+                        !latin || word.length <= 4 -> 50.sp
+                        word.length <= 9 -> 42.sp
+                        word.length <= 13 -> 34.sp
+                        else -> 28.sp
+                    }
                     Text(
                         word,
                         color = if (dark) Color.White else Color(0xFF07182B),
-                        fontSize = 50.sp,
-                        lineHeight = 58.sp,
+                        fontSize = titleSize,
+                        lineHeight = titleSize * 1.16f,
                         maxLines = 1,
                         fontWeight = FontWeight.Black,
                         softWrap = false,
