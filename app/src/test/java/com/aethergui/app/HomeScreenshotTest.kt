@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -24,16 +26,13 @@ import com.aethergui.app.core.Method
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.screens.HomeActiveConfigPill
 import com.aethergui.app.ui.screens.HomeBottomNav
 import com.aethergui.app.ui.screens.HomeCheckpointHeader
-import com.aethergui.app.ui.screens.HomeConfigRow
-import com.aethergui.app.ui.screens.HomeDetectRow
+import com.aethergui.app.ui.screens.HomeCircularStats
+import com.aethergui.app.ui.screens.HomeExitTicket
 import com.aethergui.app.ui.screens.HomeHeroCard
-import com.aethergui.app.ui.screens.HomeMethodChips
 import com.aethergui.app.ui.screens.HomeModeSegmented
-import com.aethergui.app.ui.screens.HomePingLocationCard
-import com.aethergui.app.ui.screens.HomeSocksRow
-import com.aethergui.app.ui.screens.HomeSpeedCards
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -51,20 +50,15 @@ class HomeScreenshotTest {
     val composeRule = createComposeRule()
 
     private val profile = Profile(
-        id = "nl",
-        name = "هلند · آمستردام",
+        id = "masque",
+        name = "MASQUE",
         method = Method.MASQUE,
-        peer = "185.220.101.42",
+        peer = "",
         exitLoc = "NL",
     )
-    private val profiles = listOf(
-        profile,
-        profile.copy(id = "de", name = "آلمان · فرانکفورت", method = Method.GOOL),
-        profile.copy(id = "gb", name = "انگلستان · لندن", method = Method.WG),
+    private val history = listOf(
+        SpeedSample(rxPerSec = 12_400_000.0, txPerSec = 3_800_000.0),
     )
-    private val history = (1..12).map {
-        SpeedSample(rxPerSec = it * 1_083_528.0, txPerSec = it * 332_049.0)
-    }
 
     @Composable
     private fun HomeStack(dark: Boolean, connected: Boolean) {
@@ -74,44 +68,55 @@ class HomeScreenshotTest {
                     Modifier.fillMaxSize()
                         .background(if (dark) Color(0xFF050607) else Color(0xFFF7F8FA)),
                 ) {
-                Column(
-                    Modifier.fillMaxSize().padding(top = 12.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    HomeCheckpointHeader(dark = dark)
-                    HomeHeroCard(
-                        state = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED,
-                        countryCode = "NL",
-                        countryLabel = "هلند · آمستردام",
-                        endpoint = "185.220.101.42",
-                        timerText = if (connected) "00:15:42" else null,
-                        phaseText = "",
-                        dark = dark,
-                        onToggle = {},
-                    )
-                    if (connected) HomeSocksRow(port = 1819, dark = dark, onCopy = {})
-                    if (!connected) {
-                        HomeConfigRow(profile = profile, countryCode = "NL", dark = dark, onClick = {})
-                        HomeMethodChips(profiles = profiles, active = profile, dark = dark, onPickMethod = {})
-                        HomeModeSegmented(mode = TrafficMode.VPN, dark = dark, onPick = {})
+                    Column(
+                        Modifier.fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 12.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        HomeCheckpointHeader(dark = dark, versionLabel = "هسته v2.5.0 · نسخه v1.1.9")
+                        HomeHeroCard(
+                            state = if (connected) {
+                                ConnectionState.CONNECTED
+                            } else {
+                                ConnectionState.DISCONNECTED
+                            },
+                            phaseText = "",
+                            dark = dark,
+                            onToggle = {},
+                            onOpenAdvisor = {},
+                        )
+                        HomeModeSegmented(
+                            mode = TrafficMode.VPN,
+                            socksPort = 1819,
+                            dark = dark,
+                            onPick = {},
+                        )
+                        HomeCircularStats(
+                            history = if (connected) history else emptyList(),
+                            totalRx = if (connected) 448_790_528L else 0L,
+                            totalTx = if (connected) 1_288_490_188L else 0L,
+                            durationText = if (connected) "00:15:42" else "00:00:00",
+                            latencyMs = if (connected) 84L else null,
+                            methodLabelText = "MASQUE",
+                            dark = dark,
+                        )
+                        HomeActiveConfigPill(profile = profile, dark = dark, onClick = {})
+                        if (connected) {
+                            HomeExitTicket(
+                                ip = "104.28.246.164",
+                                countryLabel = "هلند · NL",
+                                warpOn = true,
+                                colo = "AMS",
+                                leakLabel = "محافظت‌شده",
+                                dark = dark,
+                                onCopyIp = {},
+                            )
+                        }
                     }
-                    HomeSpeedCards(
-                        history = if (connected) history else emptyList(),
-                        totalRx = if (connected) 448_790_528L else 0L,
-                        totalTx = if (connected) 1_288_490_188L else 0L,
-                        dark = dark,
-                        connected = connected,
-                    )
-                    HomePingLocationCard(
-                        latencyMs = if (connected) 84L else null,
-                        locationLabel = "تهران، ایران",
-                        locationSubLabel = "Tehran, IR",
-                        connected = connected,
-                        dark = dark,
-                    )
-                    if (!connected) HomeDetectRow(dark = dark, onClick = {})
-                }
-                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { HomeBottomNav(dark = dark) }
+                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
+                        HomeBottomNav(dark = dark)
+                    }
                 }
             }
         }
@@ -127,5 +132,12 @@ class HomeScreenshotTest {
     fun homeDarkConnected() {
         composeRule.setContent { HomeStack(dark = true, connected = true) }
         composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark.png")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "fa-rIR-w320dp-h1024dp-xxhdpi")
+    fun homeLightSmallWidth() {
+        composeRule.setContent { HomeStack(dark = false, connected = false) }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-small.png")
     }
 }

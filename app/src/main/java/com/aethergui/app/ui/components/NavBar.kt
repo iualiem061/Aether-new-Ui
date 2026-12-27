@@ -236,9 +236,9 @@ private fun AetherIslandBar(
                     val pillW = slotW - 12.dp.toPx()
                     val pillH = size.height - 12.dp.toPx()
                     val pillTopLeft = Offset(pillCx - pillW / 2f, (size.height - pillH) / 2f)
-                    val pillCorner = CornerRadius(16.dp.toPx())
+                    val pillCorner = CornerRadius(pillH / 2f)
                     drawRoundRect(
-                        color = scheme.primary.copy(alpha = 0.15f),
+                        color = if (dark) Color.White else Color(0xFF0B0D10),
                         topLeft = pillTopLeft,
                         size = Size(pillW, pillH),
                         cornerRadius = pillCorner,
@@ -246,7 +246,7 @@ private fun AetherIslandBar(
                     // The hairline ring on the pill - the detail that makes
                     // it read as a pressed key instead of a colour wash.
                     drawRoundRect(
-                        color = scheme.primary.copy(alpha = 0.30f),
+                        color = if (dark) Color.White.copy(alpha = 0.35f) else Color(0xFF0B0D10).copy(alpha = 0.35f),
                         topLeft = pillTopLeft,
                         size = Size(pillW, pillH),
                         cornerRadius = pillCorner,
@@ -289,7 +289,9 @@ private fun AetherIslandBar(
             tabs.forEachIndexed { index, (icon, labelRes) ->
                 val selected = current == index
                 val tint by animateColorAsState(
-                    if (selected) scheme.primary else scheme.onSurfaceVariant,
+                    if (selected) {
+                        if (dark) Color(0xFF0B0D10) else Color.White
+                    } else scheme.onSurfaceVariant,
                     animationSpec = tween(220),
                     label = "island-tint",
                 )

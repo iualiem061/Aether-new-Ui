@@ -179,7 +179,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val homeDark = rememberHomeDark()
-        HomeCheckpointHeader(dark = homeDark)
+        HomeCheckpointHeader(dark = homeDark, versionLabel = "هسته " + BuildConfig.AETHER_CORE_VERSION + " · نسخه v" + BuildConfig.VERSION_NAME)
 
         error?.let { message ->
             AnimatedVisibility(
@@ -322,14 +322,8 @@ fun HomeScreen(
             }
         }
         val heroCountry = homeCountryCode(ip?.loc ?: "", activeProfile)
-        val heroCountryLabel = Countries.displayName(heroCountry) +
-            (ip?.colo?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
         HomeHeroCard(
             state = state,
-            countryCode = heroCountry,
-            countryLabel = heroCountryLabel,
-            endpoint = ip?.ip?.ifBlank { activeProfile?.peer ?: "" } ?: (activeProfile?.peer ?: ""),
-            timerText = if (state == ConnectionState.CONNECTED) Format.duration(elapsedFrom(session.startedAt)) else null,
             phaseText = when (state) {
                 ConnectionState.CONNECTING -> phaseLabel(phase)
                 ConnectionState.ERROR -> error ?: ""
@@ -337,63 +331,57 @@ fun HomeScreen(
             },
             dark = homeDark,
             onToggle = toggleConnection,
-        )
-        if (state == ConnectionState.CONNECTED) {
-            HomeSocksRow(
-                port = settings.socksPort,
-                dark = homeDark,
-                onCopy = { text ->
-                    clipboard.setText(AnnotatedString(text))
-                    haptic(ExpressiveHaptic.Confirm)
-                    scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
-                },
-            )
-        }
-        // Board: connected Home shows hero/CTA/SOCKS/speed/ping only;
-        // config/method/mode stay on disconnected Home (and configs tab).
-        if (state != ConnectionState.CONNECTED) {
-        HomeConfigRow(
-            profile = activeProfile,
-            countryCode = heroCountry,
-            dark = homeDark,
-            onClick = onOpenProfiles,
-        )
-        HomeMethodChips(
-            profiles = allProfiles,
-            active = activeProfile,
-            dark = homeDark,
-            onPickMethod = { method ->
-                allProfiles.firstOrNull { it.method == method }?.let { target ->
-                    haptic(ExpressiveHaptic.Confirm)
-                    ConnectionManager.switchProfile(context, target.id)
-                }
-            },
+            onOpenAdvisor = { haptic(ExpressiveHaptic.Tap); onOpenAdvisor() },
         )
         HomeModeSegmented(
             mode = settings.defaultMode,
+            socksPort = settings.socksPort,
             dark = homeDark,
             onPick = { mode ->
                 haptic(ExpressiveHaptic.Tap)
                 ConnectionManager.settings.update { it.copy(defaultMode = mode) }
             },
         )
-        }
-        HomeSpeedCards(
+        HomeCircularStats(
             history = speeds,
             totalRx = session.rx,
             totalTx = session.tx,
-            dark = homeDark,
-            connected = state == ConnectionState.CONNECTED,
-        )
-        HomePingLocationCard(
+            durationText = Format.duration(
+                if (state == ConnectionState.CONNECTED) elapsedFrom(session.startedAt) else 0L,
+            ),
             latencyMs = latency,
-            locationLabel = if (state == ConnectionState.CONNECTED) heroCountryLabel else Countries.displayName(heroCountry),
-            connected = state == ConnectionState.CONNECTED,
+            methodLabelText = activeProfile?.methodLabel ?: "—",
             dark = homeDark,
-            locationSubLabel = heroCountry,
         )
-        if (state != ConnectionState.CONNECTED) {
-            HomeDetectRow(dark = homeDark, onClick = { haptic(ExpressiveHaptic.Tap); onOpenAdvisor() })
+        activeProfile?.let { profile ->
+            HomeActiveConfigPill(
+                profile = profile,
+                dark = homeDark,
+                onClick = { haptic(ExpressiveHaptic.Tap); showDetails = true },
+            )
+        }
+        if (state == ConnectionState.CONNECTED) {
+            HomeExitTicket(
+                ip = ip?.ip ?: "",
+                countryLabel = if (heroCountry.isNotBlank()) {
+                    Countries.displayName(heroCountry) + " · " + heroCountry
+                } else {
+                    "بررسی آدرس خروج"
+                },
+                warpOn = ip?.warpOn == true,
+                colo = ip?.colo ?: "",
+                leakLabel = when (ipProtected) {
+                    true -> "محافظت‌شده"
+                    false -> "نشتی!"
+                    null -> "-"
+                },
+                dark = homeDark,
+                onCopyIp = { text ->
+                    clipboard.setText(AnnotatedString(text))
+                    haptic(ExpressiveHaptic.Confirm)
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
+                },
+            )
         }
 
         if (confirmDisconnect) {
