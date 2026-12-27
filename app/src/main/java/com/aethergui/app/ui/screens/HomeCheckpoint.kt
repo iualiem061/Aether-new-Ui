@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -153,7 +152,7 @@ fun HomeHeroCard(
     }
     Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 226.dp)
+            Modifier.fillMaxWidth().heightIn(min = 204.dp)
                 .clip(blob).background(gradient)
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob)
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp),
@@ -206,7 +205,7 @@ fun HomeHeroCard(
                 EqualizerBars(connected = connected, dark = dark, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.heightIn(min = 42.dp).clip(RoundedCornerShape(50))
-                        .background(if (dark) Color.White else Color(0xFF0B0D10))
+                        .background(Color.White)
                         .clickable { onOpenAdvisor() }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
@@ -214,20 +213,20 @@ fun HomeHeroCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Rounded.Troubleshoot, null,
-                            tint = if (dark) Color(0xFF0B0D10) else Color.White,
+                            tint = Color(0xFF0B0D10),
                             modifier = Modifier.size(17.dp),
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             "تشخیص اتصال",
-                            color = if (dark) Color(0xFF0B0D10) else Color.White,
+                            color = Color(0xFF0B0D10),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             softWrap = true,
                         )
                         Icon(
                             Icons.Rounded.ChevronLeft, null,
-                            tint = if (dark) Color(0xFF0B0D10) else Color.White,
+                            tint = Color(0xFF0B0D10),
                             modifier = Modifier.size(17.dp),
                         )
                     }
@@ -265,7 +264,7 @@ private fun EqualizerBars(connected: Boolean, dark: Boolean, modifier: Modifier 
             val frac = if (connected) h else h * 0.45f
             val bh = size.height * frac
             drawRoundRect(
-                color = if (dark) Color(0xFF4DA3FF) else Color.White.copy(alpha = 0.85f),
+                color = if (dark) Color(0xFF4DA3FF) else Color(0xFF0B6BFF),
                 topLeft = Offset(i * (bw + gap), size.height - bh),
                 size = Size(bw, bh),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
@@ -435,7 +434,7 @@ private fun CircleStat(
         else ((log10(bytesPerSec) - 3.0) / 5.0).toFloat().coerceIn(0.04f, 1f)
     }
     Box(
-        modifier.aspectRatio(1f).heightIn(min = 148.dp)
+        modifier.height(168.dp)
             .clip(CircleShape).background(cardBg(dark))
             .border(1.dp, hairline(dark), CircleShape),
         contentAlignment = Alignment.Center,
@@ -469,7 +468,7 @@ private fun CircleStat(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(
                     value, color = ink(dark), fontFamily = FontFamily.Monospace,
-                    fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold,
+                    fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center, softWrap = true,
                 )
                 Text(
