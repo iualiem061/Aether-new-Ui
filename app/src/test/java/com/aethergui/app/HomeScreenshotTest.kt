@@ -50,6 +50,21 @@ class HomeScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    /**
+     * The hero antenna breathes forever while connected, so the test clock
+     * must not auto-advance (it would never go idle). Advance a fixed slice
+     * so entrance/level animations settle and the antenna is mid-pulse.
+     */
+    private fun capture(name: String) {
+        composeRule.mainClock.advanceTimeBy(900)
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/$name")
+    }
+
+    private fun setHome(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED) {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { HomeStack(dark = dark, connected = connected, state = state) }
+    }
+
     private val profile = Profile(
         id = "masque",
         name = "MASQUE",
@@ -129,54 +144,52 @@ state = state,
 
     @Test
     fun homeLightDisconnected() {
-        composeRule.setContent { HomeStack(dark = false, connected = false) }
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light-disconnected.png")
+        setHome(dark = false, connected = false)
+        capture("home-light-disconnected.png")
     }
 
     @Test
     fun homeDarkConnected() {
-        composeRule.setContent { HomeStack(dark = true, connected = true) }
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark.png")
+        setHome(dark = true, connected = true)
+        capture("home-dark.png")
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "fa-rIR-w320dp-h1024dp-xxhdpi")
     fun homeLightSmallWidth() {
-        composeRule.setContent { HomeStack(dark = false, connected = false) }
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-small.png")
+        setHome(dark = false, connected = false)
+        capture("home-small.png")
     }
 
     @Test
     fun homeLightConnected() {
-        composeRule.setContent { HomeStack(dark = false, connected = true) }
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light-connected.png")
+        setHome(dark = false, connected = true)
+        capture("home-light-connected.png")
     }
 
     @Test
     fun homeDarkDisconnected() {
-        composeRule.setContent { HomeStack(dark = true, connected = false) }
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark-disconnected.png")
+        setHome(dark = true, connected = false)
+        capture("home-dark-disconnected.png")
     }
 
     @Test
     fun homeLightConnecting() {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent { HomeStack(dark = false, connected = false, state = ConnectionState.CONNECTING) }
-        composeRule.mainClock.advanceTimeBy(600)
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-light-connecting.png")
+        capture("home-light-connecting.png")
     }
 
     @Test
     fun homeDarkConnecting() {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent { HomeStack(dark = true, connected = false, state = ConnectionState.CONNECTING) }
-        composeRule.mainClock.advanceTimeBy(600)
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark-connecting.png")
+        capture("home-dark-connecting.png")
     }
 
     @Test
     fun homeDarkError() {
-        composeRule.setContent { HomeStack(dark = true, connected = false, state = ConnectionState.ERROR) }
-        composeRule.onRoot().captureRoboImage("src/test/snapshots/home-dark-error.png")
+        setHome(dark = true, connected = false, state = ConnectionState.ERROR)
+        capture("home-dark-error.png")
     }
 }
