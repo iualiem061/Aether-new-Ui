@@ -410,7 +410,9 @@ private fun TunnelWorldMap(
                     strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round,
                 )
                 val start = at(originFrac); val end = at(exitFrac)
-                val mid = Offset((start.x + end.x) / 2f, minOf(start.y, end.y) - size.height * 0.42f)
+                val lift = minOf(size.height * 0.42f, kotlin.math.abs(end.x - start.x) * 0.9f + size.height * 0.10f)
+                val mid = Offset((start.x + end.x) / 2f,
+                    (minOf(start.y, end.y) - lift).coerceAtLeast(size.height * 0.06f))
                 fun pointAt(t: Float): Offset {
                     val u = 1f - t
                     return Offset(
@@ -466,8 +468,8 @@ private fun TunnelWorldMap(
                 }
             }
             // Flag chips floating above measured pins; "?" over ghost pins.
-            listOf(originFrac to originCode, exitFrac to exitCode).forEach { (frac, code) ->
-                val x = (maxWidth * frac.first - 17.dp).coerceIn(4.dp, maxWidth - 38.dp)
+            listOf(Triple(originFrac, originCode, 14.dp), Triple(exitFrac, exitCode, (-48).dp)).forEach { (frac, code, shift) ->
+                val x = (maxWidth * frac.first + shift).coerceIn(4.dp, maxWidth - 38.dp)
                 val y = (196.dp * frac.second - 34.dp).coerceIn(4.dp, 196.dp - 30.dp)
                 Box(
                     Modifier.offset(x = x, y = y)
