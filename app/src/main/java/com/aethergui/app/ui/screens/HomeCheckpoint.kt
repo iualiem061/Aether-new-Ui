@@ -150,8 +150,8 @@ fun HomeHeroCard(
             quadraticTo(w, 0f, w, h * 0.16f)
             lineTo(w, h * 0.86f)
             quadraticTo(w, h, w * 0.86f, h)
-            cubicTo(w * 0.55f, h, w * 0.22f, h * 0.94f, 0f, h * 0.70f)
-            lineTo(0f, h * 0.20f)
+            cubicTo(w * 0.55f, h, w * 0.20f, h * 0.97f, 0f, h * 0.84f)
+            lineTo(0f, h * 0.22f)
             quadraticTo(0f, 0f, w * 0.16f, 0f)
             close()
         }
@@ -187,7 +187,8 @@ fun HomeHeroCard(
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
-                Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 56.dp),
+                Modifier.widthIn(max = 232.dp)
+                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 56.dp),
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
@@ -236,8 +237,8 @@ fun HomeHeroCard(
                 Text(
                     title,
                     color = if (dark) Color.White else Color(0xFF07182B),
-                    fontSize = 42.sp,
-                    lineHeight = 50.sp,
+                    fontSize = 44.sp,
+                    lineHeight = 52.sp,
                     fontWeight = FontWeight.ExtraBold,
                     softWrap = true,
                 )
@@ -255,14 +256,14 @@ fun HomeHeroCard(
                 connected = connected,
                 dark = dark,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 52.dp)
-                    .width(116.dp),
+                    .padding(end = 24.dp, bottom = 56.dp)
+                    .width(108.dp),
             )
         }
         // Diagnosis pill overlapping the blob's bottom-left edge.
         Box(
             Modifier.align(Alignment.BottomEnd)
-                .offset(x = (-16).dp, y = 16.dp)
+                .offset(x = (-16).dp, y = 10.dp)
                 .heightIn(min = 42.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
@@ -541,7 +542,7 @@ private fun CircleStat(
             )
             drawArc(
                 color = HomeTokens.Accent,
-                startAngle = 25f, sweepAngle = 130f * frac, useCenter = false,
+                startAngle = 90f - 65f * frac, sweepAngle = 130f * frac, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
         }
@@ -617,7 +618,7 @@ fun HomeSpeedPill(
         Canvas(Modifier.fillMaxWidth().height(22.dp).align(Alignment.BottomCenter)) {
             val path = Path()
             val midY = size.height * 0.55f
-            val amp = size.height * 0.30f
+            val amp = size.height * 0.42f
             path.moveTo(0f, midY)
             val steps = 6
             for (i in 1..steps) {
@@ -632,8 +633,8 @@ fun HomeSpeedPill(
             }
             drawPath(
                 path,
-                color = HomeTokens.Accent.copy(alpha = if (dark) 0.75f else 0.55f),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                color = HomeTokens.Accent.copy(alpha = if (dark) 0.9f else 0.75f),
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
         }
         Row(
@@ -860,22 +861,23 @@ fun HomeBottomNav(dark: Boolean) {
     ) {
         items.forEach { (label, icon, selected) ->
             if (selected) {
-                Row(
+                Column(
                     Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(50))
                         .background(if (dark) Color.White else Color(0xFF0B0D10))
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 26.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
                         icon, null,
                         tint = if (dark) Color(0xFF0B0D10) else Color.White,
                         modifier = Modifier.size(22.dp),
                     )
-                    Spacer(Modifier.width(7.dp))
                     Text(
                         label,
                         color = if (dark) Color(0xFF0B0D10) else Color.White,
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold, softWrap = true,
+                        fontSize = 11.sp, lineHeight = 14.sp,
+                        fontWeight = FontWeight.Bold, softWrap = true,
                     )
                 }
             } else {
