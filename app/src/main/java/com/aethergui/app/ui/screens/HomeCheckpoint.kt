@@ -178,8 +178,8 @@ fun HomeHeroCard(
             lineTo(w * 0.78f, 0f)
             cubicTo(w * 0.93f, 0f, w, h * 0.08f, w, h * 0.24f)
             cubicTo(w, h * 0.52f, w * 0.985f, h * 0.72f, w * 0.90f, h * 0.84f)
-            cubicTo(w * 0.82f, h * 0.94f, w * 0.68f, h * 0.90f, w * 0.55f, h * 0.86f)
-            cubicTo(w * 0.44f, h * 0.83f, w * 0.38f, h * 0.90f, w * 0.30f, h * 0.96f)
+            cubicTo(w * 0.84f, h * 0.93f, w * 0.70f, h * 0.91f, w * 0.56f, h * 0.89f)
+            cubicTo(w * 0.45f, h * 0.87f, w * 0.38f, h * 0.92f, w * 0.30f, h * 0.96f)
             cubicTo(w * 0.20f, h * 1.02f, w * 0.06f, h * 1.01f, w * 0.025f, h * 0.94f)
             cubicTo(0f, h * 0.88f, 0f, h * 0.78f, 0f, h * 0.62f)
             lineTo(0f, h * 0.24f)
@@ -229,7 +229,7 @@ fun HomeHeroCard(
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
-                Modifier.widthIn(max = 232.dp)
+                Modifier.widthIn(max = 268.dp)
                     .padding(start = 30.dp, end = 12.dp, top = 24.dp, bottom = 96.dp),
             ) {
                 Box(
@@ -311,8 +311,8 @@ fun HomeHeroCard(
                     Text(
                         word,
                         color = if (dark) Color.White else Color(0xFF07182B),
-                        fontSize = 55.sp,
-                        lineHeight = 62.sp,
+                        fontSize = 52.sp,
+                        lineHeight = 60.sp,
                         letterSpacing = (-0.5).sp,
                         fontWeight = FontWeight.Black,
                         softWrap = true,
@@ -351,7 +351,7 @@ fun HomeHeroCard(
         val diagnosisInteraction = remember { MutableInteractionSource() }
         Box(
             Modifier.align(Alignment.BottomEnd)
-                .offset(x = 14.dp, y = (-38).dp)
+                .offset(x = 36.dp, y = (-38).dp)
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
