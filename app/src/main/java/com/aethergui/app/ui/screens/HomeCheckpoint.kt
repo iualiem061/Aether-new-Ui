@@ -648,7 +648,7 @@ fun HomeSpeedPill(
             .clickable { onClick() },
     ) {
         // Blue arc hugging the visual-left edge, like the reference.
-        Canvas(Modifier.width(54.dp).fillMaxHeight().align(Alignment.CenterStart)) {
+        Canvas(Modifier.width(54.dp).fillMaxHeight().align(Alignment.CenterEnd)) {
             drawArc(
                 color = HomeTokens.Accent,
                 startAngle = 90f, sweepAngle = 180f, useCenter = false,
@@ -914,7 +914,7 @@ fun HomeBottomNav(dark: Boolean) {
                 ) {
                     if (selected) {
                         Column(
-                            Modifier.padding(bottom = 14.dp).size(76.dp)
+                            Modifier.padding(bottom = 5.dp).size(78.dp)
                                 .clip(CircleShape)
                                 .background(if (dark) Color.White else Color(0xFF0B0D10))
                                 .padding(horizontal = 4.dp, vertical = 8.dp),

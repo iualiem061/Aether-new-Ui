@@ -247,8 +247,8 @@ private fun AetherIslandBar(
                     if (selected) {
                         Column(
                             Modifier
-                                .padding(bottom = 14.dp)
-                                .size(76.dp)
+                                .padding(bottom = 5.dp)
+                                .size(78.dp)
                                 .graphicsLayer {
                                     scaleX = scale
                                     scaleY = scale
