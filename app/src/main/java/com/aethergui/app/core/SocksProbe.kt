@@ -71,7 +71,43 @@ object SocksProbe {
      *
      * Null when the proxy does not complete the CONNECT in [timeoutMs].
      */
-    fun connectRttMs(port: Int, timeoutMs: Int = 4_000): Long? = runCatching {
+    fun connectRttMs(port: Int, timeoutMs: Int = 4_000): Long? =
+        // CONNECT 1.1.1.1:80 - an IP literal, so the proxy never resolves
+        // anything and the verdict is pure tunnel round trip.
+        connectThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), 80, timeoutMs)
+
+    /**
+     * Traffic proof for the Xray family: a real SOCKS5 CONNECT through the
+     * local listener to 1.1.1.1:443. The greeting alone ([answers]) only
+     * proves Xray's inbound is listening - with a dead server, wrong
+     * credentials or a blocked outbound it still answers while every real
+     * request blackholes, which used to read as CONNECTED. A successful
+     * CONNECT reply means the outbound actually dialed the target.
+     *
+     * The domain form is the fallback for exits that cannot reach the
+     * 1.1.1.1 literal itself: resolving www.cloudflare.com happens at the
+     * proxy, so this still proves end-to-end traffic, never local DNS.
+     */
+    fun trafficVerified(port: Int, timeoutMs: Int = 4_000): Boolean {
+        if (connectThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), 443, timeoutMs) != null) {
+            return true
+        }
+        val host = "www.cloudflare.com".toByteArray(Charsets.US_ASCII)
+        val domain = byteArrayOf(0x03, host.size.toByte()) + host
+        return connectThrough(port, domain, 443, timeoutMs) != null
+    }
+
+    /**
+     * One SOCKS5 CONNECT to [address] (ATYP byte + address bytes) at
+     * [targetPort] through the listener on [port]; round-trip ms, or null
+     * when the greeting/CONNECT does not complete inside [timeoutMs].
+     */
+    private fun connectThrough(
+        port: Int,
+        address: ByteArray,
+        targetPort: Int,
+        timeoutMs: Int,
+    ): Long? = runCatching {
         Socket().use { s ->
             s.tcpNoDelay = true
             s.connect(InetSocketAddress("127.0.0.1", port), 1_500)
@@ -88,9 +124,10 @@ object SocksProbe {
             val greet = ByteArray(2)
             if (!readFully(input, greet)) return@runCatching null
             if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching null
-            // CONNECT 1.1.1.1:80 - an IP literal, so the proxy never resolves
-            // anything and the verdict is pure tunnel round trip.
-            out.write(byteArrayOf(0x05, 0x01, 0x00, 0x01, 1, 1, 1, 1, 0, 80))
+            out.write(
+                byteArrayOf(0x05, 0x01, 0x00) + address +
+                    byteArrayOf((targetPort shr 8).toByte(), targetPort.toByte()),
+            )
             out.flush()
             val head = ByteArray(4)
             if (!readFully(input, head)) return@runCatching null

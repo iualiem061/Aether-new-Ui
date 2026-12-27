@@ -40,11 +40,16 @@ enum class XraySecurity {
     @SerialName("none") NONE,
 }
 
-/** v1.0.20: transport of an Xray outbound. */
+/** v1.0.20: transport of an Xray outbound. XHTTP (the splithttp family)
+ *  and HTTPUPGRADE joined later - both ride plain HTTP semantics through
+ *  CDNs, which is exactly why providers hand them out; the bundled core
+ *  speaks both (xhttpSettings / httpupgradeSettings). */
 enum class XrayTransport {
     @SerialName("tcp") TCP,
     @SerialName("ws") WS,
     @SerialName("grpc") GRPC,
+    @SerialName("xhttp") XHTTP,
+    @SerialName("httpupgrade") HTTPUPGRADE,
 }
 
 /** v1.0.20: uTLS fingerprint of an Xray stream (PattNG's fingerprint list). */
@@ -310,13 +315,17 @@ data class Profile(
     /** Trust any server certificate (PattNG's unsafe toggle for self-signed servers). */
     val xrayInsecure: Boolean = false,
     // v1.0.22: Hysteria2-only, kept losslessly so a shared link round-trips.
-    // The bundled Xray speaks plain Hysteria2 (auth + TLS); salamander obfs
-    // is NOT part of its hysteriaSettings, so a config whose server demands
-    // obfs is reported honestly at connect instead of silently failing.
+    // Salamander obfs rides the core's finalmask UDP mask (verified in the
+    // bundled libxray: transport/internet/finalmask/salamander), so the
+    // renderer emits it; any other obfs name stays parsed-only.
     /** Hysteria2 obfs name from the share link ("salamander") when present. */
     val xrayObfs: String = "",
     /** Hysteria2 obfs password from the share link, if any. */
     val xrayObfsPassword: String = "",
+    /** gRPC multiMode (share-link mode=multi); false = the classic gun mode. */
+    val xrayGrpcMultiMode: Boolean = false,
+    /** XHTTP mode (auto/stream-one/stream-up/packet-up); empty = core default. */
+    val xrayXhttpMode: String = "",
     // -- v1.0.22, the protocol-combination option (the standard way):
     // an Xray-family profile may dial THROUGH another saved Xray profile -
     // the documented Xray chaining mechanism (the second outbound plus

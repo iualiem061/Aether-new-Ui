@@ -321,8 +321,18 @@ fun HomeScreen(
                         ConnectionManager.disconnect(context)
                     }
                 }
-                else -> vpnGate {
-                    ConnectionManager.connect(context, settings.defaultMode)
+                else -> {
+                    // No profiles yet: guide to the configs tab first. The VPN
+                    // consent gate must not run before there is anything to
+                    // connect with.
+                    if (allProfiles.isEmpty()) {
+                        haptic(ExpressiveHaptic.Tap)
+                        onOpenProfiles()
+                    } else {
+                        vpnGate {
+                            ConnectionManager.connect(context, settings.defaultMode)
+                        }
+                    }
                 }
             }
         }
@@ -338,6 +348,12 @@ fun HomeScreen(
             onToggle = toggleConnection,
             onOpenAdvisor = { haptic(ExpressiveHaptic.Tap); onOpenAdvisor() },
         )
+        if (allProfiles.isEmpty()) {
+            HomeEmptyProfilesGuide(
+                dark = homeDark,
+                onOpenProfiles = { haptic(ExpressiveHaptic.Tap); onOpenProfiles() },
+            )
+        }
         HomeModeSegmented(
             mode = settings.defaultMode,
             socksPort = settings.socksPort,
@@ -620,6 +636,104 @@ fun HomeScreen(
                 scope.launch { snackbar.showSnackbar(context.getString(R.string.copied_to_clipboard)) }
             },
         )
+    }
+}
+
+
+/**
+ * Empty state: no profile exists yet, so Home guides straight to the configs
+ * tab (free sources / manual import live there) instead of offering a
+ * connect that cannot work. Same pill language as the board cards; the text
+ * keeps its full width and the action is its own full-width pill below it,
+ * so nothing is ever squeezed on a narrow screen.
+ */
+@Composable
+private fun HomeEmptyProfilesGuide(dark: Boolean, onOpenProfiles: () -> Unit) {
+    val ink = if (dark) androidx.compose.ui.graphics.Color(0xFFF5F7FA) else androidx.compose.ui.graphics.Color(0xFF0B0D10)
+    val muted = if (dark) androidx.compose.ui.graphics.Color(0xFF9AA3AF) else androidx.compose.ui.graphics.Color(0xFF5B6472)
+    Surface(
+        onClick = onOpenProfiles,
+        shape = RoundedCornerShape(32.dp),
+        color = if (dark) androidx.compose.ui.graphics.Color(0xFF101318) else androidx.compose.ui.graphics.Color.White,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (dark) androidx.compose.ui.graphics.Color(0xFF262B34) else androidx.compose.ui.graphics.Color(0xFFE4E9F1),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .softAppear(delayMillis = 40, rise = 8.dp),
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(HomeTokens.Accent.copy(alpha = if (dark) 0.18f else 0.10f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Public,
+                        contentDescription = null,
+                        tint = HomeTokens.Accent,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.home_no_profiles_title),
+                        color = ink,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        softWrap = true,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_no_profiles_body),
+                        color = muted,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        softWrap = true,
+                    )
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(HomeTokens.Accent)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_no_profiles_action),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        softWrap = true,
+                    )
+                    Icon(
+                        Icons.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

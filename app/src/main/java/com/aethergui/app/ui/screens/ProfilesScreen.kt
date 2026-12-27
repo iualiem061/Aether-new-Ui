@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -155,10 +156,11 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     // v1.0.21, Feature A: the subscription import card's state.
     var subUrl by remember { mutableStateOf("") }
     var subBusy by remember { mutableStateOf(false) }
+    var subBusyUrl by remember { mutableStateOf<String?>(null) }
     var subMenuFor by remember { mutableStateOf<String?>(null) }
     // v1.0.24: the import and batch cards fold away by default, so the
     // configs list owns the screen until they are needed.
-    var subCardOpen by rememberSaveable { mutableStateOf(false) }
+    var subCardOpen by rememberSaveable { mutableStateOf(profiles.isEmpty()) }
     var batchCardOpen by rememberSaveable { mutableStateOf(false) }
     // v1.0.21, Feature C: the tester's verdicts and progress.
     val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
@@ -246,10 +248,52 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         )
     }
 
-    fun importSubscription(urlRaw: String) {
+    /** Refresh one saved subscription through the same honest path. */
+    fun refreshSubscription(sub: Subscriptions.Subscription) {
+        if (subBusy) return
+        subBusy = true
+        subBusyUrl = sub.url.trim()
+        scope.launch {
+            val outcome = runCatching {
+                val body = Subscriptions.fetchBody(sub.url)
+                Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+            }
+            subBusy = false
+            subBusyUrl = null
+            outcome.fold(
+                onSuccess = { res ->
+                    if (res.error != null) {
+                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
+                    } else {
+                        ConnectionManager.subscriptions.markRefreshed(sub.id)
+                        haptic(ExpressiveHaptic.Confirm)
+                        snackbar.showSnackbar(
+                            context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
+                        )
+                        maybeAutoTest()
+                    }
+                },
+                onFailure = {
+                    snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
+                },
+            )
+        }
+    }
+
+    fun importSubscription(urlRaw: String, displayName: String? = null) {
         val url = urlRaw.trim()
         if (url.isBlank() || subBusy) return
+        // A URL that is already saved refreshes in place - never a duplicate
+        // subscription row for the same source.
+        val existing = ConnectionManager.subscriptions.subscriptions.value
+            .firstOrNull { it.url.trim() == url }
+        if (existing != null) {
+            subUrl = ""
+            refreshSubscription(existing)
+            return
+        }
         subBusy = true
+        subBusyUrl = url
         scope.launch {
             val outcome = runCatching {
                 val body = Subscriptions.fetchBody(url)
@@ -262,14 +306,16 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         0, 0, 0, Subscriptions.countFailedLines(body), error = "no-valid-links",
                     )
                 }
-                val name = runCatching { java.net.URI(url).host ?: "" }.getOrDefault("")
-                    .ifBlank { "Subscription" }
+                val name = displayName?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: runCatching { java.net.URI(url).host ?: "" }.getOrDefault("")
+                        .ifBlank { "Subscription" }
                 val sub = ConnectionManager.subscriptions.add(name = name, url = url)
                 val res = Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
                 ConnectionManager.subscriptions.markRefreshed(sub.id)
                 res
             }
             subBusy = false
+            subBusyUrl = null
             subUrl = ""
             outcome.fold(
                 onSuccess = { res ->
@@ -282,36 +328,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         )
                         // v1.0.22: the auto-test option - the fresh batch is
                         // TCP-swept immediately, badges ready on the rows.
-                        maybeAutoTest()
-                    }
-                },
-                onFailure = {
-                    snackbar.showSnackbar(context.getString(R.string.sub_import_failed))
-                },
-            )
-        }
-    }
-
-    /** Refresh one saved subscription through the same honest path. */
-    fun refreshSubscription(sub: Subscriptions.Subscription) {
-        if (subBusy) return
-        subBusy = true
-        scope.launch {
-            val outcome = runCatching {
-                val body = Subscriptions.fetchBody(sub.url)
-                Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
-            }
-            subBusy = false
-            outcome.fold(
-                onSuccess = { res ->
-                    if (res.error != null) {
-                        snackbar.showSnackbar(context.getString(R.string.sub_import_invalid))
-                    } else {
-                        ConnectionManager.subscriptions.markRefreshed(sub.id)
-                        haptic(ExpressiveHaptic.Confirm)
-                        snackbar.showSnackbar(
-                            context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
-                        )
                         maybeAutoTest()
                     }
                 },
@@ -546,6 +562,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 // share links = ready configs, JSON = a backup. One field,
                 // every shape it advertises actually works.
                 onImport = { importPayload(subUrl) },
+                existingUrls = subscriptions.map { it.url.trim() }.toSet(),
+                busyUrl = subBusyUrl,
+                onFreeSource = { source ->
+                    haptic(ExpressiveHaptic.Tap)
+                    val existing = subscriptions.firstOrNull { it.url.trim() == source.url }
+                    if (existing != null) refreshSubscription(existing)
+                    else importSubscription(source.url, displayName = source.name)
+                },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
@@ -1330,6 +1354,9 @@ private fun SubscriptionImportCard(
     onToggle: () -> Unit,
     onUrlChange: (String) -> Unit,
     onImport: () -> Unit,
+    existingUrls: Set<String>,
+    busyUrl: String?,
+    onFreeSource: (FreeSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
@@ -1440,8 +1467,112 @@ private fun SubscriptionImportCard(
                         Text(stringResource(R.string.sub_import_action))
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = stringResource(R.string.sub_free_title),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FREE_SOURCES.forEach { source ->
+                        FreeSourceRow(
+                            source = source,
+                            added = source.url in existingUrls,
+                            busy = busy,
+                            spinning = busyUrl == source.url,
+                            onClick = { onFreeSource(source) },
+                        )
+                    }
+                }
             }
         }
+        }
+    }
+}
+
+
+/** One named free source: display name + its subscription URL. Nothing is
+ *  fetched or added until the user taps that source's own button. */
+private data class FreeSource(val name: String, val url: String)
+
+private val FREE_SOURCES = listOf(
+    FreeSource("barry-far Sub1", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt"),
+    FreeSource("barry-far Sub2", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub2.txt"),
+    FreeSource("Pawdroid", "https://raw.githubusercontent.com/Pawdroid/Free-servers/refs/heads/main/sub"),
+    FreeSource("Surfboardv2ray VLESS", "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/vless"),
+    FreeSource("Surfboardv2ray SS", "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/ss"),
+    FreeSource("HosseinKoofi", "https://raw.githubusercontent.com/HosseinKoofi/GO_V2rayCollector/main/mixed_iran.txt"),
+    FreeSource("10ium", "https://raw.githubusercontent.com/10ium/V2Hub3/main/merged_base64"),
+    FreeSource("10ium Iran", "https://raw.githubusercontent.com/10ium/base64-encoder/main/encoded/10ium_mixed_iran.txt"),
+    FreeSource("Argh94 Hysteria2", "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/refs/heads/main/configs/Hysteria2.txt"),
+    FreeSource("Argh94 Germany", "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/refs/heads/main/configs/Germany.txt"),
+    FreeSource("liketolivefree", "https://raw.githubusercontent.com/liketolivefree/kobabi/main/sub.txt"),
+    FreeSource("roosterkid", "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY_BASE64.txt"),
+    FreeSource("MhdiTaheri", "https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector_Py/refs/heads/main/sub/Mix/mix.txt"),
+    FreeSource("ndsphonemy", "https://raw.githubusercontent.com/ndsphonemy/proxy-sub/refs/heads/main/speed.txt"),
+)
+
+/**
+ * One free-source pill: the source name keeps the full row width and the
+ * add/update action is its own pill - neither side is ever compressed.
+ * A source already saved shows update (refresh in place), a new one add.
+ */
+@Composable
+private fun FreeSourceRow(
+    source: FreeSource,
+    added: Boolean,
+    busy: Boolean,
+    spinning: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = source.name,
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                softWrap = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = onClick,
+                enabled = !busy,
+                shape = RoundedCornerShape(50),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    horizontal = 14.dp,
+                    vertical = 8.dp,
+                ),
+                modifier = Modifier.heightIn(min = 44.dp),
+            ) {
+                if (spinning) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    Icon(
+                        if (added) Icons.Filled.Refresh else Icons.Filled.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(
+                        if (added) R.string.sub_free_update else R.string.sub_free_add,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }

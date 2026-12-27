@@ -8,11 +8,10 @@ import androidx.lifecycle.lifecycleScope
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
-import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Engines
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.masqueCarrier
-import com.aethergui.app.core.SocksProbe
+import com.aethergui.app.core.LinkMonitor
 import com.aethergui.app.core.TrafficMode
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -179,6 +178,13 @@ class AetherSocksService : LifecycleService() {
                     stopEverything()
                     return@launch
                 }
+                // Xray instant-exit cap: surface its last log line now
+                // instead of watching the watchdog restart-loop it.
+                Engines.xrayFatalError()?.let { detail ->
+                    ConnectionManager.markError(getString(R.string.error_generic) + "\n" + detail)
+                    stopEverything()
+                    return@launch
+                }
                 if (!Engines.running()) {
                     // v1.0.18: a pinned endpoint that keeps killing the core
                     // gets one automatic scan retry, then the honest error at
@@ -194,12 +200,58 @@ class AetherSocksService : LifecycleService() {
                 } else {
                     deadMillis = 0
                 }
-                if (proxyOpen(socksPort) && Engines.phase() == CorePhase.READY) {
-                    ConnectionManager.markConnected(socksPort)
-                    updateNotification(NotificationHelper.STATE_CONNECTED)
-                    break
+                // The CONNECTED gate: MASQUE greeting+READY unchanged;
+                // Xray only once real traffic crossed its outbound, with
+                // a bounded verification window before an honest timeout.
+                val gate = Engines.connectedGate(socksPort)
+                // The traffic probe can block for seconds; a disconnect
+                // inside it must not be resurrected as CONNECTED.
+                if (stopping || !started) return@launch
+                when (gate) {
+                    Engines.Gate.READY -> {
+                        ConnectionManager.markConnected(socksPort)
+                        updateNotification(NotificationHelper.STATE_CONNECTED)
+                        break
+                    }
+                    Engines.Gate.TIMED_OUT -> {
+                        AetherProcess.append(
+                            "[-] xray traffic verification timed out; " +
+                                "the outbound never dialed through",
+                        )
+                        val offline = !LinkMonitor.isOnline(this@AetherSocksService)
+                        val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
+                        ConnectionManager.markError(
+                            getString(R.string.error_connect_timeout) +
+                                (Engines.xrayErrorDetail()?.let { "\n$it" } ?: ""),
+                            getString(hintRes),
+                        )
+                        stopEverything()
+                        return@launch
+                    }
+                    Engines.Gate.WAITING -> {}
                 }
                 delay(1000)
+            }
+            // Deadline hit without a serving listener: surface it instead
+            // of leaving the UI spinning in "Connecting" forever with the
+            // foreground service still up (the VPN twin always did this;
+            // this loop used to just fall off the end silently).
+            if (isActive && !stopping && started &&
+                ConnectionManager.state.value !=
+                com.aethergui.app.core.ConnectionState.CONNECTED
+            ) {
+                if (ConnectionManager.state.value !=
+                    com.aethergui.app.core.ConnectionState.ERROR
+                ) {
+                    val offline = !LinkMonitor.isOnline(this@AetherSocksService)
+                    val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
+                    ConnectionManager.markError(
+                        getString(R.string.error_connect_timeout) +
+                            (Engines.xrayErrorDetail()?.let { "\n$it" } ?: ""),
+                        getString(hintRes),
+                    )
+                }
+                stopEverything()
             }
         }
     }
@@ -253,9 +305,6 @@ class AetherSocksService : LifecycleService() {
             }
         }
     }
-
-    /** Real SOCKS5 greeting probe - a bare connect also succeeds on self-connects. */
-    private fun proxyOpen(port: Int): Boolean = SocksProbe.answers(port)
 
     private fun startForegroundCompat() {
         // v1.1.1: this MUST never throw - the stop and connect intents arrive

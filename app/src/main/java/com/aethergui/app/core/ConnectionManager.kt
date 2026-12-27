@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -179,9 +180,16 @@ object ConnectionManager {
      */
     fun connect(context: Context, mode: TrafficMode? = null): Boolean {
         return runCatching {
+            // No default-profile seeding: silently inventing a "MASQUE"
+            // profile made a fresh install connect with settings the user
+            // never chose. No profile at all is an honest, actionable
+            // error; an existing-but-unselected profile is still picked.
             val profile = activeProfile()
                 ?: profiles.profiles.value.firstOrNull()
-                ?: profiles.add(Profile(id = "default", name = "MASQUE"))
+            if (profile == null) {
+                markError(appContext.getString(com.aethergui.app.R.string.error_no_profile))
+                return false
+            }
             val effectiveMode = mode ?: settings.settings.value.defaultMode
             // v1.0.15: refresh the Iranian bypass list first, so a newly
             // installed local app is never tunneled by accident.
@@ -351,10 +359,13 @@ object ConnectionManager {
                 // (then unguarded) app scope and hard-exit the process.
                 runCatching {
                     Engines.stop()
-                    if (Engines.relaunch(appContext, profile)) {
+                    // A switched-to profile starts with a clean instant-exit
+                    // streak; the watchdog's own relaunches must not reset it.
+                    if (Engines.relaunch(appContext, profile, resetXrayStreak = true)) {
                         appendReconnectLog()
-                        // The same ready gate the services use: the SOCKS port
-                        // really answering, not just a process that spawned.
+                        // The same CONNECTED gate the services use: MASQUE
+                        // greeting+READY as before, Xray only once real
+                        // traffic crossed its outbound.
                         val port = settings.settings.value.socksPort
                         val deadline = System.currentTimeMillis() + SWITCH_READY_TIMEOUT_MS
                         while (System.currentTimeMillis() < deadline) {
@@ -362,11 +373,34 @@ object ConnectionManager {
                                 // A disconnect landed mid-switch; stop watching.
                                 return@launch
                             }
-                            if (SocksProbe.answers(port) && Engines.phase() == CorePhase.READY) {
-                                _state.value = ConnectionState.CONNECTED
-                                _tunnelAlive.value = true
-                                startHealthMonitor(port)
+                            Engines.xrayFatalError()?.let { detail ->
+                                markError(xrayErrorMessage(detail))
                                 return@launch
+                            }
+                            val gate = Engines.connectedGate(port)
+                            // The traffic probe can block for seconds; a
+                            // disconnect inside it must not be resurrected.
+                            if (_state.value != ConnectionState.CONNECTING) return@launch
+                            when (gate) {
+                                Engines.Gate.READY -> {
+                                    _state.value = ConnectionState.CONNECTED
+                                    _tunnelAlive.value = true
+                                    startHealthMonitor(port)
+                                    return@launch
+                                }
+                                Engines.Gate.TIMED_OUT -> {
+                                    AetherProcess.append(
+                                        "[-] xray traffic verification timed out; " +
+                                            "the outbound never dialed through",
+                                    )
+                                    markError(
+                                        appContext.getString(
+                                            com.aethergui.app.R.string.error_connect_timeout,
+                                        ) + xrayDetailSuffix(),
+                                    )
+                                    return@launch
+                                }
+                                Engines.Gate.WAITING -> {}
                             }
                             delay(1000)
                         }
@@ -392,7 +426,12 @@ object ConnectionManager {
      *  [override] relaunches with a modified profile (the H2 fallback) without
      *  touching the stored one; the watchdog then keeps retrying that variant. */
     fun launchCore(context: Context, mode: TrafficMode, override: Profile? = null): Boolean = runCatching {
-        val profile = override ?: activeProfile() ?: return false
+        // Never seed a default profile here either: a core launch with no
+        // profile is the same honest error connect() reports.
+        val profile = override ?: activeProfile() ?: run {
+            markError(appContext.getString(com.aethergui.app.R.string.error_no_profile))
+            return false
+        }
         val s = settings.settings.value
         // Pre-flight, PattNG's checkSessionPorts + reapStale: a port held by
         // an ORPHANED core was just cleared by the reaper. A still-live holder
@@ -687,7 +726,12 @@ object ConnectionManager {
                         if (misses >= 2) {
                             if (settings.settings.value.autoReconnect && lastLaunchArgs != null) {
                                 AetherProcess.append("[-] tunnel stopped carrying traffic; restarting the core")
-                                AetherProcess.stop()
+                                // Engines.stop(), not AetherProcess.stop():
+                                // an Xray session's dead core is Xray, and
+                                // stopping only aether left it holding the
+                                // SOCKS port while the watchdog relaunched
+                                // into the same black hole.
+                                Engines.stop()
                                 _state.value = ConnectionState.CONNECTING
                             } else {
                                 markError(appContext.getString(com.aethergui.app.R.string.error_tunnel_dead))
@@ -757,21 +801,65 @@ object ConnectionManager {
 
     // Watchdog ------------------------------------------------------------------------
 
+    /** Xray relaunches allowed before the watchdog gives up with the last
+     *  log line. The instant-exit cap in XrayProcess usually trips first;
+     *  this bounds slower flapping (dies at 15-30 s, every time) too. The
+     *  aether/MASQUE path keeps its unbounded auto-reconnect as before. */
+    private const val MAX_XRAY_RECONNECTS = 5
+
     private fun startWatchdog() {
         watchdog?.cancel()
         watchdog = scope.launch {
             val s = settings.settings.value
+            // True after THIS watchdog relaunched the core (health restart,
+            // network switch, process death): nobody else re-checks the
+            // CONNECTED gate then - the service loop already finished - so
+            // the watchdog owns re-verifying before CONNECTED returns.
+            var awaitingGate = false
+            // Saw CONNECTED in this watchdog's life: a later CONNECTING with
+            // the core running is a mid-session relaunch nobody else gates
+            // (the foreign-exit rescan) - but only for aether, whose gate
+            // cannot time out; an Xray switch stays owned by its own loop.
+            var sawConnected = false
             while (isActive) {
                 delay(2000)
                 val current = _state.value
                 if (current != ConnectionState.CONNECTING && current != ConnectionState.CONNECTED) continue
+                if (current == ConnectionState.CONNECTED) {
+                    awaitingGate = false
+                    sawConnected = true
+                }
+                if (sawConnected && current == ConnectionState.CONNECTING &&
+                    Engines.active == Engines.Kind.AETHER
+                ) {
+                    awaitingGate = true
+                }
                 val running = Engines.running()
                 if (!running) {
+                    // Instant-exit cap: Xray died immediately several runs
+                    // in a row (bad config/fields). Relaunching again only
+                    // loops; surface its last log line and tear down.
+                    Engines.xrayFatalError()?.let { detail ->
+                        failXray(detail)
+                        return@launch
+                    }
                     if (!s.autoReconnect || lastLaunchArgs == null) {
-                        markError(appContext.getString(com.aethergui.app.R.string.error_generic))
+                        markError(
+                            appContext.getString(com.aethergui.app.R.string.error_generic) +
+                                xrayDetailSuffix(),
+                        )
                         return@launch
                     }
                     reconnectAttempts++
+                    if (Engines.active == Engines.Kind.XRAY &&
+                        reconnectAttempts > MAX_XRAY_RECONNECTS
+                    ) {
+                        failXray(
+                            Engines.xrayErrorDetail()
+                                ?: "xray died $reconnectAttempts times in a row",
+                        )
+                        return@launch
+                    }
                     // v1.1.7: the exponential ladder is capped by the new
                     // Connection & stability picker ("بیشینه صبر بین تلاش‌های
                     // اتصال دوباره") - read fresh at every relaunch so a
@@ -779,6 +867,14 @@ object ConnectionManager {
                     val backoff = (1000L shl (reconnectAttempts - 1).coerceAtMost(6))
                         .coerceAtMost(settings.settings.value.reconnectMaxSecs * 1000L)
                     delay(backoff)
+                    // An error/disconnect during the backoff must not be
+                    // resurrected by a relaunch nobody asked for anymore.
+                    val afterBackoff = _state.value
+                    if (afterBackoff != ConnectionState.CONNECTING &&
+                        afterBackoff != ConnectionState.CONNECTED
+                    ) {
+                        continue
+                    }
                     val (mode, profile) = lastLaunchArgs ?: continue
                     // v1.1.1: guarded - the watchdog loops every 2 s in the app
                     // scope (auto-reconnect on by default); one throw out of
@@ -787,17 +883,72 @@ object ConnectionManager {
                     runCatching {
                         if (Engines.relaunch(appContext, profile)) {
                             _state.value = ConnectionState.CONNECTING
+                            awaitingGate = true
                             appendReconnectLog()
                         }
                     }.onFailure {
                         runCatching { CrashGuard.record("watchdog-relaunch", it) }
                     }
-                } else if (reconnectAttempts > 0) {
-                    // Give a stable run a clean slate again.
-                    if (Engines.phase() == CorePhase.READY) reconnectAttempts = 0
+                } else {
+                    // Give a stable run a clean slate again. For Xray,
+                    // stable means traffic-verified and long-lived - alive
+                    // alone used to reset the counter every tick, so an
+                    // instant-exit loop never accumulated attempts.
+                    if (reconnectAttempts > 0 && Engines.stable()) reconnectAttempts = 0
+                    if (awaitingGate && current == ConnectionState.CONNECTING) {
+                        val port = settings.settings.value.socksPort
+                        // Blocking probe (Xray traffic verification can take
+                        // seconds against a dead server): keep it off the
+                        // app scope's dispatcher.
+                        val gate = withContext(Dispatchers.IO) { Engines.connectedGate(port) }
+                        if (_state.value == ConnectionState.CONNECTING) {
+                            when (gate) {
+                                Engines.Gate.READY -> {
+                                    awaitingGate = false
+                                    markConnected(port)
+                                }
+                                Engines.Gate.TIMED_OUT -> {
+                                    AetherProcess.append(
+                                        "[-] xray traffic verification timed out after " +
+                                            "relaunch; the outbound never dialed through",
+                                    )
+                                    failXray(
+                                        Engines.xrayErrorDetail()
+                                            ?: appContext.getString(
+                                                com.aethergui.app.R.string.error_connect_timeout,
+                                            ),
+                                    )
+                                    return@launch
+                                }
+                                Engines.Gate.WAITING -> {}
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /** Generic banner + Xray's own last log line: the line is what tells
+     *  the user WHICH server field is wrong, so it rides along verbatim. */
+    private fun xrayErrorMessage(detail: String): String =
+        appContext.getString(com.aethergui.app.R.string.error_generic) + "\n" + detail
+
+    /** "\n<last xray log line>" when Xray said anything, else empty. */
+    private fun xrayDetailSuffix(): String =
+        Engines.xrayErrorDetail()?.let { "\n$it" } ?: ""
+
+    /**
+     * Xray gave up (instant-exit cap or restart cap): surface the last log
+     * line, stop both engines and tear the services down so no TUN keeps
+     * routing into a dead core. The ERROR state survives onServiceStopped.
+     */
+    private fun failXray(detail: String) {
+        AetherProcess.append("[-] xray kept dying; giving up instead of restart-looping: $detail")
+        markError(xrayErrorMessage(detail))
+        Engines.stop()
+        stopServiceSafe(appContext, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+        stopServiceSafe(appContext, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
     }
 
     private fun appendReconnectLog() {

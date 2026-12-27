@@ -865,6 +865,12 @@
     <string name="sub_group_refresh">به‌روزرسانی</string>
     <string name="sub_group_remove">حذف اشتراک</string>
     <string name="sub_removed">اشتراک حذف شد</string>
+    <string name="sub_free_title">منابع رایگان</string>
+    <string name="sub_free_add">افزودن</string>
+    <string name="sub_free_update">به‌روزرسانی</string>
+    <string name="home_no_profiles_title">هنوز کانفیگی ندارید</string>
+    <string name="home_no_profiles_body">برای شروع، از بخش کانفیگ‌ها یک منبع رایگان اضافه کنید یا کانفیگ خودتان را وارد کنید.</string>
+    <string name="home_no_profiles_action">رفتن به کانفیگ‌ها</string>
     <!-- v1.0.21: تست دسته‌ای -->
     <string name="batch_title">تست دسته‌ای · TCP</string>
     <string name="batch_run">تست همه</string>

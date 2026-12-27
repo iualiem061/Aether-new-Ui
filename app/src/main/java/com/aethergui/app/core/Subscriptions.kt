@@ -62,23 +62,27 @@ object Subscriptions {
      * skipped; anything that is not a vless/trojan/vmess/ss/hysteria2 link
      * counts as a failed line. Never throws.
      */
-    fun parseSubscriptionBody(text: String): List<Profile> {
-        val body = decodeIfBase64(text.trim())
-        return body.split('\n', '\r')
+    /** Candidate lines of a body: decoded, trimmed, blanks/comments out. */
+    private fun candidateLines(text: String): List<String> =
+        decodeIfBase64(text.trim()).split('\n', '\r')
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .mapNotNull { line ->
-                if (XrayConfig.isXrayLink(line)) XrayConfig.parseLink(line) else null
-            }
-    }
+
+    fun parseSubscriptionBody(text: String): List<Profile> =
+        candidateLines(text).mapNotNull { line ->
+            if (XrayConfig.isXrayLink(line)) XrayConfig.parseLink(line) else null
+        }
 
     /**
-     * The dedupe key inside one subscription: two entries pointing at the
-     * same server+protocol+credential are the same config. The VMess cipher
-     * and the transport may drift between refreshes; the identity does not.
+     * The dedupe key inside one subscription: same server+protocol+
+     * credential AND same transport/security/SNI are the same config.
+     * Providers routinely list one endpoint as ws+tls, grpc+reality and
+     * tcp+none side by side - those are different configs that connect
+     * differently, and the old key silently collapsed them into one.
      */
     fun dedupeKey(p: Profile): String =
-        "${p.method}|${p.xrayAddress}|${p.xrayPort}|${p.xrayId}"
+        "${p.method}|${p.xrayAddress.lowercase()}|${p.xrayPort}|${p.xrayId}" +
+            "|${p.xrayTransport}|${p.xraySecurity}|${p.xraySni.lowercase()}"
 
     /**
      * Base64 is only tried when the text does not ALREADY look like a link
@@ -205,7 +209,12 @@ object Subscriptions {
         if (parsed.isEmpty()) {
             return RefreshResult(0, 0, 0, failed, error = "no-valid-links")
         }
-        val incoming = parsed.map { it.copy(id = "", subscriptionId = subscriptionId) }
+        // Dedupe WITHIN the incoming body first: a provider listing the
+        // same config twice (or the same line repeated) must not create
+        // twins in the store. First occurrence wins.
+        val incoming = parsed
+            .map { it.copy(id = "", subscriptionId = subscriptionId) }
+            .distinctBy { dedupeKey(it) }
         val incomingKeys = incoming.map { dedupeKey(it) }.toSet()
         val existing = store.profiles.value.filter { it.subscriptionId == subscriptionId }
 
@@ -215,7 +224,17 @@ object Subscriptions {
 
         // Update-in-place: the surviving configs keep their id (and their
         // favourite flag), so a refresh never breaks the active-profile pick.
+        // Pre-existing twins (same dedupe key, from before incoming dedupe)
+        // are cleaned here: the first survives, later non-favourites go.
+        val seenExistingKeys = mutableSetOf<String>()
         existing.forEach { current ->
+            if (!seenExistingKeys.add(dedupeKey(current))) {
+                if (!current.favorite) {
+                    store.delete(current.id)
+                    removed++
+                }
+                return@forEach
+            }
             val fresh = incoming.firstOrNull { dedupeKey(it) == dedupeKey(current) }
             if (fresh == null) {
                 if (!current.favorite) {
@@ -248,6 +267,8 @@ object Subscriptions {
                     // the old obfs/auth while claiming to be fresh.
                     xrayObfs = fresh.xrayObfs,
                     xrayObfsPassword = fresh.xrayObfsPassword,
+                    xrayGrpcMultiMode = fresh.xrayGrpcMultiMode,
+                    xrayXhttpMode = fresh.xrayXhttpMode,
                 )
                 store.replace(merged)
                 updated++
@@ -262,12 +283,13 @@ object Subscriptions {
         return RefreshResult(added, updated, removed, failed)
     }
 
-    /** Lines the parser had to refuse - reported honestly, never hidden. */
-    fun countFailedLines(text: String): Int {
-        val body = decodeIfBase64(text.trim())
-        return body.split('\n', '\r')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .count { !XrayConfig.isXrayLink(it) }
-    }
+    /**
+     * Lines the parser had to refuse - reported honestly, never hidden:
+     * every candidate line that did not become a profile, including
+     * link-shaped lines whose payload was broken (the old count only
+     * tallied non-link lines, so a subscription of broken vless:// lines
+     * reported zero failures).
+     */
+    fun countFailedLines(text: String): Int =
+        candidateLines(text).size - parseSubscriptionBody(text).size
 }

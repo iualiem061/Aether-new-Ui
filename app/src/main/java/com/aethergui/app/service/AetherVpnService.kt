@@ -9,13 +9,11 @@ import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
-import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Engines
 import com.aethergui.app.core.LinkMonitor
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Settings
-import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.StatsBridge
 import com.aethergui.app.core.TunnelEngine
@@ -270,11 +268,43 @@ class AetherVpnService : VpnService() {
                     stopEverything()
                     return@launch
                 }
-                if (proxyOpen(socksPort) && Engines.phase() == CorePhase.READY) {
-                    ConnectionManager.markConnected(socksPort)
-                    updateNotification(NotificationHelper.STATE_CONNECTED)
-                    startLiveNotification()
+                // Xray instant-exit cap: surface its last log line now
+                // instead of watching the watchdog restart-loop it.
+                Engines.xrayFatalError()?.let { detail ->
+                    ConnectionManager.markError(getString(R.string.error_generic) + "\n" + detail)
+                    stopEverything()
                     return@launch
+                }
+                // The CONNECTED gate: MASQUE greeting+READY unchanged;
+                // Xray only once real traffic crossed its outbound, with
+                // a bounded verification window before an honest timeout.
+                val gate = Engines.connectedGate(socksPort)
+                // The traffic probe can block for seconds; a disconnect
+                // inside it must not be resurrected as CONNECTED.
+                if (stopping || !started) return@launch
+                when (gate) {
+                    Engines.Gate.READY -> {
+                        ConnectionManager.markConnected(socksPort)
+                        updateNotification(NotificationHelper.STATE_CONNECTED)
+                        startLiveNotification()
+                        return@launch
+                    }
+                    Engines.Gate.TIMED_OUT -> {
+                        AetherProcess.append(
+                            "[-] xray traffic verification timed out; " +
+                                "the outbound never dialed through",
+                        )
+                        val offline = !LinkMonitor.isOnline(this@AetherVpnService)
+                        val hintRes = if (offline) R.string.hint_no_internet else R.string.hint_slow_line
+                        ConnectionManager.markError(
+                            getString(R.string.error_connect_timeout) +
+                                (Engines.xrayErrorDetail()?.let { "\n$it" } ?: ""),
+                            getString(hintRes),
+                        )
+                        stopEverything()
+                        return@launch
+                    }
+                    Engines.Gate.WAITING -> {}
                 }
                 delay(1000)
             }
@@ -408,13 +438,6 @@ class AetherVpnService : VpnService() {
         )
         return file
     }
-
-    /**
-     * Real SOCKS5 greeting probe (see [SocksProbe]): a bare TCP connect
-     * succeeds on a self-connect too, which declared a false READY while the
-     * core was still scanning and blackholed all traffic behind the tunnel.
-     */
-    private fun proxyOpen(port: Int): Boolean = SocksProbe.answers(port)
 
     private fun startForegroundCompat() {
         // v1.1.1: this MUST never throw. The stop intent (and the connect one)

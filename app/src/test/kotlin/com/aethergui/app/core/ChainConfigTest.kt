@@ -51,7 +51,7 @@ class ChainConfigTest {
     fun directConfigHasNoProxySettings() {
         val main = vless("a", "main")
         val obs = outbounds(main)
-        assertEquals(2, obs.size, "direct config: proxy + freedom only")
+        assertEquals(3, obs.size, "direct config: proxy + dns-out + freedom")
         val proxy = obs[0].jsonObject
         assertEquals("proxy", proxy["tag"]!!.jsonPrimitive.content)
         assertNull(proxy["proxySettings"], "no chain -> no proxySettings")
@@ -64,7 +64,7 @@ class ChainConfigTest {
         val main = vless("a", "main")
         val hop = trojan("b", "hop")
         val obs = outbounds(main, hop)
-        assertEquals(3, obs.size, "chained config: proxy + hop + freedom")
+        assertEquals(4, obs.size, "chained config: proxy + hop + dns-out + freedom")
         val proxy = obs[0].jsonObject
         assertEquals("proxy", proxy["tag"]!!.jsonPrimitive.content)
         assertEquals(
@@ -82,8 +82,9 @@ class ChainConfigTest {
         val server = hopOut["settings"]!!.jsonObject["servers"]!!.jsonArray[0].jsonObject
         assertEquals("hop.example.com", server["address"]!!.jsonPrimitive.content)
         assertEquals(8443, server["port"]!!.jsonPrimitive.content.toInt())
+        assertEquals("dns-out", obs[2].jsonObject["tag"]!!.jsonPrimitive.content)
         // freedom stays the safety net, last
-        assertEquals("direct", obs[2].jsonObject["tag"]!!.jsonPrimitive.content)
+        assertEquals("direct", obs[3].jsonObject["tag"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -97,7 +98,7 @@ class ChainConfigTest {
         )
         val hop = vless("h", "hop")
         val obs = outbounds(main, hop)
-        assertEquals(3, obs.size)
+        assertEquals(4, obs.size)
         assertEquals("shadowsocks", obs[0].jsonObject["protocol"]!!.jsonPrimitive.content)
         assertEquals("vless", obs[1].jsonObject["protocol"]!!.jsonPrimitive.content)
         assertNotNull(obs[0].jsonObject["proxySettings"])
@@ -113,7 +114,7 @@ class ChainConfigTest {
             xrayAddress = "q.example.com", xrayPort = 443, xrayId = "auth",
         )
         val obs = outbounds(main, hop)
-        assertEquals(2, obs.size, "QUIC cannot ride a TCP hop -> direct fallback")
+        assertEquals(3, obs.size, "QUIC cannot ride a TCP hop -> direct fallback")
         assertNull(obs[0].jsonObject["proxySettings"])
     }
 
@@ -122,7 +123,7 @@ class ChainConfigTest {
         val main = vless("a", "main")
         val hop = vless("b", "hop", chained = true)
         val obs = outbounds(main, hop)
-        assertEquals(2, obs.size, "one layer, like Xray's dialerProxy")
+        assertEquals(3, obs.size, "one layer, like Xray's dialerProxy")
         assertNull(obs[0].jsonObject["proxySettings"])
     }
 
@@ -131,7 +132,7 @@ class ChainConfigTest {
         val main = vless("a", "main")
         val hop = trojan("b", "hop").copy(xrayPort = 0)
         val obs = outbounds(main, hop)
-        assertEquals(2, obs.size, "a hop without a port would break silently")
+        assertEquals(3, obs.size, "a hop without a port would break silently")
         assertNull(obs[0].jsonObject["proxySettings"])
     }
 
