@@ -447,7 +447,7 @@ object XrayConfig {
             Regex("(?i)\\b(join|channel|subscribe|free|vpn|config|configs|proxy|server|premium|vip|gift|offer|ads?)\\b"),
             " ",
         )
-        t = t.replace(Regex("[|/\\\\_~^*+=<>]+"), " ")
+        t = t.replace(Regex("[|/\\\\_~^*=<>]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim(' ', '-', '·', '.', ',', ':', ';', '(', ')', '[', ']')
         if (t.length > 40) {
