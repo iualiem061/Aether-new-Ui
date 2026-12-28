@@ -96,6 +96,12 @@ class ScreensScreenshotTest {
                     Profile(id = "shot-wg", name = "WireGuard", method = Method.WG, peer = "162.159.192.1:2408"),
                     Profile(id = "shot-gool", name = "gool", method = Method.GOOL),
                     Profile(id = "shot-vless", name = "VLESS · example.com:443", method = Method.VLESS, peer = "example.com:443", subscriptionId = shotSub.id),
+                    Profile(id = "shot-ss1", name = "Shadowsocks · 203.0.113.7:8388", method = Method.SS, peer = "203.0.113.7:8388", subscriptionId = shotSub.id),
+                    Profile(id = "shot-vless2", name = "VLESS · cdn.example.net:443", method = Method.VLESS, peer = "cdn.example.net:443", subscriptionId = shotSub.id),
+                    Profile(id = "shot-trojan", name = "Trojan · relay.example.org:443", method = Method.TROJAN, peer = "relay.example.org:443", subscriptionId = shotSub.id),
+                    Profile(id = "shot-ss2", name = "Shadowsocks · 198.51.100.9:1080", method = Method.SS, peer = "198.51.100.9:1080", subscriptionId = shotSub.id),
+                    Profile(id = "shot-hy2", name = "Hysteria2 · hy.example.com:443", method = Method.HYSTERIA2, peer = "hy.example.com:443", subscriptionId = shotSub.id),
+                    Profile(id = "shot-vless3", name = "VLESS · edge.example.io:8443", method = Method.VLESS, peer = "edge.example.io:8443", subscriptionId = shotSub.id),
                 ).forEach { ConnectionManager.profiles.add(it) }
             }
             ConnectionManager.setActiveProfile("shot-masque")
@@ -121,6 +127,7 @@ class ScreensScreenshotTest {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl,
                 LocalNeoUi provides true,
+                com.aethergui.app.ui.LocalNavClearance provides 96.dp,
             ) {
                 Box(
                     Modifier
@@ -163,6 +170,26 @@ class ScreensScreenshotTest {
             Screen(dark = true, tab = 1) { ProfilesScreen(snackbar) }
         }
         capture("configs-dark")
+    }
+
+    @Test
+    fun addRepositoryDark() {
+        composeRule.setContent {
+            Screen(dark = true, tab = 1) {
+                com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> })
+            }
+        }
+        capture("add-repository-dark")
+    }
+
+    @Test
+    fun addRepositoryLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 1) {
+                com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> })
+            }
+        }
+        capture("add-repository-light")
     }
 
     @Test

@@ -169,6 +169,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     var sortMenu by remember { mutableStateOf(false) }
     // v1.0.21, Feature A: the subscription import card's state.
     var subUrl by remember { mutableStateOf("") }
+    var showRepoDialog by remember { mutableStateOf(false) }
     var subBusy by remember { mutableStateOf(false) }
     var subBusyUrl by remember { mutableStateOf<String?>(null) }
     var subMenuFor by remember { mutableStateOf<String?>(null) }
@@ -278,7 +279,16 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             // the screen (and the spinner) for the whole import.
             val outcome = runCatching {
                 withContext(Dispatchers.IO) {
-                    val body = Subscriptions.fetchBody(context.applicationContext, sub.url)
+                    var body = ""
+                    var lastError: Exception? = null
+                    for (cand in Subscriptions.candidateSubscriptionUrls(sub.url)) {
+                        try {
+                            val b = Subscriptions.fetchBody(context.applicationContext, cand)
+                            if (Subscriptions.parseSubscriptionBody(b).isNotEmpty()) { body = b; break }
+                            if (body.isEmpty()) body = b
+                        } catch (e: Exception) { lastError = e }
+                    }
+                    if (body.isEmpty() && lastError != null) throw lastError
                     Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
                 }
             }
@@ -319,8 +329,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         if (url.isBlank() || subBusy) return
         // A URL that is already saved refreshes in place - never a duplicate
         // subscription row for the same source.
+        val candidates = Subscriptions.candidateSubscriptionUrls(url)
         val existing = ConnectionManager.subscriptions.subscriptions.value
-            .firstOrNull { normalizeSubUrl(it.url) == normalizeSubUrl(url) }
+            .firstOrNull { sub -> candidates.any { normalizeSubUrl(it) == normalizeSubUrl(sub.url) } }
         if (existing != null) {
             subUrl = ""
             refreshSubscription(existing)
@@ -331,7 +342,19 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         scope.launch {
             val outcome = runCatching {
                 withContext(Dispatchers.IO) {
-                    val body = Subscriptions.fetchBody(context.applicationContext, url)
+                    // Manual repository link: try raw candidates until one
+                    // parses (GitHub blob -> raw, Clash/plain/base64 auto).
+                    var canonical = candidates.first()
+                    var body = ""
+                    var lastError: Exception? = null
+                    for (cand in candidates) {
+                        try {
+                            val b = Subscriptions.fetchBody(context.applicationContext, cand)
+                            if (Subscriptions.parseSubscriptionBody(b).isNotEmpty()) { canonical = cand; body = b; break }
+                            if (body.isEmpty()) body = b
+                        } catch (e: Exception) { lastError = e }
+                    }
+                    if (body.isEmpty() && lastError != null) throw lastError
                     // v1.0.22 honesty fix: the subscription is SAVED only when its
                     // body actually parses. Until now an unusable body still left
                     // an empty subscription row behind, which read as a broken
@@ -342,9 +365,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         )
                     } else {
                         val name = displayName?.trim()?.takeIf { it.isNotEmpty() }
-                            ?: runCatching { java.net.URI(url).host ?: "" }.getOrDefault("")
+                            ?: runCatching { java.net.URI(canonical).path.trim('/').split('/').take(2).joinToString("/").ifBlank { java.net.URI(canonical).host ?: "" } }.getOrDefault("")
                                 .ifBlank { "Subscription" }
-                        val sub = ConnectionManager.subscriptions.add(name = name, url = url)
+                        val sub = ConnectionManager.subscriptions.add(name = name, url = canonical)
                         val res = Subscriptions.applySubscriptionBody(
                             ConnectionManager.profiles, sub.id, body,
                         )
@@ -388,6 +411,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     }
 
     fun removeSubscription(sub: Subscriptions.Subscription) {
+        if (ConnectionManager.profiles.profiles.value.any {
+                it.subscriptionId == sub.id &&
+                    it.id == ConnectionManager.settings.settings.value.activeProfileId
+            }) ConnectionManager.setActiveProfile(null)
         ConnectionManager.profiles.profiles.value
             .filter { it.subscriptionId == sub.id }
             .forEach {
@@ -640,6 +667,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 onImport = { importPayload(subUrl) },
                 existingUrls = subscriptions.map { normalizeSubUrl(it.url) }.toSet(),
                 busyUrl = subBusyUrl,
+                onAddRepository = { showRepoDialog = true },
                 onFreeSource = { source ->
                     haptic(ExpressiveHaptic.Tap)
                     val existing = subscriptions.firstOrNull { normalizeSubUrl(it.url) == normalizeSubUrl(source.url) }
@@ -885,50 +913,73 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     orderedSources.forEach { sub ->
                         val group = subsBySource[sub.id].orEmpty()
                         if (group.isEmpty()) return@forEach
-                        item(key = "sub-header-" + sub.id) {
-                            SubscriptionGroupHeader(
-                                subscription = sub,
-                                count = group.size,
-                                menuOpen = subMenuFor == sub.id,
-                                onMenuToggle = { subMenuFor = if (subMenuFor == sub.id) null else sub.id },
-                                onMenuDismiss = { subMenuFor = null },
-                                onRefresh = ::refreshSubscription,
-                                onRemove = ::removeSubscription,
-                                modifier = Modifier.padding(top = 16.dp),
-                            )
-                        }
-                        items(group.size, key = { "sub" + group[it].id }) { i ->
-                            Box(
-                                Modifier
-                                    .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                    )) {
-                                ProfileRow(
-                                    profile = group[i],
-                                    active = group[i].id == activeId,
-                                    sourceName = sub.name,
-                                    health = healthMap[group[i].id],
-                                    menuOpen = menuFor?.id == group[i].id,
-                                    onMenuToggle = { menuFor = if (menuFor?.id == group[i].id) null else group[i] },
-                                    onMenuDismiss = { menuFor = null },
-                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(group[i].id) },
-                                    onEdit = { editorFor = group[i]; showEditor = true },
-                                    onDuplicate = { duplicate(group[i]) },
-                                    onQr = { qrProfile = group[i] },
-                                    onCopy = {
-                                        clipboard.setText(
-                                            androidx.compose.ui.text.AnnotatedString(
-                                                com.aethergui.app.core.ProfileStore.encodePayload(group[i]),
-                                            ),
-                                        )
-                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
-                                    },
-                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(group[i].id) },
-                                    onDelete = { requestDelete(group[i]) },
-                                    confirmDelete = settings.confirmDelete,
+                        // Public configs live in their OWN bounded box with
+                        // internal scroll (like the original): hundreds of
+                        // configs never push the rest of the page away, and
+                        // every config is reachable by scrolling the box.
+                        item(key = "sub-box-" + sub.id) {
+                            Column(Modifier.padding(top = 16.dp)) {
+                                SubscriptionGroupHeader(
+                                    subscription = sub,
+                                    count = group.size,
+                                    menuOpen = subMenuFor == sub.id,
+                                    onMenuToggle = { subMenuFor = if (subMenuFor == sub.id) null else sub.id },
+                                    onMenuDismiss = { subMenuFor = null },
+                                    onRefresh = ::refreshSubscription,
+                                    onRemove = ::removeSubscription,
                                 )
+                                Spacer(Modifier.height(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(28.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp, MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    LazyColumn(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 408.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        items(group.size, key = { "sub" + group[it].id }) { i ->
+                                            Box(
+                                                Modifier.animateItem(
+                                                    fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                                    placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                                    fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                                ),
+                                            ) {
+                    ProfileRow(
+                        profile = group[i],
+                        active = group[i].id == activeId,
+                        sourceName = sub.name,
+                        health = healthMap[group[i].id],
+                        menuOpen = menuFor?.id == group[i].id,
+                        onMenuToggle = { menuFor = if (menuFor?.id == group[i].id) null else group[i] },
+                        onMenuDismiss = { menuFor = null },
+                        onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(group[i].id) },
+                        onEdit = { editorFor = group[i]; showEditor = true },
+                        onDuplicate = { duplicate(group[i]) },
+                        onQr = { qrProfile = group[i] },
+                        onCopy = {
+                            clipboard.setText(
+                                androidx.compose.ui.text.AnnotatedString(
+                                    com.aethergui.app.core.ProfileStore.encodePayload(group[i]),
+                                ),
+                            )
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                        },
+                        onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(group[i].id) },
+                        onDelete = { requestDelete(group[i]) },
+                        confirmDelete = settings.confirmDelete,
+                    )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -999,7 +1050,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     }
                     // Tail only clears the FAB; AppRoot already reserves
                     // the floating bar's footprint below the list.
-                    item { Spacer(Modifier.height(84.dp)) }
+                    item { Spacer(Modifier.height(72.dp)) }
                 }
             }
         }
@@ -1013,7 +1064,12 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             interactionSource = fabInteraction,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(24.dp)
+                // Raised clear above the floating navigation island so the
+                // new-config button is never hidden behind it.
+                .padding(
+                    end = 16.dp,
+                    bottom = com.aethergui.app.ui.LocalNavClearance.current + 16.dp,
+                )
                 // v1.0.24: the builder button arrives with the soft bounce the
                 // cards use, and keeps its pressed scale under the finger.
                 .livelyBounceIn(key = profiles.size == 0)
@@ -1022,6 +1078,17 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             Icon(Icons.Filled.Add, contentDescription = null)
             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.add_profile))
+        }
+
+        if (showRepoDialog) {
+            AddRepositoryDialog(
+                busy = subBusy,
+                onDismiss = { showRepoDialog = false },
+                onAdd = { name, url ->
+                    showRepoDialog = false
+                    importSubscription(url, displayName = name.ifBlank { null })
+                },
+            )
         }
 
         if (scanning) {
@@ -1603,6 +1670,7 @@ private fun SubscriptionImportCard(
     onImport: () -> Unit,
     existingUrls: Set<String>,
     busyUrl: String?,
+    onAddRepository: () -> Unit = {},
     onFreeSource: (FreeSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1713,6 +1781,16 @@ private fun SubscriptionImportCard(
                         }
                         Text(stringResource(R.string.sub_import_action))
                     }
+                }
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onAddRepository,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.repo_add_action))
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(
@@ -2132,3 +2210,61 @@ private fun BatchTestCard(
     }
 }
     }
+
+/** Manual repository: paste any subscription/repository link; format
+ *  (plain / base64 / Clash YAML, GitHub blob or raw) is auto-detected,
+ *  configs become usable, and the source can be updated/deleted. */
+@Composable
+internal fun AddRepositoryDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (name: String, url: String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    AetherAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.repo_add_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.repo_add_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(20.dp),
+                    label = { Text(stringResource(R.string.repo_name_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(20.dp),
+                    label = { Text(stringResource(R.string.repo_url_label)) },
+                    placeholder = { Text("https://github.com/…/sub.txt", style = AetherTextStyles.dataSmall) },
+                    textStyle = AetherTextStyles.dataSmall.copy(
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onAdd(name.trim(), url.trim()) },
+                enabled = !busy && url.isNotBlank(),
+                shape = RoundedCornerShape(50),
+            ) { Text(stringResource(R.string.repo_add_action)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}

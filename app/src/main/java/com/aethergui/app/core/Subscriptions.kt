@@ -128,10 +128,108 @@ object Subscriptions {
         return links.ifEmpty { null }
     }
 
-    fun parseSubscriptionBody(text: String): List<Profile> =
-        candidateLines(text).mapNotNull { line ->
+
+    /** Manual repository links: GitHub/GitLab blob pages become raw file
+     *  URLs; direct links pass through. Scheme-less github.com links too. */
+    fun candidateSubscriptionUrls(raw: String): List<String> {
+        var u = raw.trim()
+        if (u.isEmpty()) return emptyList()
+        if (!u.contains("://")) u = "https://$u"
+        val out = linkedSetOf(u)
+        val gh = Regex("""^https://github\.com/([^/]+)/([^/]+)/(?:blob|raw)/(.+)$""").find(u)
+        if (gh != null) out.add("https://raw.githubusercontent.com/${gh.groupValues[1]}/${gh.groupValues[2]}/${gh.groupValues[3].substringBefore('?')}")
+        if (u.contains("/-/blob/")) out.add(u.replace("/-/blob/", "/-/raw/"))
+        if (u.contains("?raw=1")) out.add(u.replace("?raw=1", ""))
+        // Raw first: the HTML blob page never parses as configs.
+        return out.sortedByDescending { it.contains("raw.githubusercontent") || it.contains("/-/raw/") }
+    }
+
+    /** Clash/Mihomo YAML (proxies:) auto-detection: each entry is turned
+     *  into its share link and parsed by the same honest parser. */
+    fun parseClashYaml(text: String): List<Profile> {
+        if (!Regex("""(?m)^proxies\s*:""").containsMatchIn(text)) return emptyList()
+        val body = text.substringAfter(Regex("""(?m)^proxies\s*:\s*$""").find(text)?.value ?: return emptyList())
+        // Entries start with "- " at the proxies indent; stop at next top key.
+        val entries = mutableListOf<String>()
+        var cur: StringBuilder? = null
+        for (line in body.lines()) {
+            if (Regex("""^[A-Za-z][\w-]*\s*:""").containsMatchIn(line)) break
+            if (Regex("""^\s*-\s""").containsMatchIn(line)) {
+                cur?.let { entries.add(it.toString()) }; cur = StringBuilder(line).append('\n')
+            } else cur?.append(line)?.append('\n')
+        }
+        cur?.let { entries.add(it.toString()) }
+        return entries.mapNotNull { clashEntryToLink(it) }
+            .mapNotNull { XrayConfig.parseLink(it) }
+    }
+
+    private fun clashField(block: String, vararg keys: String): String? {
+        for (k in keys) {
+            val m = Regex("""(?m)^\s*-?\s*${Regex.escape(k)}\s*:\s*(.+?)\s*$""").find(block) ?: continue
+            return m.groupValues[1].trim().trim('"', '\'').takeIf { it.isNotEmpty() }
+        }
+        return null
+    }
+
+    private fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    private fun clashEntryToLink(block: String): String? {
+        // Flow style: - {name: x, type: vless, server: ..., port: ...}
+        val flat = if (block.contains("{")) block.replace(Regex("""[,{}]"""), "\n") else block
+        val type = clashField(flat, "type")?.lowercase() ?: return null
+        val server = clashField(flat, "server") ?: return null
+        val port = clashField(flat, "port")?.toIntOrNull() ?: return null
+        val name = clashField(flat, "name") ?: type.uppercase()
+        val network = clashField(flat, "network")?.lowercase() ?: "tcp"
+        val tls = clashField(flat, "tls")?.lowercase() == "true"
+        val sni = clashField(flat, "servername", "sni") ?: ""
+        val pbk = clashField(flat, "public-key") ?: ""
+        val sid = clashField(flat, "short-id") ?: ""
+        val host = clashField(flat, "Host", "host") ?: ""
+        val path = clashField(flat, "path") ?: ""
+        val svc = clashField(flat, "grpc-service-name") ?: ""
+        val flow = clashField(flat, "flow") ?: ""
+        val fp = clashField(flat, "client-fingerprint") ?: ""
+        val insecure = clashField(flat, "skip-cert-verify")?.lowercase() == "true"
+        val q = mutableListOf<String>()
+        fun add(k: String, v: String) { if (v.isNotEmpty()) q.add("$k=${enc(v)}") }
+        when (type) {
+            "vless", "trojan", "vmess" -> {
+                val cred = if (type == "trojan") clashField(flat, "password") else clashField(flat, "uuid")
+                if (cred.isNullOrEmpty()) return null
+                add("type", network)
+                add("security", when { pbk.isNotEmpty() -> "reality"; tls -> "tls"; else -> "none" })
+                add("sni", sni); add("pbk", pbk); add("sid", sid); add("host", host)
+                add("path", path); add("serviceName", svc); add("flow", flow); add("fp", fp)
+                if (insecure) add("allowInsecure", "1")
+                if (type == "vmess") add("alterId", clashField(flat, "alterId") ?: "0")
+                return "$type://${enc(cred)}@$server:$port?${q.joinToString("&")}#${enc(name)}"
+            }
+            "ss" -> {
+                val cipher = clashField(flat, "cipher") ?: return null
+                val pass = clashField(flat, "password") ?: return null
+                val user = Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString("$cipher:$pass".toByteArray(Charsets.UTF_8))
+                return "ss://$user@$server:$port#${enc(name)}"
+            }
+            "hysteria2", "hy2" -> {
+                val pass = clashField(flat, "password") ?: return null
+                add("sni", sni); if (insecure) add("insecure", "1")
+                add("obfs", clashField(flat, "obfs") ?: "")
+                add("obfs-password", clashField(flat, "obfs-password") ?: "")
+                return "hysteria2://${enc(pass)}@$server:$port?${q.joinToString("&")}#${enc(name)}"
+            }
+            else -> return null
+        }
+    }
+
+    fun parseSubscriptionBody(text: String): List<Profile> {
+        val clash = parseClashYaml(text)
+        if (clash.isNotEmpty()) return clash
+        return candidateLines(text).mapNotNull { line ->
             if (XrayConfig.isXrayLink(line)) XrayConfig.parseLink(line) else null
         }
+    }
 
     /**
      * The dedupe key inside one subscription: same server+protocol+
@@ -729,5 +827,5 @@ object Subscriptions {
      * reported zero failures).
      */
     fun countFailedLines(text: String): Int =
-        candidateLines(text).size - parseSubscriptionBody(text).size
+        (candidateLines(text).size - parseSubscriptionBody(text).size).coerceAtLeast(0)
 }

@@ -1054,4 +1054,9 @@
     <string name="data_limit_notif_warning_text">امروز %1$s از %2$s مصرف شده (%3$d٪)</string>
     <string name="data_limit_notif_reached_title">محدودیت مصرف روزانه تمام شد</string>
     <string name="data_limit_notif_reached_text">امروز %1$s از %2$s مصرف شده (%3$d٪). تونل همچنان وصل می‌ماند.</string>
+    <string name="repo_add_title">افزودن مخزن</string>
+    <string name="repo_add_action">افزودن مخزن</string>
+    <string name="repo_name_label">نام (اختیاری)</string>
+    <string name="repo_url_label">لینک مخزن / اشتراک</string>
+    <string name="repo_add_hint">لینک را بچسبان — قالب ساده، بیس۶۴ و کلش خودکار شناسایی می‌شود.</string>
 </resources>

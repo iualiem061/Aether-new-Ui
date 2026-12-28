@@ -272,34 +272,33 @@ private fun Color.toNeutralGrey(): Color {
  * on top of the result, as before.
  */
 private fun ColorScheme.toNeutralDarkSurfaces(): ColorScheme = copy(
-    // Deep blue-black blend (user: not pure black, not flat blue): the page
-    // is a near-black navy, cards a step lighter blue-grey, hairlines carry
-    // a faint blue so surfaces separate without a black slab anywhere.
-    background = Color(0xFF050B16),
-    surface = Color(0xFF081120),
-    surfaceDim = Color(0xFF040912),
-    surfaceBright = Color(0xFF1B2A44),
-    surfaceContainerLowest = Color(0xFF040912),
-    surfaceContainerLow = Color(0xFF0B1626),
-    surfaceContainer = Color(0xFF101D31),
-    surfaceContainerHigh = Color(0xFF16263E),
-    surfaceContainerHighest = Color(0xFF1C304E),
-    surfaceVariant = Color(0xFF16263E),
-    surfaceTint = Color(0xFF0A1830),
+    // Mostly black, user-friendly (user 2026-12-28: less blue, more black):
+    // near-black neutral page/cards, only a whisper of blue in hairlines.
+    background = Color(0xFF030405),
+    surface = Color(0xFF07090B),
+    surfaceDim = Color(0xFF020304),
+    surfaceBright = Color(0xFF171B20),
+    surfaceContainerLowest = Color(0xFF020304),
+    surfaceContainerLow = Color(0xFF0A0C0F),
+    surfaceContainer = Color(0xFF0E1116),
+    surfaceContainerHigh = Color(0xFF14181E),
+    surfaceContainerHighest = Color(0xFF1A1F26),
+    surfaceVariant = Color(0xFF14181E),
+    surfaceTint = Color(0xFF0A0E14),
     onSurface = Color(0xFFFFFFFF),
     onBackground = Color(0xFFFFFFFF),
-    onSurfaceVariant = Color(0xFFA8B6CC),
-    outline = Color(0xFF3D5878),
-    outlineVariant = Color(0xFF22364F),
+    onSurfaceVariant = Color(0xFFA9B0B8),
+    outline = Color(0xFF39424D),
+    outlineVariant = Color(0xFF20262E),
     inverseSurface = Color(0xFFF5F5F5),
-    inverseOnSurface = Color(0xFF0B1626),
-    primaryContainer = Color(0xFF17365E),
+    inverseOnSurface = Color(0xFF0A0C0F),
+    primaryContainer = Color(0xFF14273F),
     onPrimaryContainer = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFF16263E),
+    secondaryContainer = Color(0xFF14181E),
     onSecondaryContainer = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFF16263E),
+    tertiaryContainer = Color(0xFF14181E),
     onTertiaryContainer = Color(0xFFFFFFFF),
-    scrim = Color(0xFF02060F),
+    scrim = Color(0xFF010202),
 )
 
 private val ExpressiveShapes = Shapes(

@@ -1047,4 +1047,9 @@
     <string name="data_limit_notif_warning_text">استُخدم اليوم %1$s من %2$s (%3$d٪)</string>
     <string name="data_limit_notif_reached_title">بلغت حد البيانات اليومي</string>
     <string name="data_limit_notif_reached_text">استُخدم اليوم %1$s من %2$s (%3$d٪). يبقى النفق متصلًا.</string>
+    <string name="repo_add_title">إضافة مستودع</string>
+    <string name="repo_add_action">إضافة مستودع</string>
+    <string name="repo_name_label">الاسم (اختياري)</string>
+    <string name="repo_url_label">رابط المستودع / الاشتراك</string>
+    <string name="repo_add_hint">الصق الرابط — يتم اكتشاف الصيغ تلقائيًا.</string>
 </resources>

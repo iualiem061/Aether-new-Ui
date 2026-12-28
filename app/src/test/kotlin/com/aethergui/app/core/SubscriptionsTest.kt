@@ -132,3 +132,43 @@ class LatencyHistoryTest {
         assertEquals(0, LatencyHistory.samples.value.size)
     }
 }
+
+class ManualRepositoryTest {
+    @Test
+    fun githubBlobBecomesRaw() {
+        val c = Subscriptions.candidateSubscriptionUrls(
+            "https://github.com/owner/repo/blob/main/sub.txt",
+        )
+        assertEquals("https://raw.githubusercontent.com/owner/repo/main/sub.txt", c.first())
+    }
+
+    @Test
+    fun clashYamlAutoDetected() {
+        val yaml = """
+            proxies:
+              - name: node1
+                type: vless
+                server: example.com
+                port: 443
+                uuid: 11111111-2222-3333-4444-555555555555
+                network: ws
+                tls: true
+                servername: example.com
+                ws-opts:
+                  path: /ws
+                  headers:
+                    Host: cdn.example.com
+              - name: node2
+                type: ss
+                server: 203.0.113.7
+                port: 8388
+                cipher: aes-256-gcm
+                password: secret
+            proxy-groups:
+              - name: auto
+                type: select
+        """.trimIndent()
+        val parsed = Subscriptions.parseSubscriptionBody(yaml)
+        assertEquals(2, parsed.size)
+    }
+}

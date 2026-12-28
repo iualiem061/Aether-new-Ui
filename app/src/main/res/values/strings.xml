@@ -1056,4 +1056,9 @@
     <string name="data_limit_notif_warning_text">%1$s of %2$s used today (%3$d%%)</string>
     <string name="data_limit_notif_reached_title">Daily data limit reached</string>
     <string name="data_limit_notif_reached_text">%1$s of %2$s used today (%3$d%%). The tunnel stays connected.</string>
+    <string name="repo_add_title">Add repository</string>
+    <string name="repo_add_action">Add repository</string>
+    <string name="repo_name_label">Name (optional)</string>
+    <string name="repo_url_label">Repository / subscription link</string>
+    <string name="repo_add_hint">Paste a link — plain, base64 and Clash formats are detected automatically.</string>
 </resources>
