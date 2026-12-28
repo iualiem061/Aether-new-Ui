@@ -19,19 +19,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -93,10 +97,10 @@ import com.aethergui.app.ui.motion.softPressed
  * because an exit location is what a config ultimately picks.
  */
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
-    HOME(R.string.tab_home, Icons.Outlined.Home),
-    PROFILES(R.string.tab_profiles, Icons.Outlined.Public),
-    LOGS(R.string.tab_logs, Icons.AutoMirrored.Outlined.Article),
-    SETTINGS(R.string.tab_settings, Icons.Outlined.Settings),
+    HOME(R.string.tab_home, Icons.Filled.Home),
+    PROFILES(R.string.tab_profiles, Icons.Filled.Public),
+    LOGS(R.string.tab_logs, Icons.AutoMirrored.Rounded.Article),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
 }
 
 /** Composition-local gate for the one-time VpnService consent dialog. */
@@ -110,6 +114,7 @@ val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { 
  *  the pills, the labels or the font scale change, moment by moment), the
  *  root keeps the last real number and the content padding follows it
  *  through one soft spring, so the page always clears the bar exactly. */
+private val NAV_BAR_MARGIN = 8.dp
 
 /**
  * v1.1.9, the aurora comes home. The v1.1.5 round retired the style picker
@@ -185,8 +190,9 @@ fun AppRoot() {
     // stole page space. The old
     // constant (margin*2+8) silently assumed a 20dp inset and buried the
     // last few dp of a page on 3-button phones; this reads the real one.
+    val navInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarFootprint by animateDpAsState(
-        targetValue = measuredBarHeight + 2.dp, // measured bar already spans the gesture inset
+        targetValue = measuredBarHeight + navInsetBottom + NAV_BAR_MARGIN + 2.dp,
         animationSpec = if (reduced) {
             androidx.compose.animation.core.snap()
         } else {
@@ -424,15 +430,12 @@ fun AppRoot() {
                         tab = Tab.entries[index]
                     },
                     onBarHeightPx = { measuredBarPx = it },
-                    // v1.1.8: one placement for every style - floating above
-                    // flush with the bottom edge. The
-                    // island paints its own glass body and NOTHING sits
-                    // behind it: the page scrolls under the open gap, the
-                    // one contract that survived the v1.1.7 ask.
-                    // Flat reference bar flush with the screen bottom; its
-                    // own body extends through the gesture inset, nothing
-                    // (no scrim rectangle) sits behind or around it.
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    // Floating pill above the gesture inset; nothing sits
+                    // behind it and the page scrolls under the open gap.
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = NAV_BAR_MARGIN),
                 )
             }
         } else {

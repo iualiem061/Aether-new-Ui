@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,10 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -57,7 +60,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.livelyGlowPulse
@@ -134,7 +136,7 @@ fun AetherNavBar(
  * reporter). The measured value replaces it immediately afterwards.
  */
 fun NavStyle.barHeight(): Dp = when (this) {
-    NavStyle.ISLAND -> 68.dp
+    NavStyle.ISLAND -> 86.dp
     NavStyle.EXPRESSIVE -> 62.dp
     NavStyle.FLOATING -> 62.dp
     NavStyle.COMPACT -> 54.dp
@@ -186,106 +188,90 @@ private fun AetherIslandBar(
     val dark = scheme.background.luminance() < 0.5f
     val haptic = rememberHaptics()
     val reduced = rememberReducedMotion()
-    // Black-minimal reference bar: flat pure-black (white in light), thin
-    // outline icons, small labels, hairline divider on the top edge. The
-    // liquid bulge survives only as a shallow 5dp swell of that top edge
-    // under the selected slot plus a travelling indicator line; the
-    // reference look stays dominant. No scrim/backdrop behind the bar -
-    // the bar body itself extends through the gesture inset (edge-to-edge).
-    val barColor = if (dark) Color.Black else Color.White
-    val dividerColor = if (dark) Color(0xFF222222) else Color(0xFFE5E5E5)
-    val selectedFg = if (dark) Color.White else Color(0xFF0B0D10)
-    val unselectedFg = if (dark) Color(0xFF7A7A7A) else Color(0xFF9A9A9A)
+    val ink = if (dark) Color(0xFF0A0A0A) else Color.White
+    val selectedBg = if (dark) Color.White else Color(0xFF0B0D10)
+    val selectedFg = if (dark) Color(0xFF0B0D10) else Color.White
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = androidx.compose.ui.platform.LocalDensity.current
 
-    // Fractional slot position on a slightly under-damped spring: the
-    // indicator + bulge glide, overshoot a touch and settle like liquid
-    // (snap under reduce-motion). Read only in draw/graphicsLayer phases.
-    val bulgePos = animateFloatAsState(
+    // ONE raised disc travels between slots on a no-bounce spring (snap
+    // under reduce-motion) instead of teleporting: its position is a
+    // fractional slot index read only in graphicsLayer, so the travel is
+    // pure transform - no relayout, no redraw of the bar body. While it
+    // travels it stretches a touch along the direction of motion and
+    // settles round on arrival.
+    val discPos = animateFloatAsState(
         targetValue = current.toFloat(),
+        // Reference movement only: a slightly under-damped liquid spring
+        // so the restored disc glides, overshoots a touch and settles.
         animationSpec = if (reduced) {
             androidx.compose.animation.core.snap()
         } else {
-            spring(dampingRatio = 0.82f, stiffness = 300f)
+            spring(dampingRatio = 0.78f, stiffness = 300f)
         },
-        label = "nav-bulge-pos",
+        label = "nav-disc-pos",
     )
+    var barWidthPx by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableFloatStateOf(0f)
+    }
 
+    // Reference nav: floating pill bar, selected tab is a large raised
+    // circle overlapping the bar's top edge (white disc in dark mode,
+    // black disc in light), other tabs icon + label inside the bar.
+    // Equal slots, no duplicates; Row order follows layout direction,
+    // so RTL puts خانه at the right exactly like the reference.
     Box(
         Modifier
             .fillMaxWidth()
-            .drawBehind {
-                if (tabs.isEmpty() || size.width <= 0f) return@drawBehind
-                val reserve = 6.dp.toPx()
-                val slotW = size.width / tabs.size
-                val logicalCx = slotW * (bulgePos.value + 0.5f)
-                val cx = if (rtl) size.width - logicalCx else logicalCx
-                val travel = abs(bulgePos.value - current).coerceIn(0f, 1f)
-                val dirPhysical = when {
-                    current.toFloat() > bulgePos.value -> if (rtl) -1f else 1f
-                    current.toFloat() < bulgePos.value -> if (rtl) 1f else -1f
-                    else -> 0f
-                }
-                val peakCx = cx + dirPhysical * 4.dp.toPx() * travel
-                val halfW = 32.dp.toPx() + 12.dp.toPx() * travel
-                val bulgeH = 5.dp.toPx() - 2.dp.toPx() * travel
-                fun bump(x: Float): Float {
-                    val t = (x - peakCx) / halfW
-                    if (t <= -1f || t >= 1f) return 0f
-                    val c = (kotlin.math.cos(Math.PI * t).toFloat() + 1f) / 2f
-                    return Math.pow(c.toDouble(), 1.12).toFloat()
-                }
-                fun topY(x: Float): Float = reserve - bulgeH * bump(x)
-                val step = 2.dp.toPx()
-                val path = androidx.compose.ui.graphics.Path()
-                path.moveTo(0f, topY(0f))
-                var x = 0f
-                while (x < size.width) {
-                    x = (x + step).coerceAtMost(size.width)
-                    path.lineTo(x, topY(x))
-                }
-                path.lineTo(size.width, size.height)
-                path.lineTo(0f, size.height)
-                path.close()
-                drawPath(path, barColor)
-                // Hairline divider riding the (barely swelling) top edge.
-                val edge = androidx.compose.ui.graphics.Path()
-                edge.moveTo(0f, topY(0f))
-                x = 0f
-                while (x < size.width) {
-                    x = (x + step).coerceAtMost(size.width)
-                    edge.lineTo(x, topY(x))
-                }
-                drawPath(edge, dividerColor, style = Stroke(width = 1.dp.toPx()))
-                // Travelling indicator line on the divider; it stretches a
-                // little while in flight (liquid) and is round-capped.
-                val lineW = 26.dp.toPx() + 16.dp.toPx() * travel
-                val lineY = topY(peakCx)
-                drawLine(
-                    color = selectedFg,
-                    start = Offset(peakCx - lineW / 2f, lineY),
-                    end = Offset(peakCx + lineW / 2f, lineY),
-                    strokeWidth = 2.5.dp.toPx(),
-                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                )
-            },
+            .padding(horizontal = 14.dp)
+            .height(86.dp)
+            .onSizeChanged { barWidthPx = it.width.toFloat() },
     ) {
+        // Bar body sits at the bottom; the raised disc overlaps its top.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(62.dp)
+                // No elevated shadow: the 14dp black shadow read as a dark
+                // rectangular layer behind the floating bar. The hairline
+                // rim alone separates the island from the page.
+                .glassChrome(
+                    shape = RoundedCornerShape(50),
+                    elevated = false,
+                    fallbackColor = ink,
+                )
+                .livelyGlowPulse(active = connected),
+        )
         Row(
             Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(top = 6.dp)
-                .navigationBarsPadding(),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(86.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
             tabs.forEachIndexed { index, (icon, labelRes) ->
                 val selected = current == index
                 val slotInteraction = androidx.compose.runtime.remember {
                     androidx.compose.foundation.interaction.MutableInteractionSource()
                 }
+                // The in-bar copy fades/scales down as the disc takes over
+                // the slot, and returns as the disc leaves.
+                val slotAlpha = animateFloatAsState(
+                    targetValue = if (selected) 0f else 1f,
+                    animationSpec = motionSpec(reduced, stiffness = 520f),
+                    label = "nav-slot-alpha",
+                )
+                val slotScale = animateFloatAsState(
+                    targetValue = if (selected) 0.9f else 1f,
+                    animationSpec = motionSpec(reduced, stiffness = 520f),
+                    label = "nav-slot-scale",
+                )
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(62.dp)
+                        .height(86.dp)
                         .clickable(
                             interactionSource = slotInteraction,
                             indication = null,
@@ -293,75 +279,151 @@ private fun AetherIslandBar(
                             haptic(ExpressiveHaptic.Tap)
                             onSelect(index)
                         },
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
                     Column(
                         Modifier
+                            .height(62.dp)
                             .softPressed(slotInteraction, pressedScale = 0.92f)
                             .graphicsLayer {
-                                val proximity = (1f - abs(bulgePos.value - index))
-                                    .coerceIn(0f, 1f)
-                                val eased = proximity * proximity * (3f - 2f * proximity)
-                                translationY = -2.dp.toPx() * eased
-                                val scale = 1f + 0.08f * eased
-                                scaleX = scale
-                                scaleY = scale
+                                alpha = slotAlpha.value
+                                scaleX = slotScale.value
+                                scaleY = slotScale.value
                             }
-                            .padding(horizontal = 2.dp),
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         val slotTint by animateColorAsState(
-                            targetValue = if (selected) selectedFg else unselectedFg,
-                            animationSpec = tween(
-                                240,
-                                easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                            ),
+                            targetValue = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                            animationSpec = tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                             label = "nav-slot-tint",
                         )
-                        Box {
-                            androidx.compose.material3.Icon(
-                                imageVector = icon,
-                                contentDescription = stringResource(labelRes),
-                                tint = slotTint,
-                                modifier = Modifier.size(23.dp),
-                            )
-                            if (connected && index == 0) {
-                                IslandLiveDot(
-                                    color = scheme.primary,
-                                    pulsing = !reduced,
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .size(6.dp),
-                                )
-                            }
-                        }
+                        androidx.compose.material3.Icon(
+                            imageVector = icon,
+                            contentDescription = stringResource(labelRes),
+                            tint = slotTint,
+                            modifier = Modifier.size(22.dp),
+                        )
                         if (showLabels) {
-                            Spacer(Modifier.height(3.dp))
-                            val label = stringResource(labelRes)
-                            // Reference labels are small + uppercase-ish.
-                            // Letter-spacing would break Persian joining, so
-                            // tracking/uppercase apply to Latin labels only.
-                            val latin = label.all { it.code < 128 }
+                            Spacer(Modifier.height(2.dp))
                             Text(
-                                text = if (latin) label.uppercase() else label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.5.sp,
-                                    lineHeight = 13.sp,
-                                    letterSpacing = if (latin) 1.1.sp else 0.sp,
-                                ),
-                                fontWeight = if (selected) {
-                                    androidx.compose.ui.text.font.FontWeight.SemiBold
-                                } else {
-                                    androidx.compose.ui.text.font.FontWeight.Medium
-                                },
-                                color = slotTint,
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.onSurfaceVariant,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                         }
+                    }
+                }
+            }
+        }
+        // The travelling disc itself, above the slots.
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = 5.dp)
+                .size(70.dp)
+                .graphicsLayer {
+                    val slotW = if (tabs.isEmpty()) {
+                        0f
+                    } else {
+                        (barWidthPx - with(density) { 12.dp.toPx() }) / tabs.size
+                    }
+                    val centreFromStart = with(density) { 6.dp.toPx() } +
+                        slotW * (discPos.value + 0.5f)
+                    val discPx = with(density) { 70.dp.toPx() }
+                    // BottomStart already parks the disc at the right edge
+                    // in RTL, so only the offset from that park spot differs.
+                    translationX = if (rtl) {
+                        discPx / 2f - centreFromStart
+                    } else {
+                        centreFromStart - discPx / 2f
+                    }
+                    // Liquid stretch while travelling, round on arrival.
+                    val travel = kotlin.math.abs(discPos.value - current)
+                        .coerceIn(0f, 1f)
+                    scaleX = 1f + 0.09f * travel
+                    scaleY = 1f - 0.05f * travel
+                    // Small arc lift mid-travel, settles back on arrival.
+                    translationY = with(density) { -4.dp.toPx() } * travel
+                    // Light touch only: a heavy elevation painted the dark
+                    // slab behind the bar the user asked to remove.
+                    shadowElevation = 6f
+                    shape = CircleShape
+                    clip = true
+                }
+                .background(selectedBg, CircleShape)
+                .border(1.dp, scheme.outlineVariant, CircleShape)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            val discIndex by androidx.compose.runtime.remember {
+                androidx.compose.runtime.derivedStateOf {
+                    kotlin.math.round(discPos.value).toInt().coerceIn(0, tabs.lastIndex)
+                }
+            }
+            AnimatedContent(
+                targetState = discIndex,
+                transitionSpec = {
+                    if (reduced) {
+                        fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                    } else {
+                        (fadeIn(tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
+                            scaleIn(
+                                initialScale = 0.72f,
+                                animationSpec = motionSpec(false, stiffness = 460f),
+                            ) +
+                            androidx.compose.animation.slideInVertically(
+                                animationSpec = motionSpec(false, stiffness = 460f),
+                            ) { it / 4 }) togetherWith
+                            (fadeOut(tween(110)) + scaleOut(
+                                targetScale = 0.72f,
+                                animationSpec = tween(110),
+                            ) + androidx.compose.animation.slideOutVertically(
+                                animationSpec = tween(110),
+                            ) { -it / 5 })
+                    }
+                },
+                label = "nav-disc-content",
+            ) { index ->
+                val (icon, labelRes) = tabs[index]
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box {
+                        androidx.compose.material3.Icon(
+                            imageVector = icon,
+                            contentDescription = stringResource(labelRes),
+                            tint = selectedFg,
+                            modifier = Modifier.size(25.dp),
+                        )
+                        if (connected && index == 0) {
+                            IslandLiveDot(
+                                color = scheme.primary,
+                                pulsing = !reduced,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(6.dp),
+                            )
+                        }
+                    }
+                    if (showLabels) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = selectedFg,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -420,7 +482,7 @@ private fun ExpressivePillBar(
     // sides, the hairline specular under the top edge and a soft shadow -
     // but on the AMOLED/very-dark theme the fill leans on solid ink so the
     // capsule stays a confident dark island instead of a grey veil.
-    val ink = if (dark) Color.Black else Color.White
+    val ink = if (dark) Color(0xFF14171C) else Color.White
     val chromeShape = RoundedCornerShape(percent = 50)
 
     Row(
