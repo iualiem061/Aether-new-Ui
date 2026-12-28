@@ -151,10 +151,28 @@ object Engines {
                 AetherProcess.append("[-] xray profile incomplete: fill server, port and id/password")
                 return false
             }
+            // Plaintext VLESS/Trojan to a public address: the bundled
+            // core refuses the config at load and no supported field
+            // or env re-allows it (see XrayConfig.unsupportedReason).
+            // Refuse here too, so no caller - watchdog included - can
+            // spawn a restart loop on it. ConnectionManager surfaces
+            // the localized reason before this point.
+            XrayConfig.unsupportedReason(profile)?.let { reason ->
+                active = Kind.XRAY
+                AetherProcess.append(
+                    "[-] xray profile unsupported ($reason): " +
+                        "${profile.method.methodLabel} without TLS/encryption " +
+                        "to ${profile.xrayAddress}:${profile.xrayPort}",
+                )
+                return false
+            }
             // v1.0.22, the protocol-combination option: resolve the saved
             // chain hop (standard proxySettings chaining) at connect time, so
             // an edited/renamed/deleted hop is always the live truth.
+            // An unsupported (plaintext public) hop is dropped by
+            // XrayConfig/XrayProcess and the session runs direct.
             val hop = ConnectionManager.profiles.byId(profile.chainProfileId)
+                ?.takeIf { XrayConfig.unsupportedReason(it) == null }
             // Stop the other engine BEFORE spawning: a leftover aether core
             // holding the SOCKS port made Xray die on its bind (and the
             // watchdog then relaunched it into the same wall).

@@ -40,7 +40,14 @@ import java.io.File
  */
 object ProfileTester {
 
-    enum class HealthState { OK, SLOW, DEAD, UNKNOWN }
+    enum class HealthState {
+        OK, SLOW, DEAD, UNKNOWN,
+
+        /** The core refuses this config outright (plaintext public
+         *  VLESS/Trojan): never dialled, never counted healthy, and
+         *  no TCP number is invented for a tunnel that cannot start. */
+        UNSUPPORTED,
+    }
 
     @Serializable
     data class ProfileHealth(
@@ -137,6 +144,17 @@ object ProfileTester {
      * failure, and the UI words it that way.
      */
     suspend fun testOne(profile: Profile, isLiveActive: Boolean, liveLatencyMs: Long?): ProfileHealth {
+        // Skip batch/auto dialling entirely: a TCP handshake to a
+        // plaintext public VLESS/Trojan server can succeed while the
+        // core refuses the config, so a green badge would lie.
+        if (XrayConfig.unsupportedReason(profile) != null) {
+            return ProfileHealth(
+                profileId = profile.id,
+                latencyMs = null,
+                state = HealthState.UNSUPPORTED.name,
+                testedAt = System.currentTimeMillis(),
+            )
+        }
         if (isLiveActive) {
             return ProfileHealth(
                 profileId = profile.id,

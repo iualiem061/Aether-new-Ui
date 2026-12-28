@@ -62,6 +62,105 @@ object XrayConfig {
     private fun hostHeaderFor(p: Profile): String =
         p.xrayHost.ifBlank { serverNameFor(p) }
 
+    /**
+     * Why the bundled core (Xray v26.11.9) will refuse this profile at
+     * config load, before any dial. Since Xray v26.7.11 there is NO
+     * supported config field or environment variable that re-allows a
+     * plaintext VLESS/Trojan outbound to a public address: the core
+     * rejects it in `validateOutboundTransportSecurity`
+     * ("vless without TLS or other encryption is prohibited unless the
+     * server address is a private IP or domain", same for trojan).
+     * The only supported shapes are TLS, REALITY, VLESS Encryption
+     * (a real `mlkem768x25519plus...` value, which the server must
+     * also be configured for - it cannot be invented client-side), or
+     * a private/local server address. Anything else is marked
+     * unsupported BEFORE connect instead of dying in a restart loop.
+     */
+    enum class UnsupportedReason { PLAIN_VLESS_PUBLIC, PLAIN_TROJAN_PUBLIC }
+
+    /** Non-null when [p] is a plaintext VLESS/Trojan config the core
+     *  refuses outright; null when it may dial (or fails for other,
+     *  ordinary reasons the connect path already reports). */
+    fun unsupportedReason(p: Profile): UnsupportedReason? {
+        if (p.xrayAddress.isBlank()) return null // incomplete, reported elsewhere
+        if (effectiveSecurity(p) != XraySecurity.NONE) return null
+        if (isPrivateOrLocalAddress(p.xrayAddress)) return null
+        return when (p.method) {
+            // VLESS Encryption counts as encryption: a real value in
+            // xrayCipher (blank/"none"/"auto" all render "none").
+            Method.VLESS -> if (hasVlessEncryption(p)) {
+                null
+            } else {
+                UnsupportedReason.PLAIN_VLESS_PUBLIC
+            }
+            Method.TROJAN -> UnsupportedReason.PLAIN_TROJAN_PUBLIC
+            // VMess/Shadowsocks/Hysteria2 carry their own encryption.
+            else -> null
+        }
+    }
+
+    private fun hasVlessEncryption(p: Profile): Boolean {
+        val cipher = p.xrayCipher.trim()
+        return cipher.isNotEmpty() &&
+            !cipher.equals("none", ignoreCase = true) &&
+            !cipher.equals("auto", ignoreCase = true)
+    }
+
+    /**
+     * The core's private/local exemption, mirrored: RFC1918, loopback
+     * and link-local IPs, IPv6 unique-local, and local domain names
+     * (no dot, or a local suffix). CGNAT 100.64.0.0/10 is NOT private
+     * to the core (since v26.10.31) and a public domain is public
+     * even if it happens to resolve locally - the core judges the
+     * written address, so this does too.
+     */
+    internal fun isPrivateOrLocalAddress(rawAddress: String): Boolean {
+        var host = rawAddress.trim().trimEnd('.')
+        if (host.startsWith("[") && host.endsWith("]")) {
+            host = host.substring(1, host.length - 1)
+        }
+        host = host.substringBefore('%') // strip an IPv6 zone id
+        if (host.isEmpty()) return false
+        parseIpv4(host)?.let { octets ->
+            val (a, b) = octets[0] to octets[1]
+            return a == 10 || a == 127 ||
+                (a == 172 && b in 16..31) ||
+                (a == 192 && b == 168) ||
+                (a == 169 && b == 254)
+        }
+        if (host.contains(':')) {
+            // IPv6 literal (a domain never contains a colon here).
+            val lower = host.lowercase()
+            if (lower == "::1") return true
+            // IPv4-mapped form judges by the embedded IPv4 address.
+            if (lower.startsWith("::ffff:")) {
+                return isPrivateOrLocalAddress(lower.removePrefix("::ffff:"))
+            }
+            val first = lower.substringBefore(':').toIntOrNull(16) ?: return false
+            return first in 0xFC00..0xFDFF || // fc00::/7 unique-local
+                first in 0xFE80..0xFEBF // fe80::/10 link-local
+        }
+        val domain = host.lowercase()
+        if (!domain.contains('.')) return true // "nas", "localhost", ...
+        return listOf(
+            ".lan", ".local", ".localdomain", ".internal",
+            ".home.arpa", ".test", ".example", ".invalid", ".localhost",
+        ).any { domain.endsWith(it) }
+    }
+
+    /** Four decimal octets, or null when [host] is not an IPv4 literal. */
+    private fun parseIpv4(host: String): List<Int>? {
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        val octets = parts.map { part ->
+            if (part.isEmpty() || part.length > 3 || !part.all { it.isDigit() }) {
+                return null
+            }
+            part.toInt().takeIf { it in 0..255 } ?: return null
+        }
+        return octets
+    }
+
     /** The stored uTLS fingerprint string; empty = the Go TLS default. */
     private fun storedFingerprintArg(p: Profile): String = when (p.xrayFp) {
         XrayFingerprint.NONE -> ""
@@ -136,7 +235,10 @@ object XrayConfig {
             it.method.chainableTcp &&
                 it !== profile &&
                 it.xrayAddress.isNotBlank() && it.xrayPort > 0 &&
-                it.chainProfileId.isBlank() // single layer: no hop-of-a-hop
+                it.chainProfileId.isBlank() && // single layer: no hop-of-a-hop
+                // A plaintext public hop makes the core refuse the WHOLE
+                // config; dropping the hop keeps the main outbound dialable.
+                unsupportedReason(it) == null
         }?.let { outboundFor(it, "hop") }
         val main = outboundFor(profile, "proxy")
         val outbound = if (usableHop != null) {
@@ -257,15 +359,15 @@ object XrayConfig {
                     // wsSettings field) dropped early data and, on
                     // servers that require it, the connection.
                     put("path", p.xrayPath.ifBlank { "/" })
-                    // Host header falls back to sni/address-domain: the
-                    // model documents "WS Host when host is blank", and
+                    // Host falls back to sni/address-domain: the model
+                    // documents "WS Host when host is blank", and
                     // CDN-fronted public configs (address = CDN IP or
                     // workers.dev, sni = real host, no host=) 403
-                    // without it.
+                    // without it. It rides the independent "host"
+                    // field: "Host" inside "headers" is deprecated in
+                    // the bundled core and warns on every start.
                     val host = hostHeaderFor(p)
-                    if (host.isNotBlank()) {
-                        put("headers", buildJsonObject { put("Host", host) })
-                    }
+                    if (host.isNotBlank()) put("host", host)
                 })
                 XrayTransport.GRPC -> put("grpcSettings", buildJsonObject {
                     // serviceName rides xrayPath, authority rides xrayHost -

@@ -335,13 +335,16 @@ class XrayConfigFixesTest {
             "cdn.example.com",
             stream(byHost)["tlsSettings"]!!.jsonObject["serverName"]!!.jsonPrimitive.content,
         )
-        // WS Host header falls back to sni when host= is absent (CDN IP
-        // address + sni is the standard public shape).
+        // WS Host falls back to sni when host= is absent (CDN IP
+        // address + sni is the standard public shape), riding the
+        // independent "host" field - "Host" in "headers" is the
+        // deprecated shape the core warns about on every start.
         val bySni = XrayConfig.parseLink(
             "vless://$uuid@1.2.3.4:443?security=tls&sni=real.example.com&type=ws&path=%2Fws#a",
         )!!
-        val headers = stream(bySni)["wsSettings"]!!.jsonObject["headers"]!!.jsonObject
-        assertEquals("real.example.com", headers["Host"]!!.jsonPrimitive.content)
+        val ws = stream(bySni)["wsSettings"]!!.jsonObject
+        assertEquals("real.example.com", ws["host"]!!.jsonPrimitive.content)
+        assertNull(ws["headers"], "no deprecated headers.Host")
     }
 
     @Test

@@ -184,6 +184,28 @@ object ConnectionManager {
     fun activeProfile(): Profile? =
         profiles.byId(settings.settings.value.activeProfileId)
 
+    /**
+     * Localized (error, hint) when [profile] is a plaintext public
+     * VLESS/Trojan config the bundled Xray core refuses at load
+     * (no supported config/env re-allows it - see
+     * [XrayConfig.unsupportedReason]); null when it may connect.
+     * Every connect path checks this BEFORE a service/core starts,
+     * so the user gets the real reason instead of a restart loop
+     * behind a "Connecting" spinner.
+     */
+    private fun unsupportedMessage(profile: Profile): Pair<String, String>? {
+        val reason = XrayConfig.unsupportedReason(profile) ?: return null
+        val localized = appContext.localized()
+        val errorRes = when (reason) {
+            XrayConfig.UnsupportedReason.PLAIN_VLESS_PUBLIC ->
+                com.aethergui.app.R.string.error_xray_plain_vless
+            XrayConfig.UnsupportedReason.PLAIN_TROJAN_PUBLIC ->
+                com.aethergui.app.R.string.error_xray_plain_trojan
+        }
+        return localized.getString(errorRes) to
+            localized.getString(com.aethergui.app.R.string.hint_xray_plain)
+    }
+
     fun setActiveProfile(id: String?) {
         settings.setActiveProfile(id)
     }
@@ -225,6 +247,18 @@ object ConnectionManager {
                 ?: profiles.profiles.value.firstOrNull()
             if (profile == null) {
                 markError(appContext.localized().getString(com.aethergui.app.R.string.error_no_profile))
+                return false
+            }
+            // Unsupported plaintext public config: honest error now,
+            // no service, no CONNECTING, no watchdog retry loop.
+            unsupportedMessage(profile)?.let { (message, hint) ->
+                setActiveProfile(profile.id)
+                AetherProcess.append(
+                    "[-] connect refused: unsupported plaintext " +
+                        "${profile.method.methodLabel} config " +
+                        "(${profile.xrayAddress}:${profile.xrayPort})",
+                )
+                markError(message, hint)
                 return false
             }
             val effectiveMode = mode ?: settings.settings.value.defaultMode
@@ -397,6 +431,22 @@ object ConnectionManager {
         if (_state.value == ConnectionState.CONNECTED ||
             _state.value == ConnectionState.CONNECTING
         ) {
+            // Unsupported plaintext public config: refuse the switch
+            // and KEEP the live session - tearing a working tunnel
+            // down for a config the core will refuse is the worst
+            // outcome. The reason rides the error banner; the state
+            // stays honestly CONNECTED/CONNECTING on the old profile.
+            unsupportedMessage(profile)?.let { (message, hint) ->
+                AetherProcess.append(
+                    "[-] switch refused: unsupported plaintext " +
+                        "${profile.method.methodLabel} config " +
+                        "(${profile.xrayAddress}:${profile.xrayPort}); " +
+                        "keeping the current session",
+                )
+                _error.value = message
+                _errorHint.value = hint
+                return@runCatching false
+            }
             val mode = activeMode ?: settings.settings.value.defaultMode
             setActiveProfile(id)
             _error.value = null
@@ -490,6 +540,17 @@ object ConnectionManager {
         // profile is the same honest error connect() reports.
         val profile = override ?: activeProfile() ?: run {
             markError(appContext.localized().getString(com.aethergui.app.R.string.error_no_profile))
+            return false
+        }
+        // Same unsupported gate as connect(), for service-driven and
+        // fallback launches that never passed through connect().
+        unsupportedMessage(profile)?.let { (message, hint) ->
+            AetherProcess.append(
+                "[-] launch refused: unsupported plaintext " +
+                    "${profile.method.methodLabel} config " +
+                    "(${profile.xrayAddress}:${profile.xrayPort})",
+            )
+            markError(message, hint)
             return false
         }
         val s = settings.settings.value
@@ -962,6 +1023,15 @@ object ConnectionManager {
                         failXray(detail)
                         return@launch
                     }
+                    // Config-invalid / unsupported: relaunching the
+                    // identical config only refuses again. Give up
+                    // now with the localized reason, never loop.
+                    lastLaunchArgs?.second?.let { profile ->
+                        unsupportedMessage(profile)?.let { (message, hint) ->
+                            failUnsupported(message, hint)
+                            return@launch
+                        }
+                    }
                     if (!s.autoReconnect || lastLaunchArgs == null) {
                         markError(
                             appContext.localized().getString(com.aethergui.app.R.string.error_generic) +
@@ -1065,6 +1135,16 @@ object ConnectionManager {
     private fun failXray(detail: String) {
         AetherProcess.append("[-] xray kept dying; giving up instead of restart-looping: $detail")
         markError(xrayErrorMessage(detail))
+        Engines.stop()
+        stopServiceSafe(appContext, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
+        stopServiceSafe(appContext, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)
+    }
+
+    /** Unsupported plaintext config reached the watchdog: same
+     *  teardown as [failXray], with the localized reason as-is. */
+    private fun failUnsupported(message: String, hint: String) {
+        AetherProcess.append("[-] unsupported config; giving up instead of restart-looping")
+        markError(message, hint)
         Engines.stop()
         stopServiceSafe(appContext, AetherVpnService::class.java, AetherVpnService.ACTION_STOP)
         stopServiceSafe(appContext, AetherSocksService::class.java, AetherSocksService.ACTION_STOP)

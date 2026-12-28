@@ -362,6 +362,9 @@
     <string name="add">إضافة</string>
     <string name="loading">جارٍ التحميل</string>
     <string name="error_generic">حدث خطأ ما</string>
+    <string name="error_xray_plain_vless">هذا الإعداد VLESS بلا TLS أو تشفير. ترفض نواة Xray اتصال VLESS العادي بخادم عام، فلا يمكن الاتصال.</string>
+    <string name="error_xray_plain_trojan">هذا الإعداد Trojan بلا TLS. ترفض نواة Xray اتصال Trojan العادي بخادم عام، فلا يمكن الاتصال.</string>
+    <string name="hint_xray_plain">اختر إعدادًا فيه TLS أو REALITY أو تشفير VLESS، أو اطلبه من المزوّد.</string>
     <string name="permission_needed">إذن مطلوب</string>
     <string name="open_settings">فتح الإعدادات</string>
     <string name="grant">منح</string>
@@ -753,7 +756,7 @@
     <string name="xray_sec_reality">REALITY</string>
     <string name="xray_sec_reality_hint">يستعير مصافحة موقع حقيقي؛ يحتاج المفتاح العام للخادم</string>
     <string name="xray_sec_none">بلا تشفير</string>
-    <string name="xray_sec_none_hint">بدون تشفير: للعناوين العامة فقط، مثل إعدادات PattNG السهلة</string>
+    <string name="xray_sec_none_hint">بدون تشفير: للخوادم الخاصة/المحلية فقط؛ الخادم العام ترفضه النواة</string>
     <string name="xray_transport">النقل</string>
     <string name="xray_trans_tcp">TCP</string>
     <string name="xray_trans_tcp_hint">مباشر بلا غلاف</string>
@@ -874,6 +877,7 @@
     <string name="batch_idle_hint">%1$d إعداد · العتبة 150/300 ms</string>
     <string name="batch_dead">لا يستجيب</string>
     <string name="batch_unknown">تُوجد نقطة النهاية عند الاتصال</string>
+    <string name="batch_unsupported">غير مدعوم: بلا TLS/تشفير</string>
     <!-- v1.0.21: الترتيب حسب الاستجابة -->
     <string name="profile_sort_latency">حسب الاستجابة</string>
 

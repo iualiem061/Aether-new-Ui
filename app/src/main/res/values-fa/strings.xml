@@ -458,6 +458,9 @@
     <string name="add">افزودن</string>
     <string name="loading">در حال بارگذاری</string>
     <string name="error_generic">مشکلی پیش آمد</string>
+    <string name="error_xray_plain_vless">این کانفیگ VLESS بدون TLS یا رمزنگاری است. هسته Xray اتصال VLESS ساده به سرور عمومی را رد می‌کند، پس وصل نمی‌شود.</string>
+    <string name="error_xray_plain_trojan">این کانفیگ Trojan بدون TLS است. هسته Xray اتصال Trojan ساده به سرور عمومی را رد می‌کند، پس وصل نمی‌شود.</string>
+    <string name="hint_xray_plain">کانفیگی با TLS، REALITY یا رمزنگاری VLESS انتخاب کنید، یا از ارائه‌دهنده چنین کانفیگی بخواهید.</string>
     <string name="permission_needed">مجوز لازم است</string>
     <string name="open_settings">باز کردن تنظیمات</string>
     <string name="grant">اجازه دادن</string>
@@ -753,7 +756,7 @@
     <string name="xray_sec_reality">REALITY</string>
     <string name="xray_sec_reality_hint">دست‌دهی یک سایت واقعی را قرض می‌گیرد؛ کلید عمومی سرور لازم دارد</string>
     <string name="xray_sec_none">هیچ (بدون رمز)</string>
-    <string name="xray_sec_none_hint">بدون رمزنگاری: فقط برای آدرس‌های عمومی، مثل کانفیگ‌های ساده PattNG</string>
+    <string name="xray_sec_none_hint">بدون رمزنگاری: فقط سرورهای خصوصی/محلی؛ سرور عمومی را هسته رد می‌کند</string>
     <string name="xray_transport">ترنسپورت</string>
     <string name="xray_trans_tcp">TCP</string>
     <string name="xray_trans_tcp_hint">مستقیم، بدون پوشش</string>
@@ -884,6 +887,7 @@
     <string name="batch_idle_hint">%1$d کانفیگ · آستانه ۱۵۰/۳۰۰ میلی‌ثانیه</string>
     <string name="batch_dead">دستنیافتنی</string>
     <string name="batch_unknown">نقطه پایانی هنگام اتصال پیدا می‌شود</string>
+    <string name="batch_unsupported">پشتیبانی نمی‌شود: بدون TLS/رمزنگاری</string>
     <!-- v1.0.21: مرتب‌سازی با تأخیر -->
     <string name="profile_sort_latency">ترتیب با تأخیر</string>
 

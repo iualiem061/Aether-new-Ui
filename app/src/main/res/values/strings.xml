@@ -459,6 +459,9 @@
     <string name="add">Add</string>
     <string name="loading">Loading</string>
     <string name="error_generic">Something went wrong</string>
+    <string name="error_xray_plain_vless">This VLESS config has no TLS or encryption. The Xray core refuses plain VLESS to a public server, so it cannot connect.</string>
+    <string name="error_xray_plain_trojan">This Trojan config has no TLS. The Xray core refuses plain Trojan to a public server, so it cannot connect.</string>
+    <string name="hint_xray_plain">Pick a config with TLS, REALITY or VLESS encryption, or ask the provider for one.</string>
     <string name="permission_needed">Permission needed</string>
     <string name="open_settings">Open settings</string>
     <string name="grant">Grant</string>
@@ -756,7 +759,7 @@
     <string name="xray_sec_reality">REALITY</string>
     <string name="xray_sec_reality_hint">Steals a real site\u2019s handshake; needs the server\u2019s public key</string>
     <string name="xray_sec_none">None (plain)</string>
-    <string name="xray_sec_none_hint">Unencrypted: only for public addresses, like PattNG\u2019s plain configs</string>
+    <string name="xray_sec_none_hint">Unencrypted: private/local servers only; the core refuses public ones</string>
     <string name="xray_transport">Transport</string>
     <string name="xray_trans_tcp">TCP</string>
     <string name="xray_trans_tcp_hint">Direct, no wrapping</string>
@@ -887,6 +890,7 @@
     <string name="batch_idle_hint">%1$d configs \u00b7 thresholds 150/300 ms</string>
     <string name="batch_dead">Unreachable</string>
     <string name="batch_unknown">Endpoint found at connect</string>
+    <string name="batch_unsupported">Unsupported: no TLS/encryption</string>
     <!-- v1.0.21: latency sort -->
     <string name="profile_sort_latency">Latency</string>
 

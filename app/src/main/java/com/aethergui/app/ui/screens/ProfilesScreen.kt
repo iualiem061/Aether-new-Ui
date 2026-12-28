@@ -111,6 +111,7 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.ScanMode
 import com.aethergui.app.core.ProfileTester
+import com.aethergui.app.core.XrayConfig
 import com.aethergui.app.core.Subscriptions
 import com.aethergui.app.ui.motion.livelyOrbit
 import com.aethergui.app.core.Profile
@@ -1307,6 +1308,7 @@ private fun ProfileRow(
                     HealthBadge(
                         health = health,
                         activeLive = active && tunnelState == ConnectionState.CONNECTED,
+                        unsupported = XrayConfig.unsupportedReason(profile) != null,
                         modifier = Modifier.padding(top = 3.dp),
                     )
                 }
@@ -1447,6 +1449,7 @@ private fun ProfileGridCell(
             HealthBadge(
                 health = health,
                 activeLive = active && tunnelState == ConnectionState.CONNECTED,
+                unsupported = XrayConfig.unsupportedReason(profile) != null,
                 modifier = Modifier.padding(start = 2.dp, top = 2.dp),
             )
         }
@@ -1507,6 +1510,7 @@ private fun HealthBadge(
     health: ProfileTester.ProfileHealth?,
     activeLive: Boolean,
     modifier: Modifier = Modifier,
+    unsupported: Boolean = false,
 ) {
     val liveLatencyState = ConnectionManager.latencyMs.collectAsStateWithLifecycle()
     val liveLatency = liveLatencyState.value
@@ -1515,6 +1519,10 @@ private fun HealthBadge(
         else -> health?.latencyMs
     }
     val state = when {
+        // Marked before connect and before any batch run: the core
+        // refuses plaintext public VLESS/Trojan outright, so no
+        // stale TCP verdict may dress it up as reachable.
+        unsupported -> ProfileTester.HealthState.UNSUPPORTED
         activeLive && liveLatency != null -> ProfileTester.bucket(liveLatency)
         health == null -> null
         else -> health.healthState
@@ -1528,12 +1536,14 @@ private fun HealthBadge(
             if (live) stringResource(R.string.tunnel_latency) + " ${ms}ms" else "TCP ${ms}ms"
         ProfileTester.HealthState.DEAD -> "TCP · " + stringResource(R.string.batch_dead)
         ProfileTester.HealthState.UNKNOWN -> stringResource(R.string.batch_unknown)
+        ProfileTester.HealthState.UNSUPPORTED -> stringResource(R.string.batch_unsupported)
     }
     if (text == null) return
     val color = when (state) {
         ProfileTester.HealthState.OK -> MaterialTheme.colorScheme.primary
         ProfileTester.HealthState.SLOW -> com.aethergui.app.ui.theme.Aether.extended.highlight
-        ProfileTester.HealthState.DEAD -> MaterialTheme.colorScheme.error
+        ProfileTester.HealthState.DEAD,
+        ProfileTester.HealthState.UNSUPPORTED -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(

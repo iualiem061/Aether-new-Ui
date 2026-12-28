@@ -36,7 +36,8 @@ enum class XraySecurity {
     @SerialName("auto") AUTO,
     @SerialName("tls") TLS,
     @SerialName("reality") REALITY,
-    /** Unencrypted: PattNG's plain configs for public addresses. */
+    /** Unencrypted: private/local servers only - the bundled core
+     *  refuses plaintext VLESS/Trojan to a public address. */
     @SerialName("none") NONE,
 }
 
