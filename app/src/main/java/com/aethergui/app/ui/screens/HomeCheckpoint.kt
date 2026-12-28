@@ -136,13 +136,13 @@ fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
         Spacer(Modifier.weight(1f))
         Box(
             Modifier.clip(RoundedCornerShape(50))
-                .background(HomeTokens.Accent.copy(alpha = if (dark) 0.20f else 0.10f))
-                .border(1.dp, HomeTokens.Accent.copy(alpha = 0.35f), RoundedCornerShape(50))
+                .background(if (dark) Color.White.copy(alpha = 0.08f) else HomeTokens.Accent.copy(alpha = 0.10f))
+                .border(1.dp, if (dark) Color(0xFF333333) else HomeTokens.Accent.copy(alpha = 0.35f), RoundedCornerShape(50))
                 .padding(horizontal = 11.dp, vertical = 6.dp),
         ) {
             Text(
                 versionLabel,
-                color = if (dark) Color(0xFF8FC1FF) else HomeTokens.Accent,
+                color = if (dark) Color.White else HomeTokens.Accent,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 softWrap = true,

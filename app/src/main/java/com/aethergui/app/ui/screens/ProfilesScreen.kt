@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -1223,10 +1224,19 @@ private fun ProfileRow(
                 .clip(RoundedCornerShape(32.dp))
                 .background(
                     Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFF2F7FFF).copy(alpha = activeAlpha),
-                            Color(0xFF0B6BFF).copy(alpha = activeAlpha),
-                        ),
+                        // Dark: neutral lifted card; blue stays a sparing
+                        // accent (avatar/badge), never a full blue slab.
+                        if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+                            listOf(
+                                Color(0xFF1C1C1C).copy(alpha = activeAlpha),
+                                Color(0xFF111111).copy(alpha = activeAlpha),
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFF2F7FFF).copy(alpha = activeAlpha),
+                                Color(0xFF0B6BFF).copy(alpha = activeAlpha),
+                            )
+                        },
                     ),
                 ),
             onClick = onActivate,
@@ -1381,7 +1391,11 @@ private fun ProfileGridCell(
     val negotiating = active && tunnelState == ConnectionState.CONNECTING
     val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val cellColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (active) Color(0xFF0B6BFF) else MaterialTheme.colorScheme.surfaceContainerLow,
+        targetValue = when {
+            active && MaterialTheme.colorScheme.background.luminance() < 0.5f -> Color(0xFF161616)
+            active -> Color(0xFF0B6BFF)
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        },
         animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
         label = "profileCellColor",
     )

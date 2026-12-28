@@ -677,9 +677,13 @@ fun AetherSwitch(
 ) {
     val reduced = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
+    // Pure-black dark: checked switch is a white track with a black thumb
+    // (reference selected segment); light keeps the blue accent switch.
+    val dark = scheme.background.luminance() < 0.5f
     val interaction = androidx.compose.runtime.remember { MutableInteractionSource() }
     val trackColor by animateColorAsState(
         targetValue = when {
+            checked && enabled && dark -> Color.White
             checked && enabled -> scheme.primary
             checked -> scheme.onSurface.copy(alpha = 0.12f)
             else -> scheme.surfaceContainerHighest
@@ -689,6 +693,7 @@ fun AetherSwitch(
     )
     val thumbColor by animateColorAsState(
         targetValue = when {
+            checked && enabled && dark -> Color.Black
             checked && enabled -> scheme.onPrimary
             checked -> scheme.surface
             enabled -> scheme.outline
@@ -749,7 +754,11 @@ fun AetherSwitch(
             Icon(
                 Icons.Rounded.Check,
                 contentDescription = null,
-                tint = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = 0.38f),
+                tint = when {
+                    !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+                    dark -> Color.White
+                    else -> scheme.primary
+                },
                 modifier = Modifier.size(16.dp).graphicsLayer {
                     val p = ((travel.value - 0.45f) / 0.4f).coerceIn(0f, 1f)
                     alpha = p; scaleX = 0.6f + 0.4f * p; scaleY = 0.6f + 0.4f * p

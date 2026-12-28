@@ -66,7 +66,7 @@ import com.aethergui.app.util.Format
 // Same palette as the approved Home cards (HomeCheckpoint), kept local so
 // these two cards can live beside Home without widening its private helpers.
 private fun routeInk(dark: Boolean) = if (dark) Color.White else Color(0xFF0B0D10)
-private fun routeMuted(dark: Boolean) = if (dark) Color(0xFF9AA3AF) else Color(0xFF5B6472)
+private fun routeMuted(dark: Boolean) = if (dark) Color(0xFF9A9A9A) else Color(0xFF5B6472)
 private fun routeCardBg(dark: Boolean) = if (dark) Color(0xFF0A0A0A) else Color.White
 private fun routeHairline(dark: Boolean) = if (dark) Color(0xFF222222) else Color(0xFFE4E9F1)
 private val RouteAmber = Color(0xFFF59E0B)

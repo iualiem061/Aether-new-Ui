@@ -671,7 +671,7 @@ fun HomeScreen(
 @Composable
 private fun HomeEmptyProfilesGuide(dark: Boolean, onOpenProfiles: () -> Unit) {
     val ink = if (dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF0B0D10)
-    val muted = if (dark) androidx.compose.ui.graphics.Color(0xFF9AA3AF) else androidx.compose.ui.graphics.Color(0xFF5B6472)
+    val muted = if (dark) androidx.compose.ui.graphics.Color(0xFF9A9A9A) else androidx.compose.ui.graphics.Color(0xFF5B6472)
     Surface(
         onClick = onOpenProfiles,
         shape = RoundedCornerShape(32.dp),
