@@ -148,7 +148,7 @@ fun HomeDataUsageCard(
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(HomeTokens.Accent, levelColor),
+                                listOf(if (com.aethergui.app.ui.theme.LocalNoir.current) Color.White else HomeTokens.Accent, levelColor),
                             ),
                         ),
                 )
