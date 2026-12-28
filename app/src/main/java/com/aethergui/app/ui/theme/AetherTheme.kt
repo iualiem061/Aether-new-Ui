@@ -229,6 +229,7 @@ private val DarkExtended = ExtendedColors(
 )
 
 val LocalExtendedColors = staticCompositionLocalOf { LightExtended }
+val LocalNoir = staticCompositionLocalOf { false }
 
 object Aether {
     val extended: ExtendedColors
@@ -418,6 +419,7 @@ fun AetherTheme(
     }
     CompositionLocalProvider(
         LocalExtendedColors provides if (darkTheme) DarkExtended else LightExtended,
+        LocalNoir provides (themeMode == ThemeMode.NOIR),
         // Tonal elevation would paint grey back over a true-black page.
         LocalTonalElevationEnabled provides !amoled,
     ) {

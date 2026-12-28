@@ -114,10 +114,14 @@ object HomeTokens {
     val Danger = Color(0xFFE5484D)
 }
 
+@Composable
+private fun homeAccent(): Color =
+    if (com.aethergui.app.ui.theme.LocalNoir.current) Color.White else HomeTokens.Accent
+
 private fun ink(dark: Boolean) = if (dark) Color.White else Color(0xFF0B0D10)
-private fun muted(dark: Boolean) = if (dark) Color(0xFFA8B6CC) else Color(0xFF5B6472)
-private fun cardBg(dark: Boolean) = if (dark) Color(0xFF0B1626) else Color.White
-private fun hairline(dark: Boolean) = if (dark) Color(0xFF22364F) else Color(0xFFE4E9F1)
+private fun muted(dark: Boolean) = if (dark) Color(0xFFA3A3A3) else Color(0xFF5B6472)
+private fun cardBg(dark: Boolean) = if (dark) Color(0xFF111111) else Color.White
+private fun hairline(dark: Boolean) = if (dark) Color(0xFF262626) else Color(0xFFE4E9F1)
 
 @Composable
 fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
@@ -136,13 +140,13 @@ fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
         Spacer(Modifier.weight(1f))
         Box(
             Modifier.clip(RoundedCornerShape(50))
-                .background(if (dark) Color.White.copy(alpha = 0.08f) else HomeTokens.Accent.copy(alpha = 0.10f))
-                .border(1.dp, if (dark) Color(0xFF333333) else HomeTokens.Accent.copy(alpha = 0.35f), RoundedCornerShape(50))
+                .background(if (dark) Color.White.copy(alpha = 0.08f) else homeAccent().copy(alpha = 0.10f))
+                .border(1.dp, if (dark) Color(0xFF333333) else homeAccent().copy(alpha = 0.35f), RoundedCornerShape(50))
                 .padding(horizontal = 11.dp, vertical = 6.dp),
         ) {
             Text(
                 versionLabel,
-                color = if (dark) Color.White else HomeTokens.Accent,
+                color = if (dark) Color.White else homeAccent(),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 softWrap = true,
@@ -191,7 +195,7 @@ fun HomeHeroCard(
     val gradient = remember(dark) {
         if (dark) {
             Brush.horizontalGradient(
-                listOf(Color(0xFF050F1F), Color(0xFF0A2444), Color(0xFF0E3260)),
+                listOf(Color(0xFF050505), Color(0xFF111111), Color(0xFF1C1C1C)),
             )
         } else {
             // Crop: near-white blue at the visual left, saturated at right.
@@ -241,7 +245,7 @@ fun HomeHeroCard(
         Box(
             Modifier.fillMaxWidth().heightIn(min = 318.dp)
                 .clip(blob).background(gradient)
-                .border(1.dp, if (dark) Color(0xFF2A4A73) else Color(0xFFB9D9FF), blob),
+                .border(1.dp, if (dark) Color(0xFF2E2E2E) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
                 Modifier.width(textColumnWidth)
@@ -266,7 +270,7 @@ fun HomeHeroCard(
                             val dotColor by animateColorAsState(
                                 targetValue = when {
                                     connected -> HomeTokens.Mint
-                                    connecting -> HomeTokens.Accent
+                                    connecting -> homeAccent()
                                     else -> Color(0xFF9A9A9A)
                                 },
                                 animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
@@ -449,7 +453,7 @@ fun HomeHeroCard(
                     Spacer(Modifier.width(7.dp))
                     Icon(
                         Icons.Rounded.GraphicEq, null,
-                        tint = HomeTokens.Accent,
+                        tint = homeAccent(),
                         modifier = Modifier.size(17.dp),
                     )
                     Spacer(Modifier.width(5.dp))
@@ -647,7 +651,7 @@ private fun SpeedGauge(
             if (lvl > 0.01f) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        listOf(HomeTokens.Accent, Color(0xFF19B8E6), HomeTokens.Mint),
+                        listOf(homeAccent(), if (com.aethergui.app.ui.theme.LocalNoir.current) Color(0xFF737373) else Color(0xFF19B8E6), HomeTokens.Mint),
                         center = center,
                     ),
                     startAngle = startAngle,
@@ -698,7 +702,7 @@ private fun SpeedGauge(
             )
             drawCircle(color = needleColor, radius = 6.dp.toPx(), center = center)
             drawCircle(
-                color = if (connected) HomeTokens.Mint else HomeTokens.Accent,
+                color = if (connected) HomeTokens.Mint else homeAccent(),
                 radius = 2.6.dp.toPx(),
                 center = center,
             )
@@ -996,7 +1000,7 @@ private fun CircleStat(
         modifier.aspectRatio(1f)
             .softAppear(delayMillis = if (down) 90 else 120, rise = 10.dp)
             .clip(CircleShape)
-            .background(if (dark) Color(0xFF0B1626) else Color.White)
+            .background(if (dark) Color(0xFF111111) else Color.White)
             .border(1.dp, hairline(dark), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -1011,7 +1015,7 @@ private fun CircleStat(
             )
             val frac = fracState.value
             drawArc(
-                color = HomeTokens.Accent,
+                color = homeAccent(),
                 startAngle = 90f - 65f * frac, sweepAngle = 130f * frac, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
@@ -1023,7 +1027,7 @@ private fun CircleStat(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (down) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
-                    null, tint = HomeTokens.Accent, modifier = Modifier.size(15.dp),
+                    null, tint = homeAccent(), modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
@@ -1109,7 +1113,7 @@ fun HomeSpeedPill(
         // Blue arc hugging the visual-left edge, like the reference.
         Canvas(Modifier.width(64.dp).height(64.dp).align(Alignment.CenterEnd)) {
             drawArc(
-                color = HomeTokens.Accent,
+                color = homeAccent(),
                 startAngle = 90f, sweepAngle = 180f, useCenter = false,
                 topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
                 size = Size(size.height - 12.dp.toPx(), size.height - 12.dp.toPx()),
@@ -1135,7 +1139,7 @@ fun HomeSpeedPill(
             }
             drawPath(
                 path,
-                color = HomeTokens.Accent.copy(alpha = if (dark) 0.65f else 0.55f),
+                color = homeAccent().copy(alpha = if (dark) 0.65f else 0.55f),
                 style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
         }
@@ -1146,7 +1150,7 @@ fun HomeSpeedPill(
         ) {
             Box(
                 Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50))
-                    .background(HomeTokens.Accent)
+                    .background(homeAccent())
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1240,10 +1244,10 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
         }
         Box(
             Modifier.size(38.dp).clip(CircleShape)
-                .background(HomeTokens.Accent.copy(alpha = if (dark) 0.18f else 0.10f)),
+                .background(homeAccent().copy(alpha = if (dark) 0.18f else 0.10f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = HomeTokens.Accent, modifier = Modifier.size(21.dp))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = homeAccent(), modifier = Modifier.size(21.dp))
         }
     }
 }
@@ -1307,10 +1311,10 @@ fun HomeExitTicket(
     ) {
         Box(
             Modifier.size(44.dp).clip(CircleShape)
-                .background(HomeTokens.Accent.copy(alpha = 0.12f)),
+                .background(homeAccent().copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Place, null, tint = HomeTokens.Accent, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Place, null, tint = homeAccent(), modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(stringResource(R.string.home_exit_ip), color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true)
