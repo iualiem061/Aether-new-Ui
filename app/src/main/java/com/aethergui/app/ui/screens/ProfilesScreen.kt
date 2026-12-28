@@ -2212,59 +2212,77 @@ internal fun AddRepositoryDialog(
     busy: Boolean,
     onDismiss: () -> Unit,
     onAdd: (name: String, url: String) -> Unit,
-    // Screenshot harness: read-only fields stop the cursor-blink infinite
-    // animation that otherwise keeps Compose from ever going idle.
+    readOnlyFields: Boolean = false,
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        AddRepositoryDialogContent(busy, onDismiss, onAdd, readOnlyFields)
+    }
+}
+
+@Composable
+internal fun AddRepositoryDialogContent(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (name: String, url: String) -> Unit,
     readOnlyFields: Boolean = false,
 ) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
-    AetherAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.repo_add_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.repo_add_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    readOnly = readOnlyFields,
-                    shape = RoundedCornerShape(20.dp),
-                    label = { Text(stringResource(R.string.repo_name_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    singleLine = true,
-                    readOnly = readOnlyFields,
-                    shape = RoundedCornerShape(20.dp),
-                    label = { Text(stringResource(R.string.repo_url_label)) },
-                    placeholder = { Text("https://github.com/…/sub.txt", style = AetherTextStyles.dataSmall) },
-                    textStyle = AetherTextStyles.dataSmall.copy(
-                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+    ) {
+        Column(
+            Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(R.string.repo_add_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                stringResource(R.string.repo_add_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                readOnly = readOnlyFields,
+                shape = RoundedCornerShape(20.dp),
+                label = { Text(stringResource(R.string.repo_name_label)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = url,
+                onValueChange = { url = it },
+                singleLine = true,
+                readOnly = readOnlyFields,
+                shape = RoundedCornerShape(20.dp),
+                label = { Text(stringResource(R.string.repo_url_label)) },
+                placeholder = { Text("https://github.com/…/sub.txt", style = AetherTextStyles.dataSmall) },
+                textStyle = AetherTextStyles.dataSmall.copy(
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onAdd(name.trim(), url.trim()) },
+                    enabled = !busy && url.isNotBlank(),
+                    shape = RoundedCornerShape(50),
+                ) { Text(stringResource(R.string.repo_add_action)) }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onAdd(name.trim(), url.trim()) },
-                enabled = !busy && url.isNotBlank(),
-                shape = RoundedCornerShape(50),
-            ) { Text(stringResource(R.string.repo_add_action)) }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
+        }
+    }
 }
-
-

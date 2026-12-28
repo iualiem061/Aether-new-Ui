@@ -662,7 +662,7 @@ private fun HomeEmptyProfilesGuide(dark: Boolean, onOpenProfiles: () -> Unit) {
     Surface(
         onClick = onOpenProfiles,
         shape = RoundedCornerShape(32.dp),
-        color = if (dark) androidx.compose.ui.graphics.Color(0xFF0B1626) else androidx.compose.ui.graphics.Color.White,
+        color = if (dark) MaterialTheme.colorScheme.surfaceContainerLow else androidx.compose.ui.graphics.Color.White,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             if (dark) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFE4E9F1),
