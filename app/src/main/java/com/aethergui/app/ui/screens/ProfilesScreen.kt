@@ -2215,6 +2215,9 @@ internal fun AddRepositoryDialog(
     busy: Boolean,
     onDismiss: () -> Unit,
     onAdd: (name: String, url: String) -> Unit,
+    // Screenshot harness: read-only fields stop the cursor-blink infinite
+    // animation that otherwise keeps Compose from ever going idle.
+    readOnlyFields: Boolean = false,
 ) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
@@ -2232,6 +2235,7 @@ internal fun AddRepositoryDialog(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
+                    readOnly = readOnlyFields,
                     shape = RoundedCornerShape(20.dp),
                     label = { Text(stringResource(R.string.repo_name_label)) },
                     modifier = Modifier.fillMaxWidth(),
@@ -2240,6 +2244,7 @@ internal fun AddRepositoryDialog(
                     value = url,
                     onValueChange = { url = it },
                     singleLine = true,
+                    readOnly = readOnlyFields,
                     shape = RoundedCornerShape(20.dp),
                     label = { Text(stringResource(R.string.repo_url_label)) },
                     placeholder = { Text("https://github.com/…/sub.txt", style = AetherTextStyles.dataSmall) },
@@ -2264,3 +2269,5 @@ internal fun AddRepositoryDialog(
         },
     )
 }
+
+
