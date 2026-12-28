@@ -174,6 +174,7 @@ class ScreensScreenshotTest {
 
     @Test
     fun addRepositoryDark() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             Screen(dark = true, tab = 1) {
                 com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> })
@@ -184,6 +185,7 @@ class ScreensScreenshotTest {
 
     @Test
     fun addRepositoryLight() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             Screen(dark = false, tab = 1) {
                 com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> })
