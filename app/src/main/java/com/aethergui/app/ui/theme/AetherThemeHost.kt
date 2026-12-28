@@ -31,6 +31,7 @@ fun AetherThemeHost(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
+        ThemeMode.NOIR -> true
     }
     val view = LocalView.current
     if (!view.isInEditMode) {

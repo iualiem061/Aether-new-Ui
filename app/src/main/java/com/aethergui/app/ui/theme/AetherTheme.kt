@@ -301,6 +301,47 @@ private fun ColorScheme.toNeutralDarkSurfaces(): ColorScheme = copy(
     scrim = Color(0xFF010202),
 )
 
+
+/** Noir: deep black, soft grey cards, white accent, no blue. */
+private val NoirScheme = darkColorScheme(
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF262626),
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    inversePrimary = Color(0xFF404040),
+    secondary = Color(0xFFD4D4D4),
+    onSecondary = Color(0xFF171717),
+    secondaryContainer = Color(0xFF1F1F1F),
+    onSecondaryContainer = Color(0xFFE5E5E5),
+    tertiary = Color(0xFFA3A3A3),
+    onTertiary = Color(0xFF171717),
+    tertiaryContainer = Color(0xFF1A1A1A),
+    onTertiaryContainer = Color(0xFFD4D4D4),
+    surface = Color(0xFF0A0A0A),
+    onSurface = Color(0xFFFFFFFF),
+    onSurfaceVariant = Color(0xFFA3A3A3),
+    surfaceVariant = Color(0xFF1C1C1C),
+    surfaceTint = Color(0xFF262626),
+    inverseSurface = Color(0xFFF5F5F5),
+    inverseOnSurface = Color(0xFF171717),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF525252),
+    outlineVariant = Color(0xFF262626),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF262626),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF111111),
+    surfaceContainer = Color(0xFF161616),
+    surfaceContainerHigh = Color(0xFF1C1C1C),
+    surfaceContainerHighest = Color(0xFF242424),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    scrim = Color(0xFF000000),
+)
+
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
     small = RoundedCornerShape(20.dp),
@@ -351,9 +392,11 @@ fun AetherTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
+        ThemeMode.NOIR -> true
     }
     val context = LocalContext.current
     val base = when {
+        themeMode == ThemeMode.NOIR -> NoirScheme
         dynamicColor && android.os.Build.VERSION.SDK_INT >= 31 ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         else -> if (darkTheme) schemes(accent).second else schemes(accent).first
@@ -365,8 +408,12 @@ fun AetherTheme(
     // through toNeutralDarkSurfaces() first, so dark mode is the standard
     // neutral black the user asked for, never blue-tinted. AMOLED keeps its
     // true-black surfaces (battery, pure black) on top of the result.
-    val colorScheme = remember(base, amoled) {
-        val dark = if (darkTheme) base.toNeutralDarkSurfaces() else base
+    val colorScheme = remember(base, amoled, themeMode) {
+        val dark = when {
+            themeMode == ThemeMode.NOIR -> base
+            darkTheme -> base.toNeutralDarkSurfaces()
+            else -> base
+        }
         if (amoled) dark.toAmoledBlack() else dark
     }
     CompositionLocalProvider(

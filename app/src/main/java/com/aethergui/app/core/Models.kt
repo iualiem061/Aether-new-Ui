@@ -115,7 +115,7 @@ enum class Opener { AUTO, STUN, QUIC_V2, OFF }
  */
 enum class TorBridges { AUTO, BRIDGES_FIRST, OFF }
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class ThemeMode { SYSTEM, LIGHT, DARK, NOIR }
 
 /**
  * Daily data-limit pick (Settings → General). OFF and UNLIMITED both mean

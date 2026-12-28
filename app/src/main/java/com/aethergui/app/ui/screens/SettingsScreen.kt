@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Memory
@@ -530,6 +531,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                     Triple(ThemeMode.SYSTEM, R.string.theme_system, Icons.Rounded.PhoneAndroid),
                                     Triple(ThemeMode.LIGHT, R.string.theme_light, Icons.Rounded.LightMode),
                                     Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Rounded.DarkMode),
+                                    Triple(ThemeMode.NOIR, R.string.theme_noir, Icons.Rounded.Contrast),
                                 ).forEach { (mode, labelRes, icon) ->
                                     val selected = settings.themeMode == mode
                                     val tileInteraction = remember {

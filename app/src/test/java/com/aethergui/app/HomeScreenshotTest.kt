@@ -66,9 +66,9 @@ class HomeScreenshotTest {
         composeRule.onRoot().captureRoboImage("src/test/snapshots/$name")
     }
 
-    private fun setHome(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED, english: Boolean = false) {
+    private fun setHome(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED, english: Boolean = false, noir: Boolean = false) {
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { HomeStack(dark = dark, connected = connected, state = state, english = english) }
+        composeRule.setContent { HomeStack(dark = dark, connected = connected, state = state, english = english, noir = noir) }
     }
 
     private val profile = Profile(
@@ -83,8 +83,8 @@ class HomeScreenshotTest {
     )
 
     @Composable
-    private fun HomeStack(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED, english: Boolean = false) {
-        AetherTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
+    private fun HomeStack(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED, english: Boolean = false, noir: Boolean = false) {
+        AetherTheme(themeMode = if (noir) ThemeMode.NOIR else if (dark) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
             CompositionLocalProvider(LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                 Box(
                     Modifier.fillMaxSize()
@@ -156,6 +156,12 @@ state = state,
                 }
             }
         }
+    }
+
+    @Test
+    fun homeNoirConnected() {
+        setHome(dark = true, connected = true, noir = true)
+        capture("home-noir-connected.png")
     }
 
     @Test

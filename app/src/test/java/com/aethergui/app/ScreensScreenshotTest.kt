@@ -118,9 +118,9 @@ class ScreensScreenshotTest {
     }
 
     @Composable
-    private fun Screen(dark: Boolean, tab: Int, english: Boolean = false, content: @Composable () -> Unit) {
+    private fun Screen(dark: Boolean, tab: Int, english: Boolean = false, noir: Boolean = false, content: @Composable () -> Unit) {
         AetherTheme(
-            themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
+            themeMode = if (noir) ThemeMode.NOIR else if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
             dynamicColor = false,
         ) {
             CompositionLocalProvider(
@@ -155,6 +155,7 @@ class ScreensScreenshotTest {
 
     @Test
     fun configsLight() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             val snackbar = remember { SnackbarHostState() }
             Screen(dark = false, tab = 1) { ProfilesScreen(snackbar) }
@@ -164,6 +165,7 @@ class ScreensScreenshotTest {
 
     @Test
     fun configsDark() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             val snackbar = remember { SnackbarHostState() }
             Screen(dark = true, tab = 1) { ProfilesScreen(snackbar) }
@@ -172,7 +174,18 @@ class ScreensScreenshotTest {
     }
 
     @Test
+    fun configsNoir() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 1, noir = true) { ProfilesScreen(snackbar) }
+        }
+        capture("configs-noir")
+    }
+
+    @Test
     fun addRepositoryDark() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             AetherTheme(themeMode = if (true) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -185,6 +198,7 @@ class ScreensScreenshotTest {
 
     @Test
     fun addRepositoryLight() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             AetherTheme(themeMode = if (false) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -198,6 +212,7 @@ class ScreensScreenshotTest {
     @Test
     @Config(sdk = [35], qualifiers = "fa-rIR-w320dp-h1024dp-xxhdpi")
     fun configsSmallWidth() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             val snackbar = remember { SnackbarHostState() }
             Screen(dark = false, tab = 1) { ProfilesScreen(snackbar) }
@@ -399,6 +414,7 @@ class ScreensScreenshotTest {
     @Test
     @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h1280dp-xxhdpi")
     fun configsEnglishLight() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             val snackbar = remember { SnackbarHostState() }
             Screen(dark = false, tab = 1, english = true) { ProfilesScreen(snackbar) }

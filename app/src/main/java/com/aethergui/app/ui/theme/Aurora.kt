@@ -130,9 +130,10 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
     val (phaseA, phaseB) = rememberAuroraPhases(animated = moving, fps = tier.ambientFps)
 
     // The sky masses: strong enough to see on paper, deep enough to glow at night.
-    val skyTop = if (dark) Color(0xFF06090E) else lerp(scheme.background, scheme.primary, 0.055f)
+    val noir = dark && scheme.background == Color.Black
+    val skyTop = if (noir) Color.Black else if (dark) Color(0xFF06090E) else lerp(scheme.background, scheme.primary, 0.055f)
     val skyBottom = if (dark) {
-        Color(0xFF030405) // mostly black to the bottom edge, no band under nav
+        if (noir) Color.Black else Color(0xFF030405) // mostly black, no band under nav
     } else {
         lerp(scheme.background, Color.White, 0.26f)
     }

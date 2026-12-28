@@ -227,6 +227,7 @@
     <string name="theme_system">سیستم</string>
     <string name="theme_light">روشن</string>
     <string name="theme_dark">تیره</string>
+    <string name="theme_noir">نوآر</string>
     <string name="amoled">تم تیره سیاه مطلق</string>
     <string name="amoled_hint">روی نمایشگرهای OLED مصرف را کم می‌کند</string>
     <string name="dynamic_color">پیروی از رنگ کاغذدیواری</string>

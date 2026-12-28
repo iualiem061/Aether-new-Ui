@@ -227,6 +227,7 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="theme_noir">Noir</string>
     <string name="amoled">True black dark theme</string>
     <string name="amoled_hint">Saves power on OLED screens</string>
     <string name="dynamic_color">Follow wallpaper colours</string>
