@@ -63,41 +63,21 @@ object XrayConfig {
         p.xrayHost.ifBlank { serverNameFor(p) }
 
     /**
-     * Why the bundled core (Xray v26.11.9) will refuse this profile at
-     * config load, before any dial. Since Xray v26.7.11 there is NO
-     * supported config field or environment variable that re-allows a
-     * plaintext VLESS/Trojan outbound to a public address: the core
-     * rejects it in `validateOutboundTransportSecurity`
-     * ("vless without TLS or other encryption is prohibited unless the
-     * server address is a private IP or domain", same for trojan).
-     * The only supported shapes are TLS, REALITY, VLESS Encryption
-     * (a real `mlkem768x25519plus...` value, which the server must
-     * also be configured for - it cannot be invented client-side), or
-     * a private/local server address. Anything else is marked
-     * unsupported BEFORE connect instead of dying in a restart loop.
+     * Plaintext public VLESS/Trojan is SUPPORTED by the bundled core:
+     * Xray v26.6.27, the last release before v26.7.11 forbade
+     * unencrypted VLESS/Trojan outbounds to public addresses with no
+     * opt-out. Public free lists are mostly plain WS configs, so the
+     * compatible core is bundled deliberately (Aether core is a
+     * separate binary and stays byte-identical to upstream v2.5.0).
+     * Nothing is pre-marked unsupported; dead servers fail the real
+     * traffic gate and report their real error.
      */
     enum class UnsupportedReason { PLAIN_VLESS_PUBLIC, PLAIN_TROJAN_PUBLIC }
 
-    /** Non-null when [p] is a plaintext VLESS/Trojan config the core
-     *  refuses outright; null when it may dial (or fails for other,
-     *  ordinary reasons the connect path already reports). */
-    fun unsupportedReason(p: Profile): UnsupportedReason? {
-        if (p.xrayAddress.isBlank()) return null // incomplete, reported elsewhere
-        if (effectiveSecurity(p) != XraySecurity.NONE) return null
-        if (isPrivateOrLocalAddress(p.xrayAddress)) return null
-        return when (p.method) {
-            // VLESS Encryption counts as encryption: a real value in
-            // xrayCipher (blank/"none"/"auto" all render "none").
-            Method.VLESS -> if (hasVlessEncryption(p)) {
-                null
-            } else {
-                UnsupportedReason.PLAIN_VLESS_PUBLIC
-            }
-            Method.TROJAN -> UnsupportedReason.PLAIN_TROJAN_PUBLIC
-            // VMess/Shadowsocks/Hysteria2 carry their own encryption.
-            else -> null
-        }
-    }
+    /** Always null with the bundled v26.6.27 core; kept so call sites
+     *  (batch tester, chain hop, UI badge) share one verdict point if
+     *  a future core forbids a shape again. */
+    fun unsupportedReason(p: Profile): UnsupportedReason? = null
 
     private fun hasVlessEncryption(p: Profile): Boolean {
         val cipher = p.xrayCipher.trim()

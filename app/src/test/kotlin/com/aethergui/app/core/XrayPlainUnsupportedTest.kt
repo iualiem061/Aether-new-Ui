@@ -11,13 +11,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Plaintext public VLESS/Trojan vs the bundled Xray v26.11.9: since
- * v26.7.11 the core refuses these at config load and no supported
- * config/env re-allows them, so they are marked unsupported before
- * connect, skipped by the batch tester, and a config-invalid log
- * line is immediately fatal instead of a watchdog retry loop. The
- * error detail must be the real "Failed to start" line, never a
- * deprecation warning.
+ * Plaintext public VLESS/Trojan with bundled Xray v26.6.27 (last
+ * release before v26.7.11 forbade them): they must NOT be marked
+ * unsupported, batch tester dials them, chain hops keep them.
+ * Error detail remains real Failed line, never deprecation warning.
  */
 class XrayPlainUnsupportedTest {
 
@@ -29,20 +26,10 @@ class XrayPlainUnsupportedTest {
     // ------------------------------------------------- the reported shape ----
 
     @Test
-    fun plainVlessWsPublicIpPort80IsUnsupported() {
-        assertEquals(
-            XrayConfig.UnsupportedReason.PLAIN_VLESS_PUBLIC,
-            reason("vless://$uuid@203.0.113.7:80?encryption=none&security=none&type=ws&host=cdn.example.com&path=%2Fws#free"),
-        )
-        // Absent security/encryption is the same plaintext shape.
-        assertEquals(
-            XrayConfig.UnsupportedReason.PLAIN_VLESS_PUBLIC,
-            reason("vless://$uuid@vpn.example.com:80?type=ws&path=%2Fws#free"),
-        )
-        assertEquals(
-            XrayConfig.UnsupportedReason.PLAIN_VLESS_PUBLIC,
-            reason("vless://$uuid@vpn.example.com:443?encryption=auto&security=none#free"),
-        )
+    fun plainVlessWsPublicIpPort80IsSupported() {
+        assertNull(reason("vless://$uuid@203.0.113.7:80?encryption=none&security=none&type=ws&host=cdn.example.com&path=%2Fws#free"))
+        assertNull(reason("vless://$uuid@vpn.example.com:80?type=ws&path=%2Fws#free"))
+        assertNull(reason("vless://$uuid@vpn.example.com:443?encryption=auto&security=none#free"))
     }
 
     @Test
@@ -61,12 +48,8 @@ class XrayPlainUnsupportedTest {
     }
 
     @Test
-    fun plainTrojanPublicIsUnsupportedButAutoTrojanIsTls() {
-        assertEquals(
-            XrayConfig.UnsupportedReason.PLAIN_TROJAN_PUBLIC,
-            reason("trojan://pw@tr.example.com:80?security=none&type=ws&path=%2Fws#t"),
-        )
-        // No security= at all: Trojan is TLS by design (renderer upgrades).
+    fun plainTrojanPublicIsSupported() {
+        assertNull(reason("trojan://pw@tr.example.com:80?security=none&type=ws&path=%2Fws#t"))
         assertNull(reason("trojan://pw@tr.example.com:443#t"))
         assertNull(reason("trojan://pw@tr.example.com:443?security=tls#t"))
     }
@@ -100,25 +83,16 @@ class XrayPlainUnsupportedTest {
     }
 
     @Test
-    fun publicAddressesAreNotExempt() {
-        for (host in listOf(
-            "8.8.8.8", "172.32.0.1", "192.169.1.1", "11.0.0.1",
-            // CGNAT is NOT private to the core since v26.10.31.
-            "100.64.0.1",
-            "[2001:db8::1]", "vpn.example.com", "example.co.uk",
-        )) {
-            assertEquals(
-                XrayConfig.UnsupportedReason.PLAIN_VLESS_PUBLIC,
-                reason("vless://$uuid@$host:80?security=none&type=ws#pub"),
-                "$host is public",
-            )
+    fun publicAddressesAreSupported() {
+        for (host in listOf("8.8.8.8","172.32.0.1","100.64.0.1","[2001:db8::1]","vpn.example.com")) {
+            assertNull(reason("vless://$uuid@$host:80?security=none&type=ws#pub"), "$host is supported")
         }
     }
 
     // ------------------------------------------------- chain hop ----
 
     @Test
-    fun unsupportedHopIsDroppedFromConfig() {
+    fun plainHopIsKeptInConfig() {
         val main = XrayConfig.parseLink(
             "vless://$uuid@vpn.example.com:443?security=tls&sni=vpn.example.com#main",
         )!!
@@ -128,8 +102,8 @@ class XrayPlainUnsupportedTest {
         val doc = XrayConfig.config(main, 10808, bindAll = false, hop = plainHop)
         val outbounds = doc["outbounds"]!!.jsonArray
         val tags = outbounds.map { it.jsonObject["tag"]!!.jsonPrimitive.content }
-        assertFalse("hop" in tags, "plain public hop must not poison the config")
-        assertNull(outbounds[0].jsonObject["proxySettings"])
+        assertTrue("hop" in tags, "plain public hop is supported by bundled core")
+        assertTrue(outbounds[0].jsonObject["proxySettings"] != null)
 
         // A private plaintext hop is legal and still chains.
         val lanHop = XrayConfig.parseLink(
@@ -144,13 +118,14 @@ class XrayPlainUnsupportedTest {
     // ------------------------------------------------- batch skip ----
 
     @Test
-    fun batchTesterSkipsUnsupportedWithoutDialling() = runBlocking {
+    fun batchTesterDialsPlainConfig() = runBlocking {
         val plain = XrayConfig.parseLink(
             "vless://$uuid@203.0.113.7:80?security=none&type=ws#free",
         )!!
         val verdict = ProfileTester.testOne(plain, isLiveActive = false, liveLatencyMs = null)
-        assertEquals(ProfileTester.HealthState.UNSUPPORTED, verdict.healthState)
-        assertNull(verdict.latencyMs, "no invented TCP number")
+        assertFalse(verdict.healthState == ProfileTester.HealthState.UNSUPPORTED)
+        // dead TEST-NET address: unreachable, no invented number
+        assertNull(verdict.latencyMs)
     }
 
     // ------------------------------------------------- log classification ----
