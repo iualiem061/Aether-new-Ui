@@ -239,12 +239,38 @@ if (rootProject.file("ci-emulator-smoke.txt").exists()) {
                 "sudo udevadm trigger --name-match=kvm && ls -l /dev/kvm",
         )
     }
+    // The managed-device HTML report is not uploaded by the screenshot
+    // workflow, so print its failure text into the CI log.
+    val printEmulatorReport = tasks.register("printEmulatorReport") {
+        doLast {
+            val dir = layout.buildDirectory.dir(
+                "reports/androidTests/managedDevice/debug/pixel6Api35",
+            ).get().asFile
+            println("=== emulator test report: $dir ===")
+            dir.walkTopDown().filter { it.isFile && it.extension == "html" }
+                .forEach { f ->
+                    val text = f.readText()
+                        .replace(Regex("<[^>]+>"), " ")
+                        .replace(Regex("\\s+"), " ")
+                    println("--- ${f.name}: ${text.take(4000)}")
+                }
+            val outputs = layout.buildDirectory.dir(
+                "outputs/androidTest-results/managedDevice/debug/pixel6Api35",
+            ).get().asFile
+            outputs.walkTopDown().filter { it.isFile }.forEach { f ->
+                println("--- ${f.name}: ${f.readText().take(4000)}")
+            }
+        }
+    }
     tasks.configureEach {
         if (name == "recordRoborazziDebug") {
             dependsOn("testDebugUnitTest", "pixel6Api35DebugAndroidTest")
         }
         if (name == "pixel6Api35Setup") {
             dependsOn(enableKvm)
+        }
+        if (name == "pixel6Api35DebugAndroidTest") {
+            finalizedBy(printEmulatorReport)
         }
     }
 }
