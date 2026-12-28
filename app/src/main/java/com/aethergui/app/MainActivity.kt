@@ -6,6 +6,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -160,7 +161,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Transparent scrims on BOTH bars: the default enableEdgeToEdge()
+        // paints a semi-transparent black/white rectangle behind the
+        // navigation bar - the heavy dark slab seen under the floating
+        // pill nav on device. The page wallpaper must run clean to the
+        // screen edge; AetherThemeHost already syncs the bar icon
+        // appearance with the in-app light/dark choice.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT,
+            ),
+            navigationBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT,
+            ),
+        )
         super.onCreate(savedInstanceState)
         setContent {
             val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()

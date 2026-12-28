@@ -223,6 +223,16 @@ state = state,
         capture("home-en-light-disconnected.png")
     }
 
+    // Regression: EN "Connection failed" must wrap inside its column,
+    // clear of the gauge, and "Connection diagnosis" clear of the power
+    // circle, at a narrow phone width.
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-w360dp-h1280dp-xxhdpi")
+    fun homeEnglishLightError() {
+        setHome(dark = false, connected = false, state = ConnectionState.ERROR, english = true)
+        capture("home-en-light-error.png")
+    }
+
     @Test
     @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h1280dp-xxhdpi")
     fun homeEnglishDarkConnected() {

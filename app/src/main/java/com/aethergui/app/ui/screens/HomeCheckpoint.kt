@@ -59,11 +59,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
@@ -232,19 +234,38 @@ fun HomeHeroCard(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 18.dp).softAppear(delayMillis = 30, rise = 10.dp)) {
         val compactHero = maxWidth < 360.dp
+        val heroWidth = maxWidth
+        // Reserved zones, so no state/language can overlap: the gauge owns
+        // the visual-left strip (its width + 16dp edge + 14dp gap), the
+        // text column owns everything to its right, and the diagnosis
+        // pill's measured height reserves the bottom strip for both the
+        // gauge and the hint. Long titles wrap inside their own column
+        // instead of running under the gauge (EN "Connection failed").
+        val gaugeWidth = if (maxWidth >= 380.dp) 132.dp else 112.dp
+        val textColumnWidth = (maxWidth - gaugeWidth - 30.dp).coerceAtLeast(120.dp)
+        val heroDensity = LocalDensity.current
+        var pillHeight by remember { mutableStateOf(52.dp) }
         Box(
             Modifier.fillMaxWidth().heightIn(min = 318.dp)
                 .clip(blob).background(gradient)
                 .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
-                Modifier.fillMaxWidth(0.74f)
-                    .padding(start = 30.dp, end = 12.dp, top = 24.dp, bottom = 96.dp),
+                Modifier.width(textColumnWidth)
+                    .padding(
+                        start = 20.dp,
+                        end = 0.dp,
+                        top = 24.dp,
+                        // Pill top sits 38dp above the hero bottom edge;
+                        // keep the hint a clear 8dp above it even when the
+                        // pill wraps to two lines.
+                        bottom = pillHeight + 46.dp,
+                    ),
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(Color.White)
-                        .padding(horizontal = 15.dp, vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
                     // Crop order, left to right: mint dot, then the word.
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -318,27 +339,50 @@ fun HomeHeroCard(
                     },
                     label = "heroTitle",
                 ) { word ->
-                    // Long Latin state words (Connected/Disconnecting)
-                    // clip at the board's 50sp; step the size down by
-                    // length. Persian/Arabic titles keep the board size.
+                    // The title lives ONLY in the reserved text column: it
+                    // wraps to a second line instead of overflowing under
+                    // the gauge, and its size is stepped down by REAL text
+                    // measurement until the longest word fits the column
+                    // at the current font scale - every state, every
+                    // language, no compression and no overlap.
                     val latin = word.any { it in 'A'..'Z' || it in 'a'..'z' }
-                    val titleSize = when {
-                        compactHero && !latin && word.length > 8 -> 30.sp
-                        compactHero -> 40.sp
-                        !latin && word.length > 8 -> 36.sp
-                        !latin || word.length <= 4 -> 50.sp
-                        word.length <= 9 -> 36.sp
-                        word.length <= 13 -> 30.sp
-                        else -> 28.sp
+                    val capSp = when {
+                        compactHero && !latin && word.length > 8 -> 30f
+                        compactHero -> 36f
+                        !latin && word.length > 8 -> 34f
+                        !latin || word.length <= 4 -> 50f
+                        word.length <= 9 -> 36f
+                        else -> 30f
+                    }
+                    val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+                    val availPx = with(heroDensity) { (textColumnWidth - 20.dp).toPx() }
+                    val titleSp = remember(word, availPx, capSp) {
+                        val longest = word.split(' ', '\u00A0')
+                            .maxByOrNull { it.length } ?: word
+                        var sizeSp = capSp
+                        while (sizeSp > 18f) {
+                            val measured = textMeasurer.measure(
+                                androidx.compose.ui.text.AnnotatedString(longest),
+                                androidx.compose.ui.text.TextStyle(
+                                    fontSize = sizeSp.sp,
+                                    fontWeight = FontWeight.Black,
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            if (measured.size.width <= availPx) break
+                            sizeSp -= 1f
+                        }
+                        sizeSp
                     }
                     Text(
                         word,
                         color = if (dark) Color.White else Color(0xFF07182B),
-                        fontSize = titleSize,
-                        lineHeight = titleSize * 1.16f,
-                        maxLines = 1,
+                        fontSize = titleSp.sp,
+                        lineHeight = (titleSp * 1.16f).sp,
+                        maxLines = 2,
                         fontWeight = FontWeight.Black,
-                        softWrap = false,
+                        softWrap = true,
                     )
                 }
                 AnimatedContent(
@@ -369,8 +413,10 @@ fun HomeHeroCard(
                 downloadBytesPerSec = downloadBytesPerSec,
                 uploadBytesPerSec = uploadBytesPerSec,
                 modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 24.dp, bottom = 104.dp)
-                    .width(if (compactHero) 112.dp else 150.dp),
+                    // Above the diagnosis pill with a 10dp gap, whatever
+                    // height the pill measured at (one or two lines).
+                    .padding(end = 16.dp, bottom = pillHeight + 48.dp)
+                    .width(gaugeWidth),
             )
         }
         // Diagnosis pill overlapping the blob's bottom-left edge.
@@ -378,6 +424,13 @@ fun HomeHeroCard(
         Box(
             Modifier.align(Alignment.BottomEnd)
                 .offset(x = (-16).dp, y = (-38).dp)
+                // Never under the power circle: its left edge sits 94dp
+                // from the hero's right edge, the pill starts 16dp past
+                // the left edge, and 12dp of air stays between them. A
+                // long label wraps inside this budget instead of being
+                // truncated by the disc (EN "Connection diagnosis").
+                .widthIn(max = (heroWidth - 90.dp).coerceAtLeast(140.dp))
+                .onSizeChanged { pillHeight = with(heroDensity) { it.height.toDp() } }
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF161B22) else Color.White)
@@ -385,7 +438,7 @@ fun HomeHeroCard(
                 .clickable(interactionSource = diagnosisInteraction, indication = null) {
                     onOpenAdvisor()
                 }
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             // Crop order, left to right: dot, equalizer glyph, label, chevron.
@@ -411,8 +464,15 @@ fun HomeHeroCard(
                         stringResource(R.string.home_diagnosis),
                         color = ink(dark),
                         fontSize = 15.sp,
+                        lineHeight = 19.sp,
                         fontWeight = FontWeight.Bold,
                         softWrap = true,
+                        // Pill budget minus dot/icons/chevron/padding:
+                        // the label wraps within its own share, it is
+                        // never squeezed by the power circle.
+                        modifier = Modifier.widthIn(
+                            max = (heroWidth - 171.dp).coerceAtLeast(64.dp),
+                        ),
                     )
                     Icon(
                         Icons.Rounded.ChevronRight, null,
@@ -1325,9 +1385,10 @@ private fun SignalBars() {
 }
 
 /**
- * Screenshot-harness nav mirroring the real island bar: selected tab is an
- * expanded solid pill (icon + label), the rest icon + small label. The real
- * bar lives in NavBar.kt and is driven by AppRoot's tab state.
+ * Screenshot-harness nav mirroring the real liquid-bulge bar in NavBar.kt:
+ * one pill silhouette whose top edge swells ~22dp over the selected slot,
+ * selected icon + label risen into the bulge, the rest centred in the pill.
+ * Static (home selected); the real bar springs between slots.
  */
 @Composable
 fun HomeBottomNav(dark: Boolean) {
@@ -1337,58 +1398,105 @@ fun HomeBottomNav(dark: Boolean) {
         Triple(stringResource(R.string.tab_logs), Icons.AutoMirrored.Rounded.Article, false),
         Triple(stringResource(R.string.tab_settings), Icons.Rounded.Settings, false),
     )
-    // Mirror of real nav: floating pill, selected raised large circle
-    // overlapping top edge (black disc light / white disc dark).
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(94.dp)) {
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp)
-                .clip(RoundedCornerShape(50))
-                .background(if (dark) Color(0xFF14171C) else Color.White)
-                .border(1.dp, hairline(dark), RoundedCornerShape(50)),
-        )
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val barColor = if (dark) Color(0xFF14171C) else Color.White
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(84.dp)
+            .drawBehind {
+                val bulgeH = 22.dp.toPx()
+                val barTop = bulgeH
+                val barBottom = size.height
+                val radius = (barBottom - barTop) / 2f
+                val slotW = (size.width - 12.dp.toPx()) / items.size
+                val logicalCx = 6.dp.toPx() + slotW * 0.5f
+                val cx = if (rtl) size.width - logicalCx else logicalCx
+                val halfW = 34.dp.toPx()
+                fun bump(x: Float): Float {
+                    val t = (x - cx) / halfW
+                    if (t <= -1f || t >= 1f) return 0f
+                    val c = (kotlin.math.cos(Math.PI * t).toFloat() + 1f) / 2f
+                    return Math.pow(c.toDouble(), 1.12).toFloat()
+                }
+                fun pillTop(x: Float): Float = when {
+                    x < radius -> {
+                        val dx = radius - x
+                        barTop + radius -
+                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
+                    }
+                    x > size.width - radius -> {
+                        val dx = x - (size.width - radius)
+                        barTop + radius -
+                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
+                    }
+                    else -> barTop
+                }
+                fun pillBottom(x: Float): Float = when {
+                    x < radius -> {
+                        val dx = radius - x
+                        barBottom - radius +
+                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
+                    }
+                    x > size.width - radius -> {
+                        val dx = x - (size.width - radius)
+                        barBottom - radius +
+                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
+                    }
+                    else -> barBottom
+                }
+                val path = Path()
+                val step = 2.dp.toPx()
+                var x = 0f
+                path.moveTo(0f, pillTop(0f) - bulgeH * bump(0f))
+                while (x < size.width) {
+                    x = (x + step).coerceAtMost(size.width)
+                    path.lineTo(x, pillTop(x) - bulgeH * bump(x))
+                }
+                x = size.width
+                path.lineTo(x, pillBottom(x))
+                while (x > 0f) {
+                    x = (x - step).coerceAtLeast(0f)
+                    path.lineTo(x, pillBottom(x))
+                }
+                path.close()
+                drawPath(path, barColor)
+                drawPath(path, hairline(dark), style = Stroke(width = 1.dp.toPx()))
+            },
+    ) {
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(94.dp)
-                .padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             items.forEach { (label, icon, selected) ->
                 Box(
-                    Modifier.weight(1f).height(94.dp),
+                    Modifier.weight(1f).height(84.dp),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    if (selected) {
-                        Column(
-                            Modifier.padding(bottom = 7.dp).size(74.dp)
-                                .clip(CircleShape)
-                                .background(if (dark) Color.White else Color(0xFF0B0D10))
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                icon, null,
-                                tint = if (dark) Color(0xFF0B0D10) else Color.White,
-                                modifier = Modifier.size(25.dp),
-                            )
-                            Text(
-                                label,
-                                color = if (dark) Color(0xFF0B0D10) else Color.White,
-                                fontSize = 11.sp, lineHeight = 14.sp,
-                                fontWeight = FontWeight.Bold, softWrap = false,
-                            )
-                        }
-                    } else {
-                        Column(
-                            Modifier.height(66.dp).padding(horizontal = 2.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(icon, null, tint = muted(dark), modifier = Modifier.size(22.dp))
-                            Text(
-                                label, color = muted(dark), fontSize = 10.sp, lineHeight = 13.sp,
-                                textAlign = TextAlign.Center, softWrap = true,
-                            )
-                        }
+                    Column(
+                        Modifier.height(62.dp)
+                            .graphicsLayer {
+                                if (selected) {
+                                    translationY = -20.dp.toPx()
+                                    scaleX = 1.07f
+                                    scaleY = 1.07f
+                                }
+                            }
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            icon, null,
+                            tint = if (selected) ink(dark) else muted(dark),
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            label,
+                            color = if (selected) ink(dark) else muted(dark),
+                            fontSize = 11.sp, lineHeight = 14.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            textAlign = TextAlign.Center, softWrap = false,
+                        )
                     }
                 }
             }
