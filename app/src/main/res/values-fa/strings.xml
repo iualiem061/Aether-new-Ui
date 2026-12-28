@@ -889,6 +889,9 @@
     <string name="batch_dead">دستنیافتنی</string>
     <string name="batch_unknown">نقطه پایانی هنگام اتصال پیدا می‌شود</string>
     <string name="batch_unsupported">پشتیبانی نمی‌شود: بدون TLS/رمزنگاری</string>
+    <string name="batch_pick_fastest">انتخاب سریع‌ترین</string>
+    <string name="batch_fastest_fmt">سریع‌ترین اندازه‌گیری‌شده: %1$s · TCP %2$d میلی‌ثانیه</string>
+    <string name="batch_fastest_picked">%1$s انتخاب شد · TCP %2$d میلی‌ثانیه · برای اطمینان وصل شو</string>
     <!-- v1.0.21: مرتب‌سازی با تأخیر -->
     <string name="profile_sort_latency">ترتیب با تأخیر</string>
 

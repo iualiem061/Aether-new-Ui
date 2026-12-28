@@ -879,6 +879,9 @@
     <string name="batch_dead">لا يستجيب</string>
     <string name="batch_unknown">تُوجد نقطة النهاية عند الاتصال</string>
     <string name="batch_unsupported">غير مدعوم: بلا TLS/تشفير</string>
+    <string name="batch_pick_fastest">اختيار الأسرع</string>
+    <string name="batch_fastest_fmt">الأسرع المقاس: %1$s \u00b7 TCP %2$d مللي ثانية</string>
+    <string name="batch_fastest_picked">تم اختيار %1$s \u00b7 TCP %2$d مللي ثانية \u00b7 اتصل للتحقق</string>
     <!-- v1.0.21: الترتيب حسب الاستجابة -->
     <string name="profile_sort_latency">حسب الاستجابة</string>
 

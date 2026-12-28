@@ -892,6 +892,9 @@
     <string name="batch_dead">Unreachable</string>
     <string name="batch_unknown">Endpoint found at connect</string>
     <string name="batch_unsupported">Unsupported: no TLS/encryption</string>
+    <string name="batch_pick_fastest">Pick fastest</string>
+    <string name="batch_fastest_fmt">Fastest measured: %1$s \u00b7 TCP %2$d ms</string>
+    <string name="batch_fastest_picked">%1$s selected \u00b7 TCP %2$d ms \u00b7 connect to verify</string>
     <!-- v1.0.21: latency sort -->
     <string name="profile_sort_latency">Latency</string>
 

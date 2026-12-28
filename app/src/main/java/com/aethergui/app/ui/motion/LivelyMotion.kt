@@ -677,6 +677,86 @@ fun Modifier.livelyBorderGlow(active: Boolean, cornerRadius: androidx.compose.ui
 }
 
 /**
+ * 17b. FAB aura: the "new config" pill stops being a plain slab - a soft
+ * gradient ring breathes outward from its silhouette (two gentle pulses
+ * per lap) while one light band sweeps across the pill itself, clipped to
+ * the pill shape. One frame-capped clock drives both, draw-phase only, so
+ * it costs a capped redraw of a small pill and nothing else; reduce-motion
+ * parks it as a still faint ring with no sweep. The ring is drawn behind
+ * the content and never changes layout, so the button's place and touch
+ * target are exactly where they were.
+ */
+@Composable
+fun Modifier.livelyFabAura(): Modifier {
+    val reduced = rememberReducedMotion()
+    val ambient = rememberAmbientScale()
+    val phaseState = rememberCappedPhaseState(
+        (5_200 * ambient).toInt(),
+        active = !reduced,
+    )
+    val ringA = MaterialTheme.colorScheme.primary
+    val ringB = MaterialTheme.colorScheme.tertiary
+    val sheen = MaterialTheme.colorScheme.background
+    return drawWithContent {
+        val phase = if (reduced) 0f else phaseState.value
+        // Two soft pulses per lap: the ring grows 2dp -> 7dp past the
+        // pill edge while its alpha fades out, then rests.
+        val pulse = (phase * 2f) % 1f
+        val grow = if (reduced) 2.dp.toPx() else (2f + 5f * pulse).dp.toPx()
+        val ringAlpha = if (reduced) 0.22f else (1f - pulse) * 0.30f
+        if (ringAlpha > 0.01f) {
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(ringA, ringB)),
+                topLeft = Offset(-grow, -grow),
+                size = androidx.compose.ui.geometry.Size(
+                    size.width + grow * 2f,
+                    size.height + grow * 2f,
+                ),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                    (size.height / 2f) + grow,
+                    (size.height / 2f) + grow,
+                ),
+                alpha = ringAlpha,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()),
+            )
+        }
+        drawContent()
+        if (!reduced) {
+            // One light sweep across the pill per lap, clipped to the
+            // pill so no corner of the band ever spills onto the page.
+            val fraction = -0.7f + 2.4f * phase
+            val bandWidth = size.width * 0.5f
+            val startX = size.width * fraction
+            val pill = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        rect = androidx.compose.ui.geometry.Rect(
+                            Offset.Zero,
+                            size,
+                        ),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                            size.height / 2f,
+                            size.height / 2f,
+                        ),
+                    ),
+                )
+            }
+            clipPath(pill) {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        0f to Color.Transparent,
+                        0.5f to sheen.copy(alpha = 0.16f),
+                        1f to Color.Transparent,
+                        start = Offset(startX, 0f),
+                        end = Offset(startX + bandWidth, size.height),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/**
  * 18. Traffic equalizer: the glass speed card's mini bars (the ZedSecure
  * Glass speed module carries exactly these). Five slim bars whose heights
  * follow the REAL speed on a log curve, each with its own little phase

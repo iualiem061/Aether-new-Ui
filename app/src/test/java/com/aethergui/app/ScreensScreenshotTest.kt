@@ -126,6 +126,11 @@ class ScreensScreenshotTest {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl,
                 LocalNeoUi provides true,
+                // Real geometry: island bar (~86dp) + 8dp margin + 2dp
+                // breathing, no system inset under Robolectric. The page
+                // runs full-height behind the floating pill exactly like
+                // the app, so the FAB's distance above the nav in these
+                // captures is the distance on the phone.
                 com.aethergui.app.ui.LocalNavClearance provides 96.dp,
             ) {
                 Box(
@@ -133,8 +138,11 @@ class ScreensScreenshotTest {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                 ) {
-                    Box(Modifier.fillMaxSize().padding(bottom = 72.dp)) { content() }
-                    Box(Modifier.align(Alignment.BottomCenter)) {
+                    Box(Modifier.fillMaxSize()) { content() }
+                    Box(
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = 8.dp),
+                    ) {
                         AetherNavBar(
                             style = NavStyle.ISLAND,
                             tabs = Tab.entries.map { it.icon to it.labelRes },

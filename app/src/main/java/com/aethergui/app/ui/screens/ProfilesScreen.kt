@@ -129,6 +129,9 @@ import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
 import com.aethergui.app.ui.motion.SwipeToRevealRow
 import com.aethergui.app.ui.motion.livelyBounceIn
+import com.aethergui.app.ui.motion.livelyFabAura
+import com.aethergui.app.ui.motion.livelySheen
+import com.aethergui.app.ui.motion.livelyShimmer
 import com.aethergui.app.ui.motion.predictiveBack
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberPredictiveBackProgress
@@ -702,6 +705,25 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 },
                 onCancel = { ProfileTester.cancel() },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                fastestName = ProfileTester.fastestProfile(profiles, healthMap)?.name,
+                fastestMs = ProfileTester.fastestProfile(profiles, healthMap)
+                    ?.let { healthMap[it.id]?.latencyMs },
+                onPickFastest = {
+                    val fastest = ProfileTester.fastestProfile(profiles, healthMap)
+                    if (fastest != null) {
+                        haptic(ExpressiveHaptic.Confirm)
+                        ConnectionManager.setActiveProfile(fastest.id)
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                context.getString(
+                                    R.string.batch_fastest_picked,
+                                    fastest.name,
+                                    healthMap[fastest.id]?.latencyMs ?: 0L,
+                                ),
+                            )
+                        }
+                    }
+                },
             )
 
             if (profiles.isEmpty()) {
@@ -1047,7 +1069,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     }
                     // Tail only clears the FAB; AppRoot already reserves
                     // the floating bar's footprint below the list.
-                    item { Spacer(Modifier.height(72.dp)) }
+                    item { Spacer(Modifier.height(64.dp)) }
                 }
             }
         }
@@ -1061,16 +1083,21 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             interactionSource = fabInteraction,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                // Raised clear above the floating navigation island so the
-                // new-config button is never hidden behind it.
+                // Sits low, close above the floating navigation island:
+                // clearance already covers the bar + its margin, so +6dp
+                // leaves one small breathing gap - fully visible and
+                // tappable, never hidden behind the nav, never floating
+                // high over the list.
                 .padding(
                     end = 16.dp,
-                    bottom = com.aethergui.app.ui.LocalNavClearance.current + 16.dp,
+                    bottom = com.aethergui.app.ui.LocalNavClearance.current + 6.dp,
                 )
-                // v1.0.24: the builder button arrives with the soft bounce the
-                // cards use, and keeps its pressed scale under the finger.
+                // Not a plain slab: a soft gradient pulse ring + light
+                // sweep (one capped clock, reduce-motion parks it), the
+                // bounce-in arrival, and the pressed scale under the finger.
+                .livelyFabAura()
                 .livelyBounceIn(key = profiles.size == 0)
-                .softPressed(fabInteraction, pressedScale = 0.95f),
+                .softPressed(fabInteraction, pressedScale = 0.94f),
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
@@ -1305,7 +1332,11 @@ private fun ProfileRow(
                             )
                         },
                     ),
-                ),
+                )
+                // The active config wears one slow light sweep over its
+                // gradient (capped clock, only this row); inactive rows
+                // stay perfectly still.
+                .livelySheen(active = active, bandAlpha = 0.06f),
             onClick = onActivate,
         ) {
             Row(
@@ -1628,7 +1659,9 @@ private fun HealthBadge(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
-        modifier = modifier,
+        // A fresh verdict pops softly into place during the batch sweep
+        // instead of snapping; steady state never moves.
+        modifier = modifier.softPopOnChange(key = state to ms, scale = 1.12f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -2071,6 +2104,9 @@ private fun BatchTestCard(
     onRun: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    fastestName: String? = null,
+    fastestMs: Long? = null,
+    onPickFastest: () -> Unit = {},
 ) {
     val headerInteraction = remember { MutableInteractionSource() }
     val chevron by androidx.compose.animation.core.animateFloatAsState(
@@ -2141,17 +2177,36 @@ private fun BatchTestCard(
         ) {
             Column {
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                // FlowRow, not Row: the pick-fastest + test-all pair must
+                // wrap on a narrow phone instead of compressing Persian.
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (progress.running) {
-                        Spacer(Modifier.weight(1f))
                         Button(onClick = onCancel, shape = RoundedCornerShape(50), modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.batch_cancel))
                         }
                     } else {
-                        Spacer(Modifier.weight(1f))
+                        // Fastest measured config, one tap to select it.
+                        // Selection only - connecting still has to prove
+                        // real traffic through the tunnel.
+                        if (fastestName != null && fastestMs != null) {
+                            Button(
+                                onClick = onPickFastest,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Speed,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.batch_pick_fastest))
+                            }
+                        }
                         Button(
                             onClick = onRun,
                             enabled = totalCount > 0,
@@ -2161,6 +2216,23 @@ private fun BatchTestCard(
                             Text(stringResource(R.string.batch_run))
                         }
                     }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !progress.running && fastestName != null && fastestMs != null,
+                    enter = accordionEnter(),
+                    exit = accordionExit(),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.batch_fastest_fmt,
+                            fastestName.orEmpty(),
+                            fastestMs ?: 0L,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp)
+                            .softPopOnChange(key = fastestName to fastestMs, scale = 1.04f),
+                    )
                 }
                 if (progress.running && progress.total > 0) {
                     Spacer(Modifier.height(10.dp))
@@ -2180,7 +2252,10 @@ private fun BatchTestCard(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            // The sweep is alive: one light band rides the
+                            // track while probes run (capped clock).
+                            .livelyShimmer(enabled = progress.running, bandAlpha = 0.14f),
                     ) {
                         Box(
                             Modifier
