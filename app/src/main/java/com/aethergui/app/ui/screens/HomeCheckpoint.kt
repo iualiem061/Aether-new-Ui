@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -81,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.Countries
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.TrafficMode
@@ -1372,4 +1375,20 @@ private fun SignalBars() {
             )
         }
     }
+}
+
+/** Country code helper kept for the exit ticket label. */
+fun homeCountryCode(ipLoc: String, profile: Profile?): String {
+    val fromIp = ipLoc.trim().uppercase()
+    if (fromIp.length == 2 && Countries.hasFlag(fromIp)) return fromIp
+    val exit = profile?.exitLoc?.split(",")?.firstOrNull()?.trim()?.uppercase().orEmpty()
+    if (exit.length == 2 && Countries.hasFlag(exit)) return exit
+    return ""
+}
+
+@Composable
+fun rememberHomeDark(): Boolean {
+    val bg = MaterialTheme.colorScheme.background
+    return (bg.red * 0.299f + bg.green * 0.587f + bg.blue * 0.114f) < 0.5f ||
+        isSystemInDarkTheme() && bg == Color.Black
 }
