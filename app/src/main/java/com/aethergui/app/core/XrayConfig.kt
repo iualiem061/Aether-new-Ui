@@ -264,12 +264,15 @@ object XrayConfig {
                 // carry TCP only, so udp:53 to 1.1.1.1 was accepted by
                 // dns-out and then blackholed - "connected, nothing loads".
                 put("servers", buildJsonArray {
-                    // DNS-over-TCP first: no TLS/HTTP2 handshake through
-                    // a slow free exit per cache miss, and it works on
-                    // TCP-only public servers. DoH stays as fallback.
-                    add(buildJsonObject { put("address", "tcp://1.1.1.1") })
-                    add(buildJsonObject { put("address", "tcp://8.8.8.8") })
+                    // DoH first: it rides the same TCP/TLS path as the
+                    // tunnel itself, so it answers on exits where plain
+                    // tcp://53 is filtered or blackholed (a common public
+                    // -server shape: connected, names never resolve).
+                    // The two DNS-over-TCP servers stay as fallbacks;
+                    // serveStale below keeps repeat lookups off the wire.
                     add(buildJsonObject { put("address", "https://1.1.1.1/dns-query") })
+                    add(buildJsonObject { put("address", "https://8.8.8.8/dns-query") })
+                    add(buildJsonObject { put("address", "tcp://1.1.1.1") })
                 })
                 put("queryStrategy", "UseIPv4")
                 // Serve a just-expired cached answer while the refresh
@@ -552,20 +555,29 @@ object XrayConfig {
                     put("enabled", true)
                     put("concurrency", 8)
                     put("xudpConcurrency", 16)
-                    // UDP/443 (QUIC) through mux stalls on many exits;
-                    // skip it so HTTP/3 falls back to TCP quickly.
-                    put("xudpProxyUDP443", "skip")
+                    // Allow UDP/443 through xudp: skipping it forced
+                    // every QUIC flow to time out and fall back, which
+                    // read as stalls on HTTP/3-heavy pages; exits that
+                    // cannot carry it fail the flow fast and the browser
+                    // still falls back to TCP on its own.
+                    put("xudpProxyUDP443", "allow")
                 })
             }
         }
     }
 
     /** See the mux note in [outboundFor]: WS/HTTPUpgrade VLESS/VMess/
-     *  Trojan without a flow, nothing else. */
+     *  Trojan without a flow, nothing else - and only inside TLS/REALITY.
+     *  A plaintext WS endpoint is far more likely to be a non-Xray server
+     *  (or a CDN edge that does not demux), where a mux stream breaks a
+     *  config that would otherwise work; the handshake mux amortises
+     *  only exists when there IS a TLS handshake to amortise. */
     internal fun muxEligible(p: Profile): Boolean =
         (p.method == Method.VLESS || p.method == Method.VMESS || p.method == Method.TROJAN) &&
             (p.xrayTransport == XrayTransport.WS || p.xrayTransport == XrayTransport.HTTPUPGRADE) &&
-            p.xrayFlow.isBlank()
+            p.xrayFlow.isBlank() &&
+            (effectiveSecurity(p) == XraySecurity.TLS ||
+                effectiveSecurity(p) == XraySecurity.REALITY)
 
     /** Wire name of a transport, shared by renderer and share links. */
     private fun transportName(t: XrayTransport): String = when (t) {

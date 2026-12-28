@@ -28,7 +28,11 @@
 package com.aethergui.app.ui.motion
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -60,13 +64,37 @@ fun rememberCappedElapsed(fps: Int, active: Boolean = true): Long =
 
 
 /** State form of [rememberCappedElapsed]: read `.value` in draw/layer phase. */
+/** True only while the host activity is RESUMED. Ambient loops park in
+ *  the background / behind the lock screen instead of ticking frames
+ *  nobody can see (withFrameNanos alone still wakes for some OEM
+ *  always-on / multi-window shapes). */
+@Composable
+fun rememberAppResumed(): Boolean {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var resumed by remember(owner) {
+        mutableStateOf(
+            owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),
+        )
+    }
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, _ ->
+            resumed = owner.lifecycle.currentState
+                .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return resumed
+}
+
 @Composable
 fun rememberCappedElapsedState(fps: Int, active: Boolean = true): State<Long> {
     val elapsed = remember { mutableLongStateOf(0L) }
+    val resumed = rememberAppResumed()
     // The effect is ALWAYS composed (keyed on active/fps) so toggling a loop
     // on or off never changes the slot table shape mid-composition.
-    LaunchedEffect(fps, active) {
-        if (!active || fps <= 0) return@LaunchedEffect
+    LaunchedEffect(fps, active, resumed) {
+        if (!active || !resumed || fps <= 0) return@LaunchedEffect
         val intervalNanos = 1_000_000_000L / fps
         // Land on the vsync just before the ideal deadline rather than the
         // one just after it: with the deadline an exact multiple of the

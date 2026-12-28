@@ -575,7 +575,7 @@ fun AdvisorScreen(
                                         ipv6Available = state.fingerprint?.ipv6 == true,
                                     )
                                     ConnectionManager.profiles.replace(updated)
-                                    ConnectionManager.setActiveProfile(updated.id)
+                                    ConnectionManager.selectProfile(context, updated.id)
                                     scope.launch { snackbar.showSnackbar(context.getString(R.string.advisor_applied)) }
                                 }
                             },
@@ -616,7 +616,7 @@ fun AdvisorScreen(
                 if (active != null) {
                     val updated = NetworkAdvisor.applyLocation(active, result)
                     ConnectionManager.profiles.replace(updated)
-                    ConnectionManager.setActiveProfile(updated.id)
+                    ConnectionManager.selectProfile(context, updated.id)
                     scope.launch { snackbar.showSnackbar(context.getString(R.string.advisor_loc_applied)) }
                 }
             },

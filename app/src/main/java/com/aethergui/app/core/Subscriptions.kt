@@ -287,13 +287,12 @@ object Subscriptions {
         private val _subscriptions = MutableStateFlow<List<Subscription>>(read())
         val subscriptions: StateFlow<List<Subscription>> = _subscriptions.asStateFlow()
 
-        private fun read(): List<Subscription> = runCatching {
-            if (!file.exists()) emptyList()
-            else json.decodeFromString<List<Subscription>>(file.readText())
-        }.getOrDefault(emptyList())
+        private fun read(): List<Subscription> =
+            AtomicFile.readDecoded(file) { json.decodeFromString<List<Subscription>>(it) }
+                ?: emptyList()
 
         private fun write(list: List<Subscription>) {
-            runCatching { file.writeText(json.encodeToString(list)) }
+            runCatching { AtomicFile.write(file, json.encodeToString(list)) }
             _subscriptions.update { list }
         }
 

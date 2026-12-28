@@ -94,8 +94,17 @@ object SocksProbe {
     /** Same proof as [trafficVerified], returning the round-trip ms so the
      *  health monitor can show a latency that rests on real bytes, not on
      *  a no-handshake CONNECT reply. */
+    /** Remaining budget of an overall probe deadline, ms; <=0 = expired.
+     *  Pure arithmetic so the deadline logic is unit-testable without a
+     *  socket: every attempt of one verification shares ONE deadline
+     *  instead of each attempt quietly getting a fresh full timeout
+     *  (two 6 s attempts used to stretch a "6 s" gate to 12 s+). */
+    internal fun remainingMs(deadlineNanos: Long, nowNanos: Long): Int =
+        ((deadlineNanos - nowNanos) / 1_000_000L).coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt()
+
     fun trafficVerifiedMs(port: Int, timeoutMs: Int = 6_000): Long? {
         val start = System.nanoTime()
+        val deadline = start + timeoutMs.coerceAtLeast(1) * 1_000_000L
         // A SOCKS CONNECT success is NOT traffic proof for Shadowsocks
         // (and other no-handshake outbounds): Xray answers success as
         // soon as it writes the SS header to the server, even when the
@@ -105,13 +114,92 @@ object SocksProbe {
         // back through the tunnel before CONNECTED is claimed.
         val host = "www.cloudflare.com".toByteArray(Charsets.US_ASCII)
         val domain = byteArrayOf(0x03, host.size.toByte()) + host
-        if (httpThrough(port, domain, "www.cloudflare.com", timeoutMs)) {
+        // Attempt 1 gets at most ~60% of the budget so a slow-but-alive
+        // first target cannot starve the fallbacks; every attempt is
+        // additionally clamped to whatever the overall deadline leaves.
+        val firstBudget = minOf(
+            remainingMs(deadline, System.nanoTime()),
+            (timeoutMs * 3 / 5).coerceAtLeast(800),
+        )
+        if (firstBudget > 0 && httpThrough(port, domain, "www.cloudflare.com", firstBudget)) {
             return (System.nanoTime() - start) / 1_000_000
         }
-        if (httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", timeoutMs)) {
+        var left = remainingMs(deadline, System.nanoTime())
+        if (left > 0 && httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", left)) {
+            return (System.nanoTime() - start) / 1_000_000
+        }
+        // HTTPS/443 fallback: some exits/firewalls pass 443 only and
+        // silently drop plain :80, so a working tunnel failed the :80
+        // proof forever. A TLS ClientHello through the tunnel whose
+        // ServerHello comes back is the same class of real-bytes proof.
+        left = remainingMs(deadline, System.nanoTime())
+        if (left > 0 && tlsThrough(port, domain, "www.cloudflare.com", left)) {
             return (System.nanoTime() - start) / 1_000_000
         }
         return null
+    }
+
+    /** SOCKS CONNECT to [host]:443, then a minimal TLS ClientHello (SNI
+     *  [sni]); true only when a TLS handshake record (0x16) returns. */
+    private fun tlsThrough(
+        port: Int,
+        address: ByteArray,
+        sni: String,
+        timeoutMs: Int,
+    ): Boolean = runCatching {
+        Socket().use { s ->
+            s.tcpNoDelay = true
+            s.connect(InetSocketAddress("127.0.0.1", port), minOf(1_500, timeoutMs))
+            val local = s.localSocketAddress
+            val remote = s.remoteSocketAddress
+            if (local != null && remote != null && local == remote) return@runCatching false
+            s.soTimeout = timeoutMs
+            val out = s.getOutputStream()
+            val input: InputStream = s.getInputStream()
+            out.write(byteArrayOf(0x05, 0x01, 0x00)); out.flush()
+            val greet = ByteArray(2)
+            if (!readFully(input, greet)) return@runCatching false
+            if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching false
+            out.write(byteArrayOf(0x05, 0x01, 0x00) + address + byteArrayOf(0x01, 0xBB.toByte())); out.flush()
+            val head = ByteArray(4)
+            if (!readFully(input, head)) return@runCatching false
+            if (head[1] != 0x00.toByte()) return@runCatching false
+            when (head[3].toInt() and 0xFF) {
+                0x01 -> if (!readFully(input, ByteArray(6))) return@runCatching false
+                0x03 -> {
+                    val len = ByteArray(1)
+                    if (!readFully(input, len)) return@runCatching false
+                    if (!readFully(input, ByteArray((len[0].toInt() and 0xFF) + 2))) return@runCatching false
+                }
+                0x04 -> if (!readFully(input, ByteArray(18))) return@runCatching false
+                else -> return@runCatching false
+            }
+            out.write(clientHello(sni)); out.flush()
+            val first = input.read()
+            // 0x16 = TLS handshake record (ServerHello); 0x15 = alert,
+            // which still proves real TLS bytes crossed the tunnel.
+            first == 0x16 || first == 0x15
+        }
+    }.getOrDefault(false)
+
+    /** Minimal TLS 1.2 ClientHello with SNI - enough for any server to
+     *  answer with a ServerHello; no session is ever established. */
+    internal fun clientHello(sni: String): ByteArray {
+        val host = sni.toByteArray(Charsets.US_ASCII)
+        val serverName = byteArrayOf(0x00) +
+            byteArrayOf(((host.size + 3) shr 8).toByte(), (host.size + 3).toByte()) +
+            byteArrayOf(0x00, (host.size shr 8).toByte(), host.size.toByte()) + host
+        val extensions = byteArrayOf(0x00, 0x00) +
+            byteArrayOf((serverName.size shr 8).toByte(), serverName.size.toByte()) + serverName
+        val body = byteArrayOf(0x03, 0x03) + ByteArray(32) { 0x2A } +
+            byteArrayOf(0x00) + // session id: empty
+            byteArrayOf(0x00, 0x02, 0x13.toByte(), 0x01) + // TLS_AES_128_GCM_SHA256
+            byteArrayOf(0x01, 0x00) + // null compression
+            byteArrayOf((extensions.size shr 8).toByte(), extensions.size.toByte()) + extensions
+        val handshake = byteArrayOf(0x01) +
+            byteArrayOf((body.size shr 16).toByte(), (body.size shr 8).toByte(), body.size.toByte()) + body
+        return byteArrayOf(0x16, 0x03, 0x01) +
+            byteArrayOf((handshake.size shr 8).toByte(), handshake.size.toByte()) + handshake
     }
 
     /** SOCKS CONNECT to [hostHeader]:80, then an HTTP HEAD; true only
@@ -124,7 +212,7 @@ object SocksProbe {
     ): Boolean = runCatching {
         Socket().use { s ->
             s.tcpNoDelay = true
-            s.connect(InetSocketAddress("127.0.0.1", port), 1_500)
+            s.connect(InetSocketAddress("127.0.0.1", port), minOf(1_500, timeoutMs))
             val local = s.localSocketAddress
             val remote = s.remoteSocketAddress
             if (local != null && remote != null && local == remote) return@runCatching false

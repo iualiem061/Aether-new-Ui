@@ -126,7 +126,8 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
     val tier = rememberDeviceTier()
-    val moving = animated && !com.aethergui.app.ui.motion.rememberReducedMotion()
+    val moving = animated && !com.aethergui.app.ui.motion.rememberReducedMotion() &&
+        com.aethergui.app.ui.motion.rememberAppResumed()
     val (phaseA, phaseB) = rememberAuroraPhases(animated = moving, fps = tier.ambientFps)
 
     // The sky masses: strong enough to see on paper, deep enough to glow at night.

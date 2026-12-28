@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -103,6 +104,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -183,6 +185,12 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     // v1.0.21, Feature C: the tester's verdicts and progress.
     val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
     val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
+    val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
+    // FAB shrink-on-scroll: expanded at the top, icon-only once the list
+    // is moving, so it never covers config rows while browsing.
+    val listState = rememberLazyListState()
+    val fabExpanded = listState.firstVisibleItemIndex == 0 &&
+        listState.firstVisibleItemScrollOffset < 24
 
     fun norm(v: String) = v.trim().lowercase()
         .replace('ي', 'ی').replace('ك', 'ک').replace("\u200c", " ")
@@ -277,6 +285,43 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         subBusy = true
         subBusyUrl = sub.url.trim()
         scope.launch {
+            refreshOne(sub)
+            subBusy = false
+            subBusyUrl = null
+        }
+    }
+
+    /** Update every saved subscription, one after another (never in
+     *  parallel: free sources are big and the radio is one). One summary
+     *  snackbar at the end; per-source failures don't stop the rest. */
+    fun updateAllSubscriptions() {
+        if (subBusy) return
+        val all = subscriptions.filter { it.url.isNotBlank() }
+        if (all.isEmpty()) return
+        subBusy = true
+        scope.launch {
+            var ok = 0
+            for (sub in all) {
+                subBusyUrl = sub.url.trim()
+                if (refreshOne(sub, quiet = true)) ok++
+            }
+            subBusy = false
+            subBusyUrl = null
+            haptic(ExpressiveHaptic.Confirm)
+            snackbar.showSnackbar(
+                context.getString(R.string.sub_update_all_done, ok, all.size),
+            )
+            maybeAutoTest()
+        }
+    }
+
+    /** The refresh itself; true when the source landed cleanly. */
+    suspend fun refreshOne(
+        sub: Subscriptions.Subscription,
+        quiet: Boolean = false,
+    ): Boolean {
+        var landed = false
+        run {
             // Fetch + parse + apply on IO: a free source is up to ~5,000
             // links / 1.7 MB, and parsing that on the main thread froze
             // the screen (and the spinner) for the whole import.
@@ -295,36 +340,42 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
                 }
             }
-            subBusy = false
-            subBusyUrl = null
             outcome.fold(
                 onSuccess = { res ->
                     if (res.error != null) {
-                        snackbar.showSnackbar(
-                            context.getString(R.string.sub_import_invalid_detail, res.failedLines),
-                        )
+                        if (!quiet) {
+                            snackbar.showSnackbar(
+                                context.getString(R.string.sub_import_invalid_detail, res.failedLines),
+                            )
+                        }
                     } else {
+                        landed = true
                         ConnectionManager.subscriptions.markRefreshed(sub.id)
-                        haptic(ExpressiveHaptic.Confirm)
-                        snackbar.showSnackbar(
-                            context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
-                        )
-                        maybeAutoTest()
+                        if (!quiet) {
+                            haptic(ExpressiveHaptic.Confirm)
+                            snackbar.showSnackbar(
+                                context.getString(R.string.sub_import_done, res.added, res.updated, res.removed),
+                            )
+                            maybeAutoTest()
+                        }
                     }
                 },
                 onFailure = { e ->
                     // The reason, not a bare "failed": route + error per
                     // attempt (tunnel/direct), so a blocked domain, a dead
                     // tunnel and an HTTP 503 no longer look identical.
-                    snackbar.showSnackbar(
-                        context.getString(
-                            R.string.sub_import_failed_detail,
-                            e.message?.take(160) ?: e.javaClass.simpleName,
-                        ),
-                    )
+                    if (!quiet) {
+                        snackbar.showSnackbar(
+                            context.getString(
+                                R.string.sub_import_failed_detail,
+                                e.message?.take(160) ?: e.javaClass.simpleName,
+                            ),
+                        )
+                    }
                 },
             )
         }
+        return landed
     }
 
     fun importSubscription(urlRaw: String, displayName: String? = null) {
@@ -564,8 +615,22 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         autoCorrectEnabled = false,
                     ),
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = if (search.isNotEmpty()) {
-                        {
+                    trailingIcon = {
+                        // The clear button springs in/out (scale+fade)
+                        // instead of popping the field's trailing slot.
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = search.isNotEmpty(),
+                            enter = androidx.compose.animation.fadeIn(tween(160)) +
+                                androidx.compose.animation.scaleIn(
+                                    initialScale = 0.6f,
+                                    animationSpec = motionSpec(reducedMotion, stiffness = 520f),
+                                ),
+                            exit = androidx.compose.animation.fadeOut(tween(110)) +
+                                androidx.compose.animation.scaleOut(
+                                    targetScale = 0.6f,
+                                    animationSpec = tween(110),
+                                ),
+                        ) {
                             IconButton(onClick = { search = "" }) {
                                 Icon(
                                     Icons.Filled.Close,
@@ -573,8 +638,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 )
                             }
                         }
-                    } else {
-                        null
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                 )
@@ -671,6 +734,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 existingUrls = subscriptions.map { normalizeSubUrl(it.url) }.toSet(),
                 busyUrl = subBusyUrl,
                 onAddRepository = { showRepoDialog = true },
+                onUpdateAll = { updateAllSubscriptions() },
                 onFreeSource = { source ->
                     haptic(ExpressiveHaptic.Tap)
                     val existing = subscriptions.firstOrNull { normalizeSubUrl(it.url) == normalizeSubUrl(source.url) }
@@ -712,7 +776,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     val fastest = ProfileTester.fastestProfile(profiles, healthMap)
                     if (fastest != null) {
                         haptic(ExpressiveHaptic.Confirm)
-                        ConnectionManager.setActiveProfile(fastest.id)
+                        ConnectionManager.selectProfile(context, fastest.id)
                         scope.launch {
                             snackbar.showSnackbar(
                                 context.getString(
@@ -770,7 +834,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     onMenuDismiss = { menuFor = null },
                                     onActivate = {
                                         haptic(ExpressiveHaptic.Confirm)
-                                        ConnectionManager.setActiveProfile(profile.id)
+                                        ConnectionManager.selectProfile(context, profile.id)
                                     },
                                     onEdit = { editorFor = profile; showEditor = true },
                                     onDuplicate = { duplicate(profile) },
@@ -812,7 +876,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     onMenuDismiss = { menuFor = null },
                                     onActivate = {
                                         haptic(ExpressiveHaptic.Confirm)
-                                        ConnectionManager.setActiveProfile(profile.id)
+                                        ConnectionManager.selectProfile(context, profile.id)
                                     },
                                     onEdit = { editorFor = profile; showEditor = true },
                                     onDuplicate = { duplicate(profile) },
@@ -856,7 +920,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     onMenuDismiss = { menuFor = null },
                                     onActivate = {
                                         haptic(ExpressiveHaptic.Confirm)
-                                        ConnectionManager.setActiveProfile(profile.id)
+                                        ConnectionManager.selectProfile(context, profile.id)
                                     },
                                     onEdit = { editorFor = profile; showEditor = true },
                                     onDuplicate = { duplicate(profile) },
@@ -879,9 +943,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 }
             } else {
                 LazyColumn(
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        bottom = com.aethergui.app.ui.LocalNavClearance.current + 16.dp,
+                        bottom = com.aethergui.app.ui.LocalNavClearance.current + 72.dp,
                     ),
                     // v1.0.22: the cards used to sit 2dp apart - the crammed
                     // stack the user flagged on the Locations screenshot. A
@@ -906,7 +971,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     menuOpen = menuFor?.id == favourites[i].id,
                                     onMenuToggle = { menuFor = if (menuFor?.id == favourites[i].id) null else favourites[i] },
                                     onMenuDismiss = { menuFor = null },
-                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(favourites[i].id) },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.selectProfile(context, favourites[i].id) },
                                     onEdit = { editorFor = favourites[i]; showEditor = true },
                                     onDuplicate = { duplicate(favourites[i]) },
                                     onQr = { qrProfile = favourites[i] },
@@ -979,7 +1044,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         menuOpen = menuFor?.id == group[i].id,
                         onMenuToggle = { menuFor = if (menuFor?.id == group[i].id) null else group[i] },
                         onMenuDismiss = { menuFor = null },
-                        onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(group[i].id) },
+                        onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.selectProfile(context, group[i].id) },
                         onEdit = { editorFor = group[i]; showEditor = true },
                         onDuplicate = { duplicate(group[i]) },
                         onQr = { qrProfile = group[i] },
@@ -1026,7 +1091,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     menuOpen = menuFor?.id == others[i].id,
                                     onMenuToggle = { menuFor = if (menuFor?.id == others[i].id) null else others[i] },
                                     onMenuDismiss = { menuFor = null },
-                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.setActiveProfile(others[i].id) },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.selectProfile(context, others[i].id) },
                                     onEdit = { editorFor = others[i]; showEditor = true },
                                     onDuplicate = { duplicate(others[i]) },
                                     onQr = { qrProfile = others[i] },
@@ -1076,6 +1141,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
         val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         ExtendedFloatingActionButton(
+            expanded = fabExpanded || profiles.isEmpty(),
             onClick = { editorFor = null; showEditor = true },
             shape = RoundedCornerShape(50),
             containerColor = MaterialTheme.colorScheme.onSurface,
@@ -1083,19 +1149,27 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             interactionSource = fabInteraction,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                // Sits low, close above the floating navigation island:
-                // clearance already covers the bar + its margin, so +6dp
-                // leaves one small breathing gap - fully visible and
-                // tappable, never hidden behind the nav, never floating
-                // high over the list.
+                // Sits LOW, hugging the floating navigation island:
+                // clearance covers bar + margin + breathing, so -4dp
+                // parks the pill one small gap above the raised disc -
+                // fully visible and tappable, never hidden behind the
+                // nav, never floating high over the list. The 16dp
+                // floor is the wide/rail layout, where clearance is
+                // small and the pill must still clear the screen edge.
+                .testTag("profiles-fab")
                 .padding(
                     end = 16.dp,
-                    bottom = com.aethergui.app.ui.LocalNavClearance.current + 6.dp,
+                    bottom = (com.aethergui.app.ui.LocalNavClearance.current - 4.dp)
+                        .coerceAtLeast(16.dp),
                 )
                 // Not a plain slab: a soft gradient pulse ring + light
-                // sweep (one capped clock, reduce-motion parks it), the
-                // bounce-in arrival, and the pressed scale under the finger.
-                .livelyFabAura()
+                // sweep - but only while it is inviting (empty list or
+                // connecting); a settled list keeps a still ring so no
+                // perpetual clock burns battery over the configs.
+                .livelyFabAura(
+                    active = profiles.isEmpty() ||
+                        tunnelState == ConnectionState.CONNECTING,
+                )
                 .livelyBounceIn(key = profiles.size == 0)
                 .softPressed(fabInteraction, pressedScale = 0.94f),
         ) {
@@ -1150,7 +1224,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 // A saved profile must become the active one, otherwise Connect
                 // keeps using the previous profile and a hand-made profile
                 // silently never runs - the "manual config won't connect" bug.
-                ConnectionManager.setActiveProfile(profile.id)
+                ConnectionManager.selectProfile(context, profile.id)
                 showEditor = false
             },
         )
@@ -1358,6 +1432,8 @@ private fun ProfileRow(
                             profile.name,
                             style = MaterialTheme.typography.titleMediumEmphasized,
                             color = titleColor,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         androidx.compose.animation.AnimatedVisibility(
@@ -1393,32 +1469,39 @@ private fun ProfileRow(
                             }
                         }
                     }
-                    Text(
-                        // v1.0.22: the protocol-combination badge - "VLESS → Trojan"
-                        // when this config tunnels through another saved one.
-                        text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
-                            profile.peer.ifBlank {
+                    // Two lines total, clean: name above, one meta line
+                    // below - method/peer, source when present, and the
+                    // health verdict riding the same line's end instead
+                    // of stacking third/fourth lines per row.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            // v1.0.22: the protocol-combination badge -
+                            // "VLESS → Trojan" when chained.
+                            text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
+                                profile.peer.ifBlank {
                                     stringResource(R.string.profile_scan_mode) + ": " +
                                         stringResource(profile.scanMode.labelRes)
+                                } +
+                                if (!sourceName.isNullOrBlank()) {
+                                    " · " + subscriptionDisplayName(sourceName)
+                                } else {
+                                    ""
                                 },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = subColor,
-                    )
-                    if (!sourceName.isNullOrBlank()) {
-                        Text(
-                            text = stringResource(R.string.profile_source, subscriptionDisplayName(sourceName)),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = subColor,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        HealthBadge(
+                            health = health,
+                            activeLive = active && tunnelState == ConnectionState.CONNECTED,
+                            unsupported = XrayConfig.unsupportedReason(profile) != null,
                         )
                     }
-                    // v1.0.21: the batch tester's verdict pill on every row -
-                    // real TCP milliseconds, or the honest UNKNOWN wording.
-                    HealthBadge(
-                        health = health,
-                        activeLive = active && tunnelState == ConnectionState.CONNECTED,
-                        unsupported = XrayConfig.unsupportedReason(profile) != null,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
                 }
                 Box {
                     val menuRotation by androidx.compose.animation.core.animateFloatAsState(
@@ -1701,6 +1784,7 @@ private fun SubscriptionImportCard(
     existingUrls: Set<String>,
     busyUrl: String?,
     onAddRepository: () -> Unit = {},
+    onUpdateAll: () -> Unit = {},
     onFreeSource: (FreeSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1821,6 +1905,31 @@ private fun SubscriptionImportCard(
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.repo_add_action))
+                }
+                // One tap refreshes every saved subscription in turn;
+                // only shown once something is actually saved.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = existingUrls.isNotEmpty(),
+                    enter = androidx.compose.animation.fadeIn(tween(180)) +
+                        androidx.compose.animation.scaleIn(
+                            initialScale = 0.96f,
+                            animationSpec = motionSpec(rememberReducedMotion(), stiffness = 460f),
+                        ),
+                    exit = androidx.compose.animation.fadeOut(tween(120)),
+                ) {
+                    Column {
+                        Spacer(Modifier.height(8.dp))
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onUpdateAll,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.sub_update_all))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(

@@ -358,7 +358,13 @@ class AetherVpnService : VpnService() {
                 if (connected) {
                     // v1.1.2: the widget pack was removed at the creator's
                     // request; the loop is notification-only now.
-                    delay(1_000)
+                    // Battery: 1 s while the screen is on (the shade may
+                    // be watched), 5 s with it off - nobody reads a
+                    // per-second speed on a dark screen.
+                    val interactive = runCatching {
+                        getSystemService(android.os.PowerManager::class.java)?.isInteractive
+                    }.getOrNull() ?: true
+                    delay(if (interactive) 1_000 else 5_000)
                 } else {
                     delay(3_000)
                 }
@@ -452,6 +458,7 @@ class AetherVpnService : VpnService() {
         // the contract on every OEM skin.
         try {
             NotificationHelper.ensureChannels(this)
+            NotificationHelper.resetDedupe()
             val notification = NotificationHelper.build(
                 this,
                 NotificationHelper.STATE_CONNECTING,
@@ -488,7 +495,8 @@ class AetherVpnService : VpnService() {
         // failure used to escape into the (then unguarded) scope and kill
         // the process with the app closed.
         runCatching {
-            val notification = NotificationHelper.build(this, state, AetherVpnService::class.java)
+            val notification = NotificationHelper.buildIfChanged(this, state, AetherVpnService::class.java)
+                ?: return@runCatching
             val nm = getSystemService(android.app.NotificationManager::class.java)
             nm?.notify(NotificationHelper.NOTIF_ID, notification)
         }.onFailure {

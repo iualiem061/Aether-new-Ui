@@ -434,6 +434,10 @@
     <string name="privacy_erase_confirm">حذف سجل الصحة وإحصاءات الاستهلاك وتقارير الأعطال وذاكرة الاختبارات من هذا الجهاز؟ تظل ملفات التعريف والإعدادات كما هي.</string>
     <string name="privacy_erase_done">تم محو كل الآثار</string>
     <string name="privacy_note">يحفظ Aether كل شيء في تخزين خاص بالتطبيق على هذا الجهاز، ولا يرفع شيئًا إلى النسخ الاحتياطي السحابي، وليس لديه أي تحليلات أو تتبع أو خوادم خاصة.</string>
+    <string name="privacy_kill_switch">حظر الحركة عند انقطاع VPN</string>
+    <string name="privacy_kill_switch_hint">يفتح إعدادات VPN في أندرويد: فعّل «VPN دائم التشغيل» و«حظر الاتصالات بدون VPN» حتى لا يتسرب شيء عند انقطاع النفق</string>
+    <string name="sub_update_all">تحديث كل الاشتراكات</string>
+    <string name="sub_update_all_done">تم تحديث %1$d من %2$d اشتراكات</string>
     <string name="group_reliability">استمرارية الاتصال</string>
     <string name="group_overlay">العرض فوق التطبيقات</string>
     <string name="group_automation">الأتمتة</string>

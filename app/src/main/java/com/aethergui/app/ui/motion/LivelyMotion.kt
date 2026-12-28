@@ -688,23 +688,26 @@ fun Modifier.livelyBorderGlow(active: Boolean, cornerRadius: androidx.compose.ui
  * target are exactly where they were.
  */
 @Composable
-fun Modifier.livelyFabAura(): Modifier {
+fun Modifier.livelyFabAura(active: Boolean = true): Modifier {
     val reduced = rememberReducedMotion()
     val ambient = rememberAmbientScale()
+    // Battery: the aura is an invitation, not wallpaper - it only runs
+    // while [active] (empty list / connecting); a settled list with
+    // configs keeps a still ring instead of a perpetual pulse clock.
     val phaseState = rememberCappedPhaseState(
         (5_200 * ambient).toInt(),
-        active = !reduced,
+        active = !reduced && active,
     )
     val ringA = MaterialTheme.colorScheme.primary
     val ringB = MaterialTheme.colorScheme.tertiary
     val sheen = MaterialTheme.colorScheme.background
     return drawWithContent {
-        val phase = if (reduced) 0f else phaseState.value
+        val phase = if (reduced || !active) 0f else phaseState.value
         // Two soft pulses per lap: the ring grows 2dp -> 7dp past the
         // pill edge while its alpha fades out, then rests.
         val pulse = (phase * 2f) % 1f
         val grow = if (reduced) 2.dp.toPx() else (2f + 5f * pulse).dp.toPx()
-        val ringAlpha = if (reduced) 0.22f else (1f - pulse) * 0.30f
+        val ringAlpha = if (reduced || !active) 0.16f else (1f - pulse) * 0.30f
         if (ringAlpha > 0.01f) {
             drawRoundRect(
                 brush = Brush.horizontalGradient(listOf(ringA, ringB)),
@@ -722,7 +725,7 @@ fun Modifier.livelyFabAura(): Modifier {
             )
         }
         drawContent()
-        if (!reduced) {
+        if (!reduced && active) {
             // One light sweep across the pill per lap, clipped to the
             // pill so no corner of the band ever spills onto the page.
             val fraction = -0.7f + 2.4f * phase

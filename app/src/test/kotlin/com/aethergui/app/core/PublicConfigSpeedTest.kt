@@ -20,7 +20,7 @@ class PublicConfigSpeedTest {
     private val uuid = "b831381d-6324-4d53-ad4f-8cda48b30811"
 
     private fun health(id: String, ms: Long?, state: ProfileTester.HealthState) =
-        ProfileTester.ProfileHealth(id, ms, state.name, testedAt = 1L)
+        ProfileTester.ProfileHealth(id, ms, state.name, testedAt = System.currentTimeMillis())
 
     // ------------------------------------------------------- parallelism --
 
@@ -126,7 +126,7 @@ class PublicConfigSpeedTest {
         val mux = outbound(ws)["mux"]!!.jsonObject
         assertEquals("true", mux["enabled"]!!.jsonPrimitive.content)
         assertEquals("8", mux["concurrency"]!!.jsonPrimitive.content)
-        assertEquals("skip", mux["xudpProxyUDP443"]!!.jsonPrimitive.content)
+        assertEquals("allow", mux["xudpProxyUDP443"]!!.jsonPrimitive.content)
 
         val upgrade = XrayConfig.parseLink(
             "trojan://pw@cdn.example.com:443?security=tls&type=httpupgrade&path=%2Fup#t",

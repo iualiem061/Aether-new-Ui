@@ -23,13 +23,14 @@ class ProfileStore(context: Context) {
     private val _profiles = MutableStateFlow(read())
     val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
 
-    private fun read(): List<Profile> = runCatching {
-        if (!file.exists()) emptyList()
-        else json.decodeFromString<List<Profile>>(file.readText())
-    }.getOrDefault(emptyList())
+    private fun read(): List<Profile> =
+        // AtomicFile: a torn write falls back to profiles.json.bak instead
+        // of decoding as "no profiles" and wiping the user's configs.
+        AtomicFile.readDecoded(file) { json.decodeFromString<List<Profile>>(it) }
+            ?: emptyList()
 
     private fun write(list: List<Profile>) {
-        runCatching { file.writeText(json.encodeToString(list)) }
+        runCatching { AtomicFile.write(file, json.encodeToString(list)) }
         _profiles.update { list }
     }
 

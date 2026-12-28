@@ -274,7 +274,8 @@ class AetherSocksService : LifecycleService() {
         // runs every 1-3 s for the whole session; one OEM-side build failure
         // used to escape into the scope and kill the process.
         runCatching {
-            val notification = NotificationHelper.build(this, state, AetherSocksService::class.java)
+            val notification = NotificationHelper.buildIfChanged(this, state, AetherSocksService::class.java)
+                ?: return@runCatching
             val nm = getSystemService(android.app.NotificationManager::class.java)
             nm?.notify(NotificationHelper.NOTIF_ID, notification)
         }.onFailure {
@@ -300,7 +301,11 @@ class AetherSocksService : LifecycleService() {
                 if (connected) {
                     // v1.1.2: the widget pack was removed at the creator's
                     // request; the loop is notification-only now.
-                    kotlinx.coroutines.delay(1_000)
+                    // Battery: 5 s cadence with the screen off.
+                    val interactive = runCatching {
+                        getSystemService(android.os.PowerManager::class.java)?.isInteractive
+                    }.getOrNull() ?: true
+                    kotlinx.coroutines.delay(if (interactive) 1_000 else 5_000)
                 } else {
                     kotlinx.coroutines.delay(3_000)
                 }
@@ -327,6 +332,7 @@ class AetherSocksService : LifecycleService() {
         // plainest notification that honors the contract on any OEM skin.
         try {
             NotificationHelper.ensureChannels(this)
+            NotificationHelper.resetDedupe()
             val notification = NotificationHelper.build(
                 this, NotificationHelper.STATE_CONNECTING, AetherSocksService::class.java,
             )

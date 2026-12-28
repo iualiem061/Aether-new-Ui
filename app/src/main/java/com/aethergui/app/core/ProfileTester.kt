@@ -117,12 +117,22 @@ object ProfileTester {
         profiles: List<Profile>,
         health: Map<String, ProfileHealth>,
         limit: Int = Int.MAX_VALUE,
+        nowMs: Long = System.currentTimeMillis(),
     ): List<Profile> = profiles
         .filter { profile ->
             val verdict = health[profile.id]
+            // DEAD is excluded even when it carries a number: bucket()
+            // marks >300 ms DEAD, and a slow-but-measured endpoint must
+            // never win "pick fastest" over an honest OK/SLOW one - and
+            // when every verdict is DEAD, picking none (and letting the
+            // user re-test) beats silently selecting a dead config.
+            // Stale verdicts (>30 min) are excluded for the same reason:
+            // public endpoints churn, the number no longer describes now.
             verdict?.latencyMs != null &&
-                verdict.healthState != HealthState.UNSUPPORTED &&
-                verdict.healthState != HealthState.UNKNOWN
+                (verdict.healthState == HealthState.OK ||
+                    verdict.healthState == HealthState.SLOW) &&
+                verdict.testedAt > 0 &&
+                nowMs - verdict.testedAt <= STALE_AFTER_MS
         }
         .sortedWith(
             compareBy<Profile> { health[it.id]?.latencyMs ?: Long.MAX_VALUE }
@@ -131,11 +141,17 @@ object ProfileTester {
         )
         .take(limit.coerceAtLeast(0))
 
+    /** Verdicts older than this no longer pick a "fastest" config: public
+     *  endpoints churn within the hour, and yesterday's 40 ms winner is
+     *  today's dead server. The badge still shows; only ranking ignores it. */
+    const val STALE_AFTER_MS = 30 * 60_000L
+
     /** The single fastest measured profile, or null when none measured. */
     fun fastestProfile(
         profiles: List<Profile>,
         health: Map<String, ProfileHealth>,
-    ): Profile? = rankCandidates(profiles, health, limit = 1).firstOrNull()
+        nowMs: Long = System.currentTimeMillis(),
+    ): Profile? = rankCandidates(profiles, health, limit = 1, nowMs = nowMs).firstOrNull()
 
     private val json = Json { ignoreUnknownKeys = true }
     private const val FILE = "profile_health.json"
@@ -167,13 +183,21 @@ object ProfileTester {
     private var filesDir: String? = null
     private var job: Job? = null
 
+    /** Batch generation: bumped by every start and every cancel. A
+     *  cancelled batch's late record()/finally must never write verdicts,
+     *  progress or the persisted file over a newer batch (or over the
+     *  cancelled state the user just asked for). */
+    @Volatile
+    private var generation: Long = 0L
+
     /** Loads the persisted verdicts; called once at app start. */
     fun init(context: Context) {
         filesDir = context.filesDir.absolutePath
         runCatching {
-            val f = File(filesDir, FILE)
-            if (f.exists()) {
-                val stored = json.decodeFromString<List<ProfileHealth>>(f.readText())
+            val stored = AtomicFile.readDecoded(File(filesDir, FILE)) {
+                json.decodeFromString<List<ProfileHealth>>(it)
+            }
+            if (stored != null) {
                 _health.value = stored.associateBy { it.profileId }
             }
         }
@@ -185,7 +209,7 @@ object ProfileTester {
         if (PrivacySweep.zeroTrace()) return
         runCatching {
             val dir = filesDir ?: return
-            File(dir, FILE).writeText(json.encodeToString(_health.value.values.toList()))
+            AtomicFile.write(File(dir, FILE), json.encodeToString(_health.value.values.toList()))
         }
     }
 
@@ -297,13 +321,14 @@ object ProfileTester {
     fun testAll(scope: CoroutineScope, profiles: List<Profile>, activeId: String?, liveLatencyMs: Long?) {
         if (_progress.value.running) return
         job?.cancel()
+        val gen = ++generation
         job = ownScope.launch {
             _progress.value = Progress(total = profiles.size, running = true)
             try {
                 var done = 0
                 var ok = 0
                 fun record(verdicts: List<ProfileHealth>) {
-                    if (verdicts.isEmpty()) return
+                    if (verdicts.isEmpty() || gen != generation) return
                     _health.update { current ->
                         current + verdicts.associateBy { it.profileId }
                     }
@@ -356,8 +381,13 @@ object ProfileTester {
                 }
                 work.awaitAll()
             } finally {
-                persist()
-                _progress.value = _progress.value.copy(running = false)
+                // Only the CURRENT batch settles shared state; a cancelled
+                // batch finishing late must not clear a newer run's flag
+                // or persist its half-collected verdicts over it.
+                if (gen == generation) {
+                    persist()
+                    _progress.value = _progress.value.copy(running = false)
+                }
             }
         }
     }
@@ -366,6 +396,7 @@ object ProfileTester {
      *  v1.0.22: also clears the running flag right here, so even a cancel
      *  from outside can never leave the button wedged busy. */
     fun cancel() {
+        generation++
         job?.cancel()
         job = null
         _progress.value = _progress.value.copy(running = false)

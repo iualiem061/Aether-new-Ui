@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -189,6 +190,51 @@ class ScreensScreenshotTest {
             Screen(dark = true, tab = 1, noir = true) { ProfilesScreen(snackbar) }
         }
         capture("configs-noir")
+    }
+
+    @Test
+    fun logsNoir() {
+        composeRule.setContent { Screen(dark = true, tab = 2, noir = true) { LogsScreen() } }
+        capture("logs-noir")
+    }
+
+    @Test
+    fun settingsNoir() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 3, noir = true) { SettingsScreen(snackbar) }
+        }
+        capture("settings-noir")
+    }
+
+    @Test
+    fun diagnosisNoir() {
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 0, noir = true) { AdvisorScreen(snackbar, onBack = {}) }
+        }
+        capture("diagnosis-noir")
+    }
+
+    /** FAB geometry: the pill hugs the nav island - its bottom edge sits
+     *  within a few dp of the island's top (never buried behind it,
+     *  never floating high), and it stays inside the screen width. */
+    @Test
+    fun fabHugsNavGeometry() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            val snackbar = remember { SnackbarHostState() }
+            Screen(dark = true, tab = 1) { ProfilesScreen(snackbar) }
+        }
+        composeRule.mainClock.advanceTimeBy(600)
+        val fab = composeRule.onNodeWithTag("profiles-fab")
+            .fetchSemanticsNode().boundsInRoot
+        val nav = composeRule.onNodeWithTag("aether-nav")
+            .fetchSemanticsNode().boundsInRoot
+        val gapDp = with(composeRule.density) { (nav.top - fab.bottom).toDp().value }
+        check(gapDp in -8f..20f) { "FAB-to-nav gap ${gapDp}dp outside -8..20" }
+        check(fab.right <= nav.right + 1f) { "FAB escapes nav right edge" }
+        check(fab.width > 0f && fab.height > 0f) { "FAB has no size" }
     }
 
     @Test

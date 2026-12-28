@@ -531,6 +531,10 @@
     <string name="privacy_erase_confirm">Delete the health journal, usage counters, crash reports and test caches from this device? Your profiles and settings stay untouched.</string>
     <string name="privacy_erase_done">All traces erased</string>
     <string name="privacy_note">Aether keeps everything in app-private storage on this device, backs nothing up to the cloud, and has no analytics, no tracking, no servers of its own.</string>
+    <string name="privacy_kill_switch">Block traffic if the VPN drops</string>
+    <string name="privacy_kill_switch_hint">Opens Android VPN settings: turn on Always-on VPN and Block connections without VPN, so nothing leaks if the tunnel drops</string>
+    <string name="sub_update_all">Update all subscriptions</string>
+    <string name="sub_update_all_done">Updated %1$d of %2$d subscriptions</string>
     <string name="group_reliability">Keep alive</string>
     <string name="group_overlay">Overlay</string>
     <string name="group_automation">Automation</string>

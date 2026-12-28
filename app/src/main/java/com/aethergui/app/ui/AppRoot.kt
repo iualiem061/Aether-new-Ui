@@ -413,7 +413,13 @@ fun AppRoot() {
                     snackbar,
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = navBarFootprint),
+                        // On Configs the FAB sits just above the nav; the
+                        // snackbar rides above the FAB instead of covering
+                        // it (or being covered by it).
+                        .padding(
+                            bottom = navBarFootprint +
+                                if (tab == Tab.PROFILES) 72.dp else 0.dp,
+                        ),
                 )
                 // v1.1.0: the floating Dynamic Island is gone on the user's
                 // ask - nothing floats above the bar on ANY tab now. The live
@@ -470,6 +476,9 @@ fun AppRoot() {
                         }
                     }
                     Box(Modifier.weight(1f)) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            LocalNavClearance provides 16.dp,
+                        ) {
                         content(
                             Modifier
                                 // v1.0.23: the whole root breathes in on every
@@ -477,11 +486,20 @@ fun AppRoot() {
                                 // as one soft arrival instead of a hard swap.
                                 .softAppear(rise = 10.dp),
                         )
+                        }
                         Box(
                             Modifier.matchParentSize(),
                             contentAlignment = Alignment.BottomCenter,
                         ) {
-                            SnackbarHost(snackbar, Modifier.padding(16.dp))
+                            SnackbarHost(
+                                snackbar,
+                                Modifier.padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    // Wide layout: clear the Configs FAB too.
+                                    bottom = if (tab == Tab.PROFILES) 88.dp else 16.dp,
+                                ),
+                            )
                         }
                     }
                 }

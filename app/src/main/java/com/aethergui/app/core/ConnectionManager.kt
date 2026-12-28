@@ -211,6 +211,34 @@ object ConnectionManager {
     }
 
     /**
+     * The ONE entry point for "the user picked this config" (list rows,
+     * pick-fastest, editor save, advisor apply). While a session is live
+     * the pick must actually SWITCH the core - the old setActiveProfile
+     * only moved the badge, so the UI showed the new config active while
+     * traffic kept riding the old one ("selected but nothing changed").
+     * Disconnected, it is selection only, exactly like switchProfile.
+     */
+    fun selectProfile(context: Context, id: String): Boolean =
+        if (_state.value == ConnectionState.CONNECTED ||
+            _state.value == ConnectionState.CONNECTING
+        ) {
+            switchProfile(context, id)
+        } else {
+            setActiveProfile(id)
+            true
+        }
+
+    /** Central teardown of the session's background jobs. Every exit path
+     *  (disconnect, error, service stop) goes through here so no watchdog
+     *  or health loop can outlive its session and wake the radio. */
+    private fun stopSessionJobs() {
+        watchdog?.cancel()
+        watchdog = null
+        healthJob?.cancel()
+        healthJob = null
+    }
+
+    /**
      * v1.1.2 privacy (PrivacySweep): erase the usage stats in memory and on
      * disk. The lateinit guard keeps the sweep safe at any lifecycle point.
      */
@@ -329,7 +357,7 @@ object ConnectionManager {
     fun disconnect(context: Context) {
         val generation = ++sessionGeneration
         _state.value = ConnectionState.DISCONNECTING
-        watchdog?.cancel()
+        stopSessionJobs()
         // Stop only the service that owns this session. Stopping BOTH
         // created the idle service just to stop it, and its
         // onServiceStopped/afterEngineTeardown then raced the next
@@ -796,10 +824,31 @@ object ConnectionManager {
             var ticks = 0
             var highStreakMs = 0L
             var lastQualityAlertAt = 0L
+            var lastSessionBytes = -1L
+            var skippedProbes = 0
             while (isActive && _state.value == ConnectionState.CONNECTED) {
                 delay(interval * 1000L)
                 if (_state.value != ConnectionState.CONNECTED) break
                 ticks++
+                // Battery: real traffic counters advancing through the
+                // tunnel ARE liveness proof - no probe bytes needed.
+                // While traffic flows, probe at most every 3rd tick (the
+                // latency readout still refreshes regularly); an idle
+                // tunnel probes every tick exactly as before, so the
+                // black-hole detection window never widens when it
+                // matters. A miss resets the skip immediately.
+                val sessionBytes = runCatching {
+                    stats.session.value.let { it.rx + it.tx }
+                }.getOrDefault(-1L)
+                val trafficAdvanced = lastSessionBytes >= 0 &&
+                    sessionBytes > lastSessionBytes
+                lastSessionBytes = sessionBytes
+                if (trafficAdvanced && misses == 0 && skippedProbes < 2) {
+                    skippedProbes++
+                    _tunnelAlive.value = true
+                    continue
+                }
+                skippedProbes = 0
                 // Real-bytes proof every tick: a bare CONNECT is answered
                 // instantly by no-handshake outbounds (Shadowsocks) even
                 // when the server is dead, so it can never detect the
@@ -846,7 +895,7 @@ object ConnectionManager {
                     // v1.1.2 privacy: skipped entirely when the person asked
                     // for no IP lookups - the health logic below still runs.
                     val ipStale = _ip.value == null || _ip.value?.loc.isNullOrBlank()
-                    if (settings.settings.value.ipLookup && (ticks % 4 == 0 || ipStale)) {
+                    if (settings.settings.value.ipLookup && (ticks % 10 == 0 || ipStale)) {
                         val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
                         if (info != null && info.ip.isNotBlank() && info.loc.isNotBlank()) _ip.value = info
                     }
@@ -913,8 +962,10 @@ object ConnectionManager {
     fun markError(message: String?, hint: String?) {
         _error.value = message
         _errorHint.value = hint
-        healthJob?.cancel()
-        healthJob = null
+        // Terminal for the session's loops: the watchdog must not keep
+        // waking every 2 s behind an error banner nobody can retry from
+        // (a fresh connect starts a fresh watchdog in launchCore).
+        stopSessionJobs()
         _tunnelAlive.value = false
         if (_state.value != ConnectionState.DISCONNECTING) {
             _state.value = ConnectionState.ERROR
@@ -946,9 +997,7 @@ object ConnectionManager {
         }
         StatsBridge.tunnelStats = null
         runCatching { stats.stop() }
-        watchdog?.cancel()
-        healthJob?.cancel()
-        healthJob = null
+        stopSessionJobs()
         // v1.1.0: the session event closes with the banner's own reason when
         // the stop was a failure, so the health timeline can count drops.
         scope.launch {
@@ -1014,8 +1063,21 @@ object ConnectionManager {
             // cannot time out; an Xray switch stays owned by its own loop.
             var sawConnected = false
             while (isActive) {
-                delay(2000)
+                // Battery: a stable CONNECTED session only needs a slow
+                // liveness glance (the health monitor owns traffic proof);
+                // CONNECTING / gate-awaiting keeps the tight 2 s cadence
+                // so relaunches and gate verdicts stay prompt.
+                val stableConnected = _state.value == ConnectionState.CONNECTED &&
+                    !awaitingGate && Engines.stable()
+                delay(if (stableConnected) 5_000 else 2_000)
                 val current = _state.value
+                // Terminal states end the watchdog outright instead of
+                // polling forever behind a settled UI.
+                if (current == ConnectionState.ERROR ||
+                    current == ConnectionState.DISCONNECTED
+                ) {
+                    return@launch
+                }
                 if (current != ConnectionState.CONNECTING && current != ConnectionState.CONNECTED) continue
                 if (current == ConnectionState.CONNECTED) {
                     awaitingGate = false

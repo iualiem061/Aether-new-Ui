@@ -55,12 +55,14 @@ fun rememberDeviceTier(): DeviceTier {
     }
 }
 
-/** The ambient frame cap in frames per second. */
+/** The ambient frame cap in frames per second. These laps run 5-23 s;
+ *  30 fps on a flagship is indistinguishable from 60 for motion that
+ *  slow, at half the draw wakeups - battery the tunnel can use instead. */
 val DeviceTier.ambientFps: Int
     get() = when (this) {
-        DeviceTier.HIGH -> 60
-        DeviceTier.MID -> 30
-        DeviceTier.LOW -> 20
+        DeviceTier.HIGH -> 30
+        DeviceTier.MID -> 24
+        DeviceTier.LOW -> 15
     }
 
 /** Period multiplier for ambient loops: slower motion on weaker silicon. */

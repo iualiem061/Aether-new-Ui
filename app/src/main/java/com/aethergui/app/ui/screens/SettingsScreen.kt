@@ -940,6 +940,37 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             ConnectionManager.settings.update { s -> s.copy(redactLogs = checked) }
                         }
                     }
+                    // Kill switch / always-on: Android owns this switch
+                    // (no app can set it for itself), so one honest row
+                    // deep-links to the system VPN settings where
+                    // "Always-on" + "Block connections without VPN" live.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    haptic(ExpressiveHaptic.Tap)
+                                    val vpnSettings = Intent("android.settings.VPN_SETTINGS")
+                                    runCatching { context.startActivity(vpnSettings) }
+                                        .recoverCatching {
+                                            context.startActivity(
+                                                Intent(AndroidSettings.ACTION_SETTINGS),
+                                            )
+                                        }
+                                }
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.privacy_kill_switch),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                stringResource(R.string.privacy_kill_switch_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SoftTextButton(onClick = { confirmEraseTraces = true }) {
                             Text(stringResource(R.string.privacy_erase))

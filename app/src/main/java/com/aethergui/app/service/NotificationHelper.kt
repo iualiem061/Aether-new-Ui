@@ -144,6 +144,31 @@ object NotificationHelper {
      * Older systems simply ignore the request. The compact v1.0.26 layout
      * (15sp values in tight 11dp chips) is what the island shows.
      */
+    /** Last posted content signature, for dedupe: the live loop and the
+     *  settings watcher can both fire inside the same second with
+     *  identical content - re-notifying identical RemoteViews only
+     *  wakes the shade/system for nothing. */
+    @Volatile
+    private var lastSignature: String? = null
+
+    /** Builds only when the visible content actually changed since the
+     *  last build for the same state/service; null = skip the notify. */
+    fun buildIfChanged(context: Context, state: Int, serviceClass: Class<*>): Notification? {
+        val content = NotificationStats.content(context, state)
+        val signature = state.toString() + "|" + serviceClass.name + "|" +
+            content.body + "|" + content.speedDown + "|" + content.speedUp +
+            "|" + content.duration + "|" + content.verdict + "|" + isSystemDark(context)
+        if (signature == lastSignature) return null
+        lastSignature = signature
+        return build(context, state, serviceClass)
+    }
+
+    /** A fresh session must always post, even if its first frame happens
+     *  to match the previous session's last one. */
+    fun resetDedupe() {
+        lastSignature = null
+    }
+
     fun build(context: Context, state: Int, serviceClass: Class<*>): Notification {
         val darkShade = isSystemDark(context)
         val content = NotificationStats.content(context, state)

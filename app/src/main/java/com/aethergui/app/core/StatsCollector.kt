@@ -74,7 +74,6 @@ class StatsCollector(private val context: Context) {
     private var lastTx: Long = -1
     private var lastDevRx: Long = -1
     private var lastDevTx: Long = -1
-    private var baseline: Map<Int, Pair<Long, Long>> = emptyMap()
     private var job: Job? = null
     private var pendingSave = false
 
@@ -87,15 +86,30 @@ class StatsCollector(private val context: Context) {
         _direct.value = null
         today = todayKey()
         _session.value = SessionUsage(startedAt = SystemClock.elapsedRealtime())
-        baseline = if (vpnActive) readUidSnapshot() else emptyMap()
         loadDays()
         job = scope.launch {
-            var ticks = 0
+            var sinceSaveMs = 0L
+            var lastTickAt = SystemClock.elapsedRealtime()
+            // Prime the counters immediately so the first real speed
+            // lands one cadence in, not two.
+            sample(vpnActive, statsPort, 1.0)
             while (isActive) {
-                sample(vpnActive, statsPort)
-                ticks++
-                if (ticks % 15 == 0) saveDays()
-                delay(1000)
+                // Adaptive cadence (battery): 1 s while the screen is on
+                // (the gauge/notification are being watched), 5 s with
+                // the screen off - totals stay exact because sample()
+                // divides by the real elapsed time, only the readout
+                // granularity relaxes when nobody can see it.
+                val cadenceMs = if (screenInteractive()) 1_000L else 5_000L
+                delay(cadenceMs)
+                val now = SystemClock.elapsedRealtime()
+                val elapsedSec = ((now - lastTickAt).coerceAtLeast(1L)) / 1000.0
+                lastTickAt = now
+                sample(vpnActive, statsPort, elapsedSec)
+                sinceSaveMs += cadenceMs
+                if (sinceSaveMs >= 15_000L) {
+                    sinceSaveMs = 0L
+                    saveDays()
+                }
             }
         }
     }
@@ -123,7 +137,12 @@ class StatsCollector(private val context: Context) {
         _days.update { emptyList() }
     }
 
-    private fun sample(vpnActive: Boolean, statsPort: Int) {
+    private fun screenInteractive(): Boolean = runCatching {
+        val pm = context.getSystemService(android.os.PowerManager::class.java)
+        pm?.isInteractive ?: true
+    }.getOrDefault(true)
+
+    private fun sample(vpnActive: Boolean, statsPort: Int, elapsedSec: Double = 1.0) {
         val pair = tunnelPair(vpnActive, statsPort) ?: return
         val (rx, tx) = pair
         val prevRx = lastRx
@@ -134,24 +153,31 @@ class StatsCollector(private val context: Context) {
 
         val drx = rx - prevRx
         val dtx = tx - prevTx
+        val rxPerSec = drx / elapsedSec
+        val txPerSec = dtx / elapsedSec
         history.update { list ->
-            (list + SpeedSample(drx.toDouble(), dtx.toDouble())).takeLast(120)
+            (list + SpeedSample(rxPerSec, txPerSec)).takeLast(120)
         }
         _session.update {
             it.copy(
                 rx = it.rx + drx,
                 tx = it.tx + dtx,
-                peakRx = maxOf(it.peakRx, drx.toDouble()),
-                peakTx = maxOf(it.peakTx, dtx.toDouble()),
+                peakRx = maxOf(it.peakRx, rxPerSec),
+                peakTx = maxOf(it.peakTx, txPerSec),
             )
         }
         accumulateToday(drx, dtx)
-        sampleDirect(vpnActive, drx, dtx)
-        if (vpnActive && baseline.isNotEmpty()) sampleApps()
+        sampleDirect(vpnActive, drx, dtx, elapsedSec)
+        // Per-app sampling is GONE: it scanned every installed package
+        // (getInstalledPackages + label loads) EVERY SECOND for a
+        // StatsScreen that is not reachable from the navigation - pure
+        // battery cost with no reader. The apps flow stays (empty) so
+        // the dead screen still compiles if it is ever revived, and a
+        // revival must sample on demand, never per-second.
     }
 
     /** Whole-device deltas minus the tunnel's own, clamped at zero. */
-    private fun sampleDirect(vpnActive: Boolean, tunnelDrx: Long, tunnelDtx: Long) {
+    private fun sampleDirect(vpnActive: Boolean, tunnelDrx: Long, tunnelDtx: Long, elapsedSec: Double = 1.0) {
         if (!vpnActive) {
             _direct.value = null
             return
@@ -172,8 +198,8 @@ class StatsCollector(private val context: Context) {
             return
         }
         _direct.value = SpeedSample(
-            rxPerSec = ((devRx - prevRx) - tunnelDrx).coerceAtLeast(0).toDouble(),
-            txPerSec = ((devTx - prevTx) - tunnelDtx).coerceAtLeast(0).toDouble(),
+            rxPerSec = ((devRx - prevRx) - tunnelDrx).coerceAtLeast(0) / elapsedSec,
+            txPerSec = ((devTx - prevTx) - tunnelDtx).coerceAtLeast(0) / elapsedSec,
         )
     }
 
@@ -216,39 +242,6 @@ class StatsCollector(private val context: Context) {
         return null
     }
 
-    private fun sampleApps() {
-        val snapshot = readUidSnapshot()
-        val pm = context.packageManager
-        val rows = snapshot.mapNotNull { (uid, pair) ->
-            val base = baseline[uid] ?: return@mapNotNull null
-            val drx = (pair.first - base.first).coerceAtLeast(0)
-            val dtx = (pair.second - base.second).coerceAtLeast(0)
-            if (drx + dtx <= 0) return@mapNotNull null
-            val pkg = pm.getPackagesForUid(uid)?.firstOrNull() ?: return@mapNotNull null
-            val label = runCatching { pm.getPackageInfo(pkg, 0).applicationInfo?.loadLabel(pm)?.toString() }
-                .getOrNull() ?: pkg
-            AppUsage(pkg, label, drx, dtx)
-        }.sortedByDescending { it.rx + it.tx }.take(20)
-        _apps.update { rows }
-    }
-
-    private fun readUidSnapshot(): Map<Int, Pair<Long, Long>> {
-        val map = HashMap<Int, Pair<Long, Long>>()
-        // Kernel exposes per-uid counters through /proc/uid_stat/<uid> on old
-        // devices and through TrafficStats for known uids. Iterating installed
-        // packages keeps the read bounded.
-        runCatching {
-            val pm = context.packageManager
-            for (pkg in pm.getInstalledPackages(0)) {
-                val app = pkg.applicationInfo ?: continue
-                val rx = TrafficStats.getUidRxBytes(app.uid)
-                val tx = TrafficStats.getUidTxBytes(app.uid)
-                if (rx >= 0 || tx >= 0) map[app.uid] = (rx.coerceAtLeast(0) to tx.coerceAtLeast(0))
-            }
-        }
-        return map
-    }
-
     private fun accumulateToday(drx: Long, dtx: Long) {
         val key = todayKey()
         val entries = loadedDays.toMutableMap()
@@ -273,10 +266,9 @@ class StatsCollector(private val context: Context) {
     }
 
     private fun loadDays() {
-        loadedDays = runCatching {
-            if (!usageFile.exists()) emptyMap()
-            else json.decodeFromString<UsageFile>(usageFile.readText()).entries
-        }.getOrDefault(emptyMap())
+        loadedDays = AtomicFile.readDecoded(usageFile) {
+            json.decodeFromString<UsageFile>(it).entries
+        } ?: emptyMap()
         _days.update {
             loadedDays.entries
                 .map { DayUsage(it.key, it.value.rx, it.value.tx) }
@@ -290,7 +282,7 @@ class StatsCollector(private val context: Context) {
         // writes the counters to the disk.
         if (PrivacySweep.zeroTrace()) return
         if (loadedDays.isEmpty()) return
-        runCatching { usageFile.writeText(json.encodeToString(UsageFile(loadedDays))) }
+        runCatching { AtomicFile.write(usageFile, json.encodeToString(UsageFile(loadedDays))) }
     }
 
     /** v1.1.2 privacy (PrivacySweep): erase the usage history, memory + disk. */
@@ -298,6 +290,7 @@ class StatsCollector(private val context: Context) {
         loadedDays = emptyMap()
         _days.value = emptyList()
         runCatching { usageFile.delete() }
+        runCatching { AtomicFile.backupOf(usageFile).delete() }
     }
 
     companion object {

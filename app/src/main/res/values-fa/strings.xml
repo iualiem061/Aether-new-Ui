@@ -530,6 +530,10 @@
     <string name="privacy_erase_confirm">گزارش سلامت، آمار مصرف، گزارش‌های خطا و حافظه تست‌ها از این دستگاه پاک شود؟ کانفیگ‌ها و تنظیمات شما دست‌نخورده می‌مانند.</string>
     <string name="privacy_erase_done">همه ردپاها پاک شد</string>
     <string name="privacy_note">Aether همه‌چیز را در حافظه خصوصی خود برنامه روی همین دستگاه نگه می‌دارد، هیچ‌چیز را در بکاپ ابری نمی‌گذارد و هیچ آنالیز، ردیاب یا سرور اختصاصی ندارد.</string>
+    <string name="privacy_kill_switch">قطع اینترنت هنگام قطع VPN</string>
+    <string name="privacy_kill_switch_hint">تنظیمات VPN اندروید را باز می‌کند: «همیشه روشن» و «مسدودسازی اتصال بدون VPN» را فعال کنید تا با قطع تونل هیچ ترافیکی بیرون نرود</string>
+    <string name="sub_update_all">به‌روزرسانی همه اشتراک‌ها</string>
+    <string name="sub_update_all_done">%1$d از %2$d اشتراک به‌روز شد</string>
     <string name="group_reliability">پایداری اتصال</string>
     <string name="group_overlay">نمایش روی برنامه‌ها</string>
     <string name="group_automation">اتوماسیون</string>

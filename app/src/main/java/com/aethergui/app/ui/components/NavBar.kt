@@ -223,8 +223,9 @@ private fun AetherIslandBar(
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 16.dp)
             .height(86.dp)
+            .androidx.compose.ui.platform.testTag("aether-nav")
             .onSizeChanged { barWidthPx = it.width.toFloat() },
     ) {
         // Bar body sits at the bottom; the raised disc overlaps its top.
