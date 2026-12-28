@@ -1022,16 +1022,7 @@
     <string name="sub_import_failed_detail">تعذّر الجلب — %1$s</string>
     <string name="sub_import_invalid_detail">لم يُعثر على رابط صالح في هذا النص (%1$d سطر مرفوض)</string>
 
-    <!-- Tunnel route card + daily data usage/limit -->
-    <string name="route_title">مسار النفق</string>
-    <string name="route_origin">المصدر</string>
-    <string name="route_exit">الخروج</string>
-    <string name="route_origin_local">هذا الجهاز</string>
-    <string name="route_origin_unknown">الموقع غير معروف</string>
-    <string name="route_exit_checking">جارٍ فحص موقع الخروج…</string>
-    <string name="route_exit_unknown">موقع الخروج غير معروف</string>
-    <string name="route_live">مباشر</string>
-    <string name="route_connecting">جارٍ الاتصال…</string>
+    <!-- Daily data usage/limit -->
     <string name="data_today_title">البيانات المستخدمة اليوم</string>
     <string name="data_download">التنزيل</string>
     <string name="data_upload">الرفع</string>

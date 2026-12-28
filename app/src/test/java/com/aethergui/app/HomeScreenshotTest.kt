@@ -36,8 +36,6 @@ import com.aethergui.app.ui.screens.HomeActiveConfigPill
 import com.aethergui.app.ui.screens.HomeCheckpointHeader
 import com.aethergui.app.ui.screens.HomeCircularStats
 import com.aethergui.app.ui.screens.HomeDataUsageCard
-import com.aethergui.app.ui.screens.HomeTunnelRouteCard
-import com.aethergui.app.ui.screens.TunnelLineStyle
 import com.aethergui.app.ui.screens.HomeExitTicket
 import com.aethergui.app.ui.screens.HomeHeroCard
 import com.aethergui.app.ui.screens.HomeModeSegmented
@@ -133,7 +131,6 @@ state = state,
                             onClick = {},
                         )
                         HomeActiveConfigPill(profile = profile, dark = dark, onClick = {})
-                        HomeTunnelRouteCard(state = state, originLoc = "IR", exitLoc = "NL", ipLookup = true, methodLabelText = "MASQUE", latencyMs = if (connected) 84L else null, dark = dark)
                         HomeDataUsageCard(today = DayUsage(day = "2026-12-28", rx = 3_800_000_000L, tx = 700_000_000L), limitMode = DailyDataLimitMode.FIVE_GB, limitBytes = 5L*1024*1024*1024, dark = dark)
                         if (connected) {
                             HomeExitTicket(
@@ -169,16 +166,16 @@ state = state,
 
     @Test
     @Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h2100dp-xxhdpi")
-    fun homeRouteUsageTall() {
+    fun homeUsageTall() {
         setHome(dark = false, connected = true)
-        capture("home-route-usage-tall.png")
+        capture("home-usage-tall.png")
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h2100dp-xxhdpi")
-    fun homeRouteUsageEnglishDarkTall() {
+    fun homeUsageEnglishDarkTall() {
         setHome(dark = true, connected = true, english = true)
-        capture("home-route-usage-en-dark-tall.png")
+        capture("home-usage-en-dark-tall.png")
     }
 
     @Test
@@ -249,24 +246,6 @@ state = state,
     fun homeEnglishDarkConnected() {
         setHome(dark = true, connected = true, english = true)
         capture("home-en-dark-connected.png")
-    }
-    @Test fun tunnelLineWhiteClean() { setTunnelVariant(TunnelLineStyle.WHITE_CLEAN, "A · White clean"); capture("tunnel-line-a-white.png") }
-    @Test fun tunnelLineIceBlue() { setTunnelVariant(TunnelLineStyle.ICE_BLUE_THIN, "B · Ice blue thin"); capture("tunnel-line-b-ice.png") }
-    @Test fun tunnelLineDashedWhite() { setTunnelVariant(TunnelLineStyle.DASHED_WHITE, "C · Dashed white packets"); capture("tunnel-line-c-dashed.png") }
-    @Test fun tunnelLineGoldAmber() { setTunnelVariant(TunnelLineStyle.GOLD_AMBER, "D · Gold amber elegant"); capture("tunnel-line-d-gold.png") }
-
-    private fun setTunnelVariant(style: TunnelLineStyle, label: String) {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            AetherTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(label, modifier = Modifier.padding(horizontal = 18.dp))
-                        HomeTunnelRouteCard(state = ConnectionState.CONNECTED, originLoc = "IR", exitLoc = "NL", ipLookup = true, methodLabelText = "MASQUE", latencyMs = 84L, dark = true, lineStyle = style)
-                    }
-                }
-            }
-        }
     }
 
 }

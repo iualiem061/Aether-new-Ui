@@ -1031,16 +1031,7 @@
     <string name="details_share_latency_fmt">Latency now/min/avg: %1$s/%2$s/%3$s ms</string>
     <string name="details_share_exit_country_fmt">Exit country: %1$s</string>
 
-    <!-- Tunnel route card + daily data usage/limit -->
-    <string name="route_title">Tunnel route</string>
-    <string name="route_origin">Origin</string>
-    <string name="route_exit">Exit</string>
-    <string name="route_origin_local">This device</string>
-    <string name="route_origin_unknown">Location unknown</string>
-    <string name="route_exit_checking">Checking exit location…</string>
-    <string name="route_exit_unknown">Exit location unknown</string>
-    <string name="route_live">Live</string>
-    <string name="route_connecting">Connecting…</string>
+    <!-- Daily data usage/limit -->
     <string name="data_today_title">Data used today</string>
     <string name="data_download">Download</string>
     <string name="data_upload">Upload</string>

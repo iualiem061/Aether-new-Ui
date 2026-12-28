@@ -1029,16 +1029,7 @@
     <string name="details_share_latency_fmt">تأخیر فعلی/کمینه/میانگین: %1$s/%2$s/%3$s میلی‌ثانیه</string>
     <string name="details_share_exit_country_fmt">کشور خروج: %1$s</string>
 
-    <!-- Tunnel route card + daily data usage/limit -->
-    <string name="route_title">مسیر تونل</string>
-    <string name="route_origin">مبدأ</string>
-    <string name="route_exit">خروج</string>
-    <string name="route_origin_local">این دستگاه</string>
-    <string name="route_origin_unknown">موقعیت نامشخص</string>
-    <string name="route_exit_checking">در حال بررسی موقعیت خروج…</string>
-    <string name="route_exit_unknown">موقعیت خروج نامشخص</string>
-    <string name="route_live">زنده</string>
-    <string name="route_connecting">در حال اتصال…</string>
+    <!-- Daily data usage/limit -->
     <string name="data_today_title">مصرف امروز</string>
     <string name="data_download">دانلود</string>
     <string name="data_upload">آپلود</string>

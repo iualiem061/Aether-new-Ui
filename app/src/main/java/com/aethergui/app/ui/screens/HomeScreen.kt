@@ -130,7 +130,6 @@ fun HomeScreen(
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val ip by ConnectionManager.ipInfo.collectAsStateWithLifecycle()
-    val originIp by ConnectionManager.originIpInfo.collectAsStateWithLifecycle()
     val usageDays by ConnectionManager.stats.days.collectAsStateWithLifecycle()
     val ipProtected by ConnectionManager.ipProtected.collectAsStateWithLifecycle()
     val error by ConnectionManager.lastError.collectAsStateWithLifecycle()
@@ -388,18 +387,6 @@ fun HomeScreen(
                 onClick = { haptic(ExpressiveHaptic.Tap); showDetails = true },
             )
         }
-        // Animated tunnel route: origin (measured direct probe, or honestly
-        // "this device / location unknown") to the real measured exit.
-        // Never the profile's requested exit - that is a wish, not a route.
-        HomeTunnelRouteCard(
-            state = state,
-            originLoc = originIp?.loc ?: "",
-            exitLoc = ip?.loc ?: "",
-            ipLookup = settings.ipLookup,
-            methodLabelText = activeProfile?.methodLabel ?: "",
-            latencyMs = latency,
-            dark = homeDark,
-        )
         if (state == ConnectionState.CONNECTED) {
             HomeExitTicket(
                 ip = ip?.ip ?: "",
