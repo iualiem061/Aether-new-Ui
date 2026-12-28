@@ -24,9 +24,10 @@ object Engines {
      * the user in "Connecting" for the full service deadline. Public/free
      * servers on a filtered line can need longer than a minute for the
      * first dial (CDN TLS + WS upgrade + exit dial), so the window is
-     * 90 s; a truly dead server still errors honestly, just later.
+     * 45 s (emulator-verified: 90 s left a dead server in CONNECTING past
+     * two minutes with probe retries); a truly dead server errors honestly.
      */
-    const val XRAY_VERIFY_WINDOW_MS = 90_000L
+    const val XRAY_VERIFY_WINDOW_MS = 45_000L
 
     @Volatile
     var active: Kind = Kind.AETHER

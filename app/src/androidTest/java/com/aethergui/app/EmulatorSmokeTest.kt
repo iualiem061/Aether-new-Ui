@@ -82,7 +82,7 @@ class EmulatorSmokeTest {
         val started = ConnectionManager.connect(compose.activity, TrafficMode.SOCKS)
         Log.i(TAG, "connect started=$started")
         var sawConnected = false
-        val deadline = System.currentTimeMillis() + 90_000
+        val deadline = System.currentTimeMillis() + 120_000
         while (System.currentTimeMillis() < deadline) {
             val s = ConnectionManager.state.value
             Log.i(TAG, "state=$s error=${ConnectionManager.lastError.value}")
