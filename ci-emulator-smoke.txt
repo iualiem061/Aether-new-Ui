@@ -1,3 +1,0 @@
-While this file exists, the screenshot CI workflow also runs unit tests
-and the managed-device emulator smoke test (EmulatorSmokeTest).
-Remove it to return to screenshots only.
