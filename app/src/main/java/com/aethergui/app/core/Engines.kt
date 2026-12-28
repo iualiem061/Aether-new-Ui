@@ -89,7 +89,10 @@ object Engines {
      */
     fun connectedGate(port: Int): Gate = when (active) {
         Kind.AETHER ->
-            if (SocksProbe.answers(port) && phase() == CorePhase.READY) {
+            // Same honesty bar as Xray: READY + greeting only prove the
+            // inbound listens; a real CONNECT through the tunnel must
+            // succeed before anything reads CONNECTED.
+            if (phase() == CorePhase.READY && SocksProbe.trafficVerified(port)) {
                 Gate.READY
             } else {
                 Gate.WAITING

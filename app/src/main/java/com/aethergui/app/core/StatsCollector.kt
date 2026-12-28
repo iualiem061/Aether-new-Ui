@@ -2,6 +2,7 @@ package com.aethergui.app.core
 
 import android.content.Context
 import android.net.TrafficStats
+import android.os.Process
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -186,7 +187,15 @@ class StatsCollector(private val context: Context) {
         }
         return when {
             vpnActive -> interfaceStats()
-            else -> (TrafficStats.getTotalRxBytes() to TrafficStats.getTotalTxBytes()).takeIf { it.first >= 0 }
+            // SOCKS/proxy mode: count only this app's UID (the cores run
+            // in-process), never whole-device traffic - otherwise today's
+            // usage, the daily limit and the gauge would charge the user
+            // for traffic that never went through the proxy.
+            else -> {
+                val uid = Process.myUid()
+                (TrafficStats.getUidRxBytes(uid) to TrafficStats.getUidTxBytes(uid))
+                    .takeIf { it.first >= 0 && it.second >= 0 }
+            }
         }
     }
 
@@ -202,9 +211,9 @@ class StatsCollector(private val context: Context) {
                 return rx to tx
             }
         }
-        // Fall back to whole-device numbers so the UI still moves.
-        return (TrafficStats.getTotalRxBytes() to TrafficStats.getTotalTxBytes())
-            .takeIf { it.first >= 0 }
+        // No tun counters: report unknown instead of whole-device
+        // numbers, so usage/limit/gauge never invent tunnel traffic.
+        return null
     }
 
     private fun sampleApps() {

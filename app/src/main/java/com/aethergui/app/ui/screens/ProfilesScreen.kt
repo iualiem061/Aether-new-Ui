@@ -320,7 +320,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         // A URL that is already saved refreshes in place - never a duplicate
         // subscription row for the same source.
         val existing = ConnectionManager.subscriptions.subscriptions.value
-            .firstOrNull { it.url.trim() == url }
+            .firstOrNull { normalizeSubUrl(it.url) == normalizeSubUrl(url) }
         if (existing != null) {
             subUrl = ""
             refreshSubscription(existing)
@@ -638,11 +638,11 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 // share links = ready configs, JSON = a backup. One field,
                 // every shape it advertises actually works.
                 onImport = { importPayload(subUrl) },
-                existingUrls = subscriptions.map { it.url.trim() }.toSet(),
+                existingUrls = subscriptions.map { normalizeSubUrl(it.url) }.toSet(),
                 busyUrl = subBusyUrl,
                 onFreeSource = { source ->
                     haptic(ExpressiveHaptic.Tap)
-                    val existing = subscriptions.firstOrNull { it.url.trim() == source.url }
+                    val existing = subscriptions.firstOrNull { normalizeSubUrl(it.url) == normalizeSubUrl(source.url) }
                     if (existing != null) refreshSubscription(existing)
                     else importSubscription(source.url, displayName = source.name)
                 },
@@ -1700,7 +1700,7 @@ private fun SubscriptionImportCard(
                     ) {
                         // Spinner here only for a manual import; a free
                         // source spins on its own row instead.
-                        if (busy && FREE_SOURCES.none { it.url == busyUrl }) {
+                        if (busy && FREE_SOURCES.none { normalizeSubUrl(it.url) == normalizeSubUrl(busyUrl ?: "") }) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
@@ -1721,7 +1721,7 @@ private fun SubscriptionImportCard(
                         style = MaterialTheme.typography.titleSmallEmphasized,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    val addedCount = FREE_SOURCES.count { it.url in existingUrls }
+                    val addedCount = FREE_SOURCES.count { normalizeSubUrl(it.url) in existingUrls }
                     if (addedCount > 0) {
                         Surface(
                             shape = RoundedCornerShape(50),
@@ -1755,7 +1755,7 @@ private fun SubscriptionImportCard(
                     FREE_SOURCES.forEach { source ->
                         FreeSourceRow(
                             source = source,
-                            added = source.url in existingUrls,
+                            added = normalizeSubUrl(source.url) in existingUrls,
                             busy = busy,
                             spinning = busyUrl == source.url,
                             onClick = { onFreeSource(source) },
@@ -1785,6 +1785,21 @@ private fun freeSourceDisplayName(name: String): String = when (name) {
 /** Stored name from before the rename still displays consistently. */
 private fun subscriptionDisplayName(name: String): String =
     if (name == "liketolivefree") "kobabi" else name
+
+
+/** Same source, typed differently (case / trailing slash), is the same
+ *  subscription: compare normalized, never duplicate the row. */
+private fun normalizeSubUrl(raw: String): String {
+    val t = raw.trim()
+    val uri = runCatching { java.net.URI(t) }.getOrNull() ?: return t.lowercase().trimEnd('/')
+    val scheme = (uri.scheme ?: "").lowercase()
+    val host = (uri.host ?: "").lowercase()
+    if (scheme.isEmpty() || host.isEmpty()) return t.lowercase().trimEnd('/')
+    val port = if (uri.port == -1) "" else ":${uri.port}"
+    val path = (uri.rawPath ?: "").trimEnd('/')
+    val query = uri.rawQuery?.let { "?$it" } ?: ""
+    return "$scheme://$host$port$path$query"
+}
 
 private val FREE_SOURCES = listOf(
     FreeSource("barry-far Sub1", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt"),

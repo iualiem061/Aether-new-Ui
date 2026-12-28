@@ -422,7 +422,7 @@ fun HomeHeroCard(
                 // the left edge, and 12dp of air stays between them. A
                 // long label wraps inside this budget instead of being
                 // truncated by the disc (EN "Connection diagnosis").
-                .widthIn(max = (heroWidth - 90.dp).coerceAtLeast(140.dp))
+                .widthIn(max = (heroWidth - 146.dp).coerceAtLeast(140.dp))
                 .onSizeChanged { pillHeight = with(heroDensity) { it.height.toDp() } }
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
@@ -464,7 +464,7 @@ fun HomeHeroCard(
                         // the label wraps within its own share, it is
                         // never squeezed by the power circle.
                         modifier = Modifier.widthIn(
-                            max = (heroWidth - 171.dp).coerceAtLeast(64.dp),
+                            max = (heroWidth - 227.dp).coerceAtLeast(64.dp),
                         ),
                     )
                     Icon(

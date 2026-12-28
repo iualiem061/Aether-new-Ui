@@ -60,7 +60,7 @@ object DataUsageLimit {
     // nothing about activity is written to disk, warning bookkeeping
     // included. A restart may therefore warn once more - the honest cost.
     @Volatile
-    private var memoryWarnedKey: String = ""
+    private var memoryWarnedKeys: Set<String> = emptySet()
 
     /**
      * Fire the threshold notification when today's real usage crosses one.
@@ -81,20 +81,26 @@ object DataUsageLimit {
         } else {
             context.getSharedPreferences("data_limit", Context.MODE_PRIVATE)
         }
-        val alreadyWarned = if (prefs != null) {
-            prefs.getString("warned_key", "") == key
+        // A SET of day|level keys: WARNING -> REACHED -> WARNING (cap
+        // edited back and forth) must not re-notify either threshold.
+        val warned = if (prefs != null) {
+            prefs.getStringSet("warned_keys", emptySet()) ?: emptySet()
         } else {
-            memoryWarnedKey == key
+            memoryWarnedKeys
         }
+        val alreadyWarned = key in warned
         if (alreadyWarned) return level
 
         // Remember BEFORE notifying: a notification that fails to post
         // (permission denied) must not retry every second all day. The
         // in-app warning on Home still shows regardless.
         if (prefs != null) {
-            prefs.edit().putString("warned_key", key).apply()
+            val todayPrefix = StatsCollector.todayKey() + "|"
+            prefs.edit()
+                .putStringSet("warned_keys", warned.filter { it.startsWith(todayPrefix) }.toSet() + key)
+                .apply()
         } else {
-            memoryWarnedKey = key
+            memoryWarnedKeys = memoryWarnedKeys + key
         }
         runCatching {
             NotificationHelper.dataLimitAlert(

@@ -1,0 +1,6 @@
+# Embedded Aether core identity - must stay byte-identical to upstream
+# CluvexStudio/Aether v2.5.0 (https://github.com/CluvexStudio/Aether/releases/tag/v2.5.0)
+# Verify from repo root: sha256sum -c CORE-HASHES.txt
+116ba398d5fd83fd95732293a233ba5a5c25753620f1678ccbd096501cef72a1  app/src/main/jniLibs/arm64-v8a/libaether.so
+5848b79c6a691f088cd09989031ea5dce1108ab35f40ac6085d7ecbfe32530a6  app/src/main/jniLibs/armeabi-v7a/libaether.so
+a58d55fbb3d0bf518783bc8705b14095a6596aeee13cecb14db17b0061bef6b0  app/src/main/jniLibs/x86_64/libaether.so
