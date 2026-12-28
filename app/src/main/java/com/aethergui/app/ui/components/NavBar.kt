@@ -352,7 +352,7 @@ private fun AetherIslandBar(
                     translationY = with(density) { -4.dp.toPx() } * travel
                     // Light touch only: a heavy elevation painted the dark
                     // slab behind the bar the user asked to remove.
-                    shadowElevation = 6f
+                    shadowElevation = 0f
                     shape = CircleShape
                     clip = true
                 }
