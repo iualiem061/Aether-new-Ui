@@ -222,7 +222,7 @@ class XrayConfigFixesTest {
             it.jsonObject["address"]!!.jsonPrimitive.content
         }
         assertEquals(
-            listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"),
+            listOf("tcp://1.1.1.1", "tcp://8.8.8.8", "https://1.1.1.1/dns-query"),
             servers,
         )
         // Sniffing must not replace the resolved IP with the domain.

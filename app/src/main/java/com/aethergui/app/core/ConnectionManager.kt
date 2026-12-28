@@ -800,7 +800,13 @@ object ConnectionManager {
                 delay(interval * 1000L)
                 if (_state.value != ConnectionState.CONNECTED) break
                 ticks++
-                val rtt = runCatching { SocksProbe.connectRttMs(port) }.getOrNull()
+                // Real-bytes proof every tick: a bare CONNECT is answered
+                // instantly by no-handshake outbounds (Shadowsocks) even
+                // when the server is dead, so it can never detect the
+                // black hole it exists to catch.
+                val rtt = runCatching {
+                    SocksProbe.trafficVerifiedMs(port, timeoutMs = 6_000)
+                }.getOrNull()
                 if (rtt != null) {
                     misses = 0
                     _tunnelAlive.value = true
@@ -883,7 +889,13 @@ object ConnectionManager {
                                 Engines.stop()
                                 _state.value = ConnectionState.CONNECTING
                             } else {
-                                markError(appContext.localized().getString(com.aethergui.app.R.string.error_tunnel_dead))
+                                // Tear the TUN/service down too: leaving
+                                // them up blackholes all device traffic
+                                // behind the ERROR banner.
+                                val msg = appContext.localized()
+                                    .getString(com.aethergui.app.R.string.error_tunnel_dead)
+                                disconnect(appContext)
+                                markError(msg)
                             }
                             return@launch
                         }

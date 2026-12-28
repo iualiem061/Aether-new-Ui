@@ -257,8 +257,12 @@ object XrayConfig {
                 // carry TCP only, so udp:53 to 1.1.1.1 was accepted by
                 // dns-out and then blackholed - "connected, nothing loads".
                 put("servers", buildJsonArray {
+                    // DNS-over-TCP first: no TLS/HTTP2 handshake through
+                    // a slow free exit per cache miss, and it works on
+                    // TCP-only public servers. DoH stays as fallback.
+                    add(buildJsonObject { put("address", "tcp://1.1.1.1") })
+                    add(buildJsonObject { put("address", "tcp://8.8.8.8") })
                     add(buildJsonObject { put("address", "https://1.1.1.1/dns-query") })
-                    add(buildJsonObject { put("address", "https://8.8.8.8/dns-query") })
                 })
                 put("queryStrategy", "UseIPv4")
             })
@@ -468,7 +472,7 @@ object XrayConfig {
                                 put("port", p.xrayPort)
                                 put("method", p.xrayCipher.ifBlank { "aes-256-gcm" })
                                 put("password", p.xrayId)
-                                put("uot", true)
+                                put("uot", false) // native UDP; forced UoT blackholes UDP on servers without it
                                 put("iv_check", true)
                             })
                         })

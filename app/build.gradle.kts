@@ -226,9 +226,25 @@ dependencies {
 // command also runs the unit tests and the managed-device emulator smoke
 // test first; remove the marker to go back to screenshots only.
 if (rootProject.file("ci-emulator-smoke.txt").exists()) {
+    // GitHub-hosted runners expose /dev/kvm without usable permissions;
+    // the emulator refuses to start ("x86_64 emulation currently requires
+    // hardware acceleration") until the udev rule below is applied.
+    val enableKvm = tasks.register<Exec>("enableKvmForEmulator") {
+        commandLine(
+            "bash", "-c",
+            "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", " +
+                "OPTIONS+=\"static_node=kvm\"' | " +
+                "sudo tee /etc/udev/rules.d/99-kvm4all.rules && " +
+                "sudo udevadm control --reload-rules && " +
+                "sudo udevadm trigger --name-match=kvm && ls -l /dev/kvm",
+        )
+    }
     tasks.configureEach {
         if (name == "recordRoborazziDebug") {
             dependsOn("testDebugUnitTest", "pixel6Api35DebugAndroidTest")
+        }
+        if (name == "pixel6Api35Setup") {
+            dependsOn(enableKvm)
         }
     }
 }

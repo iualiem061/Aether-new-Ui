@@ -88,7 +88,14 @@ object SocksProbe {
      * 1.1.1.1 literal itself: resolving www.cloudflare.com happens at the
      * proxy, so this still proves end-to-end traffic, never local DNS.
      */
-    fun trafficVerified(port: Int, timeoutMs: Int = 6_000): Boolean {
+    fun trafficVerified(port: Int, timeoutMs: Int = 6_000): Boolean =
+        trafficVerifiedMs(port, timeoutMs) != null
+
+    /** Same proof as [trafficVerified], returning the round-trip ms so the
+     *  health monitor can show a latency that rests on real bytes, not on
+     *  a no-handshake CONNECT reply. */
+    fun trafficVerifiedMs(port: Int, timeoutMs: Int = 6_000): Long? {
+        val start = System.nanoTime()
         // A SOCKS CONNECT success is NOT traffic proof for Shadowsocks
         // (and other no-handshake outbounds): Xray answers success as
         // soon as it writes the SS header to the server, even when the
@@ -98,8 +105,13 @@ object SocksProbe {
         // back through the tunnel before CONNECTED is claimed.
         val host = "www.cloudflare.com".toByteArray(Charsets.US_ASCII)
         val domain = byteArrayOf(0x03, host.size.toByte()) + host
-        if (httpThrough(port, domain, "www.cloudflare.com", timeoutMs)) return true
-        return httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", timeoutMs)
+        if (httpThrough(port, domain, "www.cloudflare.com", timeoutMs)) {
+            return (System.nanoTime() - start) / 1_000_000
+        }
+        if (httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", timeoutMs)) {
+            return (System.nanoTime() - start) / 1_000_000
+        }
+        return null
     }
 
     /** SOCKS CONNECT to [hostHeader]:80, then an HTTP HEAD; true only

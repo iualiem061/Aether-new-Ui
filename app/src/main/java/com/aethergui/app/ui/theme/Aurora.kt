@@ -132,7 +132,7 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
     // The sky masses: strong enough to see on paper, deep enough to glow at night.
     val skyTop = if (dark) Color(0xFF0A1B33) else lerp(scheme.background, scheme.primary, 0.055f)
     val skyBottom = if (dark) {
-        Color(0xFF02060F)
+        Color(0xFF071426) // blue-black blend to the bottom edge, no black band under nav
     } else {
         lerp(scheme.background, Color.White, 0.26f)
     }
@@ -274,7 +274,7 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
 
         // Horizon arc: a shallow accent line echoing the connect hero's
         // wave, sitting just above where the navigation bar floats.
-        val arcY = h - 130f
+        val arcY = h - 130.dp.toPx() // dp, not px: px put the arc right behind the pill
         val arcPath = Path().apply {
             moveTo(0f, arcY)
             var x = 0f

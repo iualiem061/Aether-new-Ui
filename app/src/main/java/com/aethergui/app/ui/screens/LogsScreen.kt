@@ -361,7 +361,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .softAppear(delayMillis = 120, rise = 10.dp)
                     .clip(RoundedCornerShape(32.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f))
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
                     .padding(
                         start = 14.dp, end = 14.dp, top = 10.dp,
