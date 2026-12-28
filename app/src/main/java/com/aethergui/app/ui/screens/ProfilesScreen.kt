@@ -940,7 +940,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     LazyColumn(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max = 408.dp),
+                                            .height(408.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {

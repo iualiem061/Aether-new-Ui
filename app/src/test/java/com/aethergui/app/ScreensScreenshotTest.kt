@@ -174,8 +174,10 @@ class ScreensScreenshotTest {
     @Test
     fun addRepositoryDark() {
         composeRule.setContent {
-            Screen(dark = true, tab = 1) {
-                com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> }, readOnlyFields = true)
+            AetherTheme(themeMode = if (true) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> }, readOnlyFields = true)
+                }
             }
         }
         captureLastRoot("add-repository-dark")
@@ -184,8 +186,10 @@ class ScreensScreenshotTest {
     @Test
     fun addRepositoryLight() {
         composeRule.setContent {
-            Screen(dark = false, tab = 1) {
-                com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> }, readOnlyFields = true)
+            AetherTheme(themeMode = if (false) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> }, readOnlyFields = true)
+                }
             }
         }
         captureLastRoot("add-repository-light")
