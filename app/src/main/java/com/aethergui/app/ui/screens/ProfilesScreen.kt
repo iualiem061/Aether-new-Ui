@@ -945,13 +945,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         items(group.size, key = { "sub" + group[it].id }) { i ->
-                                            Box(
-                                                Modifier.animateItem(
-                                                    fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                                    placementSpec = motionSpec(reducedMotion, stiffness = 330f),
-                                                    fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                                ),
-                                            ) {
+                                            // No animateItem inside the nested box:
+                                            // placement animation in a bounded
+                                            // inner LazyColumn never settles.
+                                            Box {
                     ProfileRow(
                         profile = group[i],
                         active = group[i].id == activeId,
