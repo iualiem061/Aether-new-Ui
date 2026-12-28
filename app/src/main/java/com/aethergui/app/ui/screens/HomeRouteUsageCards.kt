@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -268,68 +269,12 @@ private fun RouteEndpoint(
 }
 
 
-// ---- Dotted world map (motion-graphic tunnel route) ----
-// Coarse continent polygons in lon/lat; land dots are a fixed grid tested
-// against them once. Country pins sit at real centroids; a country with no
-// centroid entry, or no measured code at all, gets a ghost "?" pin that is
-// deliberately NOT placed on a country.
-private val LAND_POLYGONS: List<List<Pair<Float, Float>>> = listOf(
-    // North America
-    listOf(-168f to 66f,-140f to 70f,-125f to 71f,-110f to 68f,-95f to 69f,-85f to 66f,-80f to 73f,-70f to 62f,-65f to 50f,-70f to 44f,-74f to 40f,-76f to 35f,-81f to 26f,-84f to 30f,-90f to 21f,-97f to 16f,-105f to 20f,-110f to 24f,-117f to 33f,-122f to 37f,-124f to 46f,-132f to 56f,-152f to 60f,-165f to 60f),
-    // Greenland
-    listOf(-58f to 64f,-30f to 68f,-22f to 70f,-30f to 82f,-55f to 76f),
-    // South America
-    listOf(-78f to 7f,-72f to 12f,-64f to 10f,-52f to 5f,-44f to -3f,-35f to -8f,-39f to -15f,-48f to -26f,-57f to -35f,-65f to -41f,-68f to -50f,-71f to -54f,-74f to -50f,-73f to -37f,-71f to -20f,-75f to -15f,-80f to -5f,-80f to 1f),
-    // Africa
-    listOf(-17f to 15f,-10f to 31f,0f to 36f,10f to 37f,20f to 32f,32f to 31f,35f to 28f,38f to 22f,43f to 12f,51f to 12f,48f to 5f,42f to -5f,40f to -15f,36f to -22f,32f to -28f,20f to -35f,17f to -32f,12f to -18f,9f to -1f,-8f to 4f,-13f to 8f),
-    // Eurasia
-    listOf(-9f to 43f,-2f to 49f,0f to 51f,5f to 53f,8f to 57f,18f to 56f,21f to 60f,25f to 66f,30f to 70f,45f to 68f,60f to 69f,75f to 72f,90f to 75f,105f to 77f,120f to 73f,140f to 72f,160f to 70f,178f to 66f,170f to 60f,158f to 52f,142f to 50f,140f to 40f,129f to 33f,122f to 31f,120f to 25f,108f to 12f,103f to 6f,100f to 8f,98f to 16f,92f to 16f,88f to 22f,80f to 13f,77f to 8f,72f to 20f,66f to 25f,57f to 27f,52f to 26f,48f to 30f,44f to 29f,42f to 37f,36f to 36f,30f to 36f,27f to 37f,23f to 36f,19f to 40f,12f to 44f,3f to 43f,-9f to 37f),
-    // Arabia
-    listOf(35f to 29f,42f to 37f,48f to 30f,52f to 26f,59f to 22f,55f to 17f,45f to 12f,38f to 20f),
-    // Britain / Ireland
-    listOf(-5f to 50f,-3f to 53f,-5f to 56f,-3f to 58f,0f to 54f,1f to 51f),
-    listOf(-10f to 52f,-6f to 52f,-6f to 55f,-10f to 55f),
-    // Japan
-    listOf(130f to 31f,133f to 34f,137f to 35f,140f to 37f,141f to 41f,142f to 44f,140f to 44f,138f to 38f,135f to 34f,131f to 33f),
-    // Indonesia / SE Asia islands
-    listOf(95f to 5f,105f to -6f,114f to -7f,120f to -9f,131f to -3f,141f to -3f,146f to -6f,141f to -8f,132f to -8f,119f to -10f,110f to -8f,100f to -3f,96f to 2f),
-    listOf(109f to 1f,113f to 4f,119f to 1f,117f to -3f,110f to -3f),
-    // Australia / New Zealand
-    listOf(113f to -22f,114f to -32f,118f to -35f,124f to -33f,130f to -32f,136f to -35f,140f to -38f,145f to -38f,150f to -37f,153f to -27f,151f to -24f,146f to -19f,142f to -11f,142f to -17f,136f to -15f,132f to -11f,126f to -14f,122f to -17f,117f to -20f),
-    listOf(167f to -45f,172f to -41f,174f to -37f,178f to -37f,176f to -40f,174f to -41f,169f to -46f),
-    // Madagascar
-    listOf(43f to -16f,47f to -15f,50f to -16f,47f to -24f,45f to -25f,43f to -22f),
-)
-
-private fun inPolygon(lon: Float, lat: Float, poly: List<Pair<Float, Float>>): Boolean {
-    var inside = false
-    var j = poly.lastIndex
-    for (i in poly.indices) {
-        val (xi, yi) = poly[i]; val (xj, yj) = poly[j]
-        if ((yi > lat) != (yj > lat) &&
-            lon < (xj - xi) * (lat - yi) / (yj - yi) + xi
-        ) inside = !inside
-        j = i
-    }
-    return inside
-}
-
-/** Normalized (0..1, 0..1) land dots, lat cropped 78..-58. */
-private val LAND_DOTS: List<Pair<Float, Float>> by lazy {
-    buildList {
-        var lat = 76f
-        while (lat >= -56f) {
-            var lon = -178f
-            while (lon <= 178f) {
-                if (LAND_POLYGONS.any { inPolygon(lon, lat, it) }) {
-                    add((lon + 180f) / 360f to (78f - lat) / 136f)
-                }
-                lon += 3.4f
-            }
-            lat -= 3.4f
-        }
-    }
-}
+// ---- World map data (motion-graphic tunnel route) ----
+// Country borders/coastlines and the land-dot grid are real Natural Earth
+// 110m geometry, embedded in WorldBorders.kt (source + licence cited there).
+// Country pins sit at real centroids; a country with no centroid entry, or
+// no measured code at all, gets a ghost "?" pin that is deliberately NOT
+// placed on a country.
 
 /** Real country centroids (lon, lat) for pin placement. */
 private val CENTROIDS: Map<String, Pair<Float, Float>> = mapOf(
@@ -364,11 +309,9 @@ private val CENTROIDS: Map<String, Pair<Float, Float>> = mapOf(
     "GH" to (-1.2f to 7.9f), "ET" to (40.5f to 9.1f), "TZ" to (34.9f to -6.4f),
 )
 
-private fun pinFraction(code: String): Pair<Float, Float>? =
-    CENTROIDS[code]?.let { (lon, lat) -> (lon + 180f) / 360f to (78f - lat) / 136f }
-
 // ---- Pseudo-3D globe (motion-graphic tunnel route) ----
-// Orthographic projection of the dotted continents onto a shaded sphere,
+// Orthographic projection of the dotted continents and real country
+// borders (WorldBorders) onto a shaded sphere,
 // centred between the measured endpoints, with a subtle parallax sway.
 // The tunnel arc is lifted above the surface (altitude bulge) and packets
 // ride it; pins sit at real country centroids on the sphere. An endpoint
@@ -478,7 +421,7 @@ private fun TunnelWorldMap(
                     radius = radius, center = center,
                 )
                 // Graticule: latitude ellipses + longitude arcs, front only.
-                val grat = dotColor.copy(alpha = if (dark) 0.20f else 0.22f)
+                val grat = dotColor.copy(alpha = if (dark) 0.14f else 0.16f)
                 for (lat in -60..60 step 30) {
                     val pts = (0..48).mapNotNull { i ->
                         val v = surf(centerLon - 90f + i * 3.75f, lat.toFloat())
@@ -493,18 +436,115 @@ private fun TunnelWorldMap(
                     }
                     if (pts.size > 1) drawPoints(pts, PointMode.Polygon, grat, 1.dp.toPx())
                 }
+                // Rotation trig once per frame; the precomputed unit
+                // vectors of dots/borders rotate inline, no allocation.
+                val cosLon = kotlin.math.cos(
+                    Math.toRadians((centerLon + sway).toDouble()),
+                ).toFloat()
+                val sinLon = kotlin.math.sin(
+                    Math.toRadians((centerLon + sway).toDouble()),
+                ).toFloat()
+                val cosLat = kotlin.math.cos(Math.toRadians(centerLat.toDouble())).toFloat()
+                val sinLat = kotlin.math.sin(Math.toRadians(centerLat.toDouble())).toFloat()
+                var rx = 0f; var ry = 0f; var rz = 0f
+                fun rotate(x: Float, y: Float, z: Float) {
+                    val z1 = x * sinLon + z * cosLon
+                    rx = x * cosLon - z * sinLon
+                    ry = y * cosLat - z1 * sinLat
+                    rz = y * sinLat + z1 * cosLat
+                }
                 // Dotted continents with depth: nearer dots bigger/brighter,
                 // limb dots fade into the shading.
-                for ((fx, fy) in LAND_DOTS) {
-                    val lon = fx * 360f - 180f
-                    val lat = 78f - fy * 136f
-                    val v = surf(lon, lat)
-                    if (v.z <= 0.015f) continue
-                    val depth = v.z.coerceIn(0f, 1f)
+                val dots = WorldBorders.landDots
+                var di = 0
+                while (di < dots.size) {
+                    rotate(dots[di], dots[di + 1], dots[di + 2]); di += 3
+                    if (rz <= 0.015f) continue
+                    val depth = rz.coerceIn(0f, 1f)
                     drawCircle(
                         dotColor.copy(alpha = (0.18f + 0.72f * depth) * if (dark) 0.95f else 0.9f),
                         radius = (0.9f + 1.5f * depth).dp.toPx(),
-                        center = project(v),
+                        center = Offset(center.x + rx * radius, center.y - ry * radius),
+                    )
+                }
+                // Real country borders/coastlines (Natural Earth, see
+                // WorldBorders) over the dots. Segments are clipped at the
+                // limb (z = 0) and bucketed by depth into four paths, so
+                // borders fade into the shading like the dots do; long
+                // straight borders are slerp-subdivided so they follow the
+                // sphere instead of cutting across it. Antimeridian rings
+                // were longitude-unwrapped in the data, and projection is
+                // through 3D vectors, so no segment streaks across the globe.
+                val borderColor = if (dark) Color(0xFFCFE6FF) else Color(0xFF155E9E)
+                val buckets = Array(4) { Path() }
+                fun emit(
+                    ax: Float, ay: Float, az: Float,
+                    bx: Float, by: Float, bz: Float,
+                ) {
+                    if (az <= 0f && bz <= 0f) return
+                    var x0 = ax; var y0 = ay; var z0 = az
+                    var x1 = bx; var y1 = by; var z1 = bz
+                    if (az <= 0f || bz <= 0f) {
+                        // Clip at the limb and renormalize onto the sphere.
+                        val t = az / (az - bz)
+                        var ix = ax + (bx - ax) * t
+                        var iy = ay + (by - ay) * t
+                        val len = kotlin.math.sqrt(ix * ix + iy * iy)
+                            .coerceAtLeast(0.0001f)
+                        ix /= len; iy /= len
+                        if (az <= 0f) { x0 = ix; y0 = iy; z0 = 0f }
+                        else { x1 = ix; y1 = iy; z1 = 0f }
+                    }
+                    val depth = ((z0 + z1) / 2f).coerceIn(0f, 1f)
+                    val path = buckets[(depth * 4f).toInt().coerceAtMost(3)]
+                    path.moveTo(center.x + x0 * radius, center.y - y0 * radius)
+                    path.lineTo(center.x + x1 * radius, center.y - y1 * radius)
+                }
+                fun segment(
+                    ax: Float, ay: Float, az: Float,
+                    bx: Float, by: Float, bz: Float,
+                ) {
+                    val dot = (ax * bx + ay * by + az * bz).coerceIn(-1f, 1f)
+                    if (dot > 0.9945f) { // under ~6 degrees: straight is fine
+                        emit(ax, ay, az, bx, by, bz); return
+                    }
+                    val ang = kotlin.math.acos(dot)
+                    val s = kotlin.math.sin(ang).coerceAtLeast(0.0001f)
+                    val steps = (ang / 0.07f).toInt().coerceIn(2, 6)
+                    var px = ax; var py = ay; var pz = az
+                    for (k in 1..steps) {
+                        val t = k.toFloat() / steps
+                        val a = kotlin.math.sin((1f - t) * ang) / s
+                        val b = kotlin.math.sin(t * ang) / s
+                        val cx = ax * a + bx * b
+                        val cy = ay * a + by * b
+                        val cz = az * a + bz * b
+                        emit(px, py, pz, cx, cy, cz)
+                        px = cx; py = cy; pz = cz
+                    }
+                }
+                for (ring in WorldBorders.rings) {
+                    val n = ring.size / 3
+                    if (n < 2) continue
+                    rotate(ring[(n - 1) * 3], ring[(n - 1) * 3 + 1], ring[(n - 1) * 3 + 2])
+                    var px = rx; var py = ry; var pz = rz
+                    for (i in 0 until n) {
+                        rotate(ring[i * 3], ring[i * 3 + 1], ring[i * 3 + 2])
+                        segment(px, py, pz, rx, ry, rz)
+                        px = rx; py = ry; pz = rz
+                    }
+                }
+                val bucketAlpha = floatArrayOf(0.16f, 0.36f, 0.60f, 0.88f)
+                buckets.forEachIndexed { i, path ->
+                    drawPath(
+                        path,
+                        borderColor.copy(
+                            alpha = bucketAlpha[i] * if (dark) 1f else 0.85f,
+                        ),
+                        style = Stroke(
+                            1.05.dp.toPx(),
+                            cap = StrokeCap.Round, join = StrokeJoin.Round,
+                        ),
                     )
                 }
                 // Rim light.

@@ -40,28 +40,57 @@ import kotlinx.coroutines.isActive
  * The one frame-capped clock behind every ambient loop: capped milliseconds
  * since composition, advancing [fps] times per second (and not at all while
  * [active] is false). Frozen output stays exactly where the loop parked.
+ *
+ * Fixed-step, not wall-clock (the smoothness fix): the old clock published
+ * whenever the real delta crossed the cap interval and added that whole
+ * delta, so on a 60 Hz panel a 30 fps cap alternated 33/50 ms steps with
+ * vsync jitter (and a stall or a trip to the background teleported every
+ * phase by the full gap). This clock advances its virtual time by exactly
+ * one interval per published tick, on an ideal deadline grid with a small
+ * slack so a cap that divides the refresh rate lands on the same vsync
+ * every time - even steps, no judder, and a stall simply pauses the loop
+ * for its duration instead of jumping it. The only cost is that on a panel
+ * whose refresh is not a multiple of the cap the loop runs a few percent
+ * slow; for multi-second ambient laps that is invisible, uneven steps
+ * were not.
  */
 @Composable
-fun rememberCappedElapsed(fps: Int, active: Boolean = true): Long {
+fun rememberCappedElapsed(fps: Int, active: Boolean = true): Long =
+    rememberCappedElapsedState(fps = fps, active = active).value
+
+
+/** State form of [rememberCappedElapsed]: read `.value` in draw/layer phase. */
+@Composable
+fun rememberCappedElapsedState(fps: Int, active: Boolean = true): State<Long> {
     val elapsed = remember { mutableLongStateOf(0L) }
-    if (!active || fps <= 0) return elapsed.longValue
-    LaunchedEffect(fps) {
+    // The effect is ALWAYS composed (keyed on active/fps) so toggling a loop
+    // on or off never changes the slot table shape mid-composition.
+    LaunchedEffect(fps, active) {
+        if (!active || fps <= 0) return@LaunchedEffect
         val intervalNanos = 1_000_000_000L / fps
-        var lastFrame = 0L
-        var sum = 0L
+        // Land on the vsync just before the ideal deadline rather than the
+        // one just after it: with the deadline an exact multiple of the
+        // frame time, jitter otherwise flips alternate ticks a whole frame
+        // late. Slack stays well under one frame at any cap we use.
+        val slackNanos = minOf(4_000_000L, intervalNanos / 8)
+        var virtualNanos = elapsed.longValue * 1_000_000L
+        var deadline = 0L
         while (isActive) {
             withFrameNanos { now ->
-                if (lastFrame == 0L) lastFrame = now
-                val delta = now - lastFrame
-                if (delta >= intervalNanos) {
-                    lastFrame = now
-                    sum += delta
-                    elapsed.longValue = sum / 1_000_000L
+                if (deadline == 0L) deadline = now + intervalNanos
+                if (now >= deadline - slackNanos) {
+                    virtualNanos += intervalNanos
+                    elapsed.longValue = virtualNanos / 1_000_000L
+                    deadline += intervalNanos
+                    // Stall / background / debugger pause: resync the grid
+                    // to now and keep the single step just taken - the loop
+                    // resumes where it froze instead of teleporting.
+                    if (deadline <= now) deadline = now + intervalNanos
                 }
             }
         }
     }
-    return elapsed.longValue
+    return elapsed
 }
 
 /**
@@ -95,32 +124,6 @@ fun rememberCappedBreath(
     val ms = rememberCappedElapsed(fps = fps, active = active)
     val u = (ms % periodMillis.toLong()).toFloat() / periodMillis // 0..1, full ping-pong lap
     return 0.5f - 0.5f * kotlin.math.cos(u * 2f * kotlin.math.PI.toFloat())
-}
-
-
-/** State form of [rememberCappedElapsed]: read `.value` in draw/layer phase. */
-@Composable
-fun rememberCappedElapsedState(fps: Int, active: Boolean = true): State<Long> {
-    val elapsed = remember { mutableLongStateOf(0L) }
-    if (active && fps > 0) {
-        LaunchedEffect(fps) {
-            val intervalNanos = 1_000_000_000L / fps
-            var lastFrame = 0L
-            var sum = 0L
-            while (isActive) {
-                withFrameNanos { now ->
-                    if (lastFrame == 0L) lastFrame = now
-                    val delta = now - lastFrame
-                    if (delta >= intervalNanos) {
-                        lastFrame = now
-                        sum += delta
-                        elapsed.longValue = sum / 1_000_000L
-                    }
-                }
-            }
-        }
-    }
-    return elapsed
 }
 
 /** State form of [rememberCappedPhase], for Canvas/graphicsLayer reads. */

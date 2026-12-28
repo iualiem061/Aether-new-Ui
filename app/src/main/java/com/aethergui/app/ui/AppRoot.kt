@@ -269,17 +269,24 @@ fun AppRoot() {
                                     ),
                                 )
                             ) togetherWith (
-                            fadeOut(tween(140)) +
+                            // Exit rides the SAME spring as the enter: the
+                            // old fixed 220ms tween finished while the
+                            // incoming spring was still travelling, so the
+                            // pair visibly separated mid-ride.
+                            fadeOut(tween(160)) +
                                 slideOutHorizontally(
-                                    tween(
-                                        220,
-                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                    spring(
+                                        dampingRatio = 0.92f,
+                                        stiffness = 330f,
                                     ),
                                 ) { -it / 10 * travelSign } +
                                 androidx.compose.animation.scaleOut(
                                     targetScale = 0.985f,
                                     transformOrigin = TransformOrigin(1f - originX, 0.5f),
-                                    animationSpec = tween(220),
+                                    animationSpec = spring(
+                                        dampingRatio = 0.92f,
+                                        stiffness = 330f,
+                                    ),
                                 )
                             )
                     }
@@ -326,16 +333,15 @@ fun AppRoot() {
                 exit = if (reduced) {
                     fadeOut(tween(90))
                 } else {
+                    // Same spring out as in, so the sub-page leaves with
+                    // the weight it arrived with instead of a fixed tween.
                     androidx.compose.animation.slideOutHorizontally(
-                        tween(
-                            240,
-                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                        ),
+                        spring(dampingRatio = 0.92f, stiffness = 330f),
                     ) {
                         if (rtl) -it / 5 else it / 5
                     } + androidx.compose.animation.scaleOut(
                         targetScale = 0.99f,
-                        animationSpec = tween(240),
+                        animationSpec = spring(dampingRatio = 0.92f, stiffness = 330f),
                     ) + fadeOut(tween(160))
                 },
             ) {

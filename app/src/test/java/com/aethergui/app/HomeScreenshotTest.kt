@@ -30,6 +30,7 @@ import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.Tab
 import com.aethergui.app.ui.components.AetherNavBar
 import com.aethergui.app.ui.theme.AetherTheme
+import com.aethergui.app.ui.theme.auroraBackdrop
 import com.aethergui.app.ui.screens.HomeActiveConfigPill
 import com.aethergui.app.ui.screens.HomeCheckpointHeader
 import com.aethergui.app.ui.screens.HomeCircularStats
@@ -87,7 +88,8 @@ class HomeScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                 Box(
                     Modifier.fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
+                        .background(MaterialTheme.colorScheme.background)
+                        .auroraBackdrop(animated = false),
                 ) {
                     Column(
                         Modifier.fillMaxSize()
