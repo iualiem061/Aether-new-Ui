@@ -28,6 +28,9 @@ class ChainConfigTest {
         xrayAddress = "$name.example.com",
         xrayPort = 443,
         xrayId = "11111111-2222-3333-4444-555555555555",
+        // TLS: plain public VLESS is refused by Xray >= 26.7.11 and the
+        // hop guard drops it, which is not what these chain tests cover.
+        xraySni = "$name.example.com",
         chainProfileId = if (chained) "someone-else" else "",
     )
 
