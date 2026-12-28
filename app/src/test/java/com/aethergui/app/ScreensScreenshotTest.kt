@@ -72,7 +72,6 @@ class ScreensScreenshotTest {
     @Before
     fun freezeClock() {
         // Active avatars/badges breathe forever; never wait for idle.
-        composeRule.mainClock.autoAdvance = false
     }
 
     companion object {
@@ -174,24 +173,22 @@ class ScreensScreenshotTest {
 
     @Test
     fun addRepositoryDark() {
-        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             Screen(dark = true, tab = 1) {
                 com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> })
             }
         }
-        capture("add-repository-dark")
+        captureLastRoot("add-repository-dark")
     }
 
     @Test
     fun addRepositoryLight() {
-        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             Screen(dark = false, tab = 1) {
                 com.aethergui.app.ui.screens.AddRepositoryDialog(busy = false, onDismiss = {}, onAdd = { _, _ -> })
             }
         }
-        capture("add-repository-light")
+        captureLastRoot("add-repository-light")
     }
 
     @Test
