@@ -42,8 +42,8 @@ import org.robolectric.annotation.GraphicsMode
  * exactly 120 fps sampling). 360 frames = 3.0 s. The selected nav tab
  * changes at t=0.5 s, 1.5 s and 2.5 s so the liquid island animation runs;
  * the hero card sits in CONNECTING so its real pulse animation runs too.
- * Frames land flat in src/test/snapshots/ because the screenshot workflow
- * artifact glob is snapshots/*.png (a subfolder would not be uploaded).
+ * Frames land flat in the snapshots folder because the screenshot workflow
+ * artifact glob only matches PNGs directly inside it (no subfolder).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
