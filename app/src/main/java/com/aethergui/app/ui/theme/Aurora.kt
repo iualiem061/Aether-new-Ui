@@ -166,10 +166,10 @@ private fun auroraPaint(
 ): AuroraPaint {
     fun a(base: Float): Float = (base * intensity).coerceIn(0f, 0.9f)
     val hues = arrayOf(scheme.primary, scheme.tertiary, scheme.secondary)
-    val glowPeak = if (dark) floatArrayOf(0.16f, 0.11f, 0.09f) else floatArrayOf(0.26f, 0.19f, 0.14f)
+    val glowPeak = if (dark) floatArrayOf(0.22f, 0.16f, 0.13f) else floatArrayOf(0.32f, 0.24f, 0.18f)
     val curtainPeak =
-        if (dark) floatArrayOf(0.20f, 0.16f, 0.12f) else floatArrayOf(0.17f, 0.14f, 0.10f)
-    val rimPeak = if (dark) floatArrayOf(0.55f, 0.45f, 0.34f) else floatArrayOf(0.32f, 0.26f, 0.19f)
+        if (dark) floatArrayOf(0.30f, 0.24f, 0.18f) else floatArrayOf(0.23f, 0.19f, 0.14f)
+    val rimPeak = if (dark) floatArrayOf(0.78f, 0.64f, 0.50f) else floatArrayOf(0.45f, 0.37f, 0.28f)
     return AuroraPaint(
         skyColors = if (dark) {
             emptyList() // solid #000, no gradient shader at all
@@ -494,7 +494,7 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
             cache = cache,
             paint = paint,
             index = 0,
-            yBase = h * (0.125f + 0.028f * sin(tA * 1.3f * TAU)),
+            yBase = h * (0.035f + 0.020f * sin(tA * 1.3f * TAU)),
             thickness = ribbonBand,
             amp = h * 0.034f,
             freq = 1.6f,
@@ -507,7 +507,7 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
                 cache = cache,
                 paint = paint,
                 index = 1,
-                yBase = h * (0.235f + 0.028f * sin(tB * 1.1f * TAU)),
+                yBase = h * (0.500f + 0.025f * sin(tB * 1.1f * TAU)),
                 thickness = ribbonBand * 0.82f,
                 amp = h * 0.029f,
                 freq = 2.1f,
@@ -519,7 +519,7 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
                 cache = cache,
                 paint = paint,
                 index = 2,
-                yBase = h * (0.335f + 0.022f * sin(tA * 0.9f * TAU + 2.1f)),
+                yBase = h * (0.800f + 0.020f * sin(tA * 0.9f * TAU + 2.1f)),
                 thickness = ribbonBand * 0.62f,
                 amp = h * 0.024f,
                 freq = 2.6f,
