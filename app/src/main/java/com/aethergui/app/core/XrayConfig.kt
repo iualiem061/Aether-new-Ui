@@ -306,7 +306,7 @@ object XrayConfig {
                     put("security", "tls")
                     put("tlsSettings", buildJsonObject {
                         put("serverName", serverNameFor(p))
-                        put("allowInsecure", p.xrayInsecure)
+                        if (p.xrayInsecure) put("verifyPeerCertByName", serverNameFor(p))
                         if (fp.isNotEmpty()) put("fingerprint", fp)
                         // WebSocket/HTTPUpgrade ride HTTP/1.1: a link
                         // carrying alpn=h2 (common in public lists) makes
@@ -498,7 +498,7 @@ object XrayConfig {
                     put("security", "tls")
                     put("tlsSettings", buildJsonObject {
                         put("serverName", p.xraySni.ifBlank { p.xrayAddress })
-                        put("allowInsecure", p.xrayInsecure)
+                        if (p.xrayInsecure) put("verifyPeerCertByName", serverNameFor(p))
                         put("alpn", buildJsonArray { add("h3") })
                     })
                     put("hysteriaSettings", buildJsonObject {

@@ -1818,7 +1818,7 @@ private fun SubscriptionImportCard(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                // The 14 sources scroll INSIDE the card. This card sits in a
+                // The built-in sources scroll INSIDE the card. This card sits in a
                 // plain (non-scrolling) Column above the configs LazyColumn,
                 // so an unbounded 14-row column (~810dp) overflowed the
                 // screen and every source past the fourth was clipped and
@@ -1884,19 +1884,15 @@ private fun normalizeSubUrl(raw: String): String {
 
 private val FREE_SOURCES = listOf(
     FreeSource("barry-far Sub1", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt"),
-    FreeSource("barry-far Sub2", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub2.txt"),
     FreeSource("Pawdroid", "https://raw.githubusercontent.com/Pawdroid/Free-servers/refs/heads/main/sub"),
     FreeSource("Surfboardv2ray VLESS", "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/vless"),
     FreeSource("Surfboardv2ray SS", "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/ss"),
-    FreeSource("HosseinKoofi", "https://raw.githubusercontent.com/HosseinKoofi/GO_V2rayCollector/main/mixed_iran.txt"),
-    FreeSource("10ium", "https://raw.githubusercontent.com/10ium/V2Hub3/main/merged_base64"),
     FreeSource("10ium Iran", "https://raw.githubusercontent.com/10ium/base64-encoder/main/encoded/10ium_mixed_iran.txt"),
     FreeSource("Argh94 Hysteria2", "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/refs/heads/main/configs/Hysteria2.txt"),
     FreeSource("Argh94 Germany", "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/refs/heads/main/configs/Germany.txt"),
     FreeSource("kobabi", "https://raw.githubusercontent.com/liketolivefree/kobabi/main/sub.txt"),
     FreeSource("roosterkid", "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY_BASE64.txt"),
     FreeSource("MhdiTaheri", "https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector_Py/refs/heads/main/sub/Mix/mix.txt"),
-    FreeSource("ndsphonemy", "https://raw.githubusercontent.com/ndsphonemy/proxy-sub/refs/heads/main/speed.txt"),
 )
 
 /**

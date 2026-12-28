@@ -271,7 +271,10 @@ object Subscriptions {
             val decoded = String(Base64.getMimeDecoder().decode(padded), Charsets.UTF_8)
             // A decoded body that still looks like text wins; binary junk
             // (control characters everywhere) falls back to the raw input.
-            if (decoded.any { it < ' ' && it != '\n' && it != '\r' && it != '\t' }) text else decoded
+            // A few stray control bytes (Surfboardv2ray SS body) must not
+            // discard thousands of good links: strip them when links exist.
+            val cleaned = decoded.filter { it >= ' ' || it == '\n' || it == '\r' || it == '\t' }
+            if (cleaned.contains("://")) cleaned else text
         }.getOrDefault(text)
     }
 
