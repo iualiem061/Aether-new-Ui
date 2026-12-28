@@ -9,7 +9,7 @@
 کلاینت اندروید نیتیو برای هسته‌ی متن‌باز **[aether](https://github.com/CluvexStudio/Aether)** — یک اپ، دو موتور، همه‌ی پروتکل‌هایی که ارزشِ گفت‌وگو دارند،
 با ترکیب پروتکل‌ها به روش استاندارد و رابط کاربری فارسی‌محور و کاملاً راست‌به‌چپ.
 
-[![Release](https://img.shields.io/github/v/release/iualiem061/Aether?style=flat-square&label=release&color=2A6CEF)](https://github.com/iualiem061/Aether/releases)
+[![Release](https://img.shields.io/github/v/release/iualiem061/Aether-new-ui?style=flat-square&label=release&color=2A6CEF)](https://github.com/iualiem061/Aether-new-ui/releases)
 [![License](https://img.shields.io/github/license/iualiem061/Aether?style=flat-square&color=4E9F3D&label=AGPL-3.0)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-6.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#دانلود)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](#build-from-source)
@@ -33,12 +33,12 @@
 
 | | |
 | --- | --- |
-| آخرین نسخه | **v1.1.9** — بسته به گوشی، یکی از این بیلدها را بردارید: |
-| گوشی‌های مدرن (۲۰۱۹ به بعد) | [`Aether-v1.1.9-arm64-v8a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-arm64-v8a.apk) — باریک‌ترین |
-| گوشی‌های قدیمی ۳۲ بیتی | [`Aether-v1.1.9-armeabi-v7a.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-armeabi-v7a.apk) |
-| شبیه‌ساز / گوشی‌های Intel | [`Aether-v1.1.9-x86_64.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-x86_64.apk) |
-| مطمئن نیستید؟ | [`Aether-v1.1.9-universal.apk`](https://github.com/iualiem061/Aether/releases/download/v1.1.9/Aether-v1.1.9-universal.apk) — همه‌ی معماری‌ها، مثل بسته‌ی قبلی |
-| همه‌ی نسخه‌ها | [github.com/iualiem061/Aether/releases](https://github.com/iualiem061/Aether/releases) |
+| آخرین نسخه | **v1.2.0** — بسته به گوشی، یکی از این بیلدها را بردارید: |
+| گوشی‌های مدرن (۲۰۱۹ به بعد) | [`Aether-v1.2.0-arm64-v8a.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.0/Aether-v1.2.0-arm64-v8a.apk) — باریک‌ترین |
+| گوشی‌های قدیمی ۳۲ بیتی | [`Aether-v1.2.0-armeabi-v7a.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.0/Aether-v1.2.0-armeabi-v7a.apk) |
+| شبیه‌ساز / گوشی‌های Intel | [`Aether-v1.2.0-x86_64.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.0/Aether-v1.2.0-x86_64.apk) |
+| مطمئن نیستید؟ | [`Aether-v1.2.0-universal.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.0/Aether-v1.2.0-universal.apk) — همه‌ی معماری‌ها، مثل بسته‌ی قبلی |
+| همه‌ی نسخه‌ها | [github.com/iualiem061/Aether-new-ui/releases](https://github.com/iualiem061/Aether-new-ui/releases) |
 | حداقل اندروید | 6.0 (API 24) |
 | معماری‌ها | arm64-v8a · armeabi-v7a · x86_64 (از v1.1.1 یک APK جدا برای هر معماری، به‌علاوه‌ی نسخه‌ی universal) |
 | زبان‌ها | فارسی · العربية · English (همراه با پیروی از زبان سیستم) |
