@@ -747,16 +747,27 @@ private fun TunnelWorldMap(
                 // shader), never a fake green.
                 val breath = if (reduced) 0.85f
                     else 0.72f + 0.28f * kotlin.math.sin(phase.value * 6.2832f * 2f)
+                // Dark casing separates the main route from the thin backbone fibres.
+                drawPath(
+                    arc,
+                    color = if (dark) Color.Black.copy(alpha = 0.72f)
+                    else Color.White.copy(alpha = 0.88f),
+                    style = Stroke(6.2.dp.toPx(), cap = StrokeCap.Round),
+                )
                 drawPath(
                     arc,
                     brush = Brush.linearGradient(
-                        if (connected) listOf(GobSapphireDeep, GobSapphire, GobIce)
-                        else listOf(GobVermilionDeep, GobVermilion, GobVermilionDeep),
+                        if (connected) listOf(
+                            Color(0xFF2563EB), Color(0xFF06B6D4),
+                            Color(0xFF22C55E), Color(0xFFA3E635),
+                        ) else listOf(
+                            Color(0xFFEF4444), Color(0xFFF97316), Color(0xFFFACC15),
+                        ),
                         start, end,
                     ),
-                    alpha = if (connected) 0.95f else breath,
+                    alpha = if (connected) 1f else breath,
                     style = Stroke(
-                        2.1.dp.toPx(), cap = StrokeCap.Round,
+                        3.7.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = if (connected) null else PathEffect.dashPathEffect(
                             floatArrayOf(6.dp.toPx(), 6.dp.toPx()),
                             phase = -phase.value * 24.dp.toPx(),
@@ -774,11 +785,12 @@ private fun TunnelWorldMap(
                         drawLine(
                             when {
                                 k == 0 -> Color.White
-                                connected -> GobIce
-                                else -> GobVermilion
+                                connected && k < 4 -> Color(0xFF22D3EE)
+                                connected -> Color(0xFF4ADE80)
+                                else -> Color(0xFFFBBF24)
                             },
                             arcPoint(t1), arcPoint(t0),
-                            strokeWidth = (2.6f - k * 0.2f).dp.toPx(),
+                            strokeWidth = (4.6f - k * 0.34f).dp.toPx(),
                             cap = StrokeCap.Round,
                             alpha = 0.95f * fade * kotlin.math.exp(-k * 0.42f),
                         )
