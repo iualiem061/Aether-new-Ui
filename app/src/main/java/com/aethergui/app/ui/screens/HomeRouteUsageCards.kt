@@ -65,10 +65,10 @@ import com.aethergui.app.util.Format
 
 // Same palette as the approved Home cards (HomeCheckpoint), kept local so
 // these two cards can live beside Home without widening its private helpers.
-private fun routeInk(dark: Boolean) = if (dark) Color(0xFFF5F7FA) else Color(0xFF0B0D10)
+private fun routeInk(dark: Boolean) = if (dark) Color.White else Color(0xFF0B0D10)
 private fun routeMuted(dark: Boolean) = if (dark) Color(0xFF9AA3AF) else Color(0xFF5B6472)
-private fun routeCardBg(dark: Boolean) = if (dark) Color(0xFF101318) else Color.White
-private fun routeHairline(dark: Boolean) = if (dark) Color(0xFF262B34) else Color(0xFFE4E9F1)
+private fun routeCardBg(dark: Boolean) = if (dark) Color(0xFF0A0A0A) else Color.White
+private fun routeHairline(dark: Boolean) = if (dark) Color(0xFF222222) else Color(0xFFE4E9F1)
 private val RouteAmber = Color(0xFFF59E0B)
 
 /** A measured two-letter country code, or "" - never a guessed one. */
@@ -415,7 +415,7 @@ private fun TunnelWorldMap(
     }.coerceIn(5f, 55f)
 
     val panelBg = if (dark) {
-        Brush.verticalGradient(listOf(Color(0xFF060D18), Color(0xFF0B1C30)))
+        Brush.verticalGradient(listOf(Color(0xFF000000), Color(0xFF050505)))
     } else {
         Brush.verticalGradient(listOf(Color(0xFFEAF4FF), Color(0xFFCFE5FC)))
     }
@@ -627,7 +627,7 @@ private fun TunnelWorldMap(
                 Box(
                     Modifier.offset(x = x, y = y)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(if (dark) Color(0xFF12233A) else Color.White)
+                        .background(if (dark) Color(0xFF161616) else Color.White)
                         .border(1.dp, routeHairline(dark), RoundedCornerShape(9.dp))
                         .padding(horizontal = 5.dp, vertical = 3.dp),
                 ) {
@@ -844,7 +844,7 @@ private fun UsageSplitCell(
     Row(
         modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (dark) Color(0xFF161B22) else Color(0xFFEEF1F5))
+            .background(if (dark) Color(0xFF111111) else Color(0xFFEEF1F5))
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

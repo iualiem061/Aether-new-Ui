@@ -13,7 +13,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,13 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.livelyGlowPulse
@@ -136,7 +134,7 @@ fun AetherNavBar(
  * reporter). The measured value replaces it immediately afterwards.
  */
 fun NavStyle.barHeight(): Dp = when (this) {
-    NavStyle.ISLAND -> 84.dp
+    NavStyle.ISLAND -> 68.dp
     NavStyle.EXPRESSIVE -> 62.dp
     NavStyle.FLOATING -> 62.dp
     NavStyle.COMPACT -> 54.dp
@@ -188,17 +186,21 @@ private fun AetherIslandBar(
     val dark = scheme.background.luminance() < 0.5f
     val haptic = rememberHaptics()
     val reduced = rememberReducedMotion()
-    // One solid material for bar + bulge (white in light, near-black in
-    // dark) so the bulge reads as the bar itself swelling upward, never as
-    // a separate disc parked on top of it.
-    val barColor = if (dark) Color(0xFF14171C) else Color.White
+    // Black-minimal reference bar: flat pure-black (white in light), thin
+    // outline icons, small labels, hairline divider on the top edge. The
+    // liquid bulge survives only as a shallow 5dp swell of that top edge
+    // under the selected slot plus a travelling indicator line; the
+    // reference look stays dominant. No scrim/backdrop behind the bar -
+    // the bar body itself extends through the gesture inset (edge-to-edge).
+    val barColor = if (dark) Color.Black else Color.White
+    val dividerColor = if (dark) Color(0xFF222222) else Color(0xFFE5E5E5)
     val selectedFg = if (dark) Color.White else Color(0xFF0B0D10)
+    val unselectedFg = if (dark) Color(0xFF7A7A7A) else Color(0xFF9A9A9A)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    // The bulge centre as a fractional slot index on a slightly under-damped
-    // spring: it glides, overshoots a touch and settles like liquid (snap
-    // under reduce-motion). Read only in draw/graphicsLayer phases, so the
-    // travel never relayouts or recomposes the slots.
+    // Fractional slot position on a slightly under-damped spring: the
+    // indicator + bulge glide, overshoot a touch and settle like liquid
+    // (snap under reduce-motion). Read only in draw/graphicsLayer phases.
     val bulgePos = animateFloatAsState(
         targetValue = current.toFloat(),
         animationSpec = if (reduced) {
@@ -208,109 +210,72 @@ private fun AetherIslandBar(
         },
         label = "nav-bulge-pos",
     )
-    val rimColor = if (connected) {
-        scheme.primary.copy(alpha = 0.38f)
-    } else {
-        scheme.outlineVariant
-    }
 
-    // Liquid-bulge navigation: a 62dp pill whose top edge swells ~22dp
-    // upward over the selected slot. The silhouette is ONE sampled path
-    // (pill outline minus a cosine bump on the top edge), drawn in physical
-    // coordinates: the logical slot centre is mirrored for RTL before any
-    // drawing, so خانه bulges at the visual right in Persian and Home at
-    // the visual left in English from the same code. No shadow, no scrim,
-    // no backdrop of any kind behind the bar - the hairline rim alone
-    // separates it from the page (the dark slab the user reported).
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
-            .height(84.dp)
             .drawBehind {
                 if (tabs.isEmpty() || size.width <= 0f) return@drawBehind
-                val bulgeH = 22.dp.toPx()
-                val barTop = bulgeH
-                val barBottom = size.height
-                val radius = (barBottom - barTop) / 2f
-                val slotW = (size.width - 12.dp.toPx()) / tabs.size
-                // Logical centre measured from the layout start edge, then
-                // mirrored into physical x for RTL.
-                val logicalCx = 6.dp.toPx() + slotW * (bulgePos.value + 0.5f)
+                val reserve = 6.dp.toPx()
+                val slotW = size.width / tabs.size
+                val logicalCx = slotW * (bulgePos.value + 0.5f)
                 val cx = if (rtl) size.width - logicalCx else logicalCx
-                // While travelling the drop stretches wider and flattens a
-                // little, leaning toward its target; round and tall again
-                // on arrival. travel is 0 at rest, 1 a full slot away.
                 val travel = abs(bulgePos.value - current).coerceIn(0f, 1f)
                 val dirPhysical = when {
                     current.toFloat() > bulgePos.value -> if (rtl) -1f else 1f
                     current.toFloat() < bulgePos.value -> if (rtl) 1f else -1f
                     else -> 0f
                 }
-                val peakCx = cx + dirPhysical * 5.dp.toPx() * travel
-                val halfW = 34.dp.toPx() + 11.dp.toPx() * travel
-                val height = bulgeH - 4.dp.toPx() * travel
+                val peakCx = cx + dirPhysical * 4.dp.toPx() * travel
+                val halfW = 32.dp.toPx() + 12.dp.toPx() * travel
+                val bulgeH = 5.dp.toPx() - 2.dp.toPx() * travel
                 fun bump(x: Float): Float {
                     val t = (x - peakCx) / halfW
                     if (t <= -1f || t >= 1f) return 0f
                     val c = (kotlin.math.cos(Math.PI * t).toFloat() + 1f) / 2f
                     return Math.pow(c.toDouble(), 1.12).toFloat()
                 }
-                fun pillTop(x: Float): Float = when {
-                    x < radius -> {
-                        val dx = radius - x
-                        barTop + radius -
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    x > size.width - radius -> {
-                        val dx = x - (size.width - radius)
-                        barTop + radius -
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    else -> barTop
-                }
-                fun pillBottom(x: Float): Float = when {
-                    x < radius -> {
-                        val dx = radius - x
-                        barBottom - radius +
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    x > size.width - radius -> {
-                        val dx = x - (size.width - radius)
-                        barBottom - radius +
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    else -> barBottom
-                }
-                val path = androidx.compose.ui.graphics.Path()
+                fun topY(x: Float): Float = reserve - bulgeH * bump(x)
                 val step = 2.dp.toPx()
+                val path = androidx.compose.ui.graphics.Path()
+                path.moveTo(0f, topY(0f))
                 var x = 0f
-                path.moveTo(0f, pillTop(0f) - height * bump(0f))
                 while (x < size.width) {
                     x = (x + step).coerceAtMost(size.width)
-                    path.lineTo(x, pillTop(x) - height * bump(x))
+                    path.lineTo(x, topY(x))
                 }
-                x = size.width
-                path.lineTo(x, pillBottom(x))
-                while (x > 0f) {
-                    x = (x - step).coerceAtLeast(0f)
-                    path.lineTo(x, pillBottom(x))
-                }
+                path.lineTo(size.width, size.height)
+                path.lineTo(0f, size.height)
                 path.close()
                 drawPath(path, barColor)
-                drawPath(
-                    path,
-                    rimColor,
-                    style = Stroke(width = 1.dp.toPx()),
+                // Hairline divider riding the (barely swelling) top edge.
+                val edge = androidx.compose.ui.graphics.Path()
+                edge.moveTo(0f, topY(0f))
+                x = 0f
+                while (x < size.width) {
+                    x = (x + step).coerceAtMost(size.width)
+                    edge.lineTo(x, topY(x))
+                }
+                drawPath(edge, dividerColor, style = Stroke(width = 1.dp.toPx()))
+                // Travelling indicator line on the divider; it stretches a
+                // little while in flight (liquid) and is round-capped.
+                val lineW = 26.dp.toPx() + 16.dp.toPx() * travel
+                val lineY = topY(peakCx)
+                drawLine(
+                    color = selectedFg,
+                    start = Offset(peakCx - lineW / 2f, lineY),
+                    end = Offset(peakCx + lineW / 2f, lineY),
+                    strokeWidth = 2.5.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
                 )
             },
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(84.dp)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.Bottom,
+                .padding(top = 6.dp)
+                .navigationBarsPadding(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, (icon, labelRes) ->
                 val selected = current == index
@@ -320,7 +285,7 @@ private fun AetherIslandBar(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(84.dp)
+                        .height(62.dp)
                         .clickable(
                             interactionSource = slotInteraction,
                             indication = null,
@@ -328,35 +293,26 @@ private fun AetherIslandBar(
                             haptic(ExpressiveHaptic.Tap)
                             onSelect(index)
                         },
-                    contentAlignment = Alignment.BottomCenter,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    // Every slot keeps its icon + label; the one under the
-                    // bulge rises ~20dp into it (proximity-driven, so the
-                    // rise/fall rides the bulge's own spring travel) and
-                    // grows a touch, the rest sit centred in the pill.
                     Column(
                         Modifier
-                            .height(62.dp)
                             .softPressed(slotInteraction, pressedScale = 0.92f)
                             .graphicsLayer {
                                 val proximity = (1f - abs(bulgePos.value - index))
                                     .coerceIn(0f, 1f)
                                 val eased = proximity * proximity * (3f - 2f * proximity)
-                                translationY = -20.dp.toPx() * eased
-                                val scale = 1f + 0.07f * eased
+                                translationY = -2.dp.toPx() * eased
+                                val scale = 1f + 0.08f * eased
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                            .padding(horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         val slotTint by animateColorAsState(
-                            targetValue = if (selected) {
-                                selectedFg
-                            } else {
-                                scheme.onSurfaceVariant
-                            },
+                            targetValue = if (selected) selectedFg else unselectedFg,
                             animationSpec = tween(
                                 240,
                                 easing = androidx.compose.animation.core.FastOutSlowInEasing,
@@ -368,7 +324,7 @@ private fun AetherIslandBar(
                                 imageVector = icon,
                                 contentDescription = stringResource(labelRes),
                                 tint = slotTint,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(23.dp),
                             )
                             if (connected && index == 0) {
                                 IslandLiveDot(
@@ -381,12 +337,21 @@ private fun AetherIslandBar(
                             }
                         }
                         if (showLabels) {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
+                            val label = stringResource(labelRes)
+                            // Reference labels are small + uppercase-ish.
+                            // Letter-spacing would break Persian joining, so
+                            // tracking/uppercase apply to Latin labels only.
+                            val latin = label.all { it.code < 128 }
                             Text(
-                                text = stringResource(labelRes),
-                                style = MaterialTheme.typography.labelMedium,
+                                text = if (latin) label.uppercase() else label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 13.sp,
+                                    letterSpacing = if (latin) 1.1.sp else 0.sp,
+                                ),
                                 fontWeight = if (selected) {
-                                    androidx.compose.ui.text.font.FontWeight.Bold
+                                    androidx.compose.ui.text.font.FontWeight.SemiBold
                                 } else {
                                     androidx.compose.ui.text.font.FontWeight.Medium
                                 },
@@ -455,7 +420,7 @@ private fun ExpressivePillBar(
     // sides, the hairline specular under the top edge and a soft shadow -
     // but on the AMOLED/very-dark theme the fill leans on solid ink so the
     // capsule stays a confident dark island instead of a grey veil.
-    val ink = if (dark) Color(0xFF14171C) else Color.White
+    val ink = if (dark) Color.Black else Color.White
     val chromeShape = RoundedCornerShape(percent = 50)
 
     Row(

@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -27,9 +24,13 @@ import com.aethergui.app.core.DayUsage
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.SpeedSample
+import com.aethergui.app.core.NavStyle
+import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.Tab
+import com.aethergui.app.ui.components.AetherNavBar
+import com.aethergui.app.ui.theme.AetherTheme
 import com.aethergui.app.ui.screens.HomeActiveConfigPill
-import com.aethergui.app.ui.screens.HomeBottomNav
 import com.aethergui.app.ui.screens.HomeCheckpointHeader
 import com.aethergui.app.ui.screens.HomeCircularStats
 import com.aethergui.app.ui.screens.HomeDataUsageCard
@@ -82,16 +83,16 @@ class HomeScreenshotTest {
 
     @Composable
     private fun HomeStack(dark: Boolean, connected: Boolean, state: ConnectionState = if (connected) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED, english: Boolean = false) {
-        MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        AetherTheme(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, dynamicColor = false) {
             CompositionLocalProvider(LocalLayoutDirection provides if (english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                 Box(
                     Modifier.fillMaxSize()
-                        .background(if (dark) Color(0xFF050607) else Color(0xFFF7F8FA)),
+                        .background(MaterialTheme.colorScheme.background),
                 ) {
                     Column(
                         Modifier.fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(top = 12.dp, bottom = 96.dp),
+                            .padding(top = 12.dp, bottom = 84.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         HomeCheckpointHeader(dark = dark, versionLabel = if (english) "Core v2.5.0 · App v1.1.9" else "هسته v2.5.0 · نسخه v1.1.9")
@@ -142,8 +143,14 @@ state = state,
                             )
                         }
                     }
-                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
-                        HomeBottomNav(dark = dark)
+                    Box(Modifier.align(Alignment.BottomCenter)) {
+                        AetherNavBar(
+                            style = NavStyle.ISLAND,
+                            tabs = Tab.entries.map { it.icon to it.labelRes },
+                            current = 0,
+                            connected = connected,
+                            onSelect = {},
+                        )
                     }
                 }
             }

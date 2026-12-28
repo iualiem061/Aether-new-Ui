@@ -2,7 +2,6 @@ package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,7 +14,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,8 +34,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
@@ -50,10 +45,8 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
@@ -89,7 +81,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aethergui.app.R
 import com.aethergui.app.core.ConnectionState
-import com.aethergui.app.core.Countries
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.TrafficMode
@@ -100,7 +91,6 @@ import com.aethergui.app.ui.motion.livelyBurst
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberAnimatedFloatState
 import com.aethergui.app.ui.motion.rememberReducedMotion
-import com.aethergui.app.ui.motion.rememberSoftBreathing
 import com.aethergui.app.ui.motion.rememberSoftBreathingState
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softPopOnChange
@@ -121,10 +111,10 @@ object HomeTokens {
     val Danger = Color(0xFFE5484D)
 }
 
-private fun ink(dark: Boolean) = if (dark) Color(0xFFF5F7FA) else Color(0xFF0B0D10)
-private fun muted(dark: Boolean) = if (dark) Color(0xFF9AA3AF) else Color(0xFF5B6472)
-private fun cardBg(dark: Boolean) = if (dark) Color(0xFF101318) else Color.White
-private fun hairline(dark: Boolean) = if (dark) Color(0xFF262B34) else Color(0xFFE4E9F1)
+private fun ink(dark: Boolean) = if (dark) Color.White else Color(0xFF0B0D10)
+private fun muted(dark: Boolean) = if (dark) Color(0xFF9A9A9A) else Color(0xFF5B6472)
+private fun cardBg(dark: Boolean) = if (dark) Color(0xFF0A0A0A) else Color.White
+private fun hairline(dark: Boolean) = if (dark) Color(0xFF222222) else Color(0xFFE4E9F1)
 
 @Composable
 fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
@@ -198,7 +188,7 @@ fun HomeHeroCard(
     val gradient = remember(dark) {
         if (dark) {
             Brush.horizontalGradient(
-                listOf(Color(0xFF0A1B30), Color(0xFF0E2C52), Color(0xFF14509E)),
+                listOf(Color(0xFF000000), Color(0xFF0A0A0A), Color(0xFF111111)),
             )
         } else {
             // Crop: near-white blue at the visual left, saturated at right.
@@ -248,7 +238,7 @@ fun HomeHeroCard(
         Box(
             Modifier.fillMaxWidth().heightIn(min = 318.dp)
                 .clip(blob).background(gradient)
-                .border(1.dp, if (dark) Color(0xFF1D3554) else Color(0xFFB9D9FF), blob),
+                .border(1.dp, if (dark) Color(0xFF222222) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
                 Modifier.width(textColumnWidth)
@@ -274,7 +264,7 @@ fun HomeHeroCard(
                                 targetValue = when {
                                     connected -> HomeTokens.Mint
                                     connecting -> HomeTokens.Accent
-                                    else -> Color(0xFF9AA3AF)
+                                    else -> Color(0xFF9A9A9A)
                                 },
                                 animationSpec = motionSpec(rememberReducedMotion(), stiffness = 420f),
                                 label = "heroStateDot",
@@ -319,7 +309,7 @@ fun HomeHeroCard(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     stringResource(R.string.home_hero_tunnel),
-                    color = if (dark) Color(0xFFB9C9DE) else Color.White.copy(alpha = 0.94f),
+                    color = if (dark) Color(0xFF9A9A9A) else Color.White.copy(alpha = 0.94f),
                     fontSize = 15.sp,
                     lineHeight = 19.sp,
                     fontWeight = FontWeight.Medium,
@@ -395,7 +385,7 @@ fun HomeHeroCard(
                 ) { line ->
                     Text(
                         line,
-                        color = if (dark) Color(0xFFB9C9DE) else Color(0xFF12365C),
+                        color = if (dark) Color(0xFF9A9A9A) else Color(0xFF12365C),
                         fontSize = 15.sp,
                         lineHeight = 21.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -433,7 +423,7 @@ fun HomeHeroCard(
                 .onSizeChanged { pillHeight = with(heroDensity) { it.height.toDp() } }
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
-                .background(if (dark) Color(0xFF161B22) else Color.White)
+                .background(if (dark) Color(0xFF111111) else Color.White)
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
                 .clickable(interactionSource = diagnosisInteraction, indication = null) {
                     onOpenAdvisor()
@@ -509,7 +499,7 @@ fun HomeHeroCard(
             label = "powerRing",
         )
         val glyphColor by animateColorAsState(
-            targetValue = if (dark) Color(0xFF050607) else Color.White,
+            targetValue = if (dark) Color(0xFF000000) else Color.White,
             animationSpec = motionSpec(reducedPower, stiffness = 420f),
             label = "powerGlyph",
         )
@@ -528,7 +518,7 @@ fun HomeHeroCard(
                     .softPressed(powerInteraction, pressedScale = 0.94f)
                     .shadow(10.dp, CircleShape, clip = false)
                     .clip(CircleShape)
-                    .background(if (dark) Color.White else Color(0xFF050607))
+                    .background(if (dark) Color.White else Color(0xFF000000))
                     .border(2.dp, if (dark) Color(0xFFDCEBFF) else Color.White, CircleShape)
                     .pointerInput(state) {
                         detectVerticalDragGestures(
@@ -614,7 +604,7 @@ private fun SpeedGauge(
         parked = 0f,
     )
     val trackColor = if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFF0B6BFF).copy(alpha = 0.18f)
-    val tickColor = if (dark) Color(0xFFB9C9DE) else Color(0xFF0B3D91)
+    val tickColor = if (dark) Color(0xFF9A9A9A) else Color(0xFF0B3D91)
     val needleColor = if (dark) Color.White else Color(0xFF07182B)
     Column(
         modifier,
@@ -723,7 +713,7 @@ private fun SpeedGauge(
                 }
                 Text(
                     line,
-                    color = if (dark) Color(0xFFB9C9DE) else Color(0xFF0B3D91),
+                    color = if (dark) Color(0xFF9A9A9A) else Color(0xFF0B3D91),
                     fontSize = 9.5.sp,
                     lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -758,7 +748,7 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
         Box(
             Modifier.fillMaxWidth().heightIn(min = 60.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (dark) Color(0xFF14171C) else Color(0xFFEEF1F5))
+                .background(if (dark) Color(0xFF111111) else Color(0xFFEEF1F5))
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
                 .onSizeChanged { trackWidthPx = it.width.toFloat() }
                 .padding(5.dp),
@@ -1003,7 +993,7 @@ private fun CircleStat(
         modifier.aspectRatio(1f)
             .softAppear(delayMillis = if (down) 90 else 120, rise = 10.dp)
             .clip(CircleShape)
-            .background(if (dark) Color(0xFF0C1016) else Color.White)
+            .background(if (dark) Color(0xFF0A0A0A) else Color.White)
             .border(1.dp, hairline(dark), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -1382,140 +1372,4 @@ private fun SignalBars() {
             )
         }
     }
-}
-
-/**
- * Screenshot-harness nav mirroring the real liquid-bulge bar in NavBar.kt:
- * one pill silhouette whose top edge swells ~22dp over the selected slot,
- * selected icon + label risen into the bulge, the rest centred in the pill.
- * Static (home selected); the real bar springs between slots.
- */
-@Composable
-fun HomeBottomNav(dark: Boolean) {
-    val items = listOf(
-        Triple(stringResource(R.string.tab_home), Icons.Rounded.Home, true),
-        Triple(stringResource(R.string.tab_profiles), Icons.Filled.Public, false),
-        Triple(stringResource(R.string.tab_logs), Icons.AutoMirrored.Rounded.Article, false),
-        Triple(stringResource(R.string.tab_settings), Icons.Rounded.Settings, false),
-    )
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val barColor = if (dark) Color(0xFF14171C) else Color.White
-    Box(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(84.dp)
-            .drawBehind {
-                val bulgeH = 22.dp.toPx()
-                val barTop = bulgeH
-                val barBottom = size.height
-                val radius = (barBottom - barTop) / 2f
-                val slotW = (size.width - 12.dp.toPx()) / items.size
-                val logicalCx = 6.dp.toPx() + slotW * 0.5f
-                val cx = if (rtl) size.width - logicalCx else logicalCx
-                val halfW = 34.dp.toPx()
-                fun bump(x: Float): Float {
-                    val t = (x - cx) / halfW
-                    if (t <= -1f || t >= 1f) return 0f
-                    val c = (kotlin.math.cos(Math.PI * t).toFloat() + 1f) / 2f
-                    return Math.pow(c.toDouble(), 1.12).toFloat()
-                }
-                fun pillTop(x: Float): Float = when {
-                    x < radius -> {
-                        val dx = radius - x
-                        barTop + radius -
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    x > size.width - radius -> {
-                        val dx = x - (size.width - radius)
-                        barTop + radius -
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    else -> barTop
-                }
-                fun pillBottom(x: Float): Float = when {
-                    x < radius -> {
-                        val dx = radius - x
-                        barBottom - radius +
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    x > size.width - radius -> {
-                        val dx = x - (size.width - radius)
-                        barBottom - radius +
-                            kotlin.math.sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
-                    }
-                    else -> barBottom
-                }
-                val path = Path()
-                val step = 2.dp.toPx()
-                var x = 0f
-                path.moveTo(0f, pillTop(0f) - bulgeH * bump(0f))
-                while (x < size.width) {
-                    x = (x + step).coerceAtMost(size.width)
-                    path.lineTo(x, pillTop(x) - bulgeH * bump(x))
-                }
-                x = size.width
-                path.lineTo(x, pillBottom(x))
-                while (x > 0f) {
-                    x = (x - step).coerceAtLeast(0f)
-                    path.lineTo(x, pillBottom(x))
-                }
-                path.close()
-                drawPath(path, barColor)
-                drawPath(path, hairline(dark), style = Stroke(width = 1.dp.toPx()))
-            },
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            items.forEach { (label, icon, selected) ->
-                Box(
-                    Modifier.weight(1f).height(84.dp),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Column(
-                        Modifier.height(62.dp)
-                            .graphicsLayer {
-                                if (selected) {
-                                    translationY = -20.dp.toPx()
-                                    scaleX = 1.07f
-                                    scaleY = 1.07f
-                                }
-                            }
-                            .padding(horizontal = 2.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            icon, null,
-                            tint = if (selected) ink(dark) else muted(dark),
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            label,
-                            color = if (selected) ink(dark) else muted(dark),
-                            fontSize = 11.sp, lineHeight = 14.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            textAlign = TextAlign.Center, softWrap = false,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Country code helper kept for the exit ticket label. */
-fun homeCountryCode(ipLoc: String, profile: Profile?): String {
-    val fromIp = ipLoc.trim().uppercase()
-    if (fromIp.length == 2 && Countries.hasFlag(fromIp)) return fromIp
-    val exit = profile?.exitLoc?.split(",")?.firstOrNull()?.trim()?.uppercase().orEmpty()
-    if (exit.length == 2 && Countries.hasFlag(exit)) return exit
-    return ""
-}
-
-@Composable
-fun rememberHomeDark(): Boolean {
-    val bg = MaterialTheme.colorScheme.background
-    return (bg.red * 0.299f + bg.green * 0.587f + bg.blue * 0.114f) < 0.5f ||
-        isSystemInDarkTheme() && bg == Color.Black
 }

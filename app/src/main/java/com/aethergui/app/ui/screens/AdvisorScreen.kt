@@ -6,14 +6,9 @@
 
 package com.aethergui.app.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import com.aethergui.app.ui.components.AetherSwitch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
@@ -30,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,13 +44,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,7 +63,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
@@ -148,7 +139,7 @@ fun AdvisorScreen(
         // ---------------------------------------------------------------- hero
         val heroDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val heroInk = if (heroDark) Color.White else Color(0xFF07182B)
-        val heroMuted = if (heroDark) Color(0xFFB9C9DE) else Color(0xFF173A5E)
+        val heroMuted = if (heroDark) Color(0xFF9A9A9A) else Color(0xFF173A5E)
         Card(
             shape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp, bottomEnd = 48.dp, bottomStart = 24.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -160,7 +151,7 @@ fun AdvisorScreen(
                 .background(
                     Brush.linearGradient(
                         if (heroDark) {
-                            listOf(Color(0xFF10263F), Color(0xFF071222), Color(0xFF04070C))
+                            listOf(Color(0xFF111111), Color(0xFF0A0A0A), Color(0xFF000000))
                         } else {
                             listOf(Color(0xFFE3F1FF), Color(0xFF9CCBFF), Color(0xFF2F7FFF))
                         },
@@ -168,7 +159,7 @@ fun AdvisorScreen(
                 )
                 .border(
                     1.dp,
-                    if (heroDark) Color(0xFF1D3554) else Color(0xFFB9D9FF),
+                    if (heroDark) Color(0xFF222222) else Color(0xFFB9D9FF),
                     RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp, bottomEnd = 48.dp, bottomStart = 24.dp),
                 ),
         ) {

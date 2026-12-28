@@ -8,11 +8,6 @@ import com.aethergui.app.ui.components.labelRes
 import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
@@ -47,7 +42,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Troubleshoot
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -56,9 +50,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,10 +65,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -97,20 +86,17 @@ import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.core.methodLabel
-import com.aethergui.app.ui.components.ConnectControl
 import com.aethergui.app.ui.components.SpeedTestCard
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SelectedCheck
 import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.components.WarpStatusBadge
-import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.softListItem
-import com.aethergui.app.ui.motion.statePulse
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.theme.aetherModule
 import com.aethergui.app.ui.theme.Aether
@@ -684,15 +670,15 @@ fun HomeScreen(
  */
 @Composable
 private fun HomeEmptyProfilesGuide(dark: Boolean, onOpenProfiles: () -> Unit) {
-    val ink = if (dark) androidx.compose.ui.graphics.Color(0xFFF5F7FA) else androidx.compose.ui.graphics.Color(0xFF0B0D10)
+    val ink = if (dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF0B0D10)
     val muted = if (dark) androidx.compose.ui.graphics.Color(0xFF9AA3AF) else androidx.compose.ui.graphics.Color(0xFF5B6472)
     Surface(
         onClick = onOpenProfiles,
         shape = RoundedCornerShape(32.dp),
-        color = if (dark) androidx.compose.ui.graphics.Color(0xFF101318) else androidx.compose.ui.graphics.Color.White,
+        color = if (dark) androidx.compose.ui.graphics.Color(0xFF0A0A0A) else androidx.compose.ui.graphics.Color.White,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (dark) androidx.compose.ui.graphics.Color(0xFF262B34) else androidx.compose.ui.graphics.Color(0xFFE4E9F1),
+            if (dark) androidx.compose.ui.graphics.Color(0xFF222222) else androidx.compose.ui.graphics.Color(0xFFE4E9F1),
         ),
         modifier = Modifier
             .fillMaxWidth()

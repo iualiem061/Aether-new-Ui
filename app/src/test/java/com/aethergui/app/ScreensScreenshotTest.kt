@@ -127,12 +127,8 @@ class ScreensScreenshotTest {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                 ) {
-                    Box(Modifier.fillMaxSize().padding(bottom = 92.dp)) { content() }
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp),
-                    ) {
+                    Box(Modifier.fillMaxSize().padding(bottom = 72.dp)) { content() }
+                    Box(Modifier.align(Alignment.BottomCenter)) {
                         AetherNavBar(
                             style = NavStyle.ISLAND,
                             tabs = Tab.entries.map { it.icon to it.labelRes },

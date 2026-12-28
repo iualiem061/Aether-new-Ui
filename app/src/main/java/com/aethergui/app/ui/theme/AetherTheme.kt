@@ -31,9 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aethergui.app.R
-import android.content.Context
 import com.aethergui.app.core.Accent
-import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.ThemeMode
 
@@ -274,23 +272,36 @@ private fun Color.toNeutralGrey(): Color {
  * on top of the result, as before.
  */
 private fun ColorScheme.toNeutralDarkSurfaces(): ColorScheme = copy(
-    background = background.toNeutralGrey(),
-    surface = surface.toNeutralGrey(),
-    surfaceDim = surfaceDim.toNeutralGrey(),
-    surfaceBright = surfaceBright.toNeutralGrey(),
-    surfaceContainerLowest = surfaceContainerLowest.toNeutralGrey(),
-    surfaceContainerLow = surfaceContainerLow.toNeutralGrey(),
-    surfaceContainer = surfaceContainer.toNeutralGrey(),
-    surfaceContainerHigh = surfaceContainerHigh.toNeutralGrey(),
-    surfaceContainerHighest = surfaceContainerHighest.toNeutralGrey(),
-    onSurface = onSurface.toNeutralGrey(),
-    onBackground = onBackground.toNeutralGrey(),
-    onSurfaceVariant = onSurfaceVariant.toNeutralGrey(),
-    outline = outline.toNeutralGrey(),
-    outlineVariant = outlineVariant.toNeutralGrey(),
-    inverseSurface = inverseSurface.toNeutralGrey(),
-    inverseOnSurface = inverseOnSurface.toNeutralGrey(),
-    scrim = scrim.toNeutralGrey(),
+    // Pure-black minimal (fitness-reference): #000 page, #0A/#11 cards,
+    // #222 hairlines, white text, grey secondary. Accent (primary) is kept
+    // only as a sparing accent; its containers go neutral so chips, dialogs
+    // and sheets never wash blue-black. surfaceTint is black so tonal
+    // elevation cannot tint surfaces blue either.
+    background = Color(0xFF000000),
+    surface = Color(0xFF050505),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF1A1A1A),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF111111),
+    surfaceContainerHigh = Color(0xFF161616),
+    surfaceContainerHighest = Color(0xFF1C1C1C),
+    surfaceVariant = Color(0xFF161616),
+    surfaceTint = Color(0xFF000000),
+    onSurface = Color(0xFFFFFFFF),
+    onBackground = Color(0xFFFFFFFF),
+    onSurfaceVariant = Color(0xFF9A9A9A),
+    outline = Color(0xFF3A3A3A),
+    outlineVariant = Color(0xFF222222),
+    inverseSurface = Color(0xFFF5F5F5),
+    inverseOnSurface = Color(0xFF111111),
+    primaryContainer = Color(0xFF1E1E1E),
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFF161616),
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFF161616),
+    onTertiaryContainer = Color(0xFFFFFFFF),
+    scrim = Color(0xFF000000),
 )
 
 private val ExpressiveShapes = Shapes(
