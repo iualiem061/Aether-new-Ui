@@ -279,42 +279,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         )
     }
 
-    /** Refresh one saved subscription through the same honest path. */
-    fun refreshSubscription(sub: Subscriptions.Subscription) {
-        if (subBusy) return
-        subBusy = true
-        subBusyUrl = sub.url.trim()
-        scope.launch {
-            refreshOne(sub)
-            subBusy = false
-            subBusyUrl = null
-        }
-    }
-
-    /** Update every saved subscription, one after another (never in
-     *  parallel: free sources are big and the radio is one). One summary
-     *  snackbar at the end; per-source failures don't stop the rest. */
-    fun updateAllSubscriptions() {
-        if (subBusy) return
-        val all = subscriptions.filter { it.url.isNotBlank() }
-        if (all.isEmpty()) return
-        subBusy = true
-        scope.launch {
-            var ok = 0
-            for (sub in all) {
-                subBusyUrl = sub.url.trim()
-                if (refreshOne(sub, quiet = true)) ok++
-            }
-            subBusy = false
-            subBusyUrl = null
-            haptic(ExpressiveHaptic.Confirm)
-            snackbar.showSnackbar(
-                context.getString(R.string.sub_update_all_done, ok, all.size),
-            )
-            maybeAutoTest()
-        }
-    }
-
     /** The refresh itself; true when the source landed cleanly. */
     suspend fun refreshOne(
         sub: Subscriptions.Subscription,
@@ -376,6 +340,42 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             )
         }
         return landed
+    }
+
+    /** Refresh one saved subscription through the same honest path. */
+    fun refreshSubscription(sub: Subscriptions.Subscription) {
+        if (subBusy) return
+        subBusy = true
+        subBusyUrl = sub.url.trim()
+        scope.launch {
+            refreshOne(sub)
+            subBusy = false
+            subBusyUrl = null
+        }
+    }
+
+    /** Update every saved subscription, one after another (never in
+     *  parallel: free sources are big and the radio is one). One summary
+     *  snackbar at the end; per-source failures don't stop the rest. */
+    fun updateAllSubscriptions() {
+        if (subBusy) return
+        val all = subscriptions.filter { it.url.isNotBlank() }
+        if (all.isEmpty()) return
+        subBusy = true
+        scope.launch {
+            var ok = 0
+            for (sub in all) {
+                subBusyUrl = sub.url.trim()
+                if (refreshOne(sub, quiet = true)) ok++
+            }
+            subBusy = false
+            subBusyUrl = null
+            haptic(ExpressiveHaptic.Confirm)
+            snackbar.showSnackbar(
+                context.getString(R.string.sub_update_all_done, ok, all.size),
+            )
+            maybeAutoTest()
+        }
     }
 
     fun importSubscription(urlRaw: String, displayName: String? = null) {
@@ -1141,6 +1141,8 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
         val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         ExtendedFloatingActionButton(
+            text = { Text(stringResource(R.string.add_profile)) },
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
             expanded = fabExpanded || profiles.isEmpty(),
             onClick = { editorFor = null; showEditor = true },
             shape = RoundedCornerShape(50),
@@ -1172,11 +1174,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 )
                 .livelyBounceIn(key = profiles.size == 0)
                 .softPressed(fabInteraction, pressedScale = 0.94f),
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.add_profile))
-        }
+        )
 
         if (showRepoDialog) {
             AddRepositoryDialog(

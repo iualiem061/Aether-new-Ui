@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -225,7 +226,7 @@ private fun AetherIslandBar(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .height(86.dp)
-            .androidx.compose.ui.platform.testTag("aether-nav")
+            .testTag("aether-nav")
             .onSizeChanged { barWidthPx = it.width.toFloat() },
     ) {
         // Bar body sits at the bottom; the raised disc overlaps its top.
