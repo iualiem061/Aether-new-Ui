@@ -355,12 +355,12 @@ fun HomeHeroCard(
                         else -> 30f
                     }
                     val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
-                    val availPx = with(heroDensity) { (textColumnWidth - 20.dp).toPx() }
+                    val availPx = with(heroDensity) { (textColumnWidth - 56.dp).toPx() }
                     val titleSp = remember(word, availPx, capSp) {
                         val longest = word.split(' ', '\u00A0')
                             .maxByOrNull { it.length } ?: word
                         var sizeSp = capSp
-                        while (sizeSp > 18f) {
+                        while (sizeSp > 16f) {
                             val measured = textMeasurer.measure(
                                 androidx.compose.ui.text.AnnotatedString(longest),
                                 androidx.compose.ui.text.TextStyle(
