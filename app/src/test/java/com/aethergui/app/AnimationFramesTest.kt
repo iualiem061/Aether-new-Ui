@@ -33,7 +33,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,10 +62,10 @@ class AnimationFramesTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    // Instance-level: RuntimeEnvironment.getApplication() is null in
-    // @BeforeClass when this class runs first in the Robolectric sandbox.
-    @Before
-    fun seed() {
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun seed() {
             val context = RuntimeEnvironment.getApplication()
             ConnectionManager.init(
                 context,
@@ -93,6 +93,7 @@ class AnimationFramesTest {
             }
             ConnectionManager.setActiveProfile("shot-masque")
         }
+    }
 
     @Test
     fun captureAnimationFrames() {
