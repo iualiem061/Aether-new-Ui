@@ -43,6 +43,7 @@ android {
         // cover arm64 + x86_64; armeabi-v7a carries the upstream linux
         // arm32-v7a build of the same release.
         buildConfigField("String", "XRAY_CORE_VERSION", "\"v26.6.27\"")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Signed release builds when keystore secrets are present in the environment.
@@ -85,6 +86,19 @@ android {
     }
 
     testOptions {
+        // CI emulator smoke run: AGP managed device (downloads the system
+        // image, boots headless). Wired into the screenshot workflow only
+        // while the ci-emulator-smoke.txt marker exists, so ordinary
+        // screenshot pushes stay fast.
+        managedDevices {
+            localDevices {
+                create("pixel6Api35") {
+                    device = "Pixel 6"
+                    apiLevel = 35
+                    systemImageSource = "google"
+                }
+            }
+        }
         unitTests {
             isIncludeAndroidResources = true
             all {
@@ -200,4 +214,19 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("androidx.compose.ui:ui-test-junit4:1.12.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.12.1")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:rules:1.7.0")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.12.1")
+}
+
+// The screenshot workflow runs :app:recordRoborazziDebug on every push to
+// the working branch and the workflow file itself cannot be edited from
+// here (token has no workflow scope). While the marker file exists, that
+// command also runs the unit tests and the managed-device emulator smoke
+// test first; remove the marker to go back to screenshots only.
+if (rootProject.file("ci-emulator-smoke.txt").exists()) {
+    tasks.named("recordRoborazziDebug") {
+        dependsOn("testDebugUnitTest", "pixel6Api35DebugAndroidTest")
+    }
 }
