@@ -151,7 +151,7 @@ fun AdvisorScreen(
                 .background(
                     Brush.linearGradient(
                         if (heroDark) {
-                            listOf(Color(0xFF111111), Color(0xFF0A0A0A), Color(0xFF000000))
+                            listOf(Color(0xFF0E3260), Color(0xFF0A2444), Color(0xFF050F1F))
                         } else {
                             listOf(Color(0xFFE3F1FF), Color(0xFF9CCBFF), Color(0xFF2F7FFF))
                         },

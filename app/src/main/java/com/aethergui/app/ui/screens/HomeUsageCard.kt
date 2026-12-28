@@ -48,7 +48,7 @@ import com.aethergui.app.util.Format
 
 private fun usageInk(dark: Boolean) = if (dark) Color.White else Color(0xFF0B0D10)
 private fun usageMuted(dark: Boolean) = if (dark) Color(0xFF9A9A9A) else Color(0xFF5B6472)
-private fun usageCardBg(dark: Boolean) = if (dark) Color(0xFF0A0A0A) else Color.White
+private fun usageCardBg(dark: Boolean) = if (dark) Color(0xFF0B1626) else Color.White
 private fun usageHairline(dark: Boolean) = if (dark) Color(0xFF222222) else Color(0xFFE4E9F1)
 private val UsageAmber = Color(0xFFF59E0B)
 
@@ -239,7 +239,7 @@ private fun UsageSplitCell(
     Row(
         modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (dark) Color(0xFF111111) else Color(0xFFEEF1F5))
+            .background(if (dark) Color(0xFF12233C) else Color(0xFFEEF1F5))
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
