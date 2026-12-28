@@ -200,7 +200,7 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = com.aethergui.app.ui.LocalNavClearance.current + 32.dp),
             ) {
                 // v1.0.19: the round floating title bar, like the bottom one.
                 FloatingTitleBar(title = stringResource(R.string.settings_title))

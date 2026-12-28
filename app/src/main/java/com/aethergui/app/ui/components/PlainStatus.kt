@@ -81,7 +81,14 @@ object PlainStatus {
 
         // The leading line: the state itself, in simple words.
         res += when (state) {
-            ConnectionState.CONNECTED -> context.getString(R.string.plain_state_connected)
+            ConnectionState.CONNECTED ->
+                // Never claim traffic flows on state alone: only the
+                // health monitor's real HTTP proof earns that sentence.
+                if (ConnectionManager.tunnelAlive.value) {
+                    context.getString(R.string.plain_state_connected)
+                } else {
+                    context.getString(R.string.plain_state_connecting)
+                }
             ConnectionState.CONNECTING -> context.getString(R.string.plain_state_connecting)
             ConnectionState.DISCONNECTING -> context.getString(R.string.plain_state_disconnecting)
             ConnectionState.ERROR -> context.getString(R.string.plain_state_error)

@@ -830,6 +830,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        bottom = com.aethergui.app.ui.LocalNavClearance.current + 16.dp,
+                    ),
                     // v1.0.22: the cards used to sit 2dp apart - the crammed
                     // stack the user flagged on the Locations screenshot. A
                     // full 8dp gutter lets every card breathe on its own.

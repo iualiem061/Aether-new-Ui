@@ -108,6 +108,12 @@ typealias VpnGate = (onReady: () -> Unit) -> Unit
 
 val LocalVpnGate = androidx.compose.runtime.staticCompositionLocalOf<VpnGate> { { it() } }
 
+/** Bottom clearance screens add INSIDE their scroll content, so the page
+ *  itself runs full-height behind/around the floating pill (no empty
+ *  band/container behind the nav) while the last item can still scroll
+ *  clear of it. */
+val LocalNavClearance = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
+
 /** Total footprint of the floating bar: height plus its bottom margins.
  *  v1.0.26: the footprint is no longer a per-style constant - the bar
  *  REPORTS its measured height (wrap-content styles recompute it whenever
@@ -393,13 +399,16 @@ fun AppRoot() {
                 // v1.0.23: the whole root breathes in on every (re)creation - a
                 // theme or language switch reads as one soft arrival instead of
                 // a hard swap, the smooth feel the user asked for.
-                content(
-                    Modifier
-                        .fillMaxSize()
-                        .softAppear(rise = 10.dp)
-                        .statusBarsPadding()
-                        .padding(bottom = navBarFootprint),
-                )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalNavClearance provides navBarFootprint,
+                ) {
+                    content(
+                        Modifier
+                            .fillMaxSize()
+                            .softAppear(rise = 10.dp)
+                            .statusBarsPadding(),
+                    )
+                }
                 SnackbarHost(
                     snackbar,
                     Modifier

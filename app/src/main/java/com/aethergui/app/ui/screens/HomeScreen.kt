@@ -163,7 +163,7 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(homeScroll)
-            .padding(vertical = 12.dp),
+            .padding(top = 12.dp, bottom = com.aethergui.app.ui.LocalNavClearance.current + 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val homeDark = rememberHomeDark()

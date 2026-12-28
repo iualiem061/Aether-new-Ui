@@ -206,6 +206,12 @@ object XrayConfig {
             put("sniffing", buildJsonObject {
                 put("enabled", true)
                 put("destOverride", buildJsonArray { add("http"); add("tls") })
+                // Keep the IP the app already resolved. Without routeOnly,
+                // Xray replaces it with the sniffed domain and re-resolves
+                // through its internal DNS; when that DNS path is slow or
+                // UDP-dead (common on public SS), every TCP flow stalls
+                // even though the TUN handed us a routable address.
+                put("routeOnly", true)
             })
         }
         // A hop only counts when it is a complete, dialable, TCP-based
@@ -246,7 +252,14 @@ object XrayConfig {
         return buildJsonObject {
             put("log", buildJsonObject { put("loglevel", "warning") })
             put("dns", buildJsonObject {
-                put("servers", buildJsonArray { add("1.1.1.1"); add("8.8.8.8") })
+                // DoH (TCP/TLS through the proxy outbound), never plain
+                // UDP DNS: public Shadowsocks/VLESS-WS servers routinely
+                // carry TCP only, so udp:53 to 1.1.1.1 was accepted by
+                // dns-out and then blackholed - "connected, nothing loads".
+                put("servers", buildJsonArray {
+                    add(buildJsonObject { put("address", "https://1.1.1.1/dns-query") })
+                    add(buildJsonObject { put("address", "https://8.8.8.8/dns-query") })
+                })
                 put("queryStrategy", "UseIPv4")
             })
             put("inbounds", buildJsonArray { add(inbound) })

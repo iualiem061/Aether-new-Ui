@@ -216,6 +216,18 @@ class XrayConfigFixesTest {
         assertEquals(listOf("proxy", "dns-out", "direct"), tags)
         val dns = doc["dns"]!!.jsonObject
         assertEquals("UseIPv4", dns["queryStrategy"]!!.jsonPrimitive.content)
+        // DoH over TCP through the proxy, never plain UDP DNS (dead on
+        // TCP-only public SS/WS servers: connected, nothing loads).
+        val servers = dns["servers"]!!.jsonArray.map {
+            it.jsonObject["address"]!!.jsonPrimitive.content
+        }
+        assertEquals(
+            listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"),
+            servers,
+        )
+        // Sniffing must not replace the resolved IP with the domain.
+        val sniffing = doc["inbounds"]!!.jsonArray[0].jsonObject["sniffing"]!!.jsonObject
+        assertEquals("true", sniffing["routeOnly"]!!.jsonPrimitive.content)
         val routing = doc["routing"]!!.jsonObject
         // UseIPv4 is NOT a valid routing domainStrategy - AsIs is.
         assertEquals("AsIs", routing["domainStrategy"]!!.jsonPrimitive.content)

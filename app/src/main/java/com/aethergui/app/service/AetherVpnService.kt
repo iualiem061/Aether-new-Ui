@@ -381,7 +381,7 @@ class AetherVpnService : VpnService() {
         return runCatching {
             val builder = Builder()
                 .setSession(localized().getString(R.string.app_name))
-                .setMtu(settings.tunMtu.coerceIn(576, 9000))
+                .setMtu(settings.tunMtu.coerceIn(576, 1500))
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
             // IPv6 inside the tunnel too, or v6 traffic leaks around it.
@@ -418,7 +418,7 @@ class AetherVpnService : VpnService() {
     }
 
     private fun writeTunnelConfig(socksPort: Int, tunMtu: Int): File {
-        val mtu = tunMtu.coerceIn(576, 9000)
+        val mtu = tunMtu.coerceIn(576, 1500)
         val file = File(cacheDir, "tunnel.yaml")
         file.writeText(
             """

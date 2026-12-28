@@ -31,11 +31,11 @@ with standard protocol chaining on top and a Persian-first, fully-RTL interface.
 
 | | |
 | --- | --- |
-| Latest release | **v1.2.1** — pick the build that fits the phone: |
-| Modern phones (2019+) | [`Aether-v1.2.1-arm64-v8a.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.1/Aether-v1.2.1-arm64-v8a.apk) — the slim one |
-| Older 32-bit phones | [`Aether-v1.2.1-armeabi-v7a.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.1/Aether-v1.2.1-armeabi-v7a.apk) |
-| Emulators / Intel phones | [`Aether-v1.2.1-x86_64.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.1/Aether-v1.2.1-x86_64.apk) |
-| Not sure? | [`Aether-v1.2.1-universal.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.1/Aether-v1.2.1-universal.apk) — all ABIs, like the old single APK |
+| Latest release | **v1.2.2** — pick the build that fits the phone: |
+| Modern phones (2019+) | [`Aether-v1.2.2-arm64-v8a.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.2/Aether-v1.2.2-arm64-v8a.apk) — the slim one |
+| Older 32-bit phones | [`Aether-v1.2.2-armeabi-v7a.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.2/Aether-v1.2.2-armeabi-v7a.apk) |
+| Emulators / Intel phones | [`Aether-v1.2.2-x86_64.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.2/Aether-v1.2.2-x86_64.apk) |
+| Not sure? | [`Aether-v1.2.2-universal.apk`](https://github.com/iualiem061/Aether-new-ui/releases/download/v1.2.2/Aether-v1.2.2-universal.apk) — all ABIs, like the old single APK |
 | All releases | [github.com/iualiem061/Aether-new-ui/releases](https://github.com/iualiem061/Aether-new-ui/releases) |
 | Minimum Android | 6.0 (API 24) |
 | Architectures | arm64-v8a · armeabi-v7a · x86_64 (one APK per ABI since v1.1.1, plus the universal one) |

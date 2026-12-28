@@ -363,7 +363,10 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(
+                        start = 14.dp, end = 14.dp, top = 10.dp,
+                        bottom = com.aethergui.app.ui.LocalNavClearance.current + 10.dp,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(

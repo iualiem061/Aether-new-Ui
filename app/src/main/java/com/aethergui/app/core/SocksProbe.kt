@@ -89,13 +89,70 @@ object SocksProbe {
      * proxy, so this still proves end-to-end traffic, never local DNS.
      */
     fun trafficVerified(port: Int, timeoutMs: Int = 6_000): Boolean {
-        if (connectThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), 443, timeoutMs) != null) {
-            return true
-        }
+        // A SOCKS CONNECT success is NOT traffic proof for Shadowsocks
+        // (and other no-handshake outbounds): Xray answers success as
+        // soon as it writes the SS header to the server, even when the
+        // server/password is dead and no byte ever returns. That is
+        // exactly the reported "connected, nothing loads" with only a
+        // udp DNS line in the log. Require real HTTP response bytes
+        // back through the tunnel before CONNECTED is claimed.
         val host = "www.cloudflare.com".toByteArray(Charsets.US_ASCII)
         val domain = byteArrayOf(0x03, host.size.toByte()) + host
-        return connectThrough(port, domain, 443, timeoutMs) != null
+        if (httpThrough(port, domain, "www.cloudflare.com", timeoutMs)) return true
+        return httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", timeoutMs)
     }
+
+    /** SOCKS CONNECT to [hostHeader]:80, then an HTTP HEAD; true only
+     *  when an HTTP status line actually returns through the tunnel. */
+    private fun httpThrough(
+        port: Int,
+        address: ByteArray,
+        hostHeader: String,
+        timeoutMs: Int,
+    ): Boolean = runCatching {
+        Socket().use { s ->
+            s.tcpNoDelay = true
+            s.connect(InetSocketAddress("127.0.0.1", port), 1_500)
+            val local = s.localSocketAddress
+            val remote = s.remoteSocketAddress
+            if (local != null && remote != null && local == remote) return@runCatching false
+            s.soTimeout = timeoutMs
+            val out = s.getOutputStream()
+            val input: InputStream = s.getInputStream()
+            out.write(byteArrayOf(0x05, 0x01, 0x00)); out.flush()
+            val greet = ByteArray(2)
+            if (!readFully(input, greet)) return@runCatching false
+            if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching false
+            out.write(byteArrayOf(0x05, 0x01, 0x00) + address + byteArrayOf(0, 80)); out.flush()
+            val head = ByteArray(4)
+            if (!readFully(input, head)) return@runCatching false
+            if (head[1] != 0x00.toByte()) return@runCatching false
+            when (head[3].toInt() and 0xFF) {
+                0x01 -> if (!readFully(input, ByteArray(6))) return@runCatching false
+                0x03 -> {
+                    val len = ByteArray(1)
+                    if (!readFully(input, len)) return@runCatching false
+                    if (!readFully(input, ByteArray((len[0].toInt() and 0xFF) + 2))) return@runCatching false
+                }
+                0x04 -> if (!readFully(input, ByteArray(18))) return@runCatching false
+                else -> return@runCatching false
+            }
+            out.write(
+                ("HEAD /cdn-cgi/trace HTTP/1.1\r\nHost: $hostHeader\r\n" +
+                    "User-Agent: Aether\r\nConnection: close\r\n\r\n")
+                    .toByteArray(Charsets.US_ASCII),
+            )
+            out.flush()
+            val buf = ByteArray(64)
+            var got = 0
+            while (got < 5) {
+                val n = input.read(buf, got, buf.size - got)
+                if (n < 0) break
+                got += n
+            }
+            got >= 5 && String(buf, 0, got, Charsets.US_ASCII).startsWith("HTTP/")
+        }
+    }.getOrDefault(false)
 
     /**
      * One SOCKS5 CONNECT to [address] (ATYP byte + address bytes) at
