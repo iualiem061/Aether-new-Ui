@@ -358,9 +358,13 @@ private fun TunnelWorldMap(
     }.coerceIn(5f, 55f)
 
     val panelBg = if (dark) {
-        Brush.verticalGradient(listOf(Color(0xFF000000), Color(0xFF050505)))
+        Brush.radialGradient(
+            listOf(Color(0xFF0B1626), Color(0xFF02040A), Color(0xFF000000)),
+        )
     } else {
-        Brush.verticalGradient(listOf(Color(0xFFEAF4FF), Color(0xFFCFE5FC)))
+        Brush.radialGradient(
+            listOf(Color(0xFFF4FAFF), Color(0xFFDCEEFF), Color(0xFFB9D9F8)),
+        )
     }
     val dotColor = if (dark) Color(0xFF8FBEF2) else Color(0xFF3E7CC4)
     val height = 216.dp
@@ -394,29 +398,41 @@ private fun TunnelWorldMap(
                 fun surf(lon: Float, lat: Float): Vec3 =
                     rotateGlobe(lonLatToVec(lon, lat), centerLon, centerLat, sway)
 
-                // Soft floor shadow + atmosphere halo.
+                // Cinematic key light from upper-left; every surface element
+                // below (dots, borders) is shaded by its real 3D normal
+                // against this direction, so the terminator falls where it
+                // physically should instead of being painted on.
+                val lx = -0.52f; val ly = 0.62f; val lz = 0.59f
+                // Soft floor shadow + layered atmosphere halo.
                 drawOval(
-                    Color.Black.copy(alpha = if (dark) 0.45f else 0.16f),
-                    topLeft = Offset(center.x - radius * 0.72f, center.y + radius * 0.88f),
-                    size = androidx.compose.ui.geometry.Size(radius * 1.44f, radius * 0.22f),
+                    Color.Black.copy(alpha = if (dark) 0.55f else 0.18f),
+                    topLeft = Offset(center.x - radius * 0.74f, center.y + radius * 0.90f),
+                    size = androidx.compose.ui.geometry.Size(radius * 1.48f, radius * 0.20f),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(HomeTokens.Accent.copy(alpha = 0.30f), Color.Transparent),
-                        center, radius * 1.35f,
+                        listOf(
+                            Color.Transparent,
+                            HomeTokens.Accent.copy(alpha = if (dark) 0.34f else 0.22f),
+                            Color.Transparent,
+                        ),
+                        center, radius * 1.42f,
                     ),
-                    radius = radius * 1.35f, center = center,
+                    radius = radius * 1.42f, center = center,
                 )
-                // Sphere body with depth shading (light from upper-left).
+                // Sphere body: bright specular shoulder toward the light,
+                // deep ocean falloff into the night side.
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = if (dark) listOf(
-                            Color(0xFF1D3E63), Color(0xFF10263F), Color(0xFF081627),
+                            Color(0xFF3D6FA8), Color(0xFF1B3A5E),
+                            Color(0xFF0A1B30), Color(0xFF030A16),
                         ) else listOf(
-                            Color(0xFFFFFFFF), Color(0xFFD6E9FC), Color(0xFFA9CDF3),
+                            Color(0xFFFFFFFF), Color(0xFFE3F1FE),
+                            Color(0xFFB7D8F7), Color(0xFF8FBDEE),
                         ),
-                        center = Offset(center.x - radius * 0.42f, center.y - radius * 0.46f),
-                        radius = radius * 1.55f,
+                        center = Offset(center.x - radius * 0.46f, center.y - radius * 0.52f),
+                        radius = radius * 1.62f,
                     ),
                     radius = radius, center = center,
                 )
@@ -461,9 +477,17 @@ private fun TunnelWorldMap(
                     rotate(dots[di], dots[di + 1], dots[di + 2]); di += 3
                     if (rz <= 0.015f) continue
                     val depth = rz.coerceIn(0f, 1f)
+                    // Diffuse term from the surface normal (rx, ry, rz):
+                    // dots on the night side sink into shadow, dots near
+                    // the specular shoulder flare.
+                    val diffuse = (rx * lx + ry * ly + rz * lz).coerceIn(0f, 1f)
+                    val lit = 0.10f + 0.90f * diffuse * diffuse
                     drawCircle(
-                        dotColor.copy(alpha = (0.18f + 0.72f * depth) * if (dark) 0.95f else 0.9f),
-                        radius = (0.9f + 1.5f * depth).dp.toPx(),
+                        dotColor.copy(
+                            alpha = ((0.10f + 0.85f * depth) * lit)
+                                .coerceIn(0f, 1f) * if (dark) 1f else 0.92f,
+                        ),
+                        radius = (0.75f + 1.65f * depth * (0.55f + 0.45f * diffuse)).dp.toPx(),
                         center = Offset(center.x + rx * radius, center.y - ry * radius),
                     )
                 }
@@ -476,7 +500,7 @@ private fun TunnelWorldMap(
                 // were longitude-unwrapped in the data, and projection is
                 // through 3D vectors, so no segment streaks across the globe.
                 val borderColor = if (dark) Color(0xFFCFE6FF) else Color(0xFF155E9E)
-                val buckets = Array(4) { Path() }
+                val buckets = Array(8) { Path() }
                 fun emit(
                     ax: Float, ay: Float, az: Float,
                     bx: Float, by: Float, bz: Float,
@@ -495,8 +519,11 @@ private fun TunnelWorldMap(
                         if (az <= 0f) { x0 = ix; y0 = iy; z0 = 0f }
                         else { x1 = ix; y1 = iy; z1 = 0f }
                     }
-                    val depth = ((z0 + z1) / 2f).coerceIn(0f, 1f)
-                    val path = buckets[(depth * 4f).toInt().coerceAtMost(3)]
+                    val mx = (x0 + x1) / 2f; val my = (y0 + y1) / 2f
+                    val mz = (z0 + z1) / 2f
+                    val diffuse = (mx * lx + my * ly + mz * lz).coerceIn(0f, 1f)
+                    val shade = (mz.coerceIn(0f, 1f) * 0.45f + diffuse * 0.55f)
+                    val path = buckets[(shade * 8f).toInt().coerceAtMost(7)]
                     path.moveTo(center.x + x0 * radius, center.y - y0 * radius)
                     path.lineTo(center.x + x1 * radius, center.y - y1 * radius)
                 }
@@ -505,12 +532,12 @@ private fun TunnelWorldMap(
                     bx: Float, by: Float, bz: Float,
                 ) {
                     val dot = (ax * bx + ay * by + az * bz).coerceIn(-1f, 1f)
-                    if (dot > 0.9945f) { // under ~6 degrees: straight is fine
+                    if (dot > 0.9986f) { // under ~3 degrees: straight is fine
                         emit(ax, ay, az, bx, by, bz); return
                     }
                     val ang = kotlin.math.acos(dot)
                     val s = kotlin.math.sin(ang).coerceAtLeast(0.0001f)
-                    val steps = (ang / 0.07f).toInt().coerceIn(2, 6)
+                    val steps = (ang / 0.035f).toInt().coerceIn(2, 12)
                     var px = ax; var py = ay; var pz = az
                     for (k in 1..steps) {
                         val t = k.toFloat() / steps
@@ -534,31 +561,69 @@ private fun TunnelWorldMap(
                         px = rx; py = ry; pz = rz
                     }
                 }
-                val bucketAlpha = floatArrayOf(0.16f, 0.36f, 0.60f, 0.88f)
+                // Glow underlay for the lit half, then crisp hairlines:
+                // eight shade buckets give a smooth terminator falloff.
+                val bucketAlpha = floatArrayOf(
+                    0.05f, 0.12f, 0.22f, 0.36f, 0.52f, 0.68f, 0.84f, 0.98f,
+                )
                 buckets.forEachIndexed { i, path ->
-                    drawPath(
+                    if (i >= 4) drawPath(
                         path,
-                        borderColor.copy(
-                            alpha = bucketAlpha[i] * if (dark) 1f else 0.85f,
-                        ),
+                        HomeTokens.Accent.copy(alpha = 0.10f + 0.05f * (i - 4)),
                         style = Stroke(
-                            1.05.dp.toPx(),
+                            3.2.dp.toPx(),
                             cap = StrokeCap.Round, join = StrokeJoin.Round,
                         ),
                     )
                 }
+                buckets.forEachIndexed { i, path ->
+                    drawPath(
+                        path,
+                        borderColor.copy(
+                            alpha = bucketAlpha[i] * if (dark) 1f else 0.88f,
+                        ),
+                        style = Stroke(
+                            0.95.dp.toPx(),
+                            cap = StrokeCap.Round, join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+                // Terminator shadow + specular sheen, clipped to the disc
+                // by drawing inside the sphere radius only.
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = if (dark) 0.42f else 0.16f),
+                        ),
+                        Offset(center.x - radius * 0.25f, center.y - radius * 0.35f),
+                        Offset(center.x + radius, center.y + radius * 0.85f),
+                    ),
+                    radius = radius, center = center,
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (dark) 0.34f else 0.55f),
+                            Color.Transparent,
+                        ),
+                        Offset(center.x - radius * 0.48f, center.y - radius * 0.55f),
+                        radius * 0.72f,
+                    ),
+                    radius = radius, center = center,
+                )
                 // Rim light.
                 drawCircle(
                     brush = Brush.sweepGradient(
                         listOf(
                             Color.White.copy(alpha = 0.0f),
-                            Color.White.copy(alpha = if (dark) 0.35f else 0.65f),
-                            HomeTokens.Accent.copy(alpha = 0.25f),
+                            Color.White.copy(alpha = if (dark) 0.75f else 0.85f),
+                            HomeTokens.Accent.copy(alpha = 0.55f),
                             Color.White.copy(alpha = 0.0f),
                         ), center,
                     ),
                     radius = radius, center = center,
-                    style = Stroke(1.6.dp.toPx()),
+                    style = Stroke(2.0.dp.toPx()),
                 )
 
                 // Arc endpoints in 3D; ghost ends park off-globe at edges.
@@ -602,8 +667,10 @@ private fun TunnelWorldMap(
                 // Shadow of the arc on the surface, then glow + core.
                 drawPath(arc, Color.Black.copy(alpha = if (dark) 0.35f else 0.14f),
                     style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(arc, arcColor.copy(alpha = 0.30f),
-                    style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(arc, arcColor.copy(alpha = 0.16f),
+                    style = Stroke(16.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(arc, arcColor.copy(alpha = 0.34f),
+                    style = Stroke(8.dp.toPx(), cap = StrokeCap.Round))
                 drawPath(
                     arc,
                     brush = Brush.linearGradient(
@@ -617,6 +684,10 @@ private fun TunnelWorldMap(
                         ),
                     ),
                 )
+                if (connected) drawPath(
+                    arc, Color.White.copy(alpha = 0.85f),
+                    style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round),
+                )
                 // Packet dots with fading trails, swelling at the arc apex.
                 val base = if (reduced) 0.35f else phase.value
                 for (i in 0..3) {
@@ -629,6 +700,7 @@ private fun TunnelWorldMap(
                         drawCircle(arcColor.copy(alpha = 0.30f * fade * (1f - k / 5f)),
                             (3.4f - k * 0.55f).dp.toPx() * swell, arcPoint(tt))
                     }
+                    drawCircle(arcColor.copy(alpha = 0.35f * fade), 8.5.dp.toPx() * swell, arcPoint(t))
                     drawCircle(Color.White.copy(alpha = fade), 4.8.dp.toPx() * swell, arcPoint(t))
                     drawCircle(arcColor.copy(alpha = fade), 3.5.dp.toPx() * swell, arcPoint(t))
                 }
