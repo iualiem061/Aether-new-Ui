@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Pure-black cold start: no light flash behind the transparent bars. -->
-    <color name="window_background">#FF000000</color>
+    <!-- Deep blue-black cold start: no light flash behind the transparent bars. -->
+    <color name="window_background">#FF050B16</color>
 </resources>

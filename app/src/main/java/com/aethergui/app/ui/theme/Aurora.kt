@@ -130,19 +130,19 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
     val (phaseA, phaseB) = rememberAuroraPhases(animated = moving, fps = tier.ambientFps)
 
     // The sky masses: strong enough to see on paper, deep enough to glow at night.
-    val skyTop = if (dark) Color.Black else lerp(scheme.background, scheme.primary, 0.055f)
+    val skyTop = if (dark) Color(0xFF0A1B33) else lerp(scheme.background, scheme.primary, 0.055f)
     val skyBottom = if (dark) {
-        Color.Black
+        Color(0xFF02060F)
     } else {
         lerp(scheme.background, Color.White, 0.26f)
     }
     val intensity = boost.coerceIn(0.5f, 1.5f)
-    val glowMain = scheme.primary.copy(alpha = (if (dark) 0.055f else 0.24f) * intensity)
-    val glowSecond = scheme.tertiary.copy(alpha = (if (dark) 0.035f else 0.17f) * intensity)
-    val glowThird = scheme.secondary.copy(alpha = (if (dark) 0.025f else 0.12f) * intensity)
+    val glowMain = scheme.primary.copy(alpha = (if (dark) 0.20f else 0.24f) * intensity)
+    val glowSecond = scheme.tertiary.copy(alpha = (if (dark) 0.13f else 0.17f) * intensity)
+    val glowThird = scheme.secondary.copy(alpha = (if (dark) 0.10f else 0.12f) * intensity)
     val curtainA = scheme.primary
     val curtainB = scheme.tertiary
-    val curtainAlpha = (if (dark) 0.028f else 0.13f) * intensity
+    val curtainAlpha = (if (dark) 0.085f else 0.13f) * intensity
     val arcColor = scheme.primary
     val dotColor = scheme.onSurfaceVariant
 
@@ -286,7 +286,7 @@ fun Modifier.auroraBackdrop(animated: Boolean = true, boost: Float = 1f): Modifi
         }
         drawPath(
             arcPath,
-            arcColor.copy(alpha = if (dark) 0.05f else 0.16f),
+            arcColor.copy(alpha = if (dark) 0.14f else 0.16f),
             style = Stroke(width = 2.5f),
         )
     }

@@ -272,36 +272,34 @@ private fun Color.toNeutralGrey(): Color {
  * on top of the result, as before.
  */
 private fun ColorScheme.toNeutralDarkSurfaces(): ColorScheme = copy(
-    // Pure-black minimal (fitness-reference): #000 page, #0A/#11 cards,
-    // #222 hairlines, white text, grey secondary. Accent (primary) is kept
-    // only as a sparing accent; its containers go neutral so chips, dialogs
-    // and sheets never wash blue-black. surfaceTint is black so tonal
-    // elevation cannot tint surfaces blue either.
-    background = Color(0xFF000000),
-    surface = Color(0xFF050505),
-    surfaceDim = Color(0xFF000000),
-    surfaceBright = Color(0xFF1A1A1A),
-    surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF0A0A0A),
-    surfaceContainer = Color(0xFF111111),
-    surfaceContainerHigh = Color(0xFF161616),
-    surfaceContainerHighest = Color(0xFF1C1C1C),
-    surfaceVariant = Color(0xFF161616),
-    surfaceTint = Color(0xFF000000),
+    // Deep blue-black blend (user: not pure black, not flat blue): the page
+    // is a near-black navy, cards a step lighter blue-grey, hairlines carry
+    // a faint blue so surfaces separate without a black slab anywhere.
+    background = Color(0xFF050B16),
+    surface = Color(0xFF081120),
+    surfaceDim = Color(0xFF040912),
+    surfaceBright = Color(0xFF1B2A44),
+    surfaceContainerLowest = Color(0xFF040912),
+    surfaceContainerLow = Color(0xFF0B1626),
+    surfaceContainer = Color(0xFF101D31),
+    surfaceContainerHigh = Color(0xFF16263E),
+    surfaceContainerHighest = Color(0xFF1C304E),
+    surfaceVariant = Color(0xFF16263E),
+    surfaceTint = Color(0xFF0A1830),
     onSurface = Color(0xFFFFFFFF),
     onBackground = Color(0xFFFFFFFF),
-    onSurfaceVariant = Color(0xFF9A9A9A),
-    outline = Color(0xFF3A3A3A),
-    outlineVariant = Color(0xFF222222),
+    onSurfaceVariant = Color(0xFFA8B6CC),
+    outline = Color(0xFF3D5878),
+    outlineVariant = Color(0xFF22364F),
     inverseSurface = Color(0xFFF5F5F5),
-    inverseOnSurface = Color(0xFF111111),
-    primaryContainer = Color(0xFF1E1E1E),
+    inverseOnSurface = Color(0xFF0B1626),
+    primaryContainer = Color(0xFF17365E),
     onPrimaryContainer = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFF161616),
+    secondaryContainer = Color(0xFF16263E),
     onSecondaryContainer = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFF161616),
+    tertiaryContainer = Color(0xFF16263E),
     onTertiaryContainer = Color(0xFFFFFFFF),
-    scrim = Color(0xFF000000),
+    scrim = Color(0xFF02060F),
 )
 
 private val ExpressiveShapes = Shapes(

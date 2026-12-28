@@ -115,9 +115,9 @@ object HomeTokens {
 }
 
 private fun ink(dark: Boolean) = if (dark) Color.White else Color(0xFF0B0D10)
-private fun muted(dark: Boolean) = if (dark) Color(0xFF9A9A9A) else Color(0xFF5B6472)
-private fun cardBg(dark: Boolean) = if (dark) Color(0xFF0A0A0A) else Color.White
-private fun hairline(dark: Boolean) = if (dark) Color(0xFF222222) else Color(0xFFE4E9F1)
+private fun muted(dark: Boolean) = if (dark) Color(0xFFA8B6CC) else Color(0xFF5B6472)
+private fun cardBg(dark: Boolean) = if (dark) Color(0xFF0B1626) else Color.White
+private fun hairline(dark: Boolean) = if (dark) Color(0xFF22364F) else Color(0xFFE4E9F1)
 
 @Composable
 fun HomeCheckpointHeader(dark: Boolean, versionLabel: String) {
@@ -191,7 +191,7 @@ fun HomeHeroCard(
     val gradient = remember(dark) {
         if (dark) {
             Brush.horizontalGradient(
-                listOf(Color(0xFF000000), Color(0xFF0A0A0A), Color(0xFF111111)),
+                listOf(Color(0xFF050F1F), Color(0xFF0A2444), Color(0xFF0E3260)),
             )
         } else {
             // Crop: near-white blue at the visual left, saturated at right.
@@ -241,7 +241,7 @@ fun HomeHeroCard(
         Box(
             Modifier.fillMaxWidth().heightIn(min = 318.dp)
                 .clip(blob).background(gradient)
-                .border(1.dp, if (dark) Color(0xFF222222) else Color(0xFFB9D9FF), blob),
+                .border(1.dp, if (dark) Color(0xFF2A4A73) else Color(0xFFB9D9FF), blob),
         ) {
             Column(
                 Modifier.width(textColumnWidth)
@@ -426,7 +426,7 @@ fun HomeHeroCard(
                 .onSizeChanged { pillHeight = with(heroDensity) { it.height.toDp() } }
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
-                .background(if (dark) Color(0xFF111111) else Color.White)
+                .background(if (dark) Color(0xFF12233C) else Color.White)
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
                 .clickable(interactionSource = diagnosisInteraction, indication = null) {
                     onOpenAdvisor()
@@ -751,7 +751,7 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
         Box(
             Modifier.fillMaxWidth().heightIn(min = 60.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (dark) Color(0xFF111111) else Color(0xFFEEF1F5))
+                .background(if (dark) Color(0xFF12233C) else Color(0xFFEEF1F5))
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
                 .onSizeChanged { trackWidthPx = it.width.toFloat() }
                 .padding(5.dp),
@@ -996,7 +996,7 @@ private fun CircleStat(
         modifier.aspectRatio(1f)
             .softAppear(delayMillis = if (down) 90 else 120, rise = 10.dp)
             .clip(CircleShape)
-            .background(if (dark) Color(0xFF0A0A0A) else Color.White)
+            .background(if (dark) Color(0xFF0B1626) else Color.White)
             .border(1.dp, hairline(dark), CircleShape),
         contentAlignment = Alignment.Center,
     ) {

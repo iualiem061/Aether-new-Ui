@@ -188,7 +188,7 @@ private fun AetherIslandBar(
     val dark = scheme.background.luminance() < 0.5f
     val haptic = rememberHaptics()
     val reduced = rememberReducedMotion()
-    val ink = if (dark) Color(0xFF0A0A0A) else Color.White
+    val ink = if (dark) Color(0xE6122138) else Color.White
     val selectedBg = if (dark) Color.White else Color(0xFF0B0D10)
     val selectedFg = if (dark) Color(0xFF0B0D10) else Color.White
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -240,8 +240,7 @@ private fun AetherIslandBar(
                     shape = RoundedCornerShape(50),
                     elevated = false,
                     fallbackColor = ink,
-                )
-                .livelyGlowPulse(active = connected),
+                ),
         )
         Row(
             Modifier
