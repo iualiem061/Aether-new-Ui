@@ -664,68 +664,39 @@ private fun TunnelWorldMap(
                         val p = arcPoint(i / 48f); lineTo(p.x, p.y)
                     }
                 }
-                // Shadow of the arc on the surface, then glow + core.
-                drawPath(arc, Color.Black.copy(alpha = if (dark) 0.35f else 0.14f),
-                    style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(arc, arcColor.copy(alpha = 0.16f),
-                    style = Stroke(16.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(arc, arcColor.copy(alpha = 0.34f),
-                    style = Stroke(8.dp.toPx(), cap = StrokeCap.Round))
+                // Clean route line: one thin stroke, no neon glow layers.
                 drawPath(
                     arc,
-                    brush = Brush.linearGradient(
-                        listOf(HomeTokens.Accent, arcColor), start, end,
-                    ),
+                    arcColor.copy(alpha = if (connected) 0.92f else 0.72f),
                     style = Stroke(
-                        3.4.dp.toPx(), cap = StrokeCap.Round,
+                        2.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = if (connected) null else PathEffect.dashPathEffect(
-                            floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
-                            phase = -phase.value * 30.dp.toPx(),
+                            floatArrayOf(6.dp.toPx(), 6.dp.toPx()),
+                            phase = -phase.value * 24.dp.toPx(),
                         ),
                     ),
                 )
-                if (connected) drawPath(
-                    arc, Color.White.copy(alpha = 0.85f),
-                    style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round),
-                )
-                // Packet dots with fading trails, swelling at the arc apex.
+                // Subtle travelling packets: small plain dots, no halo/trail.
                 val base = if (reduced) 0.35f else phase.value
-                for (i in 0..3) {
-                    val t = (base + i / 4f) % 1f
+                for (i in 0..2) {
+                    val t = (base + i / 3f) % 1f
                     val fade = kotlin.math.sin(t * Math.PI).toFloat().coerceIn(0f, 1f)
-                    val swell = 0.8f + 0.55f * fade
-                    for (k in 1..4) {
-                        val tt = t - k * 0.018f
-                        if (tt < 0f) continue
-                        drawCircle(arcColor.copy(alpha = 0.30f * fade * (1f - k / 5f)),
-                            (3.4f - k * 0.55f).dp.toPx() * swell, arcPoint(tt))
-                    }
-                    drawCircle(arcColor.copy(alpha = 0.35f * fade), 8.5.dp.toPx() * swell, arcPoint(t))
-                    drawCircle(Color.White.copy(alpha = fade), 4.8.dp.toPx() * swell, arcPoint(t))
-                    drawCircle(arcColor.copy(alpha = fade), 3.5.dp.toPx() * swell, arcPoint(t))
+                    drawCircle(
+                        if (dark) Color.White.copy(alpha = 0.92f * fade)
+                        else arcColor.copy(alpha = 0.95f * fade),
+                        2.6.dp.toPx(), arcPoint(t),
+                    )
                 }
-                // Pulsing pins with a raised bead (depth shadow + highlight).
+                // Simple endpoint pins: soft single ring + solid dot.
                 val pulse = if (reduced) 0.5f else phase.value
                 listOf(start to HomeTokens.Accent, end to arcColor).forEach { (c, col) ->
-                    for (r in 0..1) {
-                        val u = (pulse + r * 0.5f) % 1f
-                        drawCircle(col.copy(alpha = 0.38f * (1f - u)),
-                            (7f + u * 18f).dp.toPx(), c,
-                            style = Stroke(2.dp.toPx()))
-                    }
-                    drawCircle(Color.Black.copy(alpha = 0.22f), 7.dp.toPx(),
-                        Offset(c.x + 1.5.dp.toPx(), c.y + 2.5.dp.toPx()))
-                    drawCircle(col.copy(alpha = 0.28f), 11.dp.toPx(), c)
                     drawCircle(
-                        brush = Brush.radialGradient(
-                            listOf(Color.White, col, col),
-                            Offset(c.x - 2.dp.toPx(), c.y - 2.5.dp.toPx()),
-                            9.dp.toPx(),
-                        ),
-                        radius = 6.2.dp.toPx(), center = c,
+                        col.copy(alpha = 0.28f * (1f - pulse)),
+                        (6f + pulse * 10f).dp.toPx(), c,
+                        style = Stroke(1.2.dp.toPx()),
                     )
-                    drawCircle(Color.White, 2.2.dp.toPx(),
-                        Offset(c.x - 1.6.dp.toPx(), c.y - 2.dp.toPx()))
+                    drawCircle(if (dark) Color.White else Color.White, 5.dp.toPx(), c)
+                    drawCircle(col, 3.4.dp.toPx(), c)
                 }
             }
             // Flag chips floating above measured pins; "?" at ghost edges.
