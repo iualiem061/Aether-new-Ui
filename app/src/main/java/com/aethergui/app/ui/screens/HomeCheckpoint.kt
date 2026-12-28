@@ -610,6 +610,8 @@ private fun SpeedGauge(
         active = connecting,
         parked = 0f,
     )
+    val accent = homeAccent()
+    val noir = com.aethergui.app.ui.theme.LocalNoir.current
     val trackColor = if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFF0B6BFF).copy(alpha = 0.18f)
     val tickColor = if (dark) Color(0xFF9A9A9A) else Color(0xFF0B3D91)
     val needleColor = if (dark) Color.White else Color(0xFF07182B)
@@ -651,7 +653,7 @@ private fun SpeedGauge(
             if (lvl > 0.01f) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        listOf(homeAccent(), if (com.aethergui.app.ui.theme.LocalNoir.current) Color(0xFF737373) else Color(0xFF19B8E6), HomeTokens.Mint),
+                        listOf(accent, if (noir) Color(0xFF737373) else Color(0xFF19B8E6), HomeTokens.Mint),
                         center = center,
                     ),
                     startAngle = startAngle,
@@ -702,7 +704,7 @@ private fun SpeedGauge(
             )
             drawCircle(color = needleColor, radius = 6.dp.toPx(), center = center)
             drawCircle(
-                color = if (connected) HomeTokens.Mint else homeAccent(),
+                color = if (connected) HomeTokens.Mint else accent,
                 radius = 2.6.dp.toPx(),
                 center = center,
             )
@@ -996,6 +998,7 @@ private fun CircleStat(
         stiffness = 320f,
     )
     val decimals = if (number.contains('.')) 1 else 0
+    val accent = homeAccent()
     Box(
         modifier.aspectRatio(1f)
             .softAppear(delayMillis = if (down) 90 else 120, rise = 10.dp)
@@ -1015,7 +1018,7 @@ private fun CircleStat(
             )
             val frac = fracState.value
             drawArc(
-                color = homeAccent(),
+                color = accent,
                 startAngle = 90f - 65f * frac, sweepAngle = 130f * frac, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
@@ -1101,6 +1104,7 @@ fun HomeSpeedPill(
     onClick: () -> Unit,
 ) {
     val speedInteraction = remember { MutableInteractionSource() }
+    val accent = homeAccent()
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 64.dp)
             .softAppear(delayMillis = 180, rise = 8.dp)
@@ -1113,7 +1117,7 @@ fun HomeSpeedPill(
         // Blue arc hugging the visual-left edge, like the reference.
         Canvas(Modifier.width(64.dp).height(64.dp).align(Alignment.CenterEnd)) {
             drawArc(
-                color = homeAccent(),
+                color = accent,
                 startAngle = 90f, sweepAngle = 180f, useCenter = false,
                 topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
                 size = Size(size.height - 12.dp.toPx(), size.height - 12.dp.toPx()),
@@ -1139,7 +1143,7 @@ fun HomeSpeedPill(
             }
             drawPath(
                 path,
-                color = homeAccent().copy(alpha = if (dark) 0.65f else 0.55f),
+                color = accent.copy(alpha = if (dark) 0.65f else 0.55f),
                 style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
         }
