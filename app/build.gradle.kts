@@ -226,7 +226,9 @@ dependencies {
 // command also runs the unit tests and the managed-device emulator smoke
 // test first; remove the marker to go back to screenshots only.
 if (rootProject.file("ci-emulator-smoke.txt").exists()) {
-    tasks.named("recordRoborazziDebug") {
-        dependsOn("testDebugUnitTest", "pixel6Api35DebugAndroidTest")
+    tasks.configureEach {
+        if (name == "recordRoborazziDebug") {
+            dependsOn("testDebugUnitTest", "pixel6Api35DebugAndroidTest")
+        }
     }
 }
