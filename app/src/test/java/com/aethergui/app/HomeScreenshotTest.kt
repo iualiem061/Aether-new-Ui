@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import com.aethergui.app.ui.screens.HomeCheckpointHeader
 import com.aethergui.app.ui.screens.HomeCircularStats
 import com.aethergui.app.ui.screens.HomeDataUsageCard
 import com.aethergui.app.ui.screens.HomeTunnelRouteCard
+import com.aethergui.app.ui.screens.TunnelLineStyle
 import com.aethergui.app.ui.screens.HomeExitTicket
 import com.aethergui.app.ui.screens.HomeHeroCard
 import com.aethergui.app.ui.screens.HomeModeSegmented
@@ -248,4 +250,24 @@ state = state,
         setHome(dark = true, connected = true, english = true)
         capture("home-en-dark-connected.png")
     }
+    @Test fun tunnelLineWhiteClean() { setTunnelVariant(TunnelLineStyle.WHITE_CLEAN, "A · White clean"); capture("tunnel-line-a-white.png") }
+    @Test fun tunnelLineIceBlue() { setTunnelVariant(TunnelLineStyle.ICE_BLUE_THIN, "B · Ice blue thin"); capture("tunnel-line-b-ice.png") }
+    @Test fun tunnelLineDashedWhite() { setTunnelVariant(TunnelLineStyle.DASHED_WHITE, "C · Dashed white packets"); capture("tunnel-line-c-dashed.png") }
+    @Test fun tunnelLineGoldAmber() { setTunnelVariant(TunnelLineStyle.GOLD_AMBER, "D · Gold amber elegant"); capture("tunnel-line-d-gold.png") }
+
+    private fun setTunnelVariant(style: TunnelLineStyle, label: String) {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            AetherTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(label, modifier = Modifier.padding(horizontal = 18.dp))
+                        HomeTunnelRouteCard(state = ConnectionState.CONNECTED, originLoc = "IR", exitLoc = "NL", ipLookup = true, methodLabelText = "MASQUE", latencyMs = 84L, dark = true, lineStyle = style)
+                    }
+                }
+            }
+        }
+    }
+
 }
+

@@ -80,6 +80,9 @@ private val GobIce = Color(0xFF74CEFF)
 private val GobVermilion = Color(0xFFFF4260)
 private val GobVermilionDeep = Color(0xFFD9304E)
 
+/** Tunnel line styles; variants are screenshot-harness proposals. */
+enum class TunnelLineStyle { CURRENT, WHITE_CLEAN, ICE_BLUE_THIN, DASHED_WHITE, GOLD_AMBER }
+
 /** A measured two-letter country code, or "" - never a guessed one. */
 private fun measuredCode(loc: String): String {
     val code = loc.trim().uppercase()
@@ -113,6 +116,7 @@ fun HomeTunnelRouteCard(
     methodLabelText: String,
     latencyMs: Long?,
     dark: Boolean,
+    lineStyle: TunnelLineStyle = TunnelLineStyle.CURRENT,
 ) {
     val connected = state == ConnectionState.CONNECTED
     val connecting = state == ConnectionState.CONNECTING ||
@@ -193,7 +197,7 @@ fun HomeTunnelRouteCard(
         TunnelWorldMap(
             originCode = originCode, exitCode = exitCode,
             connected = connected, dark = dark,
-            phase = phase, reduced = reduced, arcColor = arcColor,
+            phase = phase, reduced = reduced, arcColor = arcColor, lineStyle = lineStyle,
         )
         Spacer(Modifier.height(12.dp))
 
@@ -347,6 +351,7 @@ private fun TunnelWorldMap(
     phase: androidx.compose.runtime.State<Float>,
     reduced: Boolean,
     arcColor: Color,
+    lineStyle: TunnelLineStyle = TunnelLineStyle.CURRENT,
 ) {
     val originLL = CENTROIDS[originCode]
     val exitLL = CENTROIDS[exitCode]
@@ -754,24 +759,31 @@ private fun TunnelWorldMap(
                     else Color.White.copy(alpha = 0.88f),
                     style = Stroke(6.2.dp.toPx(), cap = StrokeCap.Round),
                 )
+                val lineBrush = Brush.linearGradient(
+                    when {
+                        !connected -> listOf(Color(0xFFEF4444), Color(0xFFF97316), Color(0xFFFACC15))
+                        lineStyle == TunnelLineStyle.WHITE_CLEAN -> listOf(Color.White, Color.White)
+                        lineStyle == TunnelLineStyle.ICE_BLUE_THIN -> listOf(GobIce, GobIce)
+                        lineStyle == TunnelLineStyle.DASHED_WHITE -> listOf(Color.White, Color.White)
+                        lineStyle == TunnelLineStyle.GOLD_AMBER -> listOf(Color(0xFFF59E0B), Color(0xFFFCD34D))
+                        else -> listOf(Color(0xFF2563EB), Color(0xFF06B6D4), Color(0xFF22C55E), Color(0xFFA3E635))
+                    }, start, end,
+                )
                 drawPath(
-                    arc,
-                    brush = Brush.linearGradient(
-                        if (connected) listOf(
-                            Color(0xFF2563EB), Color(0xFF06B6D4),
-                            Color(0xFF22C55E), Color(0xFFA3E635),
-                        ) else listOf(
-                            Color(0xFFEF4444), Color(0xFFF97316), Color(0xFFFACC15),
-                        ),
-                        start, end,
-                    ),
+                    arc, brush = lineBrush,
                     alpha = if (connected) 1f else breath,
                     style = Stroke(
-                        3.7.dp.toPx(), cap = StrokeCap.Round,
-                        pathEffect = if (connected) null else PathEffect.dashPathEffect(
-                            floatArrayOf(6.dp.toPx(), 6.dp.toPx()),
+                        when (lineStyle) {
+                            TunnelLineStyle.ICE_BLUE_THIN -> 2.0.dp.toPx()
+                            TunnelLineStyle.WHITE_CLEAN -> 3.0.dp.toPx()
+                            TunnelLineStyle.DASHED_WHITE -> 2.6.dp.toPx()
+                            TunnelLineStyle.GOLD_AMBER -> 3.0.dp.toPx()
+                            TunnelLineStyle.CURRENT -> 3.7.dp.toPx()
+                        }, cap = StrokeCap.Round,
+                        pathEffect = if (!connected || lineStyle == TunnelLineStyle.DASHED_WHITE) PathEffect.dashPathEffect(
+                            floatArrayOf(7.dp.toPx(), 6.dp.toPx()),
                             phase = -phase.value * 24.dp.toPx(),
-                        ),
+                        ) else null,
                     ),
                 )
                 // Optical packets: white nose + exponential tail segments.
@@ -785,6 +797,8 @@ private fun TunnelWorldMap(
                         drawLine(
                             when {
                                 k == 0 -> Color.White
+                                lineStyle == TunnelLineStyle.GOLD_AMBER -> Color(0xFFFBBF24)
+                                lineStyle != TunnelLineStyle.CURRENT -> Color.White
                                 connected && k < 4 -> Color(0xFF22D3EE)
                                 connected -> Color(0xFF4ADE80)
                                 else -> Color(0xFFFBBF24)
