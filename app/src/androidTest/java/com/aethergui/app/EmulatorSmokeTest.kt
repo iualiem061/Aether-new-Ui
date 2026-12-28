@@ -14,6 +14,7 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.core.XrayConfig
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,12 +36,23 @@ class EmulatorSmokeTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    // The app runs ambient animations (aurora, live dot, gauge) forever,
+    // so Compose never reports idle; drive the clock manually instead.
+    @Before
+    fun freezeClock() {
+        compose.mainClock.autoAdvance = false
+    }
+
+    private fun settle() {
+        compose.mainClock.advanceTimeBy(1_500)
+    }
+
     private fun dismissInstagramIfShown() {
-        compose.waitForIdle()
+        settle()
         val later = compose.onAllNodesWithText("Later")
         if (later.fetchSemanticsNodes().isNotEmpty()) {
             later[0].performClick()
-            compose.waitForIdle()
+            settle()
         }
     }
 
@@ -51,8 +63,7 @@ class EmulatorSmokeTest {
         for (tab in listOf("Configs", "Logs", "Settings", "Home")) {
             Log.i(TAG, "opening tab $tab")
             compose.onNodeWithText(tab).performClick()
-            compose.waitForIdle()
-            Thread.sleep(600)
+            settle()
         }
         // Home scrolls to the bottom cards without crashing.
         compose.onNodeWithText("AETHER").assertIsDisplayed()
