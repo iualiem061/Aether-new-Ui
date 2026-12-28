@@ -430,7 +430,7 @@ fun HomeHeroCard(
                 .onSizeChanged { pillHeight = with(heroDensity) { it.height.toDp() } }
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
-                .background(if (dark) Color(0xFF12233C) else Color.White)
+                .background(if (dark) Color(0xFF1A1A1A) else Color.White)
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
                 .clickable(interactionSource = diagnosisInteraction, indication = null) {
                     onOpenAdvisor()
@@ -757,7 +757,7 @@ fun HomeModeSegmented(mode: TrafficMode, socksPort: Int, dark: Boolean, onPick: 
         Box(
             Modifier.fillMaxWidth().heightIn(min = 60.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (dark) Color(0xFF12233C) else Color(0xFFEEF1F5))
+                .background(if (dark) Color(0xFF1A1A1A) else Color(0xFFEEF1F5))
                 .border(1.dp, hairline(dark), RoundedCornerShape(50))
                 .onSizeChanged { trackWidthPx = it.width.toFloat() }
                 .padding(5.dp),
@@ -1160,12 +1160,12 @@ fun HomeSpeedPill(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.Rounded.Speed, null, tint = Color.White,
+                        Icons.Rounded.Speed, null, tint = if (com.aethergui.app.ui.theme.LocalNoir.current) Color.Black else Color.White,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        stringResource(R.string.speed_test_title), color = Color.White, fontSize = 13.sp,
+                        stringResource(R.string.speed_test_title), color = if (com.aethergui.app.ui.theme.LocalNoir.current) Color.Black else Color.White, fontSize = 13.sp,
                         fontWeight = FontWeight.Bold, softWrap = true,
                     )
                 }
