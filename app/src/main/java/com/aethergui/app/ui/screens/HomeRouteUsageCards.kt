@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -71,6 +72,13 @@ private fun routeMuted(dark: Boolean) = if (dark) Color(0xFF9A9A9A) else Color(0
 private fun routeCardBg(dark: Boolean) = if (dark) Color(0xFF0A0A0A) else Color.White
 private fun routeHairline(dark: Boolean) = if (dark) Color(0xFF222222) else Color(0xFFE4E9F1)
 private val RouteAmber = Color(0xFFF59E0B)
+// Palette adapted from the user-supplied Global Optical Backbone source:
+// sapphire subsea strands, ice sheen, white pulse core, vermilion fault.
+private val GobSapphire = Color(0xFF52B2FF)
+private val GobSapphireDeep = Color(0xFF3C93FF)
+private val GobIce = Color(0xFF74CEFF)
+private val GobVermilion = Color(0xFFFF4260)
+private val GobVermilionDeep = Color(0xFFD9304E)
 
 /** A measured two-letter country code, or "" - never a guessed one. */
 private fun measuredCode(loc: String): String {
@@ -154,7 +162,7 @@ fun HomeTunnelRouteCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(7.dp).clip(CircleShape).background(arcColor),
+                        Modifier.size(7.dp).clip(CircleShape).background(arcColor.copy(alpha = if (reduced) 1f else 0.55f + 0.45f * kotlin.math.sin(phase.value * 6.2832f))),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
@@ -626,6 +634,76 @@ private fun TunnelWorldMap(
                     style = Stroke(2.0.dp.toPx()),
                 )
 
+                // Optical backbone strands (adapted from the supplied GOB
+                // source): thin sapphire great-circle fibres between hub
+                // cities, each carrying a micro-packet with an exponential
+                // tail (its opticalMicroPacket falloff), white nose.
+                val hubs = listOf(
+                    -0.13f to 51.5f, 4.9f to 52.37f, 8.68f to 50.11f,
+                    2.35f to 48.86f, 28.98f to 41.01f, 55.27f to 25.2f,
+                    51.53f to 35.69f, 67.0f to 24.86f, 72.88f to 19.08f,
+                    80.27f to 13.08f, 100.5f to 13.76f, 103.85f to 1.29f,
+                    114.17f to 22.32f, 121.47f to 31.23f, 126.98f to 37.57f,
+                    139.69f to 35.69f, 151.21f to -33.87f, -74.01f to 40.71f,
+                    -87.63f to 41.88f, -122.42f to 37.77f, -46.63f to -23.55f,
+                    18.42f to -33.92f, 31.24f to 30.06f, 3.39f to 6.45f,
+                )
+                val links = listOf(
+                    0 to 1, 0 to 2, 0 to 3, 1 to 2, 2 to 4, 3 to 4, 4 to 5,
+                    4 to 6, 5 to 6, 5 to 7, 6 to 7, 7 to 8, 8 to 9, 9 to 10,
+                    10 to 11, 11 to 12, 12 to 13, 13 to 14, 14 to 15, 12 to 15,
+                    11 to 16, 0 to 17, 17 to 18, 18 to 19, 19 to 15, 17 to 20,
+                    0 to 22, 22 to 21, 22 to 23, 3 to 22, 5 to 9, 1 to 17,
+                )
+                fun slerpV(a: Vec3, b: Vec3, t: Float): Vec3 {
+                    val d = (a.x * b.x + a.y * b.y + a.z * b.z).coerceIn(-1f, 1f)
+                    val ang = kotlin.math.acos(d)
+                    val sn = kotlin.math.sin(ang).coerceAtLeast(0.0001f)
+                    val wa = kotlin.math.sin((1f - t) * ang) / sn
+                    val wb = kotlin.math.sin(t * ang) / sn
+                    return Vec3(a.x * wa + b.x * wb, a.y * wa + b.y * wb, a.z * wa + b.z * wb)
+                }
+                links.forEachIndexed { li, (ai, bi) ->
+                    val a = surf(hubs[ai].first, hubs[ai].second)
+                    val b = surf(hubs[bi].first, hubs[bi].second)
+                    val strand = Path(); var pen = false
+                    for (i in 0..28) {
+                        val v = slerpV(a, b, i / 28f)
+                        if (v.z <= 0.01f) { pen = false; continue }
+                        val pt = project(v)
+                        if (!pen) { strand.moveTo(pt.x, pt.y); pen = true }
+                        else strand.lineTo(pt.x, pt.y)
+                    }
+                    drawPath(strand, GobSapphire.copy(alpha = if (dark) 0.34f else 0.30f),
+                        style = Stroke(0.9.dp.toPx(), cap = StrokeCap.Round))
+                    // Micro-packet: bright nose, exponential tail behind it.
+                    val hash = ((li * 37) % 100) / 100f
+                    val head = if (reduced) hash else (phase.value * (0.7f + hash * 0.6f) + hash) % 1.25f - 0.12f
+                    for (k in 0..7) {
+                        val t0 = head - k * 0.022f; val t1 = head - (k + 1) * 0.022f
+                        if (t1 < 0f || t0 > 1f) continue
+                        val v0 = slerpV(a, b, t0.coerceIn(0f, 1f))
+                        val v1 = slerpV(a, b, t1.coerceIn(0f, 1f))
+                        if (v0.z <= 0.01f || v1.z <= 0.01f) continue
+                        val tail = kotlin.math.exp(-k * 0.55f)
+                        drawLine(
+                            if (k == 0) Color.White else GobIce,
+                            project(v1), project(v0),
+                            strokeWidth = (1.7f - k * 0.14f).dp.toPx(),
+                            cap = StrokeCap.Round,
+                            alpha = (if (dark) 0.95f else 0.85f) * tail,
+                        )
+                    }
+                }
+                // Hub nodes.
+                hubs.forEach { (lon, lat) ->
+                    val v = surf(lon, lat)
+                    if (v.z > 0.03f) drawCircle(
+                        GobIce.copy(alpha = 0.35f + 0.6f * v.z.coerceIn(0f, 1f)),
+                        1.6.dp.toPx(), project(v),
+                    )
+                }
+
                 // Arc endpoints in 3D; ghost ends park off-globe at edges.
                 val startV = originLL?.let { surf(it.first, it.second) }
                 val endV = exitLL?.let { surf(it.first, it.second) }
@@ -664,28 +742,47 @@ private fun TunnelWorldMap(
                         val p = arcPoint(i / 48f); lineTo(p.x, p.y)
                     }
                 }
-                // Clean route line: one thin stroke, no neon glow layers.
+                // Route fibre: sapphire when live; while connecting it
+                // breathes vermilion with opposing fault waves (GOB fault
+                // shader), never a fake green.
+                val breath = if (reduced) 0.85f
+                    else 0.72f + 0.28f * kotlin.math.sin(phase.value * 6.2832f * 2f)
                 drawPath(
                     arc,
-                    arcColor.copy(alpha = if (connected) 0.92f else 0.72f),
+                    brush = Brush.linearGradient(
+                        if (connected) listOf(GobSapphireDeep, GobSapphire, GobIce)
+                        else listOf(GobVermilionDeep, GobVermilion, GobVermilionDeep),
+                        start, end,
+                    ),
+                    alpha = if (connected) 0.95f else breath,
                     style = Stroke(
-                        2.dp.toPx(), cap = StrokeCap.Round,
+                        2.1.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = if (connected) null else PathEffect.dashPathEffect(
                             floatArrayOf(6.dp.toPx(), 6.dp.toPx()),
                             phase = -phase.value * 24.dp.toPx(),
                         ),
                     ),
                 )
-                // Subtle travelling packets: small plain dots, no halo/trail.
+                // Optical packets: white nose + exponential tail segments.
                 val base = if (reduced) 0.35f else phase.value
                 for (i in 0..2) {
-                    val t = (base + i / 3f) % 1f
-                    val fade = kotlin.math.sin(t * Math.PI).toFloat().coerceIn(0f, 1f)
-                    drawCircle(
-                        if (dark) Color.White.copy(alpha = 0.92f * fade)
-                        else arcColor.copy(alpha = 0.95f * fade),
-                        2.6.dp.toPx(), arcPoint(t),
-                    )
+                    val head = (base + i / 3f) % 1f
+                    for (k in 0..8) {
+                        val t0 = head - k * 0.018f; val t1 = head - (k + 1) * 0.018f
+                        if (t1 < 0f) continue
+                        val fade = kotlin.math.sin(head * Math.PI).toFloat().coerceIn(0f, 1f)
+                        drawLine(
+                            when {
+                                k == 0 -> Color.White
+                                connected -> GobIce
+                                else -> GobVermilion
+                            },
+                            arcPoint(t1), arcPoint(t0),
+                            strokeWidth = (2.6f - k * 0.2f).dp.toPx(),
+                            cap = StrokeCap.Round,
+                            alpha = 0.95f * fade * kotlin.math.exp(-k * 0.42f),
+                        )
+                    }
                 }
                 // Simple endpoint pins: soft single ring + solid dot.
                 val pulse = if (reduced) 0.5f else phase.value
@@ -697,6 +794,43 @@ private fun TunnelWorldMap(
                     )
                     drawCircle(if (dark) Color.White else Color.White, 5.dp.toPx(), c)
                     drawCircle(col, 3.4.dp.toPx(), c)
+                }
+            }
+            // Liquid-glass rim (adapted from GOB computeLiquidGlassRim):
+            // three asynchronous light pockets travelling the panel edge,
+            // sapphire live / vermilion connecting. Layered strokes, no blur.
+            Canvas(Modifier.fillMaxWidth().height(height)) {
+                val inset = 1.2.dp.toPx()
+                val rimPath = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            inset, inset, size.width - inset, size.height - inset,
+                            25.dp.toPx(), 25.dp.toPx(),
+                        ),
+                    )
+                }
+                val measure = PathMeasure(); measure.setPath(rimPath, false)
+                val len = measure.length
+                if (len > 0f) {
+                    val t = if (reduced) 0.2f else phase.value
+                    val pockets = listOf(t to 1f, (1f - t * 0.7f + 0.38f) % 1f to 0.74f,
+                        (t * 0.45f + 0.71f) % 1f to 0.56f)
+                    pockets.forEach { (pos, gain) ->
+                        for (k in -10..10) {
+                            val d = ((pos + k * 0.006f) % 1f + 1f) % 1f
+                            val pt = measure.getPosition(d * len)
+                            val fall = kotlin.math.exp(-(k * k) / 28f)
+                            drawCircle(
+                                (if (connected) GobIce else GobVermilion)
+                                    .copy(alpha = 0.16f * gain * fall),
+                                5.5.dp.toPx(), pt,
+                            )
+                            drawCircle(
+                                Color.White.copy(alpha = 0.55f * gain * fall),
+                                1.4.dp.toPx(), pt,
+                            )
+                        }
+                    }
                 }
             }
             // Flag chips floating above measured pins; "?" at ghost edges.
