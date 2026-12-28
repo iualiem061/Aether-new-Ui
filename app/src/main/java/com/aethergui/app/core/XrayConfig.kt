@@ -205,7 +205,11 @@ object XrayConfig {
             })
             put("sniffing", buildJsonObject {
                 put("enabled", true)
-                put("destOverride", buildJsonArray { add("http"); add("tls") })
+                // quic too: HTTP/3 flows get their real domain in routing
+                // and logs instead of a bare IP. routeOnly below still
+                // keeps the address the app resolved, so this never adds
+                // a re-resolution stall to any flow.
+                put("destOverride", buildJsonArray { add("http"); add("tls"); add("quic") })
                 // Keep the IP the app already resolved. Without routeOnly,
                 // Xray replaces it with the sniffed domain and re-resolves
                 // through its internal DNS; when that DNS path is slow or
@@ -235,6 +239,9 @@ object XrayConfig {
         val freedom = buildJsonObject {
             put("tag", "direct")
             put("protocol", "freedom")
+            // The safety-net direct path resolves IPv4-only like the
+            // internal resolver, so a stray AAAA can never stall it.
+            put("settings", buildJsonObject { put("domainStrategy", "UseIPv4") })
         }
         // DNS hijack, the standard Xray shape: port-53 traffic is routed to
         // the dns outbound, which answers from the internal resolver below
@@ -265,6 +272,10 @@ object XrayConfig {
                     add(buildJsonObject { put("address", "https://1.1.1.1/dns-query") })
                 })
                 put("queryStrategy", "UseIPv4")
+                // Serve a just-expired cached answer while the refresh
+                // runs in the background: repeat lookups through a slow
+                // free exit stop paying a full DNS round trip every TTL.
+                put("serveStale", true)
             })
             put("inbounds", buildJsonArray { add(inbound) })
             put("outbounds", buildJsonArray {
@@ -526,8 +537,35 @@ object XrayConfig {
                 }
                 else -> stream
             })
+            // Mux tuning, deliberately narrow: multiplexing amortises the
+            // TLS+WS handshake across the many connections a page opens,
+            // which is where public WS configs feel slow. It is enabled
+            // ONLY where the server is practically certain to speak the
+            // mux protocol - VLESS/VMess/Trojan over WS/HTTPUpgrade (the
+            // CDN-fronted Xray-panel shape) with no VLESS flow (Vision
+            // forbids mux). Direct TCP/REALITY, gRPC/XHTTP (already
+            // multiplexed by HTTP/2 semantics), Shadowsocks and Hysteria2
+            // never get it: a mux stream to a server that does not demux
+            // (sing-box, plain SS) would break a working config.
+            if (muxEligible(p)) {
+                put("mux", buildJsonObject {
+                    put("enabled", true)
+                    put("concurrency", 8)
+                    put("xudpConcurrency", 16)
+                    // UDP/443 (QUIC) through mux stalls on many exits;
+                    // skip it so HTTP/3 falls back to TCP quickly.
+                    put("xudpProxyUDP443", "skip")
+                })
+            }
         }
     }
+
+    /** See the mux note in [outboundFor]: WS/HTTPUpgrade VLESS/VMess/
+     *  Trojan without a flow, nothing else. */
+    internal fun muxEligible(p: Profile): Boolean =
+        (p.method == Method.VLESS || p.method == Method.VMESS || p.method == Method.TROJAN) &&
+            (p.xrayTransport == XrayTransport.WS || p.xrayTransport == XrayTransport.HTTPUPGRADE) &&
+            p.xrayFlow.isBlank()
 
     /** Wire name of a transport, shared by renderer and share links. */
     private fun transportName(t: XrayTransport): String = when (t) {

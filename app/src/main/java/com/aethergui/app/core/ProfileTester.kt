@@ -34,9 +34,16 @@ import java.io.File
  * monitor's real end-to-end round trip is the best data there is, and
  * spawning a second core inside a live tunnel is architecturally forbidden.
  *
- * At most [PARALLELISM] probes run at once, each capped at [TIMEOUT_MS]; the
- * progress flow carries (done, total, ok) for the progress bar, and the last
- * verdict of every profile is persisted so the badges survive a process kill.
+ * Probes run in parallel with bounded concurrency ([parallelismFor]: up to
+ * 16 endpoint dials at once on a big public list, fewer on a small one).
+ * Public lists repeat the same CDN endpoint across dozens of configs, so
+ * the batch dedupes by endpoint: one dial, every config sharing that
+ * endpoint gets the same measured verdict - a 500-config sweep is really
+ * ~50 dials. A reachable endpoint is sampled twice and the better (lower)
+ * handshake counts, so one jitter spike cannot bury the fastest config;
+ * a dead endpoint is dialled once, never twice. The progress flow carries
+ * (done, total, ok) for the progress bar, and the last verdict of every
+ * profile is persisted so the badges survive a process kill.
  */
 object ProfileTester {
 
@@ -71,8 +78,64 @@ object ProfileTester {
     /** Thresholds: green up to 150 ms, amber up to 300 ms, red beyond. */
     const val THRESHOLD_OK_MS = 150L
     const val THRESHOLD_SLOW_MS = 300L
-    private const val TIMEOUT_MS = 3_000
-    private const val PARALLELISM = 6
+    /** Bounded concurrency for a batch of [count] profiles: small lists
+     *  dial everything at once, big public lists cap at 16 simultaneous
+     *  endpoint dials - fast without flooding the radio or the resolver. */
+    fun parallelismFor(count: Int): Int = when {
+        count <= 0 -> 1
+        count <= 6 -> count
+        count <= 60 -> 12
+        else -> 16
+    }
+
+    /** The endpoint a TCP probe can honestly dial for [profile], or null
+     *  when there is no fixed endpoint (Hysteria2 is QUIC/UDP; an aether
+     *  profile without a pinned peer finds its endpoint at connect). */
+    fun endpointOf(profile: Profile): Pair<String, Int>? = when {
+        profile.method == Method.HYSTERIA2 -> null
+        profile.method.xrayFamily && profile.xrayPort > 0 && profile.xrayAddress.isNotBlank() ->
+            profile.xrayAddress.trim() to profile.xrayPort
+        !profile.method.xrayFamily && profile.peer.contains(':') -> {
+            val host = profile.peer.substringBeforeLast(':').trim()
+            val port = profile.peer.substringAfterLast(':').toIntOrNull() ?: 0
+            if (host.isBlank() || port <= 0) null else host to port
+        }
+        else -> null
+    }
+
+    /** Dedupe key: hostnames compare case-insensitively, port exact. */
+    fun endpointKey(host: String, port: Int): String = host.trim().lowercase() + ":" + port
+
+    /**
+     * Fastest-working candidates from measured verdicts: only profiles
+     * with a real TCP latency (never UNSUPPORTED/DEAD-without-a-number/
+     * UNKNOWN), quickest first, stable name/id tie-break. This ranks TCP
+     * reachability only - the honest CONNECTED gate still requires real
+     * HTTP bytes through the tunnel before anything claims connected.
+     */
+    fun rankCandidates(
+        profiles: List<Profile>,
+        health: Map<String, ProfileHealth>,
+        limit: Int = Int.MAX_VALUE,
+    ): List<Profile> = profiles
+        .filter { profile ->
+            val verdict = health[profile.id]
+            verdict?.latencyMs != null &&
+                verdict.healthState != HealthState.UNSUPPORTED &&
+                verdict.healthState != HealthState.UNKNOWN
+        }
+        .sortedWith(
+            compareBy<Profile> { health[it.id]?.latencyMs ?: Long.MAX_VALUE }
+                .thenBy { it.name.lowercase() }
+                .thenBy { it.id },
+        )
+        .take(limit.coerceAtLeast(0))
+
+    /** The single fastest measured profile, or null when none measured. */
+    fun fastestProfile(
+        profiles: List<Profile>,
+        health: Map<String, ProfileHealth>,
+    ): Profile? = rankCandidates(profiles, health, limit = 1).firstOrNull()
 
     private val json = Json { ignoreUnknownKeys = true }
     private const val FILE = "profile_health.json"
@@ -163,24 +226,8 @@ object ProfileTester {
                 testedAt = System.currentTimeMillis(),
             )
         }
-        // The endpoint each family can honestly offer to a TCP dial.
-        var host: String? = null
-        var port = 0
-        when {
-            // Hysteria2 is QUIC/UDP: a TCP handshake to its port can
-            // never succeed, so every working hy2 config read DEAD.
-            // Honest UNKNOWN - no number is invented for it.
-            profile.method == Method.HYSTERIA2 -> Unit
-            profile.method.xrayFamily && profile.xrayPort > 0 && profile.xrayAddress.isNotBlank() -> {
-                host = profile.xrayAddress
-                port = profile.xrayPort
-            }
-            !profile.method.xrayFamily && profile.peer.contains(':') -> {
-                host = profile.peer.substringBeforeLast(':')
-                port = profile.peer.substringAfterLast(':').toIntOrNull() ?: 0
-            }
-        }
-        if (host.isNullOrBlank() || port <= 0) {
+        val endpoint = endpointOf(profile)
+        if (endpoint == null) {
             return ProfileHealth(
                 profileId = profile.id,
                 latencyMs = null,
@@ -188,15 +235,57 @@ object ProfileTester {
                 testedAt = System.currentTimeMillis(),
             )
         }
-        val ms = withContext(Dispatchers.IO) {
-            NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
-        }
-        return if (ms == null) {
-            ProfileHealth(profile.id, null, HealthState.DEAD.name, System.currentTimeMillis())
-        } else {
-            ProfileHealth(profile.id, ms, bucket(ms).name, System.currentTimeMillis())
-        }
+        val ms = probeEndpoint(endpoint.first, endpoint.second)
+        return verdictFor(profile.id, ms)
     }
+
+    private fun verdictFor(profileId: String, ms: Long?): ProfileHealth =
+        if (ms == null) {
+            ProfileHealth(profileId, null, HealthState.DEAD.name, System.currentTimeMillis())
+        } else {
+            ProfileHealth(profileId, ms, bucket(ms).name, System.currentTimeMillis())
+        }
+
+    /** Verdicts that need no dial: unsupported, live-active, no endpoint.
+     *  Null means "this profile really needs its endpoint probed". */
+    private fun immediateVerdict(
+        profile: Profile,
+        isLiveActive: Boolean,
+        liveLatencyMs: Long?,
+    ): ProfileHealth? = when {
+        XrayConfig.unsupportedReason(profile) != null -> ProfileHealth(
+            profileId = profile.id,
+            latencyMs = null,
+            state = HealthState.UNSUPPORTED.name,
+            testedAt = System.currentTimeMillis(),
+        )
+        isLiveActive -> ProfileHealth(
+            profileId = profile.id,
+            latencyMs = liveLatencyMs,
+            state = liveLatencyMs?.let { bucket(it).name } ?: HealthState.UNKNOWN.name,
+            testedAt = System.currentTimeMillis(),
+        )
+        endpointOf(profile) == null -> ProfileHealth(
+            profileId = profile.id,
+            latencyMs = null,
+            state = HealthState.UNKNOWN.name,
+            testedAt = System.currentTimeMillis(),
+        )
+        else -> null
+    }
+
+    /**
+     * One endpoint, honestly measured: a dead endpoint costs one dial; a
+     * reachable one is sampled a second time and the better handshake
+     * counts, so jitter cannot hide the fastest public config.
+     */
+    private suspend fun probeEndpoint(host: String, port: Int): Long? =
+        withContext(Dispatchers.IO) {
+            val first = NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
+                ?: return@withContext null
+            val second = NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
+            if (second == null) first else minOf(first, second)
+        }
 
     /**
      * Tests every profile with real progress; [activeId] + [liveLatencyMs]
@@ -211,27 +300,57 @@ object ProfileTester {
         job = ownScope.launch {
             _progress.value = Progress(total = profiles.size, running = true)
             try {
-                val semaphore = Semaphore(PARALLELISM)
                 var done = 0
                 var ok = 0
-                val work = profiles.map { profile ->
+                fun record(verdicts: List<ProfileHealth>) {
+                    if (verdicts.isEmpty()) return
+                    _health.update { current ->
+                        current + verdicts.associateBy { it.profileId }
+                    }
+                    synchronized(Unit) {
+                        done += verdicts.size
+                        ok += verdicts.count {
+                            it.healthState == HealthState.OK ||
+                                it.healthState == HealthState.SLOW
+                        }
+                        _progress.value = Progress(
+                            done = done,
+                            total = profiles.size,
+                            okCount = ok,
+                            running = true,
+                        )
+                    }
+                }
+                // Split: verdicts that need no dial land immediately; the
+                // rest group by endpoint so a repeated public endpoint is
+                // dialled ONCE for every config that shares it.
+                val byEndpoint = linkedMapOf<String, MutableList<Profile>>()
+                val immediate = mutableListOf<ProfileHealth>()
+                for (profile in profiles) {
+                    val verdict = immediateVerdict(
+                        profile,
+                        isLiveActive = profile.id == activeId && liveLatencyMs != null,
+                        liveLatencyMs = liveLatencyMs,
+                    )
+                    if (verdict != null) {
+                        immediate += verdict
+                    } else {
+                        val endpoint = endpointOf(profile)!!
+                        byEndpoint.getOrPut(endpointKey(endpoint.first, endpoint.second)) {
+                            mutableListOf()
+                        } += profile
+                    }
+                }
+                record(immediate)
+                val semaphore = Semaphore(parallelismFor(byEndpoint.size))
+                val work = byEndpoint.values.map { group ->
                     async(Dispatchers.IO) {
                         semaphore.withPermit {
-                            val verdict = runCatching {
-                                testOne(
-                                    profile,
-                                    isLiveActive = profile.id == activeId && liveLatencyMs != null,
-                                    liveLatencyMs = liveLatencyMs,
-                                )
-                            }.getOrElse {
-                                ProfileHealth(profile.id, null, HealthState.DEAD.name, System.currentTimeMillis())
-                            }
-                            _health.update { it + (verdict.profileId to verdict) }
-                            synchronized(Unit) {
-                                done++
-                                if (verdict.healthState == HealthState.OK || verdict.healthState == HealthState.SLOW) ok++
-                                _progress.value = Progress(done = done, total = profiles.size, okCount = ok, running = true)
-                            }
+                            val endpoint = endpointOf(group.first())!!
+                            val ms = runCatching {
+                                probeEndpoint(endpoint.first, endpoint.second)
+                            }.getOrNull()
+                            record(group.map { verdictFor(it.id, ms) })
                         }
                     }
                 }
