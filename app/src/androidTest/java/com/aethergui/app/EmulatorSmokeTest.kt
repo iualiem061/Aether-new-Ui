@@ -172,6 +172,8 @@ class EmulatorSmokeTest {
         )
         ConnectionManager.profiles.deleteMany(setOf(saved.id))
         compose.mainClock.autoAdvance = true
+        compose.activity.finish()
+        Thread.sleep(1_500)
     }
 
     companion object {
