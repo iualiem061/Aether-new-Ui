@@ -1069,6 +1069,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     // rests one small gap above them, fully tappable.
                     item { Spacer(Modifier.height(4.dp)) }
             }
+            }
         }
 
         val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
