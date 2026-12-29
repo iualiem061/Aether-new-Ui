@@ -256,6 +256,18 @@ object XrayConfig {
             put("tag", "dns-out")
             put("protocol", "dns")
         }
+        // IPv6 fail-FAST, never fail-hang: the TUN routes ::/0 into the
+        // tunnel (fail-closed, no leak), DNS answers IPv4-only, but apps
+        // with hardcoded IPv6 endpoints (Telegram DCs above all) dial
+        // v6 first and wait out long TCP timeouts when the exit has no
+        // v6 - "connected, low ping, Telegram loads nothing" while web
+        // (v4) works. Blackholing v6 destinations inside Xray refuses
+        // them instantly, so the app falls back to IPv4 at once. This
+        // matches the UseIPv4 DNS strategy the config already declares.
+        val blockOut = buildJsonObject {
+            put("tag", "block")
+            put("protocol", "blackhole")
+        }
         return buildJsonObject {
             put("log", buildJsonObject { put("loglevel", "warning") })
             put("dns", buildJsonObject {
@@ -280,11 +292,25 @@ object XrayConfig {
                 // free exit stop paying a full DNS round trip every TTL.
                 put("serveStale", true)
             })
+            // Long-lived app connections (Telegram MTProto, push
+            // channels) must not be reaped by the stock 300 s idle
+            // policy mid-session; handshake gets room on slow exits.
+            put("policy", buildJsonObject {
+                put("levels", buildJsonObject {
+                    put("0", buildJsonObject {
+                        put("handshake", 8)
+                        put("connIdle", 600)
+                        put("uplinkOnly", 5)
+                        put("downlinkOnly", 15)
+                    })
+                })
+            })
             put("inbounds", buildJsonArray { add(inbound) })
             put("outbounds", buildJsonArray {
                 add(outbound)
                 usableHop?.let { add(it) }
                 add(dnsOut)
+                add(blockOut)
                 add(freedom)
             })
             put("routing", buildJsonObject {
@@ -295,6 +321,15 @@ object XrayConfig {
                         put("inboundTag", buildJsonArray { add("socks-in") })
                         put("port", "53")
                         put("outboundTag", "dns-out")
+                    })
+                    // IPv6 destinations: instant refusal (see blockOut)
+                    // so dual-stack apps fall back to IPv4 immediately
+                    // instead of hanging on a v6-less exit.
+                    add(buildJsonObject {
+                        put("type", "field")
+                        put("inboundTag", buildJsonArray { add("socks-in") })
+                        put("ip", buildJsonArray { add("::/0") })
+                        put("outboundTag", "block")
                     })
                 })
             })
@@ -553,7 +588,7 @@ object XrayConfig {
             if (muxEligible(p)) {
                 put("mux", buildJsonObject {
                     put("enabled", true)
-                    put("concurrency", 8)
+                    put("concurrency", 16)
                     put("xudpConcurrency", 16)
                     // Allow UDP/443 through xudp: skipping it forced
                     // every QUIC flow to time out and fall back, which

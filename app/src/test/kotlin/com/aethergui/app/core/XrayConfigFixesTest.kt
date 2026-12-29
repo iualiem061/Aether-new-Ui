@@ -522,4 +522,57 @@ class XrayConfigFixesTest {
             Subscriptions.dedupeKey(base.copy(name = "renamed")),
         )
     }
+
+    // ------------------------------------------- telegram / udp / v6 --
+
+    @Test
+    fun ipv6FailsFastAndDnsHijackStaysFirst() {
+        val p = XrayConfig.parseLink(
+            "vless://$uuid@ex.com:443?security=tls&sni=ex.com&type=ws&path=%2Fws#a",
+        )!!
+        val cfg = XrayConfig.config(p, 10808, bindAll = false)
+        val rules = cfg["routing"]!!.jsonObject["rules"]!!.jsonArray
+        // DNS hijack first, IPv6 blackhole second: apps with hardcoded
+        // v6 endpoints (Telegram DCs) get an instant refusal and fall
+        // back to IPv4 instead of hanging on a v6-less exit.
+        assertEquals("dns-out", rules[0].jsonObject["outboundTag"]!!.jsonPrimitive.content)
+        assertEquals("53", rules[0].jsonObject["port"]!!.jsonPrimitive.content)
+        assertEquals("block", rules[1].jsonObject["outboundTag"]!!.jsonPrimitive.content)
+        assertEquals(
+            "::/0",
+            rules[1].jsonObject["ip"]!!.jsonArray[0].jsonPrimitive.content,
+        )
+        val tags = cfg["outbounds"]!!.jsonArray.map {
+            it.jsonObject["tag"]!!.jsonPrimitive.content
+        }
+        assertTrue("block" in tags && "dns-out" in tags)
+        val block = cfg["outbounds"]!!.jsonArray.first {
+            it.jsonObject["tag"]!!.jsonPrimitive.content == "block"
+        }.jsonObject
+        assertEquals("blackhole", block["protocol"]!!.jsonPrimitive.content)
+        // SOCKS inbound keeps UDP on (tun2socks + app DNS ride it).
+        val inbound = cfg["inbounds"]!!.jsonArray[0].jsonObject
+        assertEquals(
+            "true",
+            inbound["settings"]!!.jsonObject["udp"]!!.jsonPrimitive.content,
+        )
+        // Long-lived MTProto connections are not reaped at 300 s.
+        val level0 = cfg["policy"]!!.jsonObject["levels"]!!.jsonObject["0"]!!.jsonObject
+        assertEquals("600", level0["connIdle"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun dnsProbePacketRoundTrips() {
+        val query = SocksProbe.dnsQuery(id = 0xA37E, name = "telegram.org")
+        assertEquals(0xA3.toByte(), query[0])
+        assertEquals(0x7E.toByte(), query[1])
+        // A query is not a response.
+        assertTrue(!SocksProbe.dnsResponseOk(query, expectedId = 0xA37E))
+        val response = query.copyOf()
+        response[2] = 0x81.toByte(); response[3] = 0x80.toByte() // QR+RD+RA, NOERROR
+        assertTrue(SocksProbe.dnsResponseOk(response, expectedId = 0xA37E))
+        assertTrue(!SocksProbe.dnsResponseOk(response, expectedId = 0x1234))
+        response[3] = 0x83.toByte() // NXDOMAIN
+        assertTrue(!SocksProbe.dnsResponseOk(response, expectedId = 0xA37E))
+    }
 }

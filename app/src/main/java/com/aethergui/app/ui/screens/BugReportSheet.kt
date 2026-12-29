@@ -1,5 +1,9 @@
 package com.aethergui.app.ui.screens
 
+import com.aethergui.app.ui.components.premiumSheenOnce
+
+import com.aethergui.app.ui.components.premiumEdge
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -128,7 +132,10 @@ fun BugReportScreen(
             Surface(
                 shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth().softAppear(delayMillis = 30, rise = 8.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .premiumEdge(RoundedCornerShape(32.dp))
+                    .premiumSheenOnce(RoundedCornerShape(32.dp))
+                    .softAppear(delayMillis = 30, rise = 8.dp),
             ) {
                 Row(
                     Modifier

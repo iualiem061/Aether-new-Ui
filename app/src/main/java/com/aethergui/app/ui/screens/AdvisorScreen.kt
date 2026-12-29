@@ -6,6 +6,8 @@
 
 package com.aethergui.app.ui.screens
 
+import com.aethergui.app.ui.components.premiumSheenOnce
+
 import com.aethergui.app.ui.components.AetherSwitch
 import com.aethergui.app.ui.components.premiumEdge
 import androidx.compose.animation.core.animateFloatAsState
@@ -509,6 +511,8 @@ fun AdvisorScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .premiumEdge(RoundedCornerShape(32.dp))
+                        .premiumSheenOnce(RoundedCornerShape(32.dp), key = rec)
                         .softAppear(rise = 12.dp),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

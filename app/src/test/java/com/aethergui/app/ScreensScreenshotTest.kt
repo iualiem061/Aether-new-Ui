@@ -3,6 +3,7 @@ package com.aethergui.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -24,8 +25,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.aethergui.app.core.AetherProcess
-import com.aethergui.app.core.AutoFailoverMachine
-import com.aethergui.app.core.BestConnectionPlanner
 import com.aethergui.app.core.ConfigHealthScore
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
@@ -37,7 +36,10 @@ import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TrafficMode
-import com.aethergui.app.ui.components.BestConnectionCard
+import com.aethergui.app.ui.components.PremiumMenuItem
+import com.aethergui.app.ui.components.GroupedRow
+import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.components.premiumEdge
 import com.aethergui.app.ui.components.ConfigHealthScoreCard
 import com.aethergui.app.ui.components.SpeedTestCard
 import com.aethergui.app.ui.screens.BugReportScreen
@@ -590,93 +592,72 @@ class ScreensScreenshotTest {
         capture("speed-expanded-light")
     }
 
-    // ---- New surfaces (best connection / leak shield / bug report /
-    // what's new / config health), dark + light + Noir, sample data
-    // labelled in-frame. ----
-
-    private fun sampleBestPlan(): BestConnectionPlanner.Plan {
-        val now = System.currentTimeMillis()
-        fun candidate(id: String, name: String, ms: Long, evidence: BestConnectionPlanner.Evidence) =
-            BestConnectionPlanner.Candidate(
-                targetKey = "profile:$id",
-                kind = BestConnectionPlanner.TargetKind.PROFILE,
-                profile = Profile(id = id, name = name, method = Method.MASQUE, exitLoc = "NL"),
-                evidence = evidence,
-                measuredMs = ms,
-                measuredAtMs = now,
-                exitCountry = "NL",
-                attemptTimeoutMs = 120_000,
-            )
-        return BestConnectionPlanner.Plan(
-            candidates = listOf(
-                candidate("sample-best", "MASQUE", 84, BestConnectionPlanner.Evidence.ROUTE_TRAFFIC_PROVEN),
-                candidate("sample-alt", "WireGuard", 132, BestConnectionPlanner.Evidence.CONFIG_TCP_MEASURED),
-                candidate("sample-alt2", "gool", 210, BestConnectionPlanner.Evidence.CONFIG_TCP_MEASURED),
-            ),
-        )
-    }
+    // ---- Premium option surfaces (menus / dialog / settings rows),
+    // dark + light + Noir, sample data labelled in-frame. The Best
+    // Connection card was removed from Home in v1.2.9, so its sample
+    // captures are gone with it. ----
 
     @Composable
-    private fun BestSample() {
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-            BestConnectionCard(
-                plan = sampleBestPlan(),
-                failover = AutoFailoverMachine.Snapshot(),
-                state = ConnectionState.DISCONNECTED,
-                activeProfileId = "sample-best",
-                testRunning = false,
-                onConnectBest = {},
-                onRunAdvisor = {},
-                onTestConfigs = {},
-                onAddConfig = {},
-            )
-        }
-    }
-
-    @Test
-    fun bestConnectionSampleLight() {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { Screen(dark = false, tab = 0, sample = true) { BestSample() } }
-        capture("best-connection-sample-light")
-    }
-
-    @Test
-    fun bestConnectionSampleDark() {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { Screen(dark = true, tab = 0, sample = true) { BestSample() } }
-        capture("best-connection-sample-dark")
-    }
-
-    @Test
-    fun bestConnectionSampleNoir() {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { Screen(dark = true, tab = 0, noir = true, sample = true) { BestSample() } }
-        capture("best-connection-sample-noir")
-    }
-
-    @Test
-    fun bestConnectionEmptySampleDark() {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            Screen(dark = true, tab = 0, sample = true) {
-                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                    BestConnectionCard(
-                        plan = BestConnectionPlanner.Plan(
-                            emptyReason = BestConnectionPlanner.EmptyReason.NO_MEASURED_EVIDENCE,
-                        ),
-                        failover = AutoFailoverMachine.Snapshot(),
-                        state = ConnectionState.DISCONNECTED,
-                        activeProfileId = null,
-                        testRunning = false,
-                        onConnectBest = {},
-                        onRunAdvisor = {},
-                        onTestConfigs = {},
-                        onAddConfig = {},
+    private fun PremiumSurfacesSample() {
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            SectionEyebrow(stringResource(R.string.tab_settings))
+            GroupedRow {
+                Text(
+                    stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+                    .premiumEdge(RoundedCornerShape(26.dp)),
+            ) {
+                androidx.compose.foundation.layout.Column {
+                    PremiumMenuItem(
+                        text = stringResource(R.string.edit_profile),
+                        index = 0,
+                        selected = true,
+                        onClick = {},
+                    )
+                    PremiumMenuItem(
+                        text = stringResource(R.string.profile_duplicate),
+                        index = 1,
+                        onClick = {},
+                    )
+                    PremiumMenuItem(
+                        text = stringResource(R.string.delete),
+                        index = 2,
+                        destructive = true,
+                        onClick = {},
                     )
                 }
             }
         }
-        capture("best-connection-empty-sample-dark")
+    }
+
+    @Test
+    fun premiumSurfacesSampleLight() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { Screen(dark = false, tab = 3, sample = true) { PremiumSurfacesSample() } }
+        capture("premium-surfaces-sample-light")
+    }
+
+    @Test
+    fun premiumSurfacesSampleDark() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { Screen(dark = true, tab = 3, sample = true) { PremiumSurfacesSample() } }
+        capture("premium-surfaces-sample-dark")
+    }
+
+    @Test
+    fun premiumSurfacesSampleNoir() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { Screen(dark = true, tab = 3, noir = true, sample = true) { PremiumSurfacesSample() } }
+        capture("premium-surfaces-sample-noir")
     }
 
     @Composable

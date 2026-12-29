@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -189,3 +190,143 @@ fun Modifier.premiumSheenOnce(shape: Shape, key: Any? = Unit): Modifier {
         }
     }
 }
+
+/**
+ * The app menu, premium edition: every popup menu (config actions,
+ * sort, source actions, quick switcher) shares one surface - 26dp
+ * corners, container tone, gradient hairline edge, one sheen on open -
+ * instead of the stock small-radius Material menu that read as the old
+ * design next to the premium cards. Items stagger in once (transform /
+ * alpha only, capped delay, snapped under reduce-motion / battery
+ * guard via [rememberAmbientAllowed]); nothing loops at rest.
+ */
+@Composable
+fun PremiumDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        shape = shape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 0.dp,
+        shadowElevation = 12.dp,
+        modifier = modifier
+            .premiumEdge(shape)
+            .premiumSheenOnce(shape, key = expanded),
+        content = content,
+    )
+}
+
+/**
+ * One premium menu row: icon in a soft circular seat, label, optional
+ * trailing check for the selected entry, error tone for destructive
+ * actions. [index] drives the one-shot stagger (30 ms steps, capped);
+ * reduce-motion / battery guard shows the resting row immediately.
+ */
+@Composable
+fun PremiumMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    index: Int = 0,
+    selected: Boolean = false,
+    destructive: Boolean = false,
+    subtitle: String? = null,
+    icon: (@Composable () -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val allowed = rememberAmbientAllowed()
+    val fg = if (destructive) scheme.error else scheme.onSurface
+    androidx.compose.material3.DropdownMenuItem(
+        text = {
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.material3.Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = fg,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    androidx.compose.material3.Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        leadingIcon = icon?.let {
+            {
+                Box(
+                    Modifier
+                        .width(36.dp)
+                        .height(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                destructive -> scheme.errorContainer.copy(alpha = 0.55f)
+                                selected -> scheme.primaryContainer
+                                else -> scheme.surfaceContainer
+                            },
+                        ),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides
+                            if (destructive) scheme.error else scheme.onSurfaceVariant,
+                    ) { it() }
+                }
+            }
+        },
+        trailingIcon = if (selected) {
+            {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                )
+            }
+        } else {
+            null
+        },
+        onClick = onClick,
+        modifier = modifier
+            .background(
+                if (selected) scheme.primaryContainer.copy(alpha = 0.35f)
+                else Color.Transparent,
+            )
+            .then(
+                if (allowed) {
+                    Modifier.premiumMenuStagger(index)
+                } else {
+                    Modifier
+                },
+            ),
+    )
+}
+
+/** One-shot staggered rise for menu rows; never a loop. */
+@Composable
+private fun Modifier.premiumMenuStagger(index: Int): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(index) {
+        kotlinx.coroutines.delay((index.coerceIn(0, 8) * 30).toLong())
+        progress.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+    }
+    return androidx.compose.ui.draw.alpha(0.35f + 0.65f * progress.value)
+        .androidxGraphicsLayerRise(progress.value)
+}
+
+private fun Modifier.androidxGraphicsLayerRise(progress: Float): Modifier =
+    this.then(
+        Modifier.drawWithContent {
+            // Draw-phase only: translate via canvas, no relayout.
+            withTransform({ translate(top = (1f - progress) * 6.dp.toPx()) }) {
+                this@drawWithContent.drawContent()
+            }
+        },
+    )

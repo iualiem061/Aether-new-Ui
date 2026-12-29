@@ -91,10 +91,18 @@ fun rememberAppResumed(): Boolean {
 fun rememberCappedElapsedState(fps: Int, active: Boolean = true): State<Long> {
     val elapsed = remember { mutableLongStateOf(0L) }
     val resumed = rememberAppResumed()
+    // Central battery/reduce-motion contract: EVERY ambient loop in
+    // the app rides this clock, so parking here parks them all - no
+    // caller can accidentally keep a permanent loop alive under
+    // reduce-motion, the system animator scale at zero, or the
+    // battery guard (power saver / low battery). One-shot entrance
+    // animations elsewhere are unaffected.
+    val reduced = rememberReducedMotion()
+    val effectiveActive = active && !reduced
     // The effect is ALWAYS composed (keyed on active/fps) so toggling a loop
     // on or off never changes the slot table shape mid-composition.
-    LaunchedEffect(fps, active, resumed) {
-        if (!active || !resumed || fps <= 0) return@LaunchedEffect
+    LaunchedEffect(fps, effectiveActive, resumed) {
+        if (!effectiveActive || !resumed || fps <= 0) return@LaunchedEffect
         val intervalNanos = 1_000_000_000L / fps
         // Land on the vsync just before the ideal deadline rather than the
         // one just after it: with the deadline an exact multiple of the

@@ -6,6 +6,8 @@ import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.components.AetherAlertDialog
 import com.aethergui.app.core.ConfigHealthStore
 import com.aethergui.app.ui.components.ConfigHealthScoreCard
+import com.aethergui.app.ui.components.PremiumDropdownMenu
+import com.aethergui.app.ui.components.PremiumMenuItem
 import com.aethergui.app.ui.components.labelRes
 import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
@@ -73,11 +75,8 @@ import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -651,59 +650,34 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         contentDescription = stringResource(R.string.profile_sort_cd),
                         modifier = Modifier.softPopOnChange(key = settings.profileSort),
                     )
-                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.profile_sort_newest)) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Filled.Schedule,
-                                    contentDescription = null,
-                                    tint = if (settings.profileSort == ProfileSort.NEWEST) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            },
+                    PremiumDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        PremiumMenuItem(
+                            text = stringResource(R.string.profile_sort_newest),
+                            index = 0,
+                            selected = settings.profileSort == ProfileSort.NEWEST,
+                            icon = { Icon(Icons.Filled.Schedule, contentDescription = null) },
                             onClick = {
                                 sortMenu = false
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NEWEST) }
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.profile_sort_name)) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Filled.SortByAlpha,
-                                    contentDescription = null,
-                                    tint = if (settings.profileSort == ProfileSort.NAME) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            },
+                        PremiumMenuItem(
+                            text = stringResource(R.string.profile_sort_name),
+                            index = 1,
+                            selected = settings.profileSort == ProfileSort.NAME,
+                            icon = { Icon(Icons.Filled.SortByAlpha, contentDescription = null) },
                             onClick = {
                                 sortMenu = false
                                 haptic(ExpressiveHaptic.Tap)
                                 ConnectionManager.settings.update { it.copy(profileSort = ProfileSort.NAME) }
                             },
                         )
-                        // v1.0.21: the latency order - the batch test's verdicts.
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.profile_sort_latency)) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Filled.Speed,
-                                    contentDescription = null,
-                                    tint = if (settings.profileSort == ProfileSort.LATENCY) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            },
+                        PremiumMenuItem(
+                            text = stringResource(R.string.profile_sort_latency),
+                            index = 2,
+                            selected = settings.profileSort == ProfileSort.LATENCY,
+                            icon = { Icon(Icons.Filled.Speed, contentDescription = null) },
                             onClick = {
                                 sortMenu = false
                                 haptic(ExpressiveHaptic.Tap)
@@ -1020,12 +994,18 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     orderedSources.forEach { sub ->
                         val group = subsBySource[sub.id].orEmpty()
                         if (group.isEmpty()) return@forEach
-                        // Public configs live in their OWN bounded box with
-                        // internal scroll (like the original): hundreds of
-                        // configs never push the rest of the page away, and
-                        // every config is reachable by scrolling the box.
-                        item(key = "sub-box-" + sub.id) {
-                            Column(Modifier.padding(top = 16.dp)) {
+                        // Public configs flow in the ONE outer list.
+                        // The old bounded 408dp inner LazyColumn trapped
+                        // every drag/fling that started on a config card:
+                        // the inner list consumed the gesture, hit its
+                        // edge, and the outer page never took over
+                        // smoothly - "scrolling between cards is hard".
+                        // Flattening keeps the source header + count,
+                        // every config stays reachable, and there is a
+                        // single scroll with a single fling and clean
+                        // gesture handoff from any card.
+                        item(key = "sub-header-" + sub.id) {
+                            Box(Modifier.padding(top = 16.dp)) {
                                 SubscriptionGroupHeader(
                                     subscription = sub,
                                     count = group.size,
@@ -1035,55 +1015,40 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     onRefresh = ::refreshSubscription,
                                     onRemove = ::removeSubscription,
                                 )
-                                Spacer(Modifier.height(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(28.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp, MaterialTheme.colorScheme.outlineVariant,
-                                    ),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    LazyColumn(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(408.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        items(group.size, key = { "sub" + group[it].id }) { i ->
-                                            // No animateItem inside the nested box:
-                                            // placement animation in a bounded
-                                            // inner LazyColumn never settles.
-                                            Box {
-                    ProfileRow(
-                        profile = group[i],
-                        active = group[i].id == activeId,
-                        sourceName = sub.name,
-                        health = healthMap[group[i].id],
-                        menuOpen = menuFor?.id == group[i].id,
-                        onMenuToggle = { menuFor = if (menuFor?.id == group[i].id) null else group[i] },
-                        onMenuDismiss = { menuFor = null },
-                        onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.selectProfile(context, group[i].id) },
-                        onEdit = { editorFor = group[i]; showEditor = true },
-                        onDuplicate = { duplicate(group[i]) },
-                        onQr = { qrProfile = group[i] },
-                        onCopy = {
-                            clipboard.setText(
-                                androidx.compose.ui.text.AnnotatedString(
-                                    com.aethergui.app.core.ProfileStore.encodePayload(group[i]),
+                            }
+                        }
+                        items(group.size, key = { "sub" + group[it].id }) { i ->
+                            Box(
+                                Modifier.animateItem(
+                                    fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
+                                    placementSpec = motionSpec(reducedMotion, stiffness = 330f),
+                                    fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
                                 ),
-                            )
-                            scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
-                        },
-                        onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(group[i].id) },
-                        onDelete = { requestDelete(group[i]) },
-                        confirmDelete = settings.confirmDelete,
-                    )
-                                            }
-                                        }
-                                    }
-                                }
+                            ) {
+                                ProfileRow(
+                                    profile = group[i],
+                                    active = group[i].id == activeId,
+                                    sourceName = sub.name,
+                                    health = healthMap[group[i].id],
+                                    menuOpen = menuFor?.id == group[i].id,
+                                    onMenuToggle = { menuFor = if (menuFor?.id == group[i].id) null else group[i] },
+                                    onMenuDismiss = { menuFor = null },
+                                    onActivate = { haptic(ExpressiveHaptic.Confirm); ConnectionManager.selectProfile(context, group[i].id) },
+                                    onEdit = { editorFor = group[i]; showEditor = true },
+                                    onDuplicate = { duplicate(group[i]) },
+                                    onQr = { qrProfile = group[i] },
+                                    onCopy = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(
+                                                com.aethergui.app.core.ProfileStore.encodePayload(group[i]),
+                                            ),
+                                        )
+                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
+                                    },
+                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(group[i].id) },
+                                    onDelete = { requestDelete(group[i]) },
+                                    confirmDelete = settings.confirmDelete,
+                                )
                             }
                         }
                     }
@@ -1152,9 +1117,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             }
                         }
                     }
-                    // Tail only clears the FAB; AppRoot already reserves
-                    // the floating bar's footprint below the list.
-                    item { Spacer(Modifier.height(64.dp)) }
+                    // No dead tail: contentPadding above already
+                    // clears the floating nav + FAB, so the last card
+                    // rests one small gap above them, fully tappable.
+                    item { Spacer(Modifier.height(4.dp)) }
                 }
             }
         }
@@ -1296,34 +1262,35 @@ private fun ProfileMenuItems(
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.edit_profile)) },
-        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+    PremiumMenuItem(
+        text = stringResource(R.string.edit_profile),
+        index = 0,
+        icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
         onClick = { onMenuDismiss(); onEdit() },
     )
-    // v1.0.19: one tap makes a working copy with its own identity - the
-    // "same protocol, different location" workflow no longer needs a full
-    // manual re-entry.
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.profile_duplicate)) },
-        leadingIcon = { Icon(Icons.Filled.FileCopy, contentDescription = null) },
+    PremiumMenuItem(
+        text = stringResource(R.string.profile_duplicate),
+        index = 1,
+        icon = { Icon(Icons.Filled.FileCopy, contentDescription = null) },
         onClick = { onMenuDismiss(); onDuplicate() },
     )
-    // v1.0.13: copy the config as an aether:// link with one standard
-    // action, the same payload the QR shows.
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.copy_config)) },
-        leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+    PremiumMenuItem(
+        text = stringResource(R.string.copy_config),
+        index = 2,
+        icon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
         onClick = { onMenuDismiss(); onCopy() },
     )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.qr_export)) },
-        leadingIcon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
+    PremiumMenuItem(
+        text = stringResource(R.string.qr_export),
+        index = 3,
+        icon = { Icon(Icons.Filled.QrCode2, contentDescription = null) },
         onClick = { onMenuDismiss(); onQr() },
     )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.profile_favorite)) },
-        leadingIcon = {
+    PremiumMenuItem(
+        text = stringResource(R.string.profile_favorite),
+        index = 4,
+        selected = profile.favorite,
+        icon = {
             Icon(
                 if (profile.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 contentDescription = null,
@@ -1332,9 +1299,11 @@ private fun ProfileMenuItems(
         },
         onClick = { onMenuDismiss(); onToggleFavorite() },
     )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+    PremiumMenuItem(
+        text = stringResource(R.string.delete),
+        index = 5,
+        destructive = true,
+        icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
         onClick = { onMenuDismiss(); onDelete() },
     )
 }
@@ -1544,7 +1513,7 @@ private fun ProfileRow(
                             modifier = Modifier.graphicsLayer { rotationZ = menuRotation },
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+                    PremiumDropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
                         ProfileMenuItems(
                             profile = profile,
                             onMenuDismiss = onMenuDismiss,
@@ -1620,7 +1589,7 @@ private fun ProfileGridCell(
                     IconButton(onClick = onMenuToggle) {
                         Icon(Icons.Filled.MoreVert, contentDescription = null, modifier = Modifier.size(20.dp))
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+                    PremiumDropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
                         ProfileMenuItems(
                             profile = profile,
                             onMenuDismiss = onMenuDismiss,
@@ -2182,32 +2151,24 @@ private fun SubscriptionGroupHeader(
             IconButton(onClick = onMenuToggle) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.sub_group_refresh))
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                R.string.sub_group_refresh_named,
-                                subscriptionDisplayName(subscription.name),
-                            ),
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+            PremiumDropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+                PremiumMenuItem(
+                    text = stringResource(
+                        R.string.sub_group_refresh_named,
+                        subscriptionDisplayName(subscription.name),
+                    ),
+                    index = 0,
+                    icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                     onClick = { onMenuDismiss(); onRefresh(subscription) },
                 )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                R.string.sub_group_remove_named,
-                                subscriptionDisplayName(subscription.name),
-                            ),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Filled.DeleteForever, contentDescription = null)
-                    },
+                PremiumMenuItem(
+                    text = stringResource(
+                        R.string.sub_group_remove_named,
+                        subscriptionDisplayName(subscription.name),
+                    ),
+                    index = 1,
+                    destructive = true,
+                    icon = { Icon(Icons.Filled.DeleteForever, contentDescription = null) },
                     onClick = { onMenuDismiss(); onRemove(subscription) },
                 )
             }

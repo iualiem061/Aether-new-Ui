@@ -219,6 +219,7 @@ fun LogsScreen(
                     .softAppear(rise = 8.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.errorContainer)
+                    .premiumEdge(RoundedCornerShape(32.dp))
                     .padding(14.dp),
             ) {
                 SectionEyebrow(stringResource(R.string.crash_report_title))
@@ -281,6 +282,7 @@ fun LogsScreen(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 16.dp, vertical = 6.dp)
+                .premiumEdge(RoundedCornerShape(50))
                 .softAppear(delayMillis = 30, rise = 8.dp),
         )
 
@@ -305,7 +307,9 @@ fun LogsScreen(
                 FilterChip(
                     selected = filter == f,
                     interactionSource = chipInteraction,
-                    modifier = Modifier.softPressed(chipInteraction, pressedScale = 0.94f),
+                    modifier = Modifier
+                        .premiumEdge(RoundedCornerShape(50), strength = if (filter == f) 0f else 0.8f)
+                        .softPressed(chipInteraction, pressedScale = 0.94f),
                     shape = RoundedCornerShape(50),
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

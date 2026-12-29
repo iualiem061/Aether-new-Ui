@@ -1389,6 +1389,7 @@ object ConnectionManager {
             var lastQualityAlertAt = 0L
             var lastSessionBytes = -1L
             var skippedProbes = 0
+            var appMisses = 0
             while (isActive && _state.value == ConnectionState.CONNECTED) {
                 delay(interval * 1000L)
                 if (_state.value != ConnectionState.CONNECTED) break
@@ -1423,6 +1424,40 @@ object ConnectionManager {
                     misses = 0
                     _tunnelAlive.value = true
                     _latency.value = rtt
+                    // App-level honesty on a slow cadence: HTTP proof
+                    // alone missed "connected, low ping, Telegram
+                    // loads nothing" (dead UDP relay / blocked DC
+                    // ranges). Two app-level failures in a row while
+                    // web still answers hand over to failover (when
+                    // armed) or at least stop claiming a live tunnel.
+                    if (ticks % 4 == 0 && Engines.active == Engines.Kind.XRAY) {
+                        val appOk = runCatching {
+                            SocksProbe.appLevelVerified(port, timeoutMs = 6_000)
+                        }.getOrDefault(false)
+                        if (appOk) {
+                            appMisses = 0
+                        } else {
+                            appMisses++
+                            AetherProcess.append(
+                                "[-] app-level check missed ($appMisses/2): " +
+                                    "UDP/DNS or Telegram DC unreachable through this config",
+                            )
+                            if (appMisses >= 2) {
+                                appMisses = 0
+                                _tunnelAlive.value = false
+                                val target = currentFailoverCandidate()?.targetKey
+                                if (settings.settings.value.autoReconnect &&
+                                    target != null &&
+                                    handleFailoverFailure(
+                                        target,
+                                        AutoFailoverMachine.FailureKind.HEALTH_LOST,
+                                    )
+                                ) {
+                                    return@launch
+                                }
+                            }
+                        }
+                    }
                     // v1.0.21: every real measurement lands in the ring
                     // buffer the Details sheet draws.
                     com.aethergui.app.core.LatencyHistory.record(rtt)

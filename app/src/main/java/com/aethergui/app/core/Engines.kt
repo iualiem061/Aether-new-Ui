@@ -100,7 +100,14 @@ object Engines {
             }
         Kind.XRAY -> when {
             !XrayProcess.isRunning -> Gate.WAITING
-            SocksProbe.trafficVerified(port) -> {
+            // Honest CONNECTED for configs: real HTTP bytes AND the
+            // app-level paths (UDP/DNS relay + Telegram DC TCP). A
+            // config that passes web but blackholes UDP or the DC
+            // ranges is not "connected" - it fails verification /
+            // hands over to the next failover candidate instead of
+            // showing a low ping while Telegram loads nothing.
+            SocksProbe.trafficVerified(port) &&
+                SocksProbe.appLevelVerified(port) -> {
                 XrayProcess.markTrafficVerified()
                 Gate.READY
             }

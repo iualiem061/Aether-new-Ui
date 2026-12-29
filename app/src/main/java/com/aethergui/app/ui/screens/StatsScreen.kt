@@ -1,5 +1,9 @@
 package com.aethergui.app.ui.screens
 
+import com.aethergui.app.ui.components.premiumSheenOnce
+
+import com.aethergui.app.ui.components.premiumEdge
+
 import androidx.compose.animation.AnimatedVisibility
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.softPopOnChange
@@ -365,6 +369,8 @@ private fun ConnectionHealthCard(modifier: Modifier = Modifier) {
         color = scheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
+            .premiumEdge(MaterialTheme.shapes.extraLarge)
+            .premiumSheenOnce(MaterialTheme.shapes.extraLarge, key = window)
             .softAppear(delayMillis = 100, rise = 10.dp),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {

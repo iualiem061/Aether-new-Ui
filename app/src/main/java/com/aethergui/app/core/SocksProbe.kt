@@ -1,6 +1,9 @@
 package com.aethergui.app.core
 
 import java.io.InputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -315,4 +318,138 @@ object SocksProbe {
         }
         return true
     }
+    // ------------------------------------------------ app-level proof --
+
+    /**
+     * App-level proof, beyond the Cloudflare HTTP proof above: the two
+     * paths real apps actually die on while "connected, low ping" -
+     *
+     *  1. UDP/DNS: a SOCKS5 UDP ASSOCIATE relay carrying a real DNS
+     *     query to 1.1.1.1:53 (the exact shape tun2socks hands the
+     *     core for every app lookup; Xray's dns-out answers it). If
+     *     UDP relaying is dead, name resolution inside apps is dead.
+     *  2. Telegram DC TCP: a SOCKS CONNECT to a Telegram datacenter
+     *     address on 443. Many free exits pass web traffic but block
+     *     or blackhole the DC ranges, which read exactly as the
+     *     reported "connected but Telegram loads nothing". Two DCs
+     *     are tried; either answering counts.
+     *
+     * Both must pass. Success is cached briefly so the 1 s gate loop
+     * and the health monitor do not re-probe on every tick; failure
+     * is cached only a few seconds so a recovering line is rechecked.
+     */
+    @Volatile private var appProofPort: Int = -1
+    @Volatile private var appProofOk: Boolean = false
+    @Volatile private var appProofAtMs: Long = 0L
+
+    fun appLevelVerified(port: Int, timeoutMs: Int = 6_000): Boolean {
+        val now = System.currentTimeMillis()
+        if (port == appProofPort) {
+            val age = now - appProofAtMs
+            if (appProofOk && age < 30_000L) return true
+            if (!appProofOk && age < 3_000L) return false
+        }
+        val deadline = System.nanoTime() + timeoutMs.coerceAtLeast(1) * 1_000_000L
+        fun left(): Int = remainingMs(deadline, System.nanoTime())
+        val udpOk = left() > 0 && udpDnsVerified(port, minOf(left(), 3_500))
+        val dcOk = udpOk && left() > 0 && telegramDcVerified(port, left())
+        val ok = udpOk && dcOk
+        appProofPort = port
+        appProofOk = ok
+        appProofAtMs = System.currentTimeMillis()
+        return ok
+    }
+
+    /** SOCKS CONNECT to a Telegram DC (443); either DC answering counts. */
+    fun telegramDcVerified(port: Int, timeoutMs: Int = 4_000): Boolean {
+        // DC2 (149.154.167.50) then DC4 (91.108.56.100): the ranges
+        // Telegram clients dial first for most accounts.
+        val dcs = listOf(
+            byteArrayOf(0x01, 149.toByte(), 154.toByte(), 167.toByte(), 50),
+            byteArrayOf(0x01, 91, 108, 56, 100),
+        )
+        val perTry = (timeoutMs / dcs.size).coerceAtLeast(700)
+        return dcs.any { connectThrough(port, it, 443, perTry) != null }
+    }
+
+    /**
+     * One DNS A query for telegram.org relayed over SOCKS5 UDP to
+     * 1.1.1.1:53; true only when a matching DNS response returns.
+     */
+    fun udpDnsVerified(port: Int, timeoutMs: Int = 3_500): Boolean = runCatching {
+        Socket().use { control ->
+            control.tcpNoDelay = true
+            control.connect(InetSocketAddress("127.0.0.1", port), minOf(1_500, timeoutMs))
+            val local = control.localSocketAddress
+            val remote = control.remoteSocketAddress
+            if (local != null && remote != null && local == remote) return@runCatching false
+            control.soTimeout = timeoutMs
+            val out = control.getOutputStream()
+            val input = control.getInputStream()
+            out.write(byteArrayOf(0x05, 0x01, 0x00)); out.flush()
+            val greet = ByteArray(2)
+            if (!readFully(input, greet)) return@runCatching false
+            if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching false
+            // UDP ASSOCIATE with a wildcard bind request.
+            out.write(byteArrayOf(0x05, 0x03, 0x00, 0x01, 0, 0, 0, 0, 0, 0)); out.flush()
+            val head = ByteArray(4)
+            if (!readFully(input, head)) return@runCatching false
+            if (head[1] != 0x00.toByte()) return@runCatching false
+            val relay: InetSocketAddress = when (head[3].toInt() and 0xFF) {
+                0x01 -> {
+                    val rest = ByteArray(6)
+                    if (!readFully(input, rest)) return@runCatching false
+                    val ip = InetAddress.getByAddress(rest.copyOfRange(0, 4))
+                    val relayPort = ((rest[4].toInt() and 0xFF) shl 8) or (rest[5].toInt() and 0xFF)
+                    // 0.0.0.0 means "same host as the control connection".
+                    if (ip.isAnyLocalAddress) InetSocketAddress("127.0.0.1", relayPort)
+                    else InetSocketAddress(ip, relayPort)
+                }
+                else -> return@runCatching false
+            }
+            DatagramSocket().use { udp ->
+                udp.soTimeout = timeoutMs
+                val query = dnsQuery(id = 0xA37E, name = "telegram.org")
+                // SOCKS UDP header: RSV(2) FRAG(1) ATYP DST.ADDR DST.PORT
+                val packet = byteArrayOf(0, 0, 0, 0x01, 1, 1, 1, 1, 0, 53) + query
+                udp.send(DatagramPacket(packet, packet.size, relay))
+                val buf = ByteArray(512)
+                val reply = DatagramPacket(buf, buf.size)
+                udp.receive(reply)
+                // Strip the SOCKS UDP header (v4 form: 10 bytes).
+                if (reply.length < 10 + 12) return@runCatching false
+                dnsResponseOk(buf.copyOfRange(10, reply.length), expectedId = 0xA37E)
+            }
+        }
+    }.getOrDefault(false)
+
+    /** Minimal DNS A query (RD set), pure so it is unit-testable. */
+    internal fun dnsQuery(id: Int, name: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        out.write((id shr 8) and 0xFF); out.write(id and 0xFF)
+        out.write(0x01); out.write(0x00) // RD
+        out.write(0); out.write(1) // QDCOUNT
+        out.write(0); out.write(0) // ANCOUNT
+        out.write(0); out.write(0) // NSCOUNT
+        out.write(0); out.write(0) // ARCOUNT
+        for (label in name.split('.')) {
+            val bytes = label.toByteArray(Charsets.US_ASCII)
+            out.write(bytes.size); out.write(bytes)
+        }
+        out.write(0)
+        out.write(0); out.write(1) // QTYPE A
+        out.write(0); out.write(1) // QCLASS IN
+        return out.toByteArray()
+    }
+
+    /** True for a DNS response with our id, QR set and rcode 0. */
+    internal fun dnsResponseOk(data: ByteArray, expectedId: Int): Boolean {
+        if (data.size < 12) return false
+        val id = ((data[0].toInt() and 0xFF) shl 8) or (data[1].toInt() and 0xFF)
+        if (id != expectedId) return false
+        val flags = ((data[2].toInt() and 0xFF) shl 8) or (data[3].toInt() and 0xFF)
+        if (flags and 0x8000 == 0) return false // QR: must be a response
+        return flags and 0x000F == 0 // rcode NOERROR
+    }
+
 }

@@ -34,7 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -133,7 +132,8 @@ fun SelectionField(
                     unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
                 ),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .premiumEdge(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
             )
             // A read-only text field still swallows taps for cursor placing,
             // so the tap target is a transparent sibling ON TOP of the field -
@@ -182,36 +182,16 @@ fun SelectionField(
                 ) {
                     options.forEachIndexed { optionIndex, option ->
                         val isSelected = option.key == selectedKey
-                        DropdownMenuItem(
-                            text = {
-                                Column {
-                                    Text(option.title, style = MaterialTheme.typography.bodyLarge)
-                                    if (!option.subtitle.isNullOrBlank()) {
-                                        Text(
-                                            text = option.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            },
-                            leadingIcon = option.leadingIcon,
-                            trailingIcon = if (isSelected) {
-                                {
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
+                        PremiumMenuItem(
+                            text = option.title,
+                            subtitle = option.subtitle,
+                            index = optionIndex,
+                            selected = isSelected,
+                            icon = option.leadingIcon,
                             onClick = {
                                 expanded = false
                                 onSelect(option.key)
                             },
-                            modifier = Modifier.background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha=0.55f) else androidx.compose.ui.graphics.Color.Transparent),
                         )
                     }
                 }

@@ -88,16 +88,14 @@ import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.core.methodLabel
-import com.aethergui.app.core.BestConnectionPlanner
 import com.aethergui.app.core.LeakShield
-import com.aethergui.app.core.OneTapOutcome
-import com.aethergui.app.ui.components.BestConnectionCard
 import com.aethergui.app.ui.components.SpeedTestCard
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SelectedCheck
 import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.components.WarpStatusBadge
 import com.aethergui.app.ui.components.premiumSheenOnce
+import com.aethergui.app.ui.components.premiumEdge
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.rememberHaptics
@@ -164,15 +162,13 @@ fun HomeScreen(
     val latency by ConnectionManager.latencyMs.collectAsStateWithLifecycle()
     val originIp by ConnectionManager.originIpInfo.collectAsStateWithLifecycle()
 
-    // One-tap best connection: the planner chain + failover episode,
-    // replanned whenever the measured evidence moves (profiles, TCP
-    // verdicts, advisor routes, active pick, connection state). The
-    // card highlights only a highlightable (measured) plan.
-    val bestPlan by ConnectionManager.bestPlan.collectAsStateWithLifecycle()
-    val failoverState by ConnectionManager.failoverState.collectAsStateWithLifecycle()
+    // Internal best-route planner + failover chain only: replanned
+    // whenever the measured evidence moves so auto-failover always has
+    // a measured next candidate. No Home card/UI for it (user removed
+    // the Best Connection card; diagnosis pill on the hero is the one
+    // entry point, no duplicate).
     val advisorRoutes by com.aethergui.app.core.Availability.routes
         .collectAsStateWithLifecycle()
-    val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
     LaunchedEffect(allProfiles, healthMap, advisorRoutes, settings.activeProfileId, state) {
         // Debounced: a batch sweep updates health per verdict, and
         // replanning on every tick is pure waste. The effect restarts
@@ -406,76 +402,6 @@ fun HomeScreen(
                 onOpenProfiles = { haptic(ExpressiveHaptic.Tap); onOpenProfiles() },
             )
         }
-        // One-tap best connection + auto-failover status. Consent goes
-        // through the same VPN gate as every connect; the outcome is
-        // reported honestly (started / already there / no evidence /
-        // consent missing) and nothing launches on a guess.
-        BestConnectionCard(
-            plan = bestPlan,
-            failover = failoverState,
-            state = state,
-            activeProfileId = settings.activeProfileId,
-            testRunning = testProgress.running,
-            onConnectBest = {
-                haptic(ExpressiveHaptic.Confirm)
-                vpnGate {
-                    when (val outcome = ConnectionManager.connectBest(context)) {
-                        is OneTapOutcome.Started -> scope.launch {
-                            snackbar.showSnackbar(
-                                if (outcome.alreadyConnected) {
-                                    context.getString(R.string.best_already)
-                                } else {
-                                    context.getString(
-                                        R.string.best_started_fmt,
-                                        outcome.candidate.profile.name,
-                                    )
-                                },
-                            )
-                        }
-                        is OneTapOutcome.NoEvidence -> scope.launch {
-                            snackbar.showSnackbar(
-                                context.getString(
-                                    when (outcome.plan.emptyReason) {
-                                        BestConnectionPlanner.EmptyReason.NO_PROFILES ->
-                                            R.string.best_empty_no_profiles
-                                        BestConnectionPlanner.EmptyReason
-                                            .ALL_EVIDENCE_STALE_OR_FAILED ->
-                                            R.string.best_empty_stale
-                                        BestConnectionPlanner.EmptyReason
-                                            .NO_AETHER_BASE_PROFILE ->
-                                            R.string.best_empty_no_base
-                                        else -> R.string.best_empty_no_evidence
-                                    },
-                                ),
-                            )
-                        }
-                        is OneTapOutcome.NeedsVpnConsent -> scope.launch {
-                            snackbar.showSnackbar(
-                                context.getString(R.string.error_vpn_permission),
-                            )
-                        }
-                    }
-                }
-            },
-            onRunAdvisor = {
-                haptic(ExpressiveHaptic.Tap)
-                onOpenAdvisor()
-            },
-            onTestConfigs = {
-                haptic(ExpressiveHaptic.Confirm)
-                ProfileTester.testAll(
-                    scope,
-                    allProfiles,
-                    settings.activeProfileId,
-                    latency,
-                )
-            },
-            onAddConfig = {
-                haptic(ExpressiveHaptic.Tap)
-                onOpenProfiles()
-            },
-            modifier = Modifier.padding(horizontal = 14.dp),
-        )
         HomeModeSegmented(
             mode = settings.defaultMode,
             socksPort = settings.socksPort,
@@ -1518,7 +1444,9 @@ private fun QuickProfileSwitcher(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(top = 8.dp)
+                    .premiumEdge(MaterialTheme.shapes.extraLarge)
+                    .premiumSheenOnce(MaterialTheme.shapes.extraLarge, key = expanded),
             ) {
                 Column(
                     Modifier
@@ -1614,7 +1542,15 @@ private fun QuickProfileSwitcher(
                                 expanded = false
                                 if (!selected) onSwitch(profile.id)
                             },
-                            modifier = Modifier.softListItem(profileIndex, stepMillis = 24),
+                            modifier = Modifier
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                    } else {
+                                        androidx.compose.ui.graphics.Color.Transparent
+                                    },
+                                )
+                                .softListItem(profileIndex, stepMillis = 24),
                         )
                     }
                     // The escape hatch into the full configs tab, as the list's

@@ -809,16 +809,23 @@ fun AetherAlertDialog(
     dismissButton: (@Composable () -> Unit)? = null,
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest) {
+        val dialogShape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
         Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+            shape = dialogShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .widthIn(min = 280.dp, max = 560.dp)
                 .fillMaxWidth()
                 .heightIn(max = 640.dp)
+                .premiumEdge(dialogShape)
+                .premiumSheenOnce(dialogShape)
                 .popEntrance(),
         ) {
             Column(Modifier.padding(24.dp)) {
+                // Premium detail: the same gradient dash that opens
+                // every section title opens the dialog - one voice.
+                PremiumTick(width = 28.dp)
+                Spacer(Modifier.height(14.dp))
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.material3.LocalContentColor provides
                         MaterialTheme.colorScheme.onSurface,

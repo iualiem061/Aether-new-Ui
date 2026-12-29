@@ -29,7 +29,7 @@ package com.aethergui.app.core
 object WhatsNew {
 
     /** Bump when a new entry becomes the "show once" one. */
-    const val CURRENT_KEY = "1.2.8"
+    const val CURRENT_KEY = "1.2.9"
 
     /** One text in all three app languages; the UI renders exactly one. */
     data class LocalizedText(val fa: String, val en: String, val ar: String) {
@@ -61,6 +61,66 @@ object WhatsNew {
     val entries: List<Entry> = listOf(
         Entry(
             key = CURRENT_KEY,
+            versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۹", en = "Version 1.2.9", ar = "الإصدار 1.2.9"),
+            released = true,
+            headline = LocalizedText(
+                fa = "خانه خلوت‌تر، اسکرول نرم‌تر، تلگرام واقعی‌تر",
+                en = "Cleaner Home, smoother scrolling, real Telegram proof",
+                ar = "رئيسية أنظف، تمرير أنعم، وإثبات حقيقي لتيليغرام",
+            ),
+            items = listOf(
+                Item(
+                    title = LocalizedText(
+                        fa = "کارت «بهترین اتصال» حذف شد",
+                        en = "Best Connection card removed",
+                        ar = "حُذفت بطاقة «أفضل اتصال»",
+                    ),
+                    body = LocalizedText(
+                        fa = "کارت بهترین اتصال از خانه کاملاً حذف شد و فقط دکمه‌ی تشخیص روی کارت اصلی ماند؛ منطق انتخاب بهترین مسیر و جابه‌جایی خودکار در پس‌زمینه می‌ماند، بدون کارت و ورودی تکراری.",
+                        en = "The Best Connection card is gone from Home and only the diagnosis pill on the hero remains; best-route planning and auto-failover keep working internally, with no duplicate card or entry.",
+                        ar = "حُذفت بطاقة أفضل اتصال من الرئيسية وبقي زر التشخيص على البطاقة الرئيسية فقط؛ تخطيط أفضل مسار والتبديل التلقائي يعملان داخلياً بلا بطاقة أو مدخل مكرر.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "اسکرول کانفیگ‌ها نرم شد",
+                        en = "Config scrolling is smooth now",
+                        ar = "تمرير الإعدادات صار ناعماً",
+                    ),
+                    body = LocalizedText(
+                        fa = "جعبه‌ی داخلی کانفیگ‌های عمومی که حرکت انگشت و پرتاب اسکرول را گیر می‌انداخت حذف شد؛ حالا همه‌ی کانفیگ‌ها در یک لیست واحد با یک اسکرول نرم حرکت می‌کنند و کارت آخر بالای ناوبری و دکمه‌ی ساخت کامل دیده می‌شود.",
+                        en = "The inner public-config box that trapped drags and flings is gone; every config now moves in one list with one smooth scroll, and the last card rests fully visible above the navigation and create button.",
+                        ar = "حُذف الصندوق الداخلي الذي كان يحبس السحب والتمرير؛ الآن تتحرك كل الإعدادات في قائمة واحدة بتمرير ناعم، والبطاقة الأخيرة ظاهرة كاملة فوق التنقل وزر الإنشاء.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "«متصل» یعنی تلگرام هم کار می‌کند",
+                        en = "Connected means Telegram works too",
+                        ar = "«متصل» يعني أن تيليغرام يعمل أيضاً",
+                    ),
+                    body = LocalizedText(
+                        fa = "حالا پیش از نمایش «متصل» برای کانفیگ‌ها، علاوه بر ترافیک واقعی وب، مسیر UDP/DNS و رسیدن به دیتاسنتر تلگرام هم آزموده می‌شود؛ IPv6 به‌جای هنگ‌کردن سریع رد می‌شود تا برنامه‌ها فوری روی IPv4 بیایند و اتصال‌های بلندعمر دیرتر قطع می‌شوند.",
+                        en = "Before a config may read Connected, the UDP/DNS relay and Telegram datacenter reachability are now proven alongside real web traffic; IPv6 is refused instantly instead of hanging so apps fall back to IPv4 at once, and long-lived connections are reaped later.",
+                        ar = "قبل أن يظهر «متصل» لأي إعداد، يُثبَت الآن مسار UDP/DNS والوصول إلى مركز بيانات تيليغرام إلى جانب حركة الويب الحقيقية؛ وIPv6 يُرفض فوراً بدل التعليق لتعود التطبيقات إلى IPv4 مباشرة، والاتصالات الطويلة تُقطع متأخراً.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "منوها و دیالوگ‌ها هم پریمیوم شدند",
+                        en = "Menus and dialogs went premium too",
+                        ar = "القوائم والحوارات صارت فاخرة أيضاً",
+                    ),
+                    body = LocalizedText(
+                        fa = "منوهای قدیمی، دیالوگ‌ها، گزینه‌های تنظیمات و ادیتور، لاگ و تشخیص با همان زبان بصری کارت‌های اصلی بازطراحی شدند؛ انیمیشن‌ها سبک و یک‌باره‌اند و با کاهش حرکت یا باتری کم کاملاً می‌ایستند.",
+                        en = "The old menus, dialogs, settings and editor options, logs and diagnosis now speak the same visual language as the main cards; animations are light and one-shot, and stop completely under reduce-motion or low battery.",
+                        ar = "القوائم القديمة والحوارات وخيارات الإعدادات والمحرر والسجل والتشخيص تتكلم الآن اللغة البصرية نفسها كبطاقات الرئيسية؛ الحركات خفيفة ولمرة واحدة، وتتوقف تماماً مع تقليل الحركة أو ضعف البطارية.",
+                    ),
+                ),
+            ),
+        ),
+        Entry(
+            key = "1.2.8",
             versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۸", en = "Version 1.2.8", ar = "الإصدار 1.2.8"),
             released = true,
             headline = LocalizedText(

@@ -1,5 +1,9 @@
 package com.aethergui.app.ui.screens
 
+import com.aethergui.app.ui.components.premiumSheenOnce
+
+import com.aethergui.app.ui.components.premiumEdge
+
 import android.content.Intent
 import com.aethergui.app.ui.motion.softPressed
 import androidx.compose.animation.togetherWith
@@ -429,6 +433,8 @@ private fun ModeCard(
         border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
         interactionSource = modeInteraction,
         modifier = modifier.heightIn(min = 76.dp)
+            .premiumEdge(RoundedCornerShape(32.dp), strength = if (selected) 0f else 1f)
+            .premiumSheenOnce(RoundedCornerShape(32.dp), key = selected)
             .softPressed(modeInteraction, pressedScale = 0.97f),
     ) {
         Row(
@@ -629,7 +635,9 @@ private fun GuideCard(title: String, steps: List<String>) {
     androidx.compose.material3.Surface(
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth()
+            .premiumEdge(RoundedCornerShape(32.dp))
+            .premiumSheenOnce(RoundedCornerShape(32.dp), key = open),
     ) {
         Column {
             val guideInteraction = remember {

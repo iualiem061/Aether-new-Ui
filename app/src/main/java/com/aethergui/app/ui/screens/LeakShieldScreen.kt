@@ -1,5 +1,9 @@
 package com.aethergui.app.ui.screens
 
+import com.aethergui.app.ui.components.premiumSheenOnce
+
+import com.aethergui.app.ui.components.premiumEdge
+
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
@@ -334,7 +338,9 @@ private fun ShieldRowCard(
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth()
+            .premiumEdge(RoundedCornerShape(32.dp))
+            .premiumSheenOnce(RoundedCornerShape(32.dp), key = row.state),
     ) {
         Row(
             Modifier.padding(horizontal = 18.dp, vertical = 14.dp),

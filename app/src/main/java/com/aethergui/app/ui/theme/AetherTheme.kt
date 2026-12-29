@@ -344,7 +344,9 @@ private val NoirScheme = darkColorScheme(
 )
 
 private val ExpressiveShapes = Shapes(
-    extraSmall = RoundedCornerShape(12.dp),
+    // 20dp: text fields, chips and small menus share the premium
+    // rounded language instead of the stock near-square corners.
+    extraSmall = RoundedCornerShape(20.dp),
     small = RoundedCornerShape(20.dp),
     medium = RoundedCornerShape(20.dp),
     large = RoundedCornerShape(24.dp),

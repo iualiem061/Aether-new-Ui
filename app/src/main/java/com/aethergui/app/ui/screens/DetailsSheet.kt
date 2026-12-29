@@ -1,5 +1,9 @@
 package com.aethergui.app.ui.screens
 
+import com.aethergui.app.ui.components.premiumSheenOnce
+
+import com.aethergui.app.ui.components.premiumEdge
+
 import android.content.Intent
 import com.aethergui.app.ui.motion.softAppear
 import androidx.compose.foundation.Canvas
@@ -241,7 +245,8 @@ fun ConnectionDetailsSheet(
                         .fillMaxWidth()
                         .animateContentSizeSoft()
                         .clip(RoundedCornerShape(32.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .premiumEdge(RoundedCornerShape(32.dp)),
                 ) {
                     rows.forEachIndexed { index, row ->
                         DetailRow(row, index = index) {
@@ -412,6 +417,8 @@ private fun LatencyCard(
         modifier
             .clip(RoundedCornerShape(32.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .premiumEdge(RoundedCornerShape(32.dp))
+            .premiumSheenOnce(RoundedCornerShape(32.dp), key = current)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
