@@ -1,0 +1,241 @@
+package com.aethergui.app.core
+
+/**
+ * What's New (priority 7): the release-notes data behind
+ * `ui/screens/WhatsNewScreen.kt`.
+ *
+ * There was no what's-new surface in the app before this file. The data
+ * lives here, trilingual (FA/EN/AR) in one place, so the screen is a pure
+ * renderer and the "show once per version" decision is unit-testable.
+ * Language purity rule: a [LocalizedText] always carries ALL THREE languages;
+ * the UI picks exactly one from the active locale and never mixes them
+ * (proper names / protocol names / version numbers excepted).
+ *
+ * Content honesty: the first entry is the CURRENT UNRELEASED round
+ * (commits after v1.2.6 on ui/map-aurora: premium-details polish, proven
+ * routes, tunnel leak guard, plus this round's one-tap best connection
+ * with auto-failover, leak shield, sanitized bug report, config health
+ * score and this screen). It is labelled unreleased in every language and must be
+ * re-labelled with the real version number when that round ships - do
+ * not present it as already released. The second entry is v1.2.6, the
+ * most recent shipped round. Nothing here claims a fix the code does
+ * not contain.
+ *
+ * Integration hooks (deliberately not wired here - shared files):
+ *  - Show [WhatsNewScreen] once when [shouldShow] is true for the
+ *    running versionName, then persist [CURRENT_KEY] as seen
+ *    (SettingsStore field, e.g. `whatsNewSeenKey`).
+ *  - A permanent entry point in Settings > About ("What's new" row)
+ *    that opens the same screen with all entries.
+ *  - On release of the unreleased round: set its [Entry.versionLabel]
+ *    to the shipped version, `released = true`, bump [CURRENT_KEY].
+ */
+object WhatsNew {
+
+    /** Bump when a new entry becomes the "show once" one. */
+    const val CURRENT_KEY = "unreleased-after-1.2.6"
+
+    /** One text in all three app languages; the UI renders exactly one. */
+    data class LocalizedText(val fa: String, val en: String, val ar: String) {
+        /** [languageTag] is the active locale's language ("fa", "en", "ar"). */
+        fun pick(languageTag: String): String = when {
+            languageTag.equals("fa", ignoreCase = true) -> fa
+            languageTag.equals("ar", ignoreCase = true) -> ar
+            else -> en
+        }
+    }
+
+    /** One change line: short title + one honest sentence of detail. */
+    data class Item(
+        val title: LocalizedText,
+        val body: LocalizedText,
+    )
+
+    /** One release (or the unreleased round) worth of notes. */
+    data class Entry(
+        /** Stable id for seen-tracking; never reuse across releases. */
+        val key: String,
+        /** Display label, e.g. "1.2.6"; the unreleased round says so. */
+        val versionLabel: LocalizedText,
+        val released: Boolean,
+        val headline: LocalizedText,
+        val items: List<Item>,
+    )
+
+    val entries: List<Entry> = listOf(
+        Entry(
+            key = CURRENT_KEY,
+            versionLabel = LocalizedText(
+                fa = "نسخه‌ی بعدی — هنوز منتشر نشده",
+                en = "Next update — not released yet",
+                ar = "التحديث التالي — لم يُصدَر بعد",
+            ),
+            released = false,
+            headline = LocalizedText(
+                fa = "بهترین اتصال، سپر نشتی و نمره‌های صادقانه",
+                en = "Best connection, leak shield and honest scores",
+                ar = "أفضل اتصال ودرع تسرب ونتائج صادقة",
+            ),
+            items = listOf(
+                Item(
+                    title = LocalizedText(
+                        fa = "بهترین اتصال با یک ضربه",
+                        en = "One-tap best connection",
+                        ar = "أفضل اتصال بلمسة واحدة",
+                    ),
+                    body = LocalizedText(
+                        fa = "کارت تازه‌ی خانه بهترین گزینه‌ی اندازه‌گیری‌شده روی همین شبکه را نشان می‌دهد و با یک ضربه وصل می‌شود؛ اگر خطا بدهد، گزینه‌ی اندازه‌گیری‌شده‌ی بعدی خودکار ادامه می‌دهد. بدون اندازه‌گیری، هیچ حدسی «بهترین» نمی‌شود.",
+                        en = "The new Home card shows the best measured option on this network and connects in one tap; if it fails, the next measured candidate takes over automatically. With no measurement, no guess is ever called best.",
+                        ar = "تعرض بطاقة الرئيسية الجديدة أفضل خيار مقاس على هذه الشبكة وتتصل بلمسة واحدة؛ إذا فشل، يتولى المرشح المقاس التالي تلقائياً. وبدون قياس، لا يُسمّى أي تخمين الأفضل.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "سپر نشتی",
+                        en = "Leak shield",
+                        ar = "درع التسرب",
+                    ),
+                    body = LocalizedText(
+                        fa = "صفحه‌ی تازه‌ی سپر نشتی برای IP و DNS و IPv6 و قطع اضطراری و تونل جداگانه می‌گوید چه چیزی واقعاً ثابت شده و چه چیزی ثابت نشده؛ «ثابت‌نشده» دیگر شبیه «محافظت‌شده» دیده نمی‌شود.",
+                        en = "The new leak-shield page says, for IP, DNS, IPv6, kill switch and split tunneling, what is actually proven and what is not; not proven no longer looks like protected.",
+                        ar = "تقول صفحة درع التسرب الجديدة، لعناوين IP وDNS وIPv6 وحظر الحركة والنفق المنفصل، ما هو مثبت فعلاً وما هو غير مثبت؛ وغير المثبت لم يعد يبدو محمياً.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "گزارش خطای پاک‌سازی‌شده",
+                        en = "Sanitized bug report",
+                        ar = "تقرير خطأ منقّح",
+                    ),
+                    body = LocalizedText(
+                        fa = "گزارش خطا پیش از ارسال دقیقاً همان چیزی را نشان می‌دهد که فرستاده می‌شود و به‌صورت پیش‌فرض IP و دامنه و رمز و توکن و لینک کانفیگ را حذف می‌کند. کپی لاگ و گزارش خرابی هم پیش‌فرض پاک‌سازی می‌شوند.",
+                        en = "The bug report shows exactly what will be sent before you send it, and by default removes IPs, hosts, passwords, tokens and config links. Log and crash copies are sanitized by default too.",
+                        ar = "يعرض تقرير الخطأ بالضبط ما سيُرسَل قبل إرساله، ويحذف افتراضياً عناوين IP والنطاقات وكلمات المرور والرموز وروابط الإعدادات. ونسخ السجل وتقرير الأعطال منقّحة افتراضياً أيضاً.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "نمره‌ی سلامت هر کانفیگ",
+                        en = "A health score for every config",
+                        ar = "نتيجة صحة لكل إعداد",
+                    ),
+                    body = LocalizedText(
+                        fa = "تأخیر، پایداری سابقه و اثبات واقعی تانل در یک نمره جمع می‌شود؛ روی آن نوشته می‌شود که فقط تست TCP است یا تانل واقعاً اثبات شده. وقتی داده کافی نباشد، به‌جای نمره‌ی ساختگی می‌گوید هنوز شواهد کافی نیست.",
+                        en = "Latency, history stability and real tunnel proof combine into one score, labelled as TCP-only or truly tunnel-proven. When there is not enough evidence it says so instead of inventing a number.",
+                        ar = "يجمع زمن الاستجابة واستقرار السجل وإثبات النفق الحقيقي في نتيجة واحدة، موسومة بأنها TCP فقط أو مثبتة النفق حقاً. وعندما لا تكفي الأدلة يقول ذلك بدلاً من اختراع رقم.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "مسیرهای اثبات‌شده",
+                        en = "Proven routes only",
+                        ar = "المسارات المثبتة فقط",
+                    ),
+                    body = LocalizedText(
+                        fa = "فقط مسیری «اثبات‌شده» نشان داده می‌شود که با درخواست واقعی از داخل تانل اندازه‌گیری شده باشد؛ حدس و تست ساده‌ی اتصال دیگر برچسب اثبات نمی‌گیرد.",
+                        en = "A route is only highlighted as proven when a real request through the tunnel measured it; a guess or a plain connect test no longer earns that label.",
+                        ar = "لا يُبرَز المسار كمثبت إلا عندما يقيسه طلب حقيقي عبر النفق؛ فالتخمين أو اختبار اتصال بسيط لم يعد يستحق هذا الوصف.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "صفحه‌ی «تازه‌ها»",
+                        en = "This What's New page",
+                        ar = "صفحة «الجديد» هذه",
+                    ),
+                    body = LocalizedText(
+                        fa = "از این به بعد تغییرات هر نسخه همین‌جا، کوتاه و صادقانه نوشته می‌شود تا بدانی دقیقاً چه چیزی عوض شده.",
+                        en = "From now on each version's changes are written here, briefly and honestly, so you know exactly what changed.",
+                        ar = "من الآن تُكتب تغييرات كل إصدار هنا، باختصار وصدق، لتعرف بالضبط ما الذي تغيّر.",
+                    ),
+                ),
+            ),
+        ),
+        Entry(
+            key = "1.2.6",
+            versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۶", en = "Version 1.2.6", ar = "الإصدار 1.2.6"),
+            released = true,
+            headline = LocalizedText(
+                fa = "اتصال صادقانه‌تر، باتری کمتر، دکمه و ناوبری درست‌تر",
+                en = "More honest connection, less battery, better button and navigation",
+                ar = "اتصال أصدق وبطارية أقل وزر وتنقّل أفضل",
+            ),
+            items = listOf(
+                Item(
+                    title = LocalizedText(
+                        fa = "«متصل» یعنی واقعاً متصل",
+                        en = "Connected means really connected",
+                        ar = "متصل يعني متصلاً حقاً",
+                    ),
+                    body = LocalizedText(
+                        fa = "برنامه فقط وقتی «متصل» نشان می‌دهد که پاسخ واقعی از داخل تانل برگشته باشد؛ کانفیگی که فقط ظاهراً وصل می‌شود دیگر سبز نمی‌شود.",
+                        en = "The app only shows connected after a real response comes back through the tunnel; a config that merely looks connected no longer turns green.",
+                        ar = "لا يعرض التطبيق «متصل» إلا بعد عودة رد حقيقي عبر النفق؛ والإعداد الذي يبدو متصلاً فقط لم يعد يتحول إلى الأخضر.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "مصرف باتری کمتر",
+                        en = "Lower battery use",
+                        ar = "استهلاك بطارية أقل",
+                    ),
+                    body = LocalizedText(
+                        fa = "انیمیشن‌های پس‌زمینه محدود شد و بررسی‌های دوره‌ای سبک‌تر شدند تا برنامه در پس‌زمینه بی‌دلیل بیدار نماند.",
+                        en = "Ambient animation is capped and periodic checks are lighter, so the app does not keep waking up in the background for nothing.",
+                        ar = "الحركة المحيطة محدودة والفحوص الدورية أخف، فلا يبقى التطبيق يستيقظ في الخلفية بلا سبب.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "دکمه‌ی ساخت کانفیگ و ناوبری",
+                        en = "Create button and navigation",
+                        ar = "زر الإنشاء والتنقّل",
+                    ),
+                    body = LocalizedText(
+                        fa = "دکمه‌ی ساخت کانفیگ پایین‌تر و کنار ناوبری نشست و هندسه‌ی نوار ناوبری اصلاح شد تا چیزی روی هم نیفتد و همه‌چیز کامل دیده شود.",
+                        en = "The create-config button sits lower, next to the navigation, and the navigation bar geometry was fixed so nothing overlaps and everything stays fully visible.",
+                        ar = "يجلس زر إنشاء الإعداد أخفض، بجوار التنقّل، وأُصلحت هندسة شريط التنقّل فلا شيء يتداخل وكل شيء يبقى ظاهراً بالكامل.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "گزینه‌ی قطع اضطراری (Kill switch)",
+                        en = "Kill-switch option",
+                        ar = "خيار حظر الحركة عند الانقطاع",
+                    ),
+                    body = LocalizedText(
+                        fa = "در تنظیمات، راه میان‌بُر تنظیمات VPN اندروید اضافه شد تا با «همیشه روشن» و «قطع ترافیک بدون VPN» اگر تانل افتاد چیزی نشت نکند.",
+                        en = "Settings gained a shortcut to Android's VPN options, so Always-on VPN and Block connections without VPN can stop any leak if the tunnel drops.",
+                        ar = "حصلت الإعدادات على اختصار إلى خيارات VPN في أندرويد، ليوقف VPN دائم التشغيل وحظر الاتصالات بدون VPN أي تسرب إذا سقط النفق.",
+                    ),
+                ),
+                Item(
+                    title = LocalizedText(
+                        fa = "تست کانفیگ‌ها دقیق‌تر شد",
+                        en = "Sharper config testing",
+                        ar = "اختبار إعدادات أدق",
+                    ),
+                    body = LocalizedText(
+                        fa = "نتیجه‌های قدیمی دیگر «سریع‌ترین» را انتخاب نمی‌کنند و کانفیگ مرده یا کند برنده نمی‌شود؛ انتخاب سریع‌ترین فقط از اندازه‌گیری تازه می‌آید.",
+                        en = "Stale results no longer pick the fastest config, and a dead or slow config cannot win; the fastest pick comes only from fresh measurements.",
+                        ar = "النتائج القديمة لم تعد تختار أسرع إعداد، والإعداد الميت أو البطيء لا يمكنه الفوز؛ فاختيار الأسرع يأتي فقط من قياسات جديدة.",
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    /** The entry the show-once flow presents, if any. */
+    fun current(): Entry? = entries.firstOrNull { it.key == CURRENT_KEY }
+
+    /**
+     * Show-once decision, pure for testing: show when the current entry
+     * has not been seen yet. A fresh install (nothing seen, no previous
+     * version) does NOT get a what's-new wall on first launch - the
+     * notes stay reachable from Settings > About instead.
+     */
+    fun shouldShow(seenKey: String?, isFreshInstall: Boolean): Boolean {
+        if (isFreshInstall) return false
+        return seenKey != CURRENT_KEY
+    }
+}
