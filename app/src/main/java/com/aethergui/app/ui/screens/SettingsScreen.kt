@@ -106,6 +106,7 @@ import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.GithubIcon
 import com.aethergui.app.ui.components.GroupedAccordionSection
 import com.aethergui.app.ui.components.GroupedRow
+import com.aethergui.app.ui.components.premiumEdge
 import com.aethergui.app.ui.components.InstagramIcon
 import com.aethergui.app.ui.components.RowPosition
 import com.aethergui.app.ui.components.SelectionField
@@ -1642,7 +1643,11 @@ private fun SettingLink(title: String, hint: String?, value: String) {
             label = "settingLinkValue",
         ) { current ->
             if (current.isNotBlank()) {
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.premiumEdge(RoundedCornerShape(50)),
+                ) {
                     Text(
                         current,
                         style = com.aethergui.app.ui.theme.AetherTextStyles.dataMedium,

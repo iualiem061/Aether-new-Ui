@@ -162,10 +162,10 @@ fun SelectionField(
             Surface(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp),
+                    .padding(top = 6.dp)
+                    .premiumEdge(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)),
             ) {
                 val scroll = rememberScrollState()
                 Column(

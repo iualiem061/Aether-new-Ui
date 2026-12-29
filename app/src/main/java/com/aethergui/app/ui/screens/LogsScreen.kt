@@ -60,6 +60,7 @@ import com.aethergui.app.core.CrashGuard
 import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.components.premiumEdge
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -329,8 +330,8 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
         androidx.compose.material3.Surface(
             shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                .premiumEdge(RoundedCornerShape(32.dp))
                 .softAppear(delayMillis = 90, rise = 8.dp),
         ) {
             Row(
@@ -362,7 +363,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     .softAppear(delayMillis = 120, rise = 10.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
+                    .premiumEdge(RoundedCornerShape(32.dp))
                     .padding(
                         start = 14.dp, end = 14.dp, top = 10.dp,
                         bottom = com.aethergui.app.ui.LocalNavClearance.current + 10.dp,

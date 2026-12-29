@@ -126,6 +126,7 @@ import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SectionEyebrow
+import com.aethergui.app.ui.components.premiumEdge
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -1168,6 +1169,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 // sweep - but only while it is inviting (empty list or
                 // connecting); a settled list keeps a still ring so no
                 // perpetual clock burns battery over the configs.
+                .premiumEdge(RoundedCornerShape(50))
                 .livelyFabAura(
                     active = profiles.isEmpty() ||
                         tunnelState == ConnectionState.CONNECTING,
@@ -1379,13 +1381,12 @@ private fun ProfileRow(
         Surface(
             shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f - activeAlpha),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 1f - activeAlpha),
-            ),
             interactionSource = rowInteraction,
             modifier = Modifier
                 .fillMaxWidth()
+                // Premium gradient edge on the quiet card; it fades out
+                // exactly as the active gradient fades in.
+                .premiumEdge(RoundedCornerShape(32.dp), strength = 1f - activeAlpha)
                 .softPressed(rowInteraction, pressedScale = 0.98f)
                 .clip(RoundedCornerShape(32.dp))
                 .background(
@@ -2224,8 +2225,7 @@ private fun BatchTestCard(
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.animateContentSize(
+        modifier = modifier.premiumEdge(RoundedCornerShape(32.dp)).animateContentSize(
             animationSpec = androidx.compose.animation.core.spring(
                 dampingRatio = 0.9f,
                 stiffness = 380f,

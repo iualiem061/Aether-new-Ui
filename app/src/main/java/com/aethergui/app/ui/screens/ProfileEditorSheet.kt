@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInHorizontally
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.components.AetherSwitch
+import com.aethergui.app.ui.components.premiumEdge
 import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.AnimatedVisibility
@@ -1776,7 +1777,17 @@ private fun CountryPane(
     // the core tries each pick until one answers, and a fully unreachable
     // list is refused at connect time with an honest error).
     val reachable = remember(method) { Countries.exitChoices(method).toSet() }
-    val list = remember(query, method) {
+    // Measured truth, kept apart from the static reachability list above:
+    // only exits the advisor really probed on this network, landed in the
+    // pinned country, and measured recently may carry the proven badge.
+    val measuredRoutes by com.aethergui.app.core.Availability.routes
+        .collectAsStateWithLifecycle()
+    val proven = remember(measuredRoutes, method) {
+        com.aethergui.app.core.ProvenRoutes.provenExits(
+            measuredRoutes, method, System.currentTimeMillis(),
+        )
+    }
+    val list = remember(query, method, proven) {
         val q = query.trim().lowercase(locale)
         fun search(codes: List<String>) =
             if (q.isEmpty()) codes
@@ -1785,7 +1796,12 @@ private fun CountryPane(
                     Countries.displayName(code, locale).lowercase(locale).contains(q)
             }
         val supported = search(
-            Countries.exitChoices(method).sortedBy { Countries.displayName(it, locale) },
+            // Proven exits first; the rest keep name order. Reachable is
+            // a static property of the method, proven is a measurement.
+            Countries.exitChoices(method).sortedWith(
+                compareByDescending<String> { it in proven }
+                    .thenBy { Countries.displayName(it, locale) },
+            ),
         )
         val rest = search(
             Countries.CODES.filter { it !in reachable }
@@ -1925,6 +1941,7 @@ private fun CountryPane(
                     title = Countries.displayName(code, locale),
                     protocols = Countries.exitProtocols(code),
                     emphasize = method,
+                    proven = code in proven,
                     selected = isOn,
                     onClick = { emit(false, if (isOn) selected - code else selected + code) },
                 )
@@ -1941,6 +1958,7 @@ private fun CountryPane(
                     title = Countries.displayName(code, locale),
                     protocols = Countries.exitProtocols(code),
                     emphasize = method,
+                    proven = code in proven,
                     selected = isOn,
                     onClick = { emit(false, if (isOn) selected - code else selected + code) },
                 )
@@ -2033,6 +2051,8 @@ private fun CountryRow(
     /** v1.0.22: the method being edited - its badge fills so "which
      *  protocol connects here" reads at a glance. */
     emphasize: Method? = null,
+    /** True only for a measured, fresh, correctly-landed exit. */
+    proven: Boolean = false,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -2049,6 +2069,14 @@ private fun CountryRow(
             Flag(code, Modifier.size(26.dp, 18.dp))
             Column(Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.bodyLarge)
+                if (proven) {
+                    Text(
+                        text = stringResource(R.string.exit_loc_proven),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
                 if (protocols.isNotEmpty()) {
                     Row(
                         Modifier.padding(top = 4.dp),
@@ -2286,8 +2314,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
+        modifier = Modifier.fillMaxWidth().premiumEdge(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
     ) {
         Row(
             Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),
@@ -2324,9 +2351,8 @@ private fun EditorFold(
             onClick = { expanded = !expanded },
             shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             interactionSource = foldInteraction,
-            modifier = Modifier.fillMaxWidth().softPressed(foldInteraction),
+            modifier = Modifier.fillMaxWidth().premiumEdge(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).softPressed(foldInteraction),
         ) {
             Row(
                 Modifier.heightIn(min = 72.dp).padding(horizontal = 18.dp, vertical = 12.dp),

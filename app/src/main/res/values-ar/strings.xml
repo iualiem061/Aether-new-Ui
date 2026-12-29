@@ -313,6 +313,7 @@
     <string name="split_selected">تم اختيار %1$d</string>
     <string name="split_empty">لا تطبيقات تطابق البحث</string>
     <string name="split_vpn_only">تقسيم النفق يعمل في وضع VPN فقط</string>
+    <string name="split_leak_warning">التطبيقات خارج النفق تتصل مباشرة وترى عنوان IP الحقيقي. التطبيقات داخل النفق فقط هي المحمية.</string>
 
     <!-- v1.0.15: تجاوز التطبيقات الإيرانية بذكاء -->
     <string name="split_iranian_smart">تجاوز ذكي للتطبيقات الإيرانية</string>
@@ -486,6 +487,8 @@
     <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تقسيم الحزم</string>
     <string name="advisor_combo_wg">WireGuard (WARP)</string>
     <string name="advisor_combo_gool">gool (WARP داخل WARP)</string>
+    <string name="advisor_combo_wiw">WiW (WireGuard داخل WireGuard)</string>
+    <string name="advisor_combo_mim">MiM (MASQUE داخل MASQUE)</string>
     <string name="advisor_combo_testing">جارٍ التفاوض على نفق حقيقي…</string>
     <string name="advisor_combo_fail">فشل</string>
     <string name="advisor_ranked_hint">الترتيب حسب طلب حقيقي عبر كل نفق</string>
@@ -829,7 +832,8 @@
     <string name="method_ss_hint">خادم حقيقي (نواة Xray): تشفير AEAD أو 2022 + كلمة مرور</string>
     <string name="method_hysteria2_hint">خادم حقيقي (نواة Xray): QUIC + TLS، مصادقة بكلمة مرور، سريع على الخطوط المزدحمة</string>
     <string name="ss_method_hint">يجب أن يطابق الخادم؛ تشفيرات 2022 تتطلب مفتاح base64 ككلمة مرور</string>
-    <string name="exit_loc_supported">يتصل مباشرة مع %1$s</string>
+    <string name="exit_loc_supported">مسارات الخروج لـ %1$s</string>
+    <string name="exit_loc_proven">تم قياسه على هذه الشبكة</string>
     <string name="exit_loc_others">بقية الدول</string>
     <string name="psiphon_region_auto">تلقائي (أقرب خادم)</string>
     <string name="aurora_intensity">شدة الشفق</string>

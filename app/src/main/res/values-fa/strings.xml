@@ -409,6 +409,7 @@
     <string name="split_selected">%1$d انتخاب شد</string>
     <string name="split_empty">اپی با این جستجو پیدا نشد</string>
     <string name="split_vpn_only">تونل‌زنی تفکیکی فقط در حالت VPN اعمال می‌شود</string>
+    <string name="split_leak_warning">اپ‌هایی که بیرون تونل‌اند مستقیم وصل می‌شوند و IP واقعی شما را می‌بینند. فقط اپ‌های داخل تونل محافظت می‌شوند.</string>
 
     <!-- v1.0.15: عبور هوشمند اپ‌های ایرانی -->
     <string name="split_iranian_smart">عبور هوشمند اپ‌های ایرانی</string>
@@ -582,6 +583,8 @@
     <string name="advisor_combo_masque_h2frag">MASQUE (H2) · تکه‌تکه‌سازی</string>
     <string name="advisor_combo_wg">WireGuard (WARP)</string>
     <string name="advisor_combo_gool">gool (WARP در WARP)</string>
+    <string name="advisor_combo_wiw">WiW (WireGuard در WireGuard)</string>
+    <string name="advisor_combo_mim">MiM (MASQUE در MASQUE)</string>
     <string name="advisor_combo_testing">در حال برقراری تونل واقعی…</string>
     <string name="advisor_combo_fail">ناموفق</string>
     <string name="advisor_ranked_hint">رتبه‌بندی بر اساس یک درخواست واقعی از داخل هر تونل</string>
@@ -830,7 +833,8 @@
     <string name="method_ss_hint">سرور واقعی (هسته Xray): رمزنگاری AEAD یا 2022 + رمز</string>
     <string name="method_hysteria2_hint">سرور واقعی (هسته Xray): QUIC + TLS، رمز، سریع روی خطوط پراختلال</string>
     <string name="ss_method_hint">باید با سرور یکی باشد؛ رمزنگاری‌های ۲۰۲۲ کلید base64 می‌خواهند</string>
-    <string name="exit_loc_supported">با %1$s بی‌درنگ وصل می‌شود</string>
+    <string name="exit_loc_supported">مسیرهای خروج %1$s</string>
+    <string name="exit_loc_proven">روی این شبکه اندازه‌گیری شده</string>
     <string name="exit_loc_others">سایر کشورها</string>
     <string name="psiphon_region_auto">خودکار (نزدیک‌ترین سرور)</string>
     <string name="aurora_intensity">شدت شفق</string>

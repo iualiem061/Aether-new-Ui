@@ -7,6 +7,7 @@
 package com.aethergui.app.ui.screens
 
 import com.aethergui.app.ui.components.AetherSwitch
+import com.aethergui.app.ui.components.premiumEdge
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -270,8 +271,7 @@ fun AdvisorScreen(
                 Surface(
                     shape = RoundedCornerShape(32.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().premiumEdge(RoundedCornerShape(32.dp)),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Line 1: the two headline facts as quiet chips.
@@ -443,8 +443,7 @@ fun AdvisorScreen(
                 Surface(
                     shape = RoundedCornerShape(32.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().premiumEdge(RoundedCornerShape(32.dp)),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.dnsResults.take(6).forEach { entry ->
@@ -768,8 +767,7 @@ private fun LocationProbeRow(result: NetworkAdvisor.LocationResult) {
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().premiumEdge(RoundedCornerShape(32.dp)),
     ) {
         Row(
             Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),

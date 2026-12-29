@@ -359,6 +359,20 @@ object NetworkAdvisor {
                 id = "gool", labelRes = R.string.advisor_combo_gool,
                 method = Method.GOOL,
             )
+            // WiW (classic gool) and MiM were missing from the sweep, so
+            // two of the editor's methods could never earn a measured
+            // verdict. Tor/Psiphon-in-tunnel stay out on purpose: their
+            // main SOCKS port is the WARP exit, so a trace there would
+            // prove WARP while wearing a Tor label - the location
+            // ladder covers psiphon exits honestly instead.
+            list += Combo(
+                id = "wiw", labelRes = R.string.advisor_combo_wiw,
+                method = Method.GOOL_CLASSIC,
+            )
+            list += Combo(
+                id = "mim", labelRes = R.string.advisor_combo_mim,
+                method = Method.MIM,
+            )
         }
         // TCP candidates: MASQUE over HTTP/2 works where every UDP flow dies.
         list += Combo(
@@ -825,7 +839,10 @@ object NetworkAdvisor {
         LocationProbe(id = "psi_gb", method = Method.PSIPHON_ONLY, region = "GB", startupSecs = 200, needsUdp = false),
         LocationProbe(id = "psi_us", method = Method.PSIPHON_ONLY, region = "US", startupSecs = 200, needsUdp = false),
         LocationProbe(id = "psi_tr", method = Method.PSIPHON_ONLY, region = "TR", startupSecs = 200, needsUdp = false),
-        LocationProbe(id = "psi_ae", method = Method.PSIPHON_ONLY, region = "AE", startupSecs = 200, needsUdp = false),
+        // FR, not AE: AE is not a Psiphon egress region (see
+        // Countries.PSIPHON_REGIONS), so an AE probe's verdict would
+        // describe whatever region Psiphon silently substituted.
+        LocationProbe(id = "psi_fr", method = Method.PSIPHON_ONLY, region = "FR", startupSecs = 200, needsUdp = false),
     )
 
     /** Starts the exit-location ladder, v1.0.12: the network is fingerprinted

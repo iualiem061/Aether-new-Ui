@@ -782,9 +782,29 @@ object ConnectionManager {
                 // its loc is measured, never assumed. A blank loc (bare-IP
                 // fallback) leaves the origin honestly unknown.
                 _originIp.value = direct
-                _ipProtected.value = when {
-                    direct == null || direct.ip.isBlank() -> null
-                    else -> tunneled.ip != direct.ip
+                // With split tunneling active, apps outside the tunnel
+                // see the real IP by design: the device is only
+                // PARTIALLY protected, so the badge is withheld (null)
+                // instead of claiming "Protected" for the whole phone.
+                val s = settings.settings.value
+                val verdict = TunnelLeakGuard.verdict(
+                    mode = mode,
+                    tunneledIp = tunneled.ip,
+                    directIp = direct?.ip,
+                    splitActive = TunnelLeakGuard.splitActive(s.splitMode, s.splitPackages.size),
+                )
+                if (verdict == TunnelLeakGuard.Verdict.PARTIAL) {
+                    AetherProcess.append(
+                        "[*] leak check: tunnel exit differs from the real address, " +
+                            "but split tunneling lets some apps bypass by design; " +
+                            "those apps see the real IP",
+                    )
+                }
+                _ipProtected.value = when (verdict) {
+                    TunnelLeakGuard.Verdict.PROTECTED -> true
+                    TunnelLeakGuard.Verdict.LEAKING -> false
+                    TunnelLeakGuard.Verdict.PARTIAL,
+                    TunnelLeakGuard.Verdict.UNKNOWN -> null
                 }
             } else {
                 _ipProtected.value = null

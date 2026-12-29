@@ -103,17 +103,23 @@ fun SectionEyebrow(text: String, modifier: Modifier = Modifier, count: Int? = nu
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Premium detail: the gradient dash opens every section title,
+        // the fading rule closes the row - same voice in every tab.
+        PremiumTick()
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmallEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             softWrap = true,
-            modifier = Modifier.weight(1f, fill = false),
+            // No weight: the title keeps its full intrinsic width (never
+            // compressed by the hairline, which takes only what is left).
+            modifier = Modifier,
         )
         if (count != null) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.premiumEdge(CircleShape),
             ) {
                 Text(
                     text = count.toString(),
@@ -123,6 +129,7 @@ fun SectionEyebrow(text: String, modifier: Modifier = Modifier, count: Int? = nu
                 )
             }
         }
+        PremiumHairline(Modifier.weight(1f))
     }
 }
 
@@ -166,9 +173,9 @@ fun GroupedAccordionSection(
             onClick = { expanded = !expanded },
             shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
+                .premiumEdge(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
                 .softPressed(headerInteraction)
                 .semantics { contentDescription = title },
             interactionSource = headerInteraction,
@@ -245,7 +252,7 @@ fun GroupedRow(
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
     val rowInteraction = androidx.compose.runtime.remember { MutableInteractionSource() }
     Surface(
-        modifier = modifier.fillMaxWidth().animateContentSizeSoft().let { m ->
+        modifier = modifier.fillMaxWidth().premiumEdge(shape).animateContentSizeSoft().let { m ->
             if (onClick != null) {
                 m.softPressed(rowInteraction, pressedScale = 0.98f)
                     .clickable(
@@ -260,7 +267,6 @@ fun GroupedRow(
         },
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Box(
             Modifier
@@ -304,6 +310,22 @@ fun FloatingTitleBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         leading?.invoke()
+        // Premium detail: a short vertical gradient tick anchors the
+        // page title, mirroring the section dash below it.
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(26.dp)
+                .clip(CircleShape)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                        ),
+                    ),
+                ),
+        )
         Text(
             text = title,
             style = if (narrow) {
@@ -332,7 +354,9 @@ fun StatTile(
 ) {
     Surface(
         modifier = modifier
-            .softAppear(delayMillis = appearDelayMillis, rise = 8.dp),
+            .softAppear(delayMillis = appearDelayMillis, rise = 8.dp)
+            .premiumEdge(MaterialTheme.shapes.extraLarge)
+            .premiumSheenOnce(MaterialTheme.shapes.extraLarge, key = emphasized),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -384,7 +408,8 @@ fun EmptyState(
                 .size(96.dp)
                 .softFloat()
                 .clip(shapeSeat)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .premiumEdge(shapeSeat, strength = 0.7f),
             contentAlignment = Alignment.Center,
         ) {}
         Text(
@@ -411,7 +436,7 @@ fun EmptyState(
 fun StatusBadge(text: String, color: Color, modifier: Modifier = Modifier, pulse: Boolean = false) {
     val breath = rememberSoftBreathingState(periodMillis = 2600, active = pulse, parked = 0f)
     Surface(
-        modifier = modifier,
+        modifier = modifier.premiumEdge(CircleShape),
         shape = CircleShape,
         color = color.copy(alpha = 0.14f),
     ) {
@@ -445,7 +470,7 @@ fun WarpStatusBadge(active: Boolean, modifier: Modifier = Modifier) {
     val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     val breath = rememberSoftBreathingState(periodMillis = 2600, active = active, parked = 0f)
     Surface(
-        modifier = modifier,
+        modifier = modifier.premiumEdge(CircleShape),
         shape = CircleShape,
         color = color.copy(alpha = 0.14f),
     ) {
@@ -522,6 +547,7 @@ fun MethodAvatar(method: Method, size: Dp, modifier: Modifier = Modifier, active
             .size(size)
             .clip(seatShape)
             .background(seatBg)
+            .premiumEdge(seatShape, strength = if (active) 0f else 0.55f)
             .then(
                 if (active) {
                     Modifier.border(

@@ -91,6 +91,7 @@ import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SelectedCheck
 import com.aethergui.app.ui.components.StatusBadge
 import com.aethergui.app.ui.components.WarpStatusBadge
+import com.aethergui.app.ui.components.premiumSheenOnce
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.rememberHaptics
@@ -521,7 +522,11 @@ fun HomeScreen(
         // asked for after the exit-location surprises.
         if (state == ConnectionState.DISCONNECTED) {
             val measured by com.aethergui.app.core.Availability.routes.collectAsStateWithLifecycle()
-            val best = measured.values.filter { it.ok && it.ms > 0 }.minByOrNull { it.ms }
+            // Only a PROVEN route is suggested: fresh, and a pinned exit
+            // that really landed in the pinned country (ProvenRoutes).
+            val best = com.aethergui.app.core.ProvenRoutes.bestProven(
+                measured, System.currentTimeMillis(),
+            )
             best?.let { entry ->
                 val m = runCatching { Method.valueOf(entry.method) }.getOrNull()
                 if (m != null) {
@@ -552,17 +557,14 @@ fun HomeScreen(
                             TextButton(onClick = {
                                 haptic(ExpressiveHaptic.Confirm)
                                 val p = activeProfile
-                                val exit = entry.exit
                                 if (p != null) {
-                                    val updated = when (m) {
-                                        Method.GOOL -> p.copy(method = m, nat64 = exit, exitLoc = exit)
-                                        Method.MIM -> p.copy(method = m, handshakeVia = exit, exitLoc = "")
-                                        Method.MASQUE -> p.copy(method = m, exitLoc = "")
-                                        Method.PSIPHON, Method.PSIPHON_ONLY ->
-                                            p.copy(method = m, psiphonRegion = exit, exitLoc = "")
-                                        else -> p.copy(method = m)
-                                    }
-                                    ConnectionManager.profiles.upsert(updated)
+                                    // Mirror the exact probed route - a
+                                    // MASQUE|DE verdict was proven through
+                                    // the DE handshake helper, and applying
+                                    // it must keep that helper.
+                                    com.aethergui.app.core.ProvenRoutes
+                                        .applyToProfile(p, entry)
+                                        ?.let { ConnectionManager.profiles.upsert(it) }
                                 }
                             }) {
                                 Text(stringResource(R.string.suggest_apply))
@@ -990,7 +992,15 @@ private fun ExitCard(
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth().livelyBounceIn(ip?.ip).aetherModule()) {
+    Box(
+        modifier.fillMaxWidth().livelyBounceIn(ip?.ip).aetherModule()
+            // One quiet light sweep when the real exit IP lands - then
+            // still; skipped under reduce-motion / battery guard.
+            .premiumSheenOnce(
+                androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                key = ip?.ip,
+            ),
+    ) {
         Column(
             Modifier.padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

@@ -117,13 +117,19 @@ object Availability {
         val map = _routes.value.toMutableMap()
         results.forEach { r ->
             if (r.status == NetworkAdvisor.ProbeStatus.OK || r.status == NetworkAdvisor.ProbeStatus.FAIL) {
-                map[key(r.combo.method.name, "")] = Entry(
-                    method = r.combo.method.name,
-                    exit = "",
-                    ok = r.status == NetworkAdvisor.ProbeStatus.OK,
-                    ms = r.handshakeMs,
-                    exitCountry = r.exitCountry,
-                    at = now,
+                // Several combos share one method key; merge instead of
+                // letting the last combo erase a working sibling.
+                val k = key(r.combo.method.name, "")
+                map[k] = ProvenRoutes.mergeCombo(
+                    map[k],
+                    Entry(
+                        method = r.combo.method.name,
+                        exit = "",
+                        ok = r.status == NetworkAdvisor.ProbeStatus.OK,
+                        ms = r.handshakeMs,
+                        exitCountry = r.exitCountry,
+                        at = now,
+                    ),
                 )
             }
         }
@@ -156,10 +162,14 @@ object Availability {
     /** The measured verdict for a method+exit route, null when untested. */
     fun route(method: Method, exit: String): Entry? = _routes.value[key(method.name, exit)]
 
-    /** The best measured route that really carried traffic, for the suggestion. */
-    fun bestWorking(): Entry? = _routes.value.values
-        .filter { it.ok && it.ms > 0 }
-        .minByOrNull { it.ms }
+    /**
+     * The best PROVEN route for the suggestion: fresh, really carried
+     * traffic, and - when an exit was pinned - really landed there.
+     * Stale or wrong-country verdicts stay stored but are never
+     * suggested as if they were measured on this network just now.
+     */
+    fun bestWorking(nowMs: Long = System.currentTimeMillis()): Entry? =
+        ProvenRoutes.bestProven(_routes.value, nowMs)
 
     /**
      * A quick, honest reachability answer for an Xray server: a TCP dial to

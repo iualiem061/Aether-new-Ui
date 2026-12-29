@@ -410,6 +410,7 @@
     <string name="split_selected">%1$d selected</string>
     <string name="split_empty">No apps match the search</string>
     <string name="split_vpn_only">Split tunneling applies in VPN mode</string>
+    <string name="split_leak_warning">Apps outside the tunnel connect directly and see your real IP address. Only tunneled apps are protected.</string>
 
     <!-- v1.0.15: smart Iranian bypass -->
     <string name="split_iranian_smart">Smart bypass for Iranian apps</string>
@@ -583,6 +584,8 @@
     <string name="advisor_combo_masque_h2frag">MASQUE (H2) · Fragmentation</string>
     <string name="advisor_combo_wg">WireGuard (WARP)</string>
     <string name="advisor_combo_gool">gool (WARP-in-WARP)</string>
+    <string name="advisor_combo_wiw">WiW (WireGuard-in-WireGuard)</string>
+    <string name="advisor_combo_mim">MiM (MASQUE-in-MASQUE)</string>
     <string name="advisor_combo_testing">Negotiating a real tunnel…</string>
     <string name="advisor_combo_fail">Failed</string>
     <string name="advisor_ranked_hint">Ranked by a real end-to-end request through each tunnel</string>
@@ -833,7 +836,8 @@
     <string name="method_ss_hint">Real server (Xray core): AEAD or 2022 cipher + password</string>
     <string name="method_hysteria2_hint">Real server (Xray core): QUIC + TLS, password auth, fast on lossy lines</string>
     <string name="ss_method_hint">Must match the server; 2022 ciphers need a base64 key as the password</string>
-    <string name="exit_loc_supported">Connects fine with %1$s</string>
+    <string name="exit_loc_supported">Exit routes for %1$s</string>
+    <string name="exit_loc_proven">Measured on this network</string>
     <string name="exit_loc_others">Other countries</string>
     <string name="psiphon_region_auto">Automatic (nearest server)</string>
     <string name="aurora_intensity">Aurora intensity</string>

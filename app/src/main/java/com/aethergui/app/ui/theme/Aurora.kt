@@ -318,6 +318,20 @@ fun Modifier.auroraCard(corner: Int = 28, percent: Int = 0): Modifier {
     val shape = if (percent > 0) RoundedCornerShape(percent) else RoundedCornerShape(corner.dp)
     return this
         .clip(shape)
+        // Premium detail: diagonal gradient hairline - light catches the
+        // top-start corner, outline tone through the middle, a whisper
+        // of accent at the foot (white in Noir, so it stays monochrome).
+        // Static brush, drawn once; no clock, no battery cost.
+        .androidx.compose.foundation.border(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                0f to lerp(scheme.outlineVariant, scheme.onSurface, 0.42f),
+                0.38f to scheme.outlineVariant,
+                0.72f to scheme.outlineVariant.copy(alpha = 0.82f),
+                1f to lerp(scheme.outlineVariant, scheme.primary, 0.28f),
+            ),
+            shape = shape,
+        )
         .background(
             Brush.verticalGradient(
                 colors = listOf(

@@ -172,9 +172,8 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
     )
     Surface(
         shape = RoundedCornerShape(32.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().premiumEdge(RoundedCornerShape(32.dp)),
     ) {
         Column {
             Row(

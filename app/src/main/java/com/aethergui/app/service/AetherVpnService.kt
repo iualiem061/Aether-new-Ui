@@ -391,15 +391,26 @@ class AetherVpnService : VpnService() {
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
             // IPv6 inside the tunnel too, or v6 traffic leaks around it.
-            runCatching {
-                builder.addAddress("fc00::1", 64)
-                builder.addRoute("::", 0)
-            }
-            settings.dnsServers.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
-                .forEach { runCatching { builder.addDnsServer(it) } }
-            if (settings.dnsServers.isBlank()) {
-                // No DNS at all would leave in-tunnel resolution dead.
-                runCatching { builder.addDnsServer("1.1.1.1") }
+            // Fail CLOSED: this used to sit in runCatching, so a builder
+            // rejection silently produced a v4-only tunnel with every
+            // IPv6 flow going direct while the UI said "Protected".
+            // Refusing the connect is honest; leaking is not.
+            builder.addAddress("fc00::1", 64)
+            builder.addRoute("::", 0)
+            // DNS: only IP literals reach the builder (it rejects
+            // hostnames), and the list is never empty - an all-invalid
+            // setting used to leave the tunnel with no resolver at all.
+            var dnsAdded = 0
+            com.aethergui.app.core.TunnelLeakGuard
+                .sanitizeDnsServers(settings.dnsServers)
+                .forEach { server ->
+                    runCatching { builder.addDnsServer(server) }
+                        .onSuccess { dnsAdded++ }
+                }
+            if (dnsAdded == 0) {
+                // Even the fallback was refused: fail closed rather
+                // than let resolution escape to the system resolver.
+                builder.addDnsServer(com.aethergui.app.core.TunnelLeakGuard.FALLBACK_DNS)
             }
             // Leak protection: the tun already routes ALL of v4 and v6, and
             // the platform's allow-bypass default is "off" (setAllowBypass is

@@ -70,10 +70,13 @@ fun darkGlassTones(): GlassTones {
     return GlassTones(
         fill = scheme.surfaceContainerLow,
         chrome = scheme.surfaceContainer,
-        rimHi = scheme.outlineVariant,
+        // Premium detail: the rim is a gradient again (bright top edge,
+        // quiet sides, faint accent foot - white in Noir) with a 6%
+        // specular sliver under the top border. Static paint only.
+        rimHi = lerp(scheme.outlineVariant, scheme.onSurface, 0.45f),
         rimMid = scheme.outlineVariant,
-        rimLo = scheme.outlineVariant,
-        highlight = Color.Transparent,
+        rimLo = lerp(scheme.outlineVariant, scheme.primary, 0.30f),
+        highlight = scheme.onSurface.copy(alpha = 0.06f),
         shadow = Color(0x66000000),
     )
 }
@@ -86,10 +89,10 @@ fun lightGlassTones(): GlassTones {
     return GlassTones(
         fill = scheme.surfaceContainerLow,
         chrome = scheme.surfaceContainerLow,
-        rimHi = scheme.outlineVariant,
+        rimHi = Color.White.copy(alpha = 0.9f),
         rimMid = scheme.outlineVariant,
-        rimLo = scheme.outlineVariant,
-        highlight = Color.Transparent,
+        rimLo = lerp(scheme.outlineVariant, scheme.primary, 0.22f),
+        highlight = Color.White.copy(alpha = 0.55f),
         shadow = Color(0x140B0D10),
     )
 }

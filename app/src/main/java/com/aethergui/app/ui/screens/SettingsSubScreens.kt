@@ -162,6 +162,15 @@ fun SplitTunnelScreen(onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
+        // Leak honesty: whichever mode is picked, apps outside the
+        // tunnel go direct with the real IP. Say it where the choice
+        // is made, not only in a report.
+        Text(
+            text = stringResource(R.string.split_leak_warning),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
 
         // v1.0.16: the two modes as proper selection cards - equal width,
         // equal height, the chosen one in the accent, the quiet one plain.

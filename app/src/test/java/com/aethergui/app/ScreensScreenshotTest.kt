@@ -381,6 +381,23 @@ class ScreensScreenshotTest {
     }
 
     @Test
+    fun editorNoir() {
+        composeRule.setContent {
+            Screen(dark = true, tab = 1, noir = true) {
+                ProfileEditorSheet(
+                    initial = Profile(id = "shot-masque", name = "MASQUE", method = Method.MASQUE, exitLoc = "NL"),
+                    onDismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(600)
+        val roots = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
+        composeRule.onAllNodes(isRoot())[roots.lastIndex]
+            .captureRoboImage("src/test/snapshots/editor-noir.png")
+    }
+
+    @Test
     @Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h3000dp-xxhdpi")
     fun appearanceLightTall() {
         composeRule.setContent {
