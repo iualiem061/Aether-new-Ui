@@ -273,7 +273,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        // Do not setIntent: a consumed import link must not re-run
+        // when the activity is recreated.
         maybeImportConfig(intent)
         maybeAutoConnect(intent)
     }
