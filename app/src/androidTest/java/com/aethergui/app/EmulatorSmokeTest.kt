@@ -118,9 +118,12 @@ class EmulatorSmokeTest {
         compose.onNodeWithText("Configs").performClick(); settle()
         // One scroll: dashboard button at top, last config reachable.
         compose.onNodeWithTag("dashboard-open").assertIsDisplayed()
-        compose.onNodeWithTag("profiles-scroll").performTouchInput { swipeUp(); swipeUp(); swipeUp() }
+        repeat(18) {
+            compose.onNodeWithTag("profiles-scroll").performTouchInput { swipeUp() }
+            compose.mainClock.advanceTimeBy(400)
+        }
         settle()
-        compose.onNodeWithText("scroll-59").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("scroll-59").assertIsDisplayed()
         Log.i(TAG, "scrolled to last of 60 configs")
         // Bulk delete (the 5,053-config stuck-delete path) must finish fast.
         val t0 = System.currentTimeMillis()
@@ -152,6 +155,10 @@ class EmulatorSmokeTest {
             android.content.Intent.ACTION_VIEW,
             android.net.Uri.parse("aether://import?config=" + android.net.Uri.encode(link)),
         ).setClass(compose.activity, MainActivity::class.java)
+            .addFlags(
+                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP,
+            )
         compose.activity.startActivity(intent)
         settle(); Thread.sleep(1_000); settle()
         val saved = ConnectionManager.profiles.profiles.value
