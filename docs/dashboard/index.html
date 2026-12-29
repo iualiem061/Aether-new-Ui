@@ -1,142 +1,130 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8">
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>داشبورد کانفیگ عمومی رایگان — Aether</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:#030405;color:#f4f6f8}
-.wrap{max-width:760px;margin:auto;padding:20px 16px 40px}
-.hero{background:linear-gradient(135deg,#0b6bff,#35a7ff);border-radius:32px;padding:22px}
-.hero h1{margin:0 0 6px;font-size:26px;line-height:1.5}.hero p{margin:0;opacity:.92;line-height:1.9}
-.warn{background:#2a2003;border:1px solid #8a6d1a;color:#ffd75e;border-radius:20px;padding:12px 16px;margin:14px 0;line-height:1.9}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-select,input{flex:1;min-width:140px;background:#14171a;color:#fff;border:1px solid #2a2f35;border-radius:50px;padding:12px 16px;font:inherit}
-button{font:inherit;cursor:pointer;border:0;border-radius:50px;padding:10px 18px;background:#1c2126;color:#fff}
-button.on{background:#fff;color:#000}button.add{background:#0b6bff;color:#fff}
-.card{background:#101317;border:1px solid #22282e;border-radius:24px;padding:14px 16px;margin:10px 0;display:flex;gap:10px;align-items:center}
-.card .t{flex:1;min-width:0}.card .n{font-weight:700;line-height:1.7;overflow-wrap:anywhere}
-.card .m{color:#9aa4ae;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
-footer{color:#8b95a1;font-size:13px;line-height:2;margin-top:24px}footer a{color:#6db3ff}
-#status{color:#9aa4ae;line-height:2}
-.lang{float:left}
-</style>
-</head>
-<body>
-<div class="wrap">
-<button class="lang" id="lang">EN</button>
-<div class="hero">
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:#030405;color:#f4f6f8;overflow-x:hidden}
+.wrap{max-width:760px;margin:auto;padding:18px 16px 36px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.brand{font-weight:800;letter-spacing:3px}.pill{border:1px solid #2a6cff;color:#7db4ff;border-radius:50px;padding:7px 14px;font-size:13px}
+button{font:inherit;cursor:pointer;border:0;border-radius:50px;padding:10px 16px;background:#171b1f;color:#fff;transition:.25s}
+button:active{transform:scale(.96)}
+.hero{position:relative;background:linear-gradient(135deg,#0b6bff,#35a7ff);border-radius:36px 36px 90px 36px;padding:24px;overflow:hidden;animation:in .6s ease both}
+.hero:before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:#ffffff22;top:-90px;inset-inline-end:-50px}
+.hero h1{position:relative;margin:8px 0 6px;font-size:27px;line-height:1.6}
+.hero p{position:relative;margin:0;line-height:1.9;opacity:.95}
+.live{position:relative;background:#fff;color:#0b4fae;border-radius:50px;padding:6px 14px;font-size:13px;font-weight:700}
+.count{position:relative;font-size:42px;font-weight:800;margin-top:14px}
+.warn{background:#2a2003;border:1px solid #8a6d1a;color:#ffd75e;border-radius:22px;padding:12px 16px;margin:14px 0;line-height:1.9;animation:in .6s .1s ease both}
+.stats{display:flex;gap:10px;margin:14px 0}
+.stat{flex:1;background:#101317;border:1px solid #22282e;border-radius:50%;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:#9aa4ae;animation:in .5s ease both}
+.stat b{color:#fff;font-size:17px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.bar button.on{background:#fff;color:#000}
+.dd{position:relative;flex:1;min-width:150px}
+.dd>button{width:100%;display:flex;justify-content:space-between;align-items:center;background:#14171a;border:1px solid #2a2f35;padding:13px 16px}
+.dd .menu{position:absolute;z-index:5;top:calc(100% + 8px);inset-inline:0;background:#14171a;border:1px solid #2a2f35;border-radius:22px;padding:8px;max-height:300px;overflow:auto;opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none;transition:.28s cubic-bezier(.2,.9,.3,1.2)}
+.dd.open .menu{opacity:1;transform:none;pointer-events:auto}
+.dd .menu button{width:100%;text-align:start;background:transparent;border-radius:14px;display:flex;justify-content:space-between}
+.dd .menu button:hover{background:#1f252b}
+.dd input{width:100%;background:#0c0f12;border:1px solid #2a2f35;color:#fff;border-radius:50px;padding:10px 14px;font:inherit;margin-bottom:6px}
+.search{flex:1;min-width:150px;background:#14171a;border:1px solid #2a2f35;color:#fff;border-radius:50px;padding:12px 16px;font:inherit}
+.card{background:#101317;border:1px solid #22282e;border-radius:26px;padding:14px 16px;margin:10px 0;display:flex;gap:10px;align-items:center;animation:in .45s ease both}
+.card .t{flex:1;min-width:0}.n{font-weight:700;line-height:1.7;overflow-wrap:anywhere}
+.m{color:#9aa4ae;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.add{background:#0b6bff}.avatar{background:#0b6bff;border-radius:50%;width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none}
+#status{color:#9aa4ae;line-height:2}footer{color:#8b95a1;font-size:12px;line-height:2;margin-top:22px;text-align:center}
+footer a{color:#6db3ff}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+<div class="top"><span class="brand">AETHER</span><span class="pill" id="pill">داشبورد کانفیگ عمومی رایگان</span><button id="lang">EN</button></div>
+<div class="hero"><span class="live" id="live">● کانفیگ‌های تأییدشده و زنده</span>
 <h1 id="title">داشبورد کانفیگ عمومی رایگان</h1>
-<p id="sub">کانفیگ دلخواهت رو انتخاب کن و مستقیم به Aether اضافه کن.</p>
-</div>
-<div class="warn" id="warn">⚠️ برای حساب‌های حساس (بانک، ایمیل اصلی) از این کانفیگ‌های عمومی استفاده نکن.</div>
+<p id="sub">کانفیگ دلخواهت رو انتخاب کن؛ مستقیم به Aether اضافه می‌شه.</p>
+<div class="count" id="count">…</div><div id="countSub">کانفیگ سالم و آماده اتصال</div></div>
+<div class="warn" id="warn">⚠️ برای حساب‌های حساس (بانک، ایمیل اصلی) استفاده نکن.</div>
+<div class="stats" id="stats"></div>
 <div class="bar" id="tiers">
-<button data-tier="iran">دسترس از ایران</button>
-<button data-tier="fast">سریع</button>
-<button data-tier="secure">امن</button>
-<button data-tier="verified" class="on">همه تأییدشده</button>
-</div>
+<button data-tier="iran">دسترس از ایران</button><button data-tier="fast">سریع</button>
+<button data-tier="secure">امن</button><button data-tier="verified" class="on">همه تأییدشده</button></div>
 <div class="bar">
-<select id="country"><option value="">همه کشورها</option></select>
-<select id="proto">
-<option value="">همه پروتکل‌ها</option><option>vless</option><option>vmess</option>
-<option>trojan</option><option>ss</option><option>hysteria2</option>
-</select>
-<input id="q" placeholder="جستجو…">
-</div>
-<div id="status">در حال دریافت…</div>
-<div id="list"></div>
+<div class="dd" id="countryDD"><button type="button"><span id="countryLabel">همه کشورها</span><span>▾</span></button>
+<div class="menu"><input id="countryQ" placeholder="جستجوی کشور…"><div id="countryMenu"></div></div></div>
+<div class="dd" id="protoDD"><button type="button"><span id="protoLabel">همه پروتکل‌ها</span><span>▾</span></button>
+<div class="menu" id="protoMenu"></div></div>
+<input class="search" id="q" placeholder="جستجو…"></div>
+<div id="status">در حال دریافت…</div><div id="list"></div>
 <button id="more" style="display:none">بیشتر</button>
-<footer>
-منبع کانفیگ‌ها: پروژه متن‌باز
-<a href="https://0xradikal.github.io/Free-v2ray-Configs/">Free-v2ray-Configs</a>
-ساخته <a href="https://github.com/0xRadikal/Free-v2ray-Configs">0xRadikal (Raydikalx)</a>؛
-این داشبورد فقط همون فهرست عمومی رو با ظاهر Aether نشون می‌ده و اعتبارش مال سازنده اصلیه.
-</footer>
-</div>
-<script>
+<footer id="foot">داده از پروژه متن‌باز <a href="https://0xradikal.github.io/Free-v2ray-Configs/">Free-v2ray-Configs</a> ساخته <a href="https://github.com/0xRadikal/Free-v2ray-Configs">0xRadikal (Raydikalx)</a></footer>
+</div><script>
 const RAW="https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main";
 const CDN="https://cdn.jsdelivr.net/gh/0xRadikal/Free-v2ray-Configs@main";
-let all=[],shown=60,tier="verified",countryFile="";
+let all=[],shown=60,tier="verified",countryFile="",proto="",countries=[],fa=true;
 const $=id=>document.getElementById(id);
-async function getText(path){
-  for(const base of [RAW,CDN]){
-    try{const r=await fetch(base+"/"+path);if(r.ok)return await r.text();}catch(e){}
-  }
-  throw new Error("fetch failed");
-}
-function nameOf(link){
-  const h=link.split("#")[1];
-  if(h){try{return decodeURIComponent(h);}catch(e){return h;}}
-  return link.split("://")[0].toUpperCase();
-}
-function hostOf(link){
-  const m=link.match(/@([^/?#]+)/);return m?m[1]:"";
-}
-async function load(){
-  $("status").textContent="در حال دریافت…";$("list").innerHTML="";
-  try{
-    const path=countryFile||(tier+"/configs.txt");
-    const txt=await getText(path);
-    all=txt.split("\n").map(s=>s.trim()).filter(s=>/^(vless|vmess|trojan|ss|hysteria2|hy2):\/\//.test(s));
-    shown=60;render();
-  }catch(e){$("status").textContent="دریافت نشد؛ اینترنت رو چک کن و دوباره تلاش کن.";}
-}
-function filtered(){
-  const p=$("proto").value,q=$("q").value.trim().toLowerCase();
-  return all.filter(l=>(!p||l.startsWith(p+"://")||(p==="hysteria2"&&l.startsWith("hy2://")))
-    &&(!q||nameOf(l).toLowerCase().includes(q)||hostOf(l).toLowerCase().includes(q)));
-}
-function render(){
-  const f=filtered();
-  $("status").textContent=f.length+" کانفیگ";
-  $("list").innerHTML=f.slice(0,shown).map(l=>{
-    const proto=l.split("://")[0].toUpperCase();
-    return `<div class="card"><div class="t"><div class="n">${nameOf(l).replace(/</g,"&lt;")}</div>
-    <div class="m">${proto} · ${hostOf(l).replace(/</g,"&lt;")}</div></div>
-    <button onclick="copyCfg(this)" data-c="${encodeURIComponent(l)}">کپی</button>
-    <button class="add" onclick="addCfg(this)" data-c="${encodeURIComponent(l)}">افزودن به Aether</button></div>`;
-  }).join("");
-  $("more").style.display=f.length>shown?"":"none";
-}
-function copyCfg(b){
-  const c=decodeURIComponent(b.dataset.c);
-  navigator.clipboard&&navigator.clipboard.writeText(c);
-  b.textContent="کپی شد ✓";setTimeout(()=>b.textContent="کپی",1500);
-}
-function addCfg(b){
-  const c=decodeURIComponent(b.dataset.c);
-  if(navigator.clipboard)navigator.clipboard.writeText(c).catch(()=>{});
-  location.href="aether://import?config="+encodeURIComponent(c);
-}
-$("more").onclick=()=>{shown+=60;render();};
-$("proto").onchange=render;$("q").oninput=render;
-$("tiers").onclick=e=>{
-  const b=e.target.closest("button");if(!b)return;
-  tier=b.dataset.tier;countryFile="";$("country").value="";
-  [...$("tiers").children].forEach(x=>x.classList.toggle("on",x===b));load();
-};
-$("country").onchange=e=>{countryFile=e.target.value;load();};
-$("lang").onclick=()=>{
-  const fa=document.documentElement.lang==="fa";
-  document.documentElement.lang=fa?"en":"fa";
-  document.documentElement.dir=fa?"ltr":"rtl";
-  $("lang").textContent=fa?"فارسی":"EN";
-  $("title").textContent=fa?"Free Public Config Dashboard":"داشبورد کانفیگ عمومی رایگان";
-  $("sub").textContent=fa?"Pick a config and add it straight to Aether.":"کانفیگ دلخواهت رو انتخاب کن و مستقیم به Aether اضافه کن.";
-  $("warn").textContent=fa?"⚠️ Do not use these public configs for sensitive accounts (bank, main email).":"⚠️ برای حساب‌های حساس (بانک، ایمیل اصلی) از این کانفیگ‌های عمومی استفاده نکن.";
-};
-(async()=>{
-  try{
-    const idx=JSON.parse(await getText("Countries/index.json"));
-    for(const c of idx.countries){
-      const o=document.createElement("option");
-      o.value=c.file;o.textContent=`${c.flag} ${c.name} (${c.count})`;
-      $("country").appendChild(o);
-    }
-  }catch(e){}
-  load();
-})();
-</script>
-</body>
-</html>
+const T={fa:{allC:"همه کشورها",allP:"همه پروتکل‌ها",copy:"کپی",copied:"کپی شد ✓",add:"افزودن به Aether",cfg:"کانفیگ",loading:"در حال دریافت…",fail:"دریافت نشد؛ دوباره تلاش کن.",more:"بیشتر"},
+en:{allC:"All countries",allP:"All protocols",copy:"Copy",copied:"Copied ✓",add:"Add to Aether",cfg:"configs",loading:"Loading…",fail:"Failed to load; try again.",more:"More"}};
+const t=()=>fa?T.fa:T.en;
+async function getText(path){for(const b of[RAW,CDN]){try{const r=await fetch(b+"/"+path);if(r.ok)return await r.text()}catch(e){}}throw 0}
+const nameOf=l=>{const h=l.split("#")[1];if(h){try{return decodeURIComponent(h)}catch(e){return h}}return l.split("://")[0].toUpperCase()};
+const hostOf=l=>{const m=l.match(/@([^/?#]+)/);return m?m[1]:""};
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+async function load(){$("status").textContent=t().loading;$("list").innerHTML="";
+ try{const txt=await getText(countryFile||tier+"/configs.txt");
+ all=txt.split("\n").map(s=>s.trim()).filter(s=>/^(vless|vmess|trojan|ss|hysteria2|hy2):\/\//.test(s));
+ shown=60;render()}catch(e){$("status").textContent=t().fail}}
+function filtered(){const q=$("q").value.trim().toLowerCase();
+ return all.filter(l=>(!proto||l.startsWith(proto+"://")||(proto==="hysteria2"&&l.startsWith("hy2://")))&&(!q||nameOf(l).toLowerCase().includes(q)||hostOf(l).toLowerCase().includes(q)))}
+function render(){const f=filtered();
+ $("count").textContent=all.length.toLocaleString(fa?"fa-IR":"en-US");
+ $("status").textContent=f.length.toLocaleString(fa?"fa-IR":"en-US")+" "+t().cfg;
+ const by={};all.forEach(l=>{const p=l.split("://")[0];by[p]=(by[p]||0)+1});
+ $("stats").innerHTML=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,4)
+  .map(([p,c])=>`<div class="stat"><b>${c.toLocaleString(fa?"fa-IR":"en-US")}</b>${p.toUpperCase()}</div>`).join("");
+ $("list").innerHTML=f.slice(0,shown).map((l,i)=>{const p=l.split("://")[0].toUpperCase();
+  return `<div class="card" style="animation-delay:${Math.min(i,12)*35}ms"><div class="avatar">${p.slice(0,2)}</div>
+  <div class="t"><div class="n">${esc(nameOf(l))}</div><div class="m">${p} · ${esc(hostOf(l))}</div></div>
+  <button onclick="copyCfg(this)" data-c="${encodeURIComponent(l)}">${t().copy}</button>
+  <button class="add" onclick="addCfg(this)" data-c="${encodeURIComponent(l)}">${t().add}</button></div>`}).join("");
+ $("more").style.display=f.length>shown?"":"none";$("more").textContent=t().more}
+function copyCfg(b){navigator.clipboard&&navigator.clipboard.writeText(decodeURIComponent(b.dataset.c)).catch(()=>{});
+ b.textContent=t().copied;setTimeout(()=>b.textContent=t().copy,1500)}
+function addCfg(b){const c=decodeURIComponent(b.dataset.c);
+ if(navigator.clipboard)navigator.clipboard.writeText(c).catch(()=>{});
+ location.href="aether://import?config="+encodeURIComponent(c)}
+$("more").onclick=()=>{shown+=60;render()};$("q").oninput=render;
+$("tiers").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ tier=b.dataset.tier;countryFile="";$("countryLabel").textContent=t().allC;
+ [...$("tiers").children].forEach(x=>x.classList.toggle("on",x===b));load()};
+for(const id of["countryDD","protoDD"])$(id).querySelector("button").onclick=e=>{
+ e.stopPropagation();const o=$(id).classList.contains("open");
+ document.querySelectorAll(".dd").forEach(d=>d.classList.remove("open"));
+ if(!o)$(id).classList.add("open")};
+document.onclick=()=>document.querySelectorAll(".dd").forEach(d=>d.classList.remove("open"));
+function countryMenu(){const q=$("countryQ").value.trim().toLowerCase();
+ $("countryMenu").innerHTML=`<button data-f="">${t().allC}</button>`+countries
+ .filter(c=>!q||c.name.toLowerCase().includes(q))
+ .map(c=>`<button data-f="${esc(c.file)}"><span>${c.flag} ${esc(c.name)}</span><span>${c.count}</span></button>`).join("");
+ $("countryMenu").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  countryFile=b.dataset.f;$("countryLabel").textContent=b.textContent.trim();load()})}
+$("countryQ").oninput=countryMenu;$("countryQ").onclick=e=>e.stopPropagation();
+$("protoMenu").innerHTML=["","vless","vmess","trojan","ss","hysteria2"].map(p=>
+ `<button data-p="${p}">${p?p.toUpperCase():"—"}</button>`).join("");
+$("protoMenu").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+ proto=b.dataset.p;$("protoLabel").textContent=proto?proto.toUpperCase():t().allP;render()});
+$("lang").onclick=()=>{fa=!fa;document.documentElement.lang=fa?"fa":"en";
+ document.documentElement.dir=fa?"rtl":"ltr";$("lang").textContent=fa?"EN":"فارسی";
+ $("pill").textContent=$("title").textContent=fa?"داشبورد کانفیگ عمومی رایگان":"Free Public Config Dashboard";
+ $("live").textContent=fa?"● کانفیگ‌های تأییدشده و زنده":"● Verified live configs";
+ $("sub").textContent=fa?"کانفیگ دلخواهت رو انتخاب کن؛ مستقیم به Aether اضافه می‌شه.":"Pick a config; it adds straight to Aether.";
+ $("countSub").textContent=fa?"کانفیگ سالم و آماده اتصال":"healthy configs ready to connect";
+ $("warn").textContent=fa?"⚠️ برای حساب‌های حساس (بانک، ایمیل اصلی) استفاده نکن.":"⚠️ Do not use for sensitive accounts (bank, main email).";
+ $("q").placeholder=fa?"جستجو…":"Search…";$("countryQ").placeholder=fa?"جستجوی کشور…":"Search country…";
+ if(!countryFile)$("countryLabel").textContent=t().allC;
+ if(!proto)$("protoLabel").textContent=t().allP;
+ const tiers=fa?["دسترس از ایران","سریع","امن","همه تأییدشده"]:["Reachable from Iran","Fast","Secure","All verified"];
+ [...$("tiers").children].forEach((b,i)=>b.textContent=tiers[i]);
+ countryMenu();render()};
+(async()=>{try{const idx=JSON.parse(await getText("Countries/index.json"));
+ countries=idx.countries||[]}catch(e){}countryMenu();load()})();
+</script></body></html>
