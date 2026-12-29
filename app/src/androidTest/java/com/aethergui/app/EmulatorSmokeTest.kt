@@ -3,6 +3,7 @@ package com.aethergui.app
 import android.Manifest
 import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -202,9 +203,17 @@ class EmulatorSmokeTest {
         )
         compose.onNodeWithText("Add this config?").assertIsDisplayed()
         compose.onNodeWithText("Add config").performClick()
-        // Advance the frozen clock past the dialog exit animation.
-        // (autoAdvance=true starves activity teardown: the ambient
-        // animations then saturate the main thread in CI.)
+        // Drive the frozen clock until the dialog window is fully
+        // gone; finishing the activity while its Dialog window was
+        // still animating out left it RESUMED past teardown in CI.
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(250)
+            Thread.sleep(250)
+            if (compose.onAllNodesWithText("Add this config?")
+                    .fetchSemanticsNodes().isEmpty()
+            ) return@repeat
+        }
+        compose.onNodeWithText("Add this config?").assertDoesNotExist()
         settle(); Thread.sleep(1_000); settle()
         val saved = ConnectionManager.profiles.profiles.value
             .firstOrNull { it.name.contains("dashboard-nl") }
@@ -217,11 +226,18 @@ class EmulatorSmokeTest {
         compose.activity.intent = android.content.Intent(
             android.content.Intent.ACTION_MAIN,
         ).setClass(compose.activity, MainActivity::class.java)
-        ConnectionManager.disconnect(compose.activity)
         Thread.sleep(4_500) // let the import toast expire
         compose.activity.runOnUiThread { compose.activity.finish() }
-        settle()
-        Thread.sleep(2_000)
+        // Wait (driving the clock) until the activity is really gone
+        // so the rule's scenario close does not time out.
+        val deadline = System.currentTimeMillis() + 15_000
+        while (!compose.activity.isDestroyed &&
+            System.currentTimeMillis() < deadline
+        ) {
+            compose.mainClock.advanceTimeBy(250)
+            Thread.sleep(250)
+        }
+        Log.i(TAG, "deep-link activity destroyed=${compose.activity.isDestroyed}")
     }
 
 
