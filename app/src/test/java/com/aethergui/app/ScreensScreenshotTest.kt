@@ -4,8 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -20,13 +24,27 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.aethergui.app.core.AetherProcess
+import com.aethergui.app.core.AutoFailoverMachine
+import com.aethergui.app.core.BestConnectionPlanner
+import com.aethergui.app.core.ConfigHealthScore
 import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.IpInfo
+import com.aethergui.app.core.LeakShield
+import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.ui.components.BestConnectionCard
+import com.aethergui.app.ui.components.ConfigHealthScoreCard
 import com.aethergui.app.ui.components.SpeedTestCard
+import com.aethergui.app.ui.screens.BugReportScreen
+import com.aethergui.app.ui.screens.LeakShieldContent
+import com.aethergui.app.ui.screens.WhatsNewScreen
+import com.aethergui.app.ui.screens.rememberBugReportStrings
+import com.aethergui.app.ui.screens.rememberLeakShieldStrings
 import com.aethergui.app.ui.screens.ConnectionDetailsSheet
 import com.aethergui.app.ui.screens.QrDialog
 import com.aethergui.app.ui.screens.QrScanScreen
@@ -119,7 +137,7 @@ class ScreensScreenshotTest {
     }
 
     @Composable
-    private fun Screen(dark: Boolean, tab: Int, english: Boolean = false, noir: Boolean = false, content: @Composable () -> Unit) {
+    private fun Screen(dark: Boolean, tab: Int, english: Boolean = false, noir: Boolean = false, sample: Boolean = false, content: @Composable () -> Unit) {
         AetherTheme(
             themeMode = if (noir) ThemeMode.NOIR else if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
             dynamicColor = false,
@@ -140,6 +158,24 @@ class ScreensScreenshotTest {
                         .background(MaterialTheme.colorScheme.background),
                 ) {
                     Box(Modifier.fillMaxSize()) { content() }
+                    if (sample) {
+                        // Honest capture: seeded/sample values are
+                        // labelled in the image itself, never passed
+                        // off as a live session.
+                        Box(
+                            Modifier.align(Alignment.TopStart)
+                                .padding(12.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.screenshot_sample_data),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
                     Box(
                         Modifier.align(Alignment.BottomCenter)
                             .padding(bottom = 8.dp),
@@ -552,5 +588,235 @@ class ScreensScreenshotTest {
             }
         }
         capture("speed-expanded-light")
+    }
+
+    // ---- New surfaces (best connection / leak shield / bug report /
+    // what's new / config health), dark + light + Noir, sample data
+    // labelled in-frame. ----
+
+    private fun sampleBestPlan(): BestConnectionPlanner.Plan {
+        val now = System.currentTimeMillis()
+        fun candidate(id: String, name: String, ms: Long, evidence: BestConnectionPlanner.Evidence) =
+            BestConnectionPlanner.Candidate(
+                targetKey = "profile:$id",
+                kind = BestConnectionPlanner.TargetKind.PROFILE,
+                profile = Profile(id = id, name = name, method = Method.MASQUE, exitLoc = "NL"),
+                evidence = evidence,
+                measuredMs = ms,
+                measuredAtMs = now,
+                exitCountry = "NL",
+                attemptTimeoutMs = 120_000,
+            )
+        return BestConnectionPlanner.Plan(
+            candidates = listOf(
+                candidate("sample-best", "MASQUE", 84, BestConnectionPlanner.Evidence.ROUTE_TRAFFIC_PROVEN),
+                candidate("sample-alt", "WireGuard", 132, BestConnectionPlanner.Evidence.CONFIG_TCP_MEASURED),
+                candidate("sample-alt2", "gool", 210, BestConnectionPlanner.Evidence.CONFIG_TCP_MEASURED),
+            ),
+        )
+    }
+
+    @Composable
+    private fun BestSample() {
+        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            BestConnectionCard(
+                plan = sampleBestPlan(),
+                failover = AutoFailoverMachine.Snapshot(),
+                state = ConnectionState.DISCONNECTED,
+                activeProfileId = "sample-best",
+                testRunning = false,
+                onConnectBest = {},
+                onRunAdvisor = {},
+                onTestConfigs = {},
+                onAddConfig = {},
+            )
+        }
+    }
+
+    @Test
+    fun bestConnectionSampleLight() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { Screen(dark = false, tab = 0, sample = true) { BestSample() } }
+        capture("best-connection-sample-light")
+    }
+
+    @Test
+    fun bestConnectionSampleDark() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { Screen(dark = true, tab = 0, sample = true) { BestSample() } }
+        capture("best-connection-sample-dark")
+    }
+
+    @Test
+    fun bestConnectionSampleNoir() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { Screen(dark = true, tab = 0, noir = true, sample = true) { BestSample() } }
+        capture("best-connection-sample-noir")
+    }
+
+    @Test
+    fun bestConnectionEmptySampleDark() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            Screen(dark = true, tab = 0, sample = true) {
+                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                    BestConnectionCard(
+                        plan = BestConnectionPlanner.Plan(
+                            emptyReason = BestConnectionPlanner.EmptyReason.NO_MEASURED_EVIDENCE,
+                        ),
+                        failover = AutoFailoverMachine.Snapshot(),
+                        state = ConnectionState.DISCONNECTED,
+                        activeProfileId = null,
+                        testRunning = false,
+                        onConnectBest = {},
+                        onRunAdvisor = {},
+                        onTestConfigs = {},
+                        onAddConfig = {},
+                    )
+                }
+            }
+        }
+        capture("best-connection-empty-sample-dark")
+    }
+
+    @Composable
+    private fun LeakShieldSample() {
+        val report = LeakShield.evaluate(
+            LeakShield.Input(
+                connectionState = ConnectionState.CONNECTED,
+                mode = TrafficMode.VPN,
+                exitIp = IpInfo(ip = "203.0.113.10", loc = "NL"),
+                originIp = IpInfo(ip = "198.51.100.20", loc = "IR"),
+                ipLookupEnabled = true,
+                splitMode = SplitMode.BLACKLIST,
+                splitPackageCount = 2,
+                smartIranianBypass = false,
+                routeDirectCount = 1,
+                dnsServersRaw = "1.1.1.1,8.8.8.8",
+            ),
+        )
+        LeakShieldContent(
+            report = report,
+            strings = rememberLeakShieldStrings(),
+            onBack = {},
+            onOpenBugReport = {},
+        )
+    }
+
+    @Test
+    fun leakShieldSampleLight() {
+        composeRule.setContent { Screen(dark = false, tab = 3, sample = true) { LeakShieldSample() } }
+        capture("leak-shield-sample-light")
+    }
+
+    @Test
+    fun leakShieldSampleDark() {
+        composeRule.setContent { Screen(dark = true, tab = 3, sample = true) { LeakShieldSample() } }
+        capture("leak-shield-sample-dark")
+    }
+
+    @Test
+    fun leakShieldSampleNoir() {
+        composeRule.setContent { Screen(dark = true, tab = 3, noir = true, sample = true) { LeakShieldSample() } }
+        capture("leak-shield-sample-noir")
+    }
+
+    @Test
+    fun bugReportSampleLight() {
+        composeRule.setContent {
+            Screen(dark = false, tab = 2, sample = true) {
+                BugReportScreen(strings = rememberBugReportStrings(), onBack = {})
+            }
+        }
+        capture("bug-report-sample-light")
+    }
+
+    @Test
+    fun bugReportSampleDark() {
+        composeRule.setContent {
+            Screen(dark = true, tab = 2, sample = true) {
+                BugReportScreen(strings = rememberBugReportStrings(), onBack = {})
+            }
+        }
+        capture("bug-report-sample-dark")
+    }
+
+    @Test
+    fun bugReportSampleNoir() {
+        composeRule.setContent {
+            Screen(dark = true, tab = 2, noir = true, sample = true) {
+                BugReportScreen(strings = rememberBugReportStrings(), onBack = {})
+            }
+        }
+        capture("bug-report-sample-noir")
+    }
+
+    @Composable
+    private fun WhatsNewSample() {
+        Box(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+            WhatsNewScreen(onClose = {})
+        }
+    }
+
+    @Test
+    fun whatsNewSampleLight() {
+        composeRule.setContent { Screen(dark = false, tab = 3, sample = true) { WhatsNewSample() } }
+        capture("whats-new-sample-light")
+    }
+
+    @Test
+    fun whatsNewSampleDark() {
+        composeRule.setContent { Screen(dark = true, tab = 3, sample = true) { WhatsNewSample() } }
+        capture("whats-new-sample-dark")
+    }
+
+    @Test
+    fun whatsNewSampleNoir() {
+        composeRule.setContent { Screen(dark = true, tab = 3, noir = true, sample = true) { WhatsNewSample() } }
+        capture("whats-new-sample-noir")
+    }
+
+    @Composable
+    private fun HealthSample() {
+        val now = System.currentTimeMillis()
+        val journal = ConfigHealthScore.EvidenceJournal(
+            profileId = "sample-health",
+            tcp = listOf(92L, 110L, 88L, 140L).mapIndexed { index, ms ->
+                ConfigHealthScore.TcpSample(
+                    at = now - (4 - index) * 3_600_000L,
+                    latencyMs = ms,
+                    state = "OK",
+                )
+            },
+            tunnel = listOf(
+                ConfigHealthScore.TunnelOutcome(now - 7_200_000L, proven = true, latencyMs = 96),
+                ConfigHealthScore.TunnelOutcome(now - 3_600_000L, proven = true, latencyMs = 104),
+                ConfigHealthScore.TunnelOutcome(now - 1_800_000L, proven = true, latencyMs = 91),
+            ),
+        )
+        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            ConfigHealthScoreCard(
+                result = ConfigHealthScore.score(journal, now),
+                profileName = "MASQUE",
+            )
+        }
+    }
+
+    @Test
+    fun configHealthSampleLight() {
+        composeRule.setContent { Screen(dark = false, tab = 1, sample = true) { HealthSample() } }
+        capture("config-health-sample-light")
+    }
+
+    @Test
+    fun configHealthSampleDark() {
+        composeRule.setContent { Screen(dark = true, tab = 1, sample = true) { HealthSample() } }
+        capture("config-health-sample-dark")
+    }
+
+    @Test
+    fun configHealthSampleNoir() {
+        composeRule.setContent { Screen(dark = true, tab = 1, noir = true, sample = true) { HealthSample() } }
+        capture("config-health-sample-noir")
     }
 }
