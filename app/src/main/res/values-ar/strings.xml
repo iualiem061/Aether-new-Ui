@@ -1156,4 +1156,7 @@
     <string name="config_health_tunnel_fmt">إثبات النفق · %1$d/%2$d</string>
     <string name="config_health_empty_hint">بضعة اختبارات TCP أو اتصال حقيقي واحد سيبني النتيجة من أدلة حقيقية.</string>
     <string name="screenshot_sample_data">بيانات تجريبية</string>
+    <string name="dashboard_open">لوحة الإعدادات العامة المجانية</string>
+    <string name="dashboard_import_done">أُضيف إلى Aether: %1$s — جاهز للاتصال</string>
+    <string name="dashboard_import_invalid">تعذّرت قراءة رابط الإعداد هذا</string>
 </resources>

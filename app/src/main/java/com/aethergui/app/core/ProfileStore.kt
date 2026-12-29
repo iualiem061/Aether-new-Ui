@@ -82,6 +82,22 @@ class ProfileStore(context: Context) {
         write(_profiles.value.filterNot { it.id == id })
     }
 
+    /** Bulk delete in ONE write: removing a public subscription can mean
+     *  5,000+ configs; per-config delete rewrote profiles.json and
+     *  re-emitted the flow for every one and froze the UI ("stuck deleting"). */
+    fun deleteMany(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        runCatching { ConfigHealthStore.forgetMany(ids) }
+        ids.forEach { id ->
+            runCatching {
+                val dir = AetherArgs.identityDir(filesDir, id)
+                dir.listFiles()?.forEach { it.delete() }
+                dir.delete()
+            }
+        }
+        write(_profiles.value.filterNot { it.id in ids })
+    }
+
     fun toggleFavorite(id: String) {
         write(_profiles.value.map { if (it.id == id) it.copy(favorite = !it.favorite) else it })
     }

@@ -52,6 +52,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="aethergui" android:host="connect" />
             </intent-filter>
+            <!-- Dashboard "Add to Aether": aether://import?config=<share link> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aether" android:host="import" />
+            </intent-filter>
         </activity>
 
         <!-- Full-device VPN: core + tun2socks -->

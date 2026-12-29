@@ -444,4 +444,11 @@ object ProfileTester {
         _health.update { it - profileId }
         persist()
     }
+
+    /** Bulk forget in one persist (subscription removal). */
+    fun forgetMany(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        _health.update { it - ids }
+        persist()
+    }
 }

@@ -266,13 +266,44 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        maybeImportConfig(intent)
         maybeAutoConnect(intent)
         maybeAskForNotifications()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        maybeImportConfig(intent)
         maybeAutoConnect(intent)
+    }
+
+    /** Dashboard handoff: aether://import?config=<vless://...|vmess://...>
+     *  Adds the config and selects it, ready to connect. A config that is
+     *  already saved (same method+endpoint+identity) is selected, not
+     *  duplicated. Invalid payloads say so honestly. */
+    private fun maybeImportConfig(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "aether" || data.host != "import") return
+        val link = data.getQueryParameter("config")?.trim().orEmpty()
+        val parsed = com.aethergui.app.core.XrayConfig.parseLink(link)
+        if (parsed == null) {
+            android.widget.Toast.makeText(
+                this, getString(R.string.dashboard_import_invalid),
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        val existing = ConnectionManager.profiles.profiles.value.firstOrNull {
+            it.method == parsed.method && it.peer == parsed.peer &&
+                it.xrayId == parsed.xrayId && it.sni == parsed.sni
+        }
+        val saved = existing ?: ConnectionManager.profiles.add(parsed)
+        ConnectionManager.selectProfile(this, saved.id)
+        android.widget.Toast.makeText(
+            this, getString(R.string.dashboard_import_done, saved.name),
+            android.widget.Toast.LENGTH_LONG,
+        ).show()
     }
 
     /** Handles tile handoff and aethergui://connect deep links. */

@@ -1163,4 +1163,7 @@
     <string name="config_health_tunnel_fmt">اثبات تانل · %1$d/%2$d</string>
     <string name="config_health_empty_hint">با چند تست TCP یا یک اتصال واقعی، نمره از روی شواهد واقعی ساخته می‌شود.</string>
     <string name="screenshot_sample_data">داده نمونه</string>
+    <string name="dashboard_open">داشبورد کانفیگ عمومی رایگان</string>
+    <string name="dashboard_import_done">به Aether اضافه شد: %1$s — آماده اتصال</string>
+    <string name="dashboard_import_invalid">این لینک کانفیگ خوانده نشد</string>
 </resources>

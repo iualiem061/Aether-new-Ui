@@ -450,6 +450,13 @@ object ConfigHealthStore {
         persist()
     }
 
+    /** Bulk forget in one persist (subscription removal). */
+    fun forgetMany(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        _journals.update { it - ids }
+        persist()
+    }
+
     /**
      * One [ProfileTester] verdict joins the history. UNKNOWN verdicts are
      * recorded too (they explain "no endpoint to dial"), but the scorer

@@ -471,15 +471,21 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 it.subscriptionId == sub.id &&
                     it.id == ConnectionManager.settings.settings.value.activeProfileId
             }) ConnectionManager.setActiveProfile(null)
-        ConnectionManager.profiles.profiles.value
+        // Bulk + off the main thread: a public subscription holds
+        // thousands of configs; deleting one by one rewrote the whole
+        // store each time and the screen looked stuck on delete.
+        val ids = ConnectionManager.profiles.profiles.value
             .filter { it.subscriptionId == sub.id }
-            .forEach {
-                ConnectionManager.profiles.delete(it.id)
-                ProfileTester.forget(it.id)
+            .map { it.id }.toSet()
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                ConnectionManager.profiles.deleteMany(ids)
+                ProfileTester.forgetMany(ids)
+                ConnectionManager.subscriptions.remove(sub.id)
             }
-        ConnectionManager.subscriptions.remove(sub.id)
-        haptic(ExpressiveHaptic.Confirm)
-        scope.launch { snackbar.showSnackbar(context.getString(R.string.sub_removed)) }
+            haptic(ExpressiveHaptic.Confirm)
+            snackbar.showSnackbar(context.getString(R.string.sub_removed))
+        }
     }
 
     fun importPayload(text: String?, invalidRes: Int = R.string.sub_import_invalid) {
@@ -691,6 +697,34 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             // v1.0.21, Feature A: the subscription import card - dashed frame,
             // mono LTR field, one honest button. Fetch happens OUTSIDE the
             // tunnel; the snackbar reports added/updated/removed exactly.
+            // Web dashboard: a separate site (same design language) where
+            // the user browses free public configs and taps
+            // "Add to Aether" - the aether://import deep link lands the
+            // config here, selected and ready. Opens in the browser.
+            androidx.compose.material3.OutlinedButton(
+                onClick = {
+                    haptic(ExpressiveHaptic.Tap)
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(DASHBOARD_URL),
+                            ),
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .heightIn(min = 52.dp)
+                    .testTag("dashboard-open"),
+            ) {
+                Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.dashboard_open))
+            }
+
             SubscriptionImportCard(
                 url = subUrl,
                 busy = subBusy,
@@ -1845,7 +1879,16 @@ private fun SubscriptionImportCard(
             enter = accordionEnter(),
             exit = accordionExit(),
         ) {
-            Column {
+            // Bounded + internally scrolling: expanded, this card used to
+            // fill the whole screen above the configs LazyColumn, leaving
+            // the list no room and its sources unreachable ("can't scroll
+            // when repos/configs grow"). The card now caps at 440dp and
+            // scrolls inside; the config list always keeps its space.
+            Column(
+                Modifier
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -1952,11 +1995,11 @@ private fun SubscriptionImportCard(
                 // viewport (5 rows + a peek of the next, which is the
                 // scroll affordance) with its own verticalScroll fixes it
                 // without moving the card into the LazyColumn.
+                // No inner scroll trap: the whole expanded card scrolls
+                // as one (see above), so every source is reachable with
+                // a single gesture and no nested-scroll fight.
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 302.dp)
-                        .verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     FREE_SOURCES.forEach { source ->
@@ -2007,6 +2050,9 @@ private fun normalizeSubUrl(raw: String): String {
     val query = uri.rawQuery?.let { "?$it" } ?: ""
     return "$scheme://$host$port$path$query"
 }
+
+private const val DASHBOARD_URL =
+    "https://iualiem061.github.io/Aether-new-ui/dashboard/"
 
 private val FREE_SOURCES = listOf(
     FreeSource("barry-far Sub1", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt"),

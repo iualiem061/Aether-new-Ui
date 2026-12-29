@@ -1165,4 +1165,7 @@
     <string name="config_health_tunnel_fmt">Tunnel proof · %1$d/%2$d</string>
     <string name="config_health_empty_hint">A few TCP tests or one real connection will build the score from real evidence.</string>
     <string name="screenshot_sample_data">Sample data</string>
+    <string name="dashboard_open">Dashboard — free public configs</string>
+    <string name="dashboard_import_done">Added to Aether: %1$s — ready to connect</string>
+    <string name="dashboard_import_invalid">That config link could not be read</string>
 </resources>
