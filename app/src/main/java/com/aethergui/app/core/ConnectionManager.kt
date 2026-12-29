@@ -1418,44 +1418,28 @@ object ConnectionManager {
                 // when the server is dead, so it can never detect the
                 // black hole it exists to catch.
                 val rtt = runCatching {
-                    SocksProbe.trafficVerifiedMs(port, timeoutMs = 6_000)
+                    SocksProbe.trafficVerifiedMs(port, timeoutMs = 4_000)
                 }.getOrNull()
                 if (rtt != null) {
                     misses = 0
                     _tunnelAlive.value = true
                     _latency.value = rtt
-                    // App-level honesty on a slow cadence: HTTP proof
-                    // alone missed "connected, low ping, Telegram
-                    // loads nothing" (dead UDP relay / blocked DC
-                    // ranges). Two app-level failures in a row while
-                    // web still answers hand over to failover (when
-                    // armed) or at least stop claiming a live tunnel.
-                    if (ticks % 4 == 0 && Engines.active == Engines.Kind.XRAY) {
+                    // Advisory app-level check, slow cadence, LOG ONLY:
+                    // a UDP/Telegram probe miss must never kill or
+                    // fail over a tunnel that just proved real HTTP
+                    // bytes (v1.2.9 regression: healthy gool core
+                    // stopped, exit 143, connect felt slow/dead).
+                    if (ticks % 8 == 0 && Engines.active == Engines.Kind.XRAY) {
                         val appOk = runCatching {
-                            SocksProbe.appLevelVerified(port, timeoutMs = 6_000)
+                            SocksProbe.appLevelVerified(port, timeoutMs = 3_000)
                         }.getOrDefault(false)
                         if (appOk) {
                             appMisses = 0
-                        } else {
-                            appMisses++
+                        } else if (++appMisses == 1) {
                             AetherProcess.append(
-                                "[-] app-level check missed ($appMisses/2): " +
-                                    "UDP/DNS or Telegram DC unreachable through this config",
+                                "[-] advisory: UDP/DNS or Telegram DC slow " +
+                                    "through this config (tunnel kept; HTTP proof ok)",
                             )
-                            if (appMisses >= 2) {
-                                appMisses = 0
-                                _tunnelAlive.value = false
-                                val target = currentFailoverCandidate()?.targetKey
-                                if (settings.settings.value.autoReconnect &&
-                                    target != null &&
-                                    handleFailoverFailure(
-                                        target,
-                                        AutoFailoverMachine.FailureKind.HEALTH_LOST,
-                                    )
-                                ) {
-                                    return@launch
-                                }
-                            }
                         }
                     }
                     // v1.0.21: every real measurement lands in the ring
@@ -1502,7 +1486,7 @@ object ConnectionManager {
                     // for no IP lookups - the health logic below still runs.
                     val ipStale = _ip.value == null || _ip.value?.loc.isNullOrBlank()
                     if (settings.settings.value.ipLookup && (ticks % 10 == 0 || ipStale)) {
-                        val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                        val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 4_000) }.getOrNull()
                         if (info != null && info.ip.isNotBlank() && info.loc.isNotBlank()) _ip.value = info
                     }
                 } else {
@@ -1516,12 +1500,12 @@ object ConnectionManager {
                     // domain CONNECT resolves at the exit (never local
                     // DNS) and gets a generous window for a slow server.
                     val alive = runCatching {
-                        SocksProbe.trafficVerified(port, timeoutMs = 6_000)
+                        SocksProbe.trafficVerified(port, timeoutMs = 3_000)
                     }.getOrDefault(false)
                     val info = if (alive) {
                         IpInfo(ip = "verified")
                     } else {
-                        runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 8_000) }.getOrNull()
+                        runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 4_000) }.getOrNull()
                     }
                     if (info != null && info.ip.isNotBlank()) {
                         misses = 0

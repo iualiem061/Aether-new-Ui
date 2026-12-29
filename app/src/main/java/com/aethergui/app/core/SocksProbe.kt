@@ -6,6 +6,9 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Honest SOCKS5 readiness probe, from PattNG's SocksAnswers and AetherST's
@@ -91,8 +94,41 @@ object SocksProbe {
      * 1.1.1.1 literal itself: resolving www.cloudflare.com happens at the
      * proxy, so this still proves end-to-end traffic, never local DNS.
      */
-    fun trafficVerified(port: Int, timeoutMs: Int = 6_000): Boolean =
-        trafficVerifiedMs(port, timeoutMs) != null
+    @Volatile private var proofPort: Int = -1
+    @Volatile private var proofAtMs: Long = 0L
+
+    fun trafficVerified(port: Int, timeoutMs: Int = 4_000): Boolean {
+        // Gate loops poll ~1x/s; a just-proven tunnel must not pay a
+        // fresh multi-second probe on every poll (v1.2.9 regression:
+        // CONNECTING long after gool was ready). Success cached 8 s.
+        val now = System.currentTimeMillis()
+        if (port == proofPort && now - proofAtMs < 8_000L) return true
+        val ok = trafficVerifiedMs(port, timeoutMs) != null
+        if (ok) { proofPort = port; proofAtMs = System.currentTimeMillis() }
+        return ok
+    }
+
+    /** Race [tasks] in parallel; true on first success, bounded wait. */
+    internal fun raceAny(timeoutMs: Int, tasks: List<() -> Boolean>): Boolean {
+        if (tasks.isEmpty()) return false
+        val pool = Executors.newFixedThreadPool(tasks.size) { r ->
+            Thread(r, "socks-probe").apply { isDaemon = true }
+        }
+        return try {
+            val futures = tasks.map { pool.submit(Callable { runCatching(it).getOrDefault(false) }) }
+            val deadline = System.nanoTime() + timeoutMs.coerceAtLeast(1) * 1_000_000L
+            var pending = futures.toMutableList()
+            while (pending.isNotEmpty()) {
+                val left = remainingMs(deadline, System.nanoTime())
+                if (left <= 0) break
+                val done = pending.filter { it.isDone }
+                if (done.any { runCatching { it.get() }.getOrDefault(false) }) return true
+                pending.removeAll(done)
+                if (pending.isNotEmpty()) Thread.sleep(minOf(25L, left.toLong()))
+            }
+            false
+        } finally { pool.shutdownNow() }
+    }
 
     /** Same proof as [trafficVerified], returning the round-trip ms so the
      *  health monitor can show a latency that rests on real bytes, not on
@@ -105,41 +141,21 @@ object SocksProbe {
     internal fun remainingMs(deadlineNanos: Long, nowNanos: Long): Int =
         ((deadlineNanos - nowNanos) / 1_000_000L).coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt()
 
-    fun trafficVerifiedMs(port: Int, timeoutMs: Int = 6_000): Long? {
+    fun trafficVerifiedMs(port: Int, timeoutMs: Int = 4_000): Long? {
         val start = System.nanoTime()
-        val deadline = start + timeoutMs.coerceAtLeast(1) * 1_000_000L
-        // A SOCKS CONNECT success is NOT traffic proof for Shadowsocks
-        // (and other no-handshake outbounds): Xray answers success as
-        // soon as it writes the SS header to the server, even when the
-        // server/password is dead and no byte ever returns. That is
-        // exactly the reported "connected, nothing loads" with only a
-        // udp DNS line in the log. Require real HTTP response bytes
-        // back through the tunnel before CONNECTED is claimed.
+        // Parallel lightweight proof (was serial domain->IP->TLS, up to
+        // the full budget each gate poll): all three real-bytes shapes
+        // race, first answer wins. Still honest: HTTP status line or
+        // TLS ServerHello bytes must return through the tunnel.
         val host = "www.cloudflare.com".toByteArray(Charsets.US_ASCII)
         val domain = byteArrayOf(0x03, host.size.toByte()) + host
-        // Attempt 1 gets at most ~60% of the budget so a slow-but-alive
-        // first target cannot starve the fallbacks; every attempt is
-        // additionally clamped to whatever the overall deadline leaves.
-        val firstBudget = minOf(
-            remainingMs(deadline, System.nanoTime()),
-            (timeoutMs * 3 / 5).coerceAtLeast(800),
-        )
-        if (firstBudget > 0 && httpThrough(port, domain, "www.cloudflare.com", firstBudget)) {
-            return (System.nanoTime() - start) / 1_000_000
-        }
-        var left = remainingMs(deadline, System.nanoTime())
-        if (left > 0 && httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", left)) {
-            return (System.nanoTime() - start) / 1_000_000
-        }
-        // HTTPS/443 fallback: some exits/firewalls pass 443 only and
-        // silently drop plain :80, so a working tunnel failed the :80
-        // proof forever. A TLS ClientHello through the tunnel whose
-        // ServerHello comes back is the same class of real-bytes proof.
-        left = remainingMs(deadline, System.nanoTime())
-        if (left > 0 && tlsThrough(port, domain, "www.cloudflare.com", left)) {
-            return (System.nanoTime() - start) / 1_000_000
-        }
-        return null
+        val budget = timeoutMs.coerceAtLeast(800)
+        val ok = raceAny(budget, listOf(
+            { httpThrough(port, domain, "www.cloudflare.com", budget) },
+            { httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", budget) },
+            { tlsThrough(port, domain, "www.cloudflare.com", budget) },
+        ))
+        return if (ok) (System.nanoTime() - start) / 1_000_000 else null
     }
 
     /** SOCKS CONNECT to [host]:443, then a minimal TLS ClientHello (SNI
@@ -342,18 +358,21 @@ object SocksProbe {
     @Volatile private var appProofOk: Boolean = false
     @Volatile private var appProofAtMs: Long = 0L
 
-    fun appLevelVerified(port: Int, timeoutMs: Int = 6_000): Boolean {
+    fun appLevelVerified(port: Int, timeoutMs: Int = 3_000): Boolean {
         val now = System.currentTimeMillis()
         if (port == appProofPort) {
             val age = now - appProofAtMs
             if (appProofOk && age < 30_000L) return true
             if (!appProofOk && age < 3_000L) return false
         }
-        val deadline = System.nanoTime() + timeoutMs.coerceAtLeast(1) * 1_000_000L
-        fun left(): Int = remainingMs(deadline, System.nanoTime())
-        val udpOk = left() > 0 && udpDnsVerified(port, minOf(left(), 3_500))
-        val dcOk = udpOk && left() > 0 && telegramDcVerified(port, left())
-        val ok = udpOk && dcOk
+        // UDP/DNS and Telegram DC in PARALLEL (was serial, doubling
+        // connect latency); advisory only - never a CONNECTED gate.
+        val budget = timeoutMs.coerceAtLeast(700)
+        val results = java.util.concurrent.ConcurrentLinkedQueue<Boolean>()
+        val ok = raceAny(budget, listOf(
+            { udpDnsVerified(port, budget).also { results.add(it) } },
+            { telegramDcVerified(port, budget).also { results.add(it) } },
+        )) && results.count { it } >= 2
         appProofPort = port
         appProofOk = ok
         appProofAtMs = System.currentTimeMillis()
@@ -368,8 +387,8 @@ object SocksProbe {
             byteArrayOf(0x01, 149.toByte(), 154.toByte(), 167.toByte(), 50),
             byteArrayOf(0x01, 91, 108, 56, 100),
         )
-        val perTry = (timeoutMs / dcs.size).coerceAtLeast(700)
-        return dcs.any { connectThrough(port, it, 443, perTry) != null }
+        val budget = timeoutMs.coerceAtLeast(700)
+        return raceAny(budget, dcs.map { dc -> { connectThrough(port, dc, 443, budget) != null } })
     }
 
     /**

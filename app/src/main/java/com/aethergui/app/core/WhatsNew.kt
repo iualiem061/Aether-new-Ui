@@ -29,7 +29,7 @@ package com.aethergui.app.core
 object WhatsNew {
 
     /** Bump when a new entry becomes the "show once" one. */
-    const val CURRENT_KEY = "1.2.9"
+    const val CURRENT_KEY = "1.2.10"
 
     /** One text in all three app languages; the UI renders exactly one. */
     data class LocalizedText(val fa: String, val en: String, val ar: String) {
@@ -61,6 +61,30 @@ object WhatsNew {
     val entries: List<Entry> = listOf(
         Entry(
             key = CURRENT_KEY,
+            versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۱۰", en = "Version 1.2.10", ar = "الإصدار 1.2.10"),
+            released = true,
+            headline = LocalizedText(
+                fa = "اتصال سریع و راحت، مثل قبل",
+                en = "Fast, easy connect again",
+                ar = "اتصال سريع وسهل من جديد",
+            ),
+            items = listOf(
+                Item(
+                    title = LocalizedText(
+                        fa = "اثبات اتصال موازی و سبک شد",
+                        en = "Connection proof is parallel and light",
+                        ar = "إثبات الاتصال صار متوازياً وخفيفاً",
+                    ),
+                    body = LocalizedText(
+                        fa = "بررسی ترافیک واقعی حالا موازی انجام می‌شود و «متصل» زودتر نشان داده می‌شود؛ بررسی UDP و تلگرام فقط مشورتی است و دیگر تونل سالم را قطع یا جابه‌جا نمی‌کند.",
+                        en = "Real-traffic proof now races in parallel so Connected shows sooner; the UDP/Telegram check is advisory only and no longer kills or fails over a healthy tunnel.",
+                        ar = "إثبات الحركة الحقيقية يعمل الآن بالتوازي ليظهر «متصل» أسرع؛ وفحص UDP وتيليغرام استشاري فقط ولا يقطع نفقاً سليماً بعد الآن.",
+                    ),
+                ),
+            ),
+        ),
+        Entry(
+            key = "1.2.9",
             versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۹", en = "Version 1.2.9", ar = "الإصدار 1.2.9"),
             released = true,
             headline = LocalizedText(

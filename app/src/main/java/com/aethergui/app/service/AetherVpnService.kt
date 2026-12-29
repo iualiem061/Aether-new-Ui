@@ -308,7 +308,7 @@ class AetherVpnService : VpnService() {
                     }
                     Engines.Gate.WAITING -> {}
                 }
-                delay(1000)
+                delay(250)
             }
             // Deadline hit without a listener: surface it instead of leaving
             // the UI spinning in "Connecting" forever.
