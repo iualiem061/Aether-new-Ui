@@ -1,3 +1,0 @@
-Marker: while this file exists, the screenshot workflow also runs
-the managed-device emulator smoke test (EmulatorSmokeTest).
-Remove it to keep ordinary screenshot pushes fast.
