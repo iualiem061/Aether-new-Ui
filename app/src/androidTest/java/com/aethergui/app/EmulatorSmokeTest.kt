@@ -7,6 +7,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import com.aethergui.app.core.ConnectionManager
@@ -98,6 +102,66 @@ class EmulatorSmokeTest {
             "dead server must settle on ERROR, was $final",
             final == ConnectionState.ERROR,
         )
+    }
+
+
+    @Test
+    fun configsPageScrollsWithManyConfigsAndBulkDeleteWorks() {
+        dismissInstagramIfShown()
+        val ids = mutableSetOf<String>()
+        repeat(60) { i ->
+            val link = "vless://11111111-1111-4111-8111-%012d@example$i.com:443?security=tls#scroll-$i".format(i)
+            val profile = XrayConfig.parseLink(link)
+            assertTrue("link $i parses", profile != null)
+            ids += ConnectionManager.profiles.add(profile!!).id
+        }
+        compose.onNodeWithText("Configs").performClick(); settle()
+        // One scroll: dashboard button at top, last config reachable.
+        compose.onNodeWithTag("dashboard-open").assertIsDisplayed()
+        compose.onNodeWithTag("profiles-scroll").performTouchInput { swipeUp(); swipeUp(); swipeUp() }
+        settle()
+        compose.onNodeWithText("scroll-59").performScrollTo().assertIsDisplayed()
+        Log.i(TAG, "scrolled to last of 60 configs")
+        // Bulk delete (the 5,053-config stuck-delete path) must finish fast.
+        val t0 = System.currentTimeMillis()
+        ConnectionManager.profiles.deleteMany(ids)
+        val took = System.currentTimeMillis() - t0
+        Log.i(TAG, "bulk delete 60 took ${took}ms")
+        assertTrue("bulk delete fast, was ${took}ms", took < 10_000)
+        assertTrue(ConnectionManager.profiles.profiles.value.none { it.id in ids })
+    }
+
+    @Test
+    fun localhostDashboardLoadsConfigs() {
+        val port = DashboardServer.start(compose.activity)
+        assertTrue("localhost port bound", port > 0)
+        val html = java.net.URL("http://127.0.0.1:$port/").readText()
+        assertTrue("dashboard html served locally", html.contains("داشبورد کانفیگ"))
+        val body = java.net.URL("http://127.0.0.1:$port/api?path=iran%2Fconfigs.txt")
+            .openConnection().apply { connectTimeout = 10_000; readTimeout = 40_000 }
+            .getInputStream().bufferedReader().readText()
+        val links = body.lines().count { it.contains("://") }
+        Log.i(TAG, "localhost dashboard iran configs=$links")
+        assertTrue("configs actually load, got $links", links > 10)
+    }
+
+    @Test
+    fun addToAetherDeepLinkImportsAndSelects() {
+        val link = "vless://22222222-2222-4222-8222-222222222222@nl.example.com:443?security=tls#dashboard-nl"
+        val intent = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("aether://import?config=" + android.net.Uri.encode(link)),
+        ).setClass(compose.activity, MainActivity::class.java)
+        compose.activity.startActivity(intent)
+        settle(); Thread.sleep(1_000); settle()
+        val saved = ConnectionManager.profiles.profiles.value
+            .firstOrNull { it.name.contains("dashboard-nl") }
+        assertTrue("deep link config added", saved != null)
+        assertTrue(
+            "deep link config selected ready to use",
+            ConnectionManager.settings.settings.value.activeProfileId == saved!!.id,
+        )
+        ConnectionManager.profiles.deleteMany(setOf(saved.id))
     }
 
     companion object {

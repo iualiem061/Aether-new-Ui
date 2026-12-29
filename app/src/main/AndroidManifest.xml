@@ -33,6 +33,7 @@
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.AetherGUI"
+        android:networkSecurityConfig="@xml/network_security_config"
         tools:targetApi="36">
 
         <activity
@@ -60,6 +61,12 @@
                 <data android:scheme="aether" android:host="import" />
             </intent-filter>
         </activity>
+
+        <!-- Localhost config dashboard (127.0.0.1, in-app assets) -->
+        <activity
+            android:name=".DashboardActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" />
 
         <!-- Full-device VPN: core + tun2socks -->
         <service

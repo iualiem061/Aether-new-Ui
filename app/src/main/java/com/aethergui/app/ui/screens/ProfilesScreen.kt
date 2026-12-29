@@ -596,10 +596,25 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 },
             )
 
+            // ONE smooth scroll for the whole page: search, dashboard,
+            // subscription/batch cards and every config live in this
+            // single LazyColumn. The old fixed header stack ate the
+            // screen and left the list no room to scroll.
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().testTag("profiles-scroll"),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 16.dp, end = 16.dp, top = 8.dp,
+                    bottom = com.aethergui.app.ui.LocalNavClearance.current + 88.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+            item(key = "profiles-tools") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -706,8 +721,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .heightIn(min = 64.dp)
+                    .heightIn(min = 56.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
                         Brush.horizontalGradient(
@@ -724,8 +738,8 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(DASHBOARD_URL),
+                                    context,
+                                    com.aethergui.app.DashboardActivity::class.java,
                                 ),
                             )
                         }
@@ -798,7 +812,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     if (existing != null) refreshSubscription(existing)
                     else importSubscription(source.url, displayName = source.name)
                 },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
 
             // v1.0.21, Feature C: the batch tester - a TCP handshake sweep over
@@ -825,7 +839,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     )
                 },
                 onCancel = { ProfileTester.cancel() },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 fastestName = ProfileTester.fastestProfile(profiles, healthMap)?.name,
                 fastestMs = ProfileTester.fastestProfile(profiles, healthMap)
                     ?.let { healthMap[it.id]?.latencyMs },
@@ -860,173 +874,26 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         healthJournals,
                     ),
                     profileName = activeProfileForHealth.name,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
+            }
+            }
             if (profiles.isEmpty()) {
+                item(key = "profiles-empty") {
                 EmptyState(
                     title = stringResource(R.string.empty_profiles_title),
                     body = stringResource(R.string.empty_profiles_body),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth().height(320.dp),
                     action = {
                         Button(onClick = { editorFor = null; showEditor = true }) {
                             Text(stringResource(R.string.add_profile))
                         }
                     },
                 )
-            } else if (false) { // two-column option removed; board list layout fixed
-                // v1.0.19: the two-column grid - more configs per screen on
-                // request, with the same grouped headers as the list.
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (favourites.isNotEmpty()) {
-                        item(key = "fav-header", span = { GridItemSpan(2) }) {
-                            SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp))
-                        }
-                        items(favourites, key = { "fav" + it.id }) { profile ->
-                            Box(
-                                Modifier
-                                    .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                    )) {
-                                ProfileGridCell(
-                                    profile = profile,
-                                    active = profile.id == activeId,
-                                    sourceName = subscriptions.firstOrNull { it.id == profile.subscriptionId }?.name,
-                                    health = healthMap[profile.id],
-                                    menuOpen = menuFor?.id == profile.id,
-                                    onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
-                                    onMenuDismiss = { menuFor = null },
-                                    onActivate = {
-                                        haptic(ExpressiveHaptic.Confirm)
-                                        ConnectionManager.selectProfile(context, profile.id)
-                                    },
-                                    onEdit = { editorFor = profile; showEditor = true },
-                                    onDuplicate = { duplicate(profile) },
-                                    onQr = { qrProfile = profile },
-                                    onCopy = {
-                                        clipboard.setText(
-                                            androidx.compose.ui.text.AnnotatedString(
-                                                com.aethergui.app.core.ProfileStore.encodePayload(profile),
-                                            ),
-                                        )
-                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
-                                    },
-                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
-                                    onDelete = { requestDelete(profile) },
-                                    confirmDelete = settings.confirmDelete,
-                                )
-                            }
-                        }
-                    }
-                    if (subs.isNotEmpty()) {
-                        item(key = "sub-header", span = { GridItemSpan(2) }) {
-                            SectionEyebrow(stringResource(R.string.sub_group_title), Modifier.padding(top = 16.dp))
-                        }
-                        items(subs, key = { "sub" + it.id }) { profile ->
-                            Box(
-                                Modifier
-                                    .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                    )) {
-                                ProfileGridCell(
-                                    profile = profile,
-                                    active = profile.id == activeId,
-                                    sourceName = subscriptions.firstOrNull { it.id == profile.subscriptionId }?.name,
-                                    health = healthMap[profile.id],
-                                    menuOpen = menuFor?.id == profile.id,
-                                    onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
-                                    onMenuDismiss = { menuFor = null },
-                                    onActivate = {
-                                        haptic(ExpressiveHaptic.Confirm)
-                                        ConnectionManager.selectProfile(context, profile.id)
-                                    },
-                                    onEdit = { editorFor = profile; showEditor = true },
-                                    onDuplicate = { duplicate(profile) },
-                                    onQr = { qrProfile = profile },
-                                    onCopy = {
-                                        clipboard.setText(
-                                            androidx.compose.ui.text.AnnotatedString(
-                                                com.aethergui.app.core.ProfileStore.encodePayload(profile),
-                                            ),
-                                        )
-                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
-                                    },
-                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
-                                    onDelete = { requestDelete(profile) },
-                                    confirmDelete = settings.confirmDelete,
-                                )
-                            }
-                        }
-                    }
-                    item(key = "all-header", span = { GridItemSpan(2) }) {
-                        SectionEyebrow(
-                            stringResource(R.string.tab_profiles).uppercase(),
-                            Modifier.padding(top = if (favourites.isEmpty() && subs.isEmpty()) 16.dp else 24.dp),
-                        )
-                    }
-                    items(others, key = { "all" + it.id }) { profile ->
-                        Box(
-                                Modifier
-                                    .animateItem(
-                                        fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                        placementSpec = motionSpec(reducedMotion, stiffness = 330f),
-                                        fadeOutSpec = motionSpec(reducedMotion, stiffness = 460f),
-                                    )) {
-                            ProfileGridCell(
-                                profile = profile,
-                                active = profile.id == activeId,
-                                    sourceName = subscriptions.firstOrNull { it.id == profile.subscriptionId }?.name,
-                                health = healthMap[profile.id],
-                                menuOpen = menuFor?.id == profile.id,
-                                    onMenuToggle = { menuFor = if (menuFor?.id == profile.id) null else profile },
-                                    onMenuDismiss = { menuFor = null },
-                                    onActivate = {
-                                        haptic(ExpressiveHaptic.Confirm)
-                                        ConnectionManager.selectProfile(context, profile.id)
-                                    },
-                                    onEdit = { editorFor = profile; showEditor = true },
-                                    onDuplicate = { duplicate(profile) },
-                                    onQr = { qrProfile = profile },
-                                    onCopy = {
-                                        clipboard.setText(
-                                            androidx.compose.ui.text.AnnotatedString(
-                                                com.aethergui.app.core.ProfileStore.encodePayload(profile),
-                                            ),
-                                        )
-                                        scope.launch { snackbar.showSnackbar(context.getString(R.string.copy_config_done)) }
-                                    },
-                                    onToggleFavorite = { ConnectionManager.profiles.toggleFavorite(profile.id) },
-                                    onDelete = { requestDelete(profile) },
-                                    confirmDelete = settings.confirmDelete,
-                                )
-                            }
-                        }
-                    item(key = "grid-tail", span = { GridItemSpan(2) }) { Spacer(Modifier.height(84.dp)) }
                 }
             } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        bottom = com.aethergui.app.ui.LocalNavClearance.current + 72.dp,
-                    ),
-                    // v1.0.22: the cards used to sit 2dp apart - the crammed
-                    // stack the user flagged on the Locations screenshot. A
-                    // full 8dp gutter lets every card breathe on its own.
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
                     if (favourites.isNotEmpty()) {
                         item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp), count = favourites.size) }
                         items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
@@ -1201,7 +1068,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     // clears the floating nav + FAB, so the last card
                     // rests one small gap above them, fully tappable.
                     item { Spacer(Modifier.height(4.dp)) }
-                }
             }
         }
 
@@ -1930,11 +1796,10 @@ private fun SubscriptionImportCard(
             // the list no room and its sources unreachable ("can't scroll
             // when repos/configs grow"). The card now caps at 440dp and
             // scrolls inside; the config list always keeps its space.
-            Column(
-                Modifier
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
+            // No inner scroll: the page itself is one LazyColumn now,
+            // so the expanded card simply grows and every source is
+            // reachable in the same smooth scroll (no nested trap).
+            Column(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -2097,8 +1962,6 @@ private fun normalizeSubUrl(raw: String): String {
     return "$scheme://$host$port$path$query"
 }
 
-private const val DASHBOARD_URL =
-    "https://muse.ai/s/dshbwrd-khnfyg-xny7axsxpxlx0xkxht/RSKDCmihZ-VC1RAvoqBor1lBP5-TgyzuRwylc8Mzg9Q"
 
 private val FREE_SOURCES = listOf(
     FreeSource("barry-far Sub1", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt"),
