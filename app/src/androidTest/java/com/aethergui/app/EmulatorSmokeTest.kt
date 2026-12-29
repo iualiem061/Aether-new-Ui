@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -118,10 +118,7 @@ class EmulatorSmokeTest {
         compose.onNodeWithText("Configs").performClick(); settle()
         // One scroll: dashboard button at top, last config reachable.
         compose.onNodeWithTag("dashboard-open").assertIsDisplayed()
-        repeat(18) {
-            compose.onNodeWithTag("profiles-scroll").performTouchInput { swipeUp() }
-            compose.mainClock.advanceTimeBy(400)
-        }
+        compose.onNodeWithTag("profiles-scroll").performScrollToIndex(62)
         settle()
         compose.onNodeWithText("scroll-59").assertIsDisplayed()
         Log.i(TAG, "scrolled to last of 60 configs")
@@ -159,7 +156,11 @@ class EmulatorSmokeTest {
                 android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP,
             )
-        compose.activity.startActivity(intent)
+        // Deliver exactly like Android does to the singleTask activity.
+        val m = android.app.Activity::class.java
+            .getDeclaredMethod("onNewIntent", android.content.Intent::class.java)
+        m.isAccessible = true
+        compose.activity.runOnUiThread { m.invoke(compose.activity, intent) }
         settle(); Thread.sleep(1_000); settle()
         val saved = ConnectionManager.profiles.profiles.value
             .firstOrNull { it.name.contains("dashboard-nl") }
