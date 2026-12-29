@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
@@ -318,7 +319,7 @@ private fun Modifier.premiumMenuStagger(index: Int): Modifier {
         progress.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    return androidx.compose.ui.graphics.graphicsLayer {
+    return graphicsLayer {
         alpha = 0.35f + 0.65f * progress.value
         translationY = with(density) { (1f - progress.value) * 6.dp.toPx() }
     }
