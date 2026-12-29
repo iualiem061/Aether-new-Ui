@@ -1,6 +1,7 @@
 package com.aethergui.app.ui.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -322,7 +323,7 @@ fun Modifier.auroraCard(corner: Int = 28, percent: Int = 0): Modifier {
         // top-start corner, outline tone through the middle, a whisper
         // of accent at the foot (white in Noir, so it stays monochrome).
         // Static brush, drawn once; no clock, no battery cost.
-        .androidx.compose.foundation.border(
+        .border(
             width = 1.dp,
             brush = Brush.linearGradient(
                 0f to lerp(scheme.outlineVariant, scheme.onSurface, 0.42f),
