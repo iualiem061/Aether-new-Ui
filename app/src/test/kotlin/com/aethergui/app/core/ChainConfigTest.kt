@@ -86,8 +86,9 @@ class ChainConfigTest {
         assertEquals("hop.example.com", server["address"]!!.jsonPrimitive.content)
         assertEquals(8443, server["port"]!!.jsonPrimitive.content.toInt())
         assertEquals("dns-out", obs[2].jsonObject["tag"]!!.jsonPrimitive.content)
+        assertEquals("block", obs[3].jsonObject["tag"]!!.jsonPrimitive.content)
         // freedom stays the safety net, last
-        assertEquals("direct", obs[3].jsonObject["tag"]!!.jsonPrimitive.content)
+        assertEquals("direct", obs[4].jsonObject["tag"]!!.jsonPrimitive.content)
     }
 
     @Test
