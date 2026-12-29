@@ -11,15 +11,11 @@ package com.aethergui.app.core
  * the UI picks exactly one from the active locale and never mixes them
  * (proper names / protocol names / version numbers excepted).
  *
- * Content honesty: the first entry is the CURRENT UNRELEASED round
- * (commits after v1.2.6 on ui/map-aurora: premium-details polish, proven
- * routes, tunnel leak guard, plus this round's one-tap best connection
- * with auto-failover, leak shield, sanitized bug report, config health
- * score and this screen). It is labelled unreleased in every language and must be
- * re-labelled with the real version number when that round ships - do
- * not present it as already released. The second entry is v1.2.6, the
- * most recent shipped round. Nothing here claims a fix the code does
- * not contain.
+ * Content honesty: the first entry is v1.2.7 (premium-details polish,
+ * proven routes, tunnel leak guard, one-tap best connection with
+ * auto-failover, leak shield, sanitized bug report, config health
+ * score and this screen). The second entry is v1.2.6. Nothing here
+ * claims a fix the code does not contain.
  *
  * Integration hooks (deliberately not wired here - shared files):
  *  - Show [WhatsNewScreen] once when [shouldShow] is true for the
@@ -33,7 +29,7 @@ package com.aethergui.app.core
 object WhatsNew {
 
     /** Bump when a new entry becomes the "show once" one. */
-    const val CURRENT_KEY = "unreleased-after-1.2.6"
+    const val CURRENT_KEY = "1.2.7"
 
     /** One text in all three app languages; the UI renders exactly one. */
     data class LocalizedText(val fa: String, val en: String, val ar: String) {
@@ -65,12 +61,8 @@ object WhatsNew {
     val entries: List<Entry> = listOf(
         Entry(
             key = CURRENT_KEY,
-            versionLabel = LocalizedText(
-                fa = "نسخه‌ی بعدی — هنوز منتشر نشده",
-                en = "Next update — not released yet",
-                ar = "التحديث التالي — لم يُصدَر بعد",
-            ),
-            released = false,
+            versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۷", en = "Version 1.2.7", ar = "الإصدار 1.2.7"),
+            released = true,
             headline = LocalizedText(
                 fa = "بهترین اتصال، سپر نشتی و نمره‌های صادقانه",
                 en = "Best connection, leak shield and honest scores",

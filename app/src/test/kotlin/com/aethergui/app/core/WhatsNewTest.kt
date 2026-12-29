@@ -12,19 +12,20 @@ import kotlin.test.assertTrue
 class WhatsNewTest {
 
     @Test
-    fun unreleasedRoundComesFirstAndSaysSo() {
+    fun currentReleaseComesFirst() {
         val first = WhatsNew.entries.first()
         assertEquals(WhatsNew.CURRENT_KEY, first.key)
-        assertFalse(first.released, "the current round must not pose as shipped")
-        assertTrue(first.versionLabel.en.contains("not released", ignoreCase = true))
+        assertEquals("1.2.7", first.key)
+        assertTrue(first.released)
+        assertTrue(first.versionLabel.en.contains("1.2.7"))
         assertTrue(first.versionLabel.fa.isNotBlank())
     }
 
     @Test
-    fun recentReleaseIs126() {
+    fun recentReleaseIs127() {
         val released = WhatsNew.entries.filter { it.released }
         assertTrue(released.isNotEmpty())
-        assertEquals("1.2.6", released.first().key)
+        assertEquals("1.2.7", released.first().key)
     }
 
     @Test
