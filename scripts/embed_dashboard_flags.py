@@ -103,6 +103,11 @@ def main() -> None:
         'src:`/flags/${r.toLowerCase()}.svg`',
         'src:(window.__AETHER_FLAGS||{})[r.toLowerCase()]||""',
     )
+    html = html.replace(
+        "function ng(r){if(!r||r.length!==2)",
+        "function ng(r){if(!r||r.length!==2||"
+        "!(window.__AETHER_FLAGS||{})[r.toLowerCase()])",
+    )
     html = html.replace("h-[18px] w-[27px]", "h-[28px] w-[40px]")
 
     # CSS: card size by default; dropdown options and the select button
