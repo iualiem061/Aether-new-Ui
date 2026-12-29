@@ -174,6 +174,10 @@ fun HomeScreen(
         .collectAsStateWithLifecycle()
     val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
     LaunchedEffect(allProfiles, healthMap, advisorRoutes, settings.activeProfileId, state) {
+        // Debounced: a batch sweep updates health per verdict, and
+        // replanning on every tick is pure waste. The effect restarts
+        // on each change, so only the settled state plans.
+        kotlinx.coroutines.delay(250)
         ConnectionManager.planBestConnection()
     }
     // Honest leak label from the shield model: PARTIAL and UNKNOWN

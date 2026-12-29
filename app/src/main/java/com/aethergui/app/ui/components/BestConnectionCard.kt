@@ -35,6 +35,13 @@ import com.aethergui.app.core.BestConnectionPlanner
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.motion.softAppear
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 
 /**
  * Home one-tap best connection (priorities 1-2).
@@ -121,12 +128,24 @@ fun BestConnectionCard(
                 // The measured pick: name, method, evidence label and
                 // the measured number - each exactly as proven.
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    AnimatedContent(
+                        targetState = best.profile.name,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 })
+                                .togetherWith(
+                                    fadeOut(tween(140)) +
+                                        slideOutVertically(tween(140)) { -it / 3 },
+                                )
+                        },
+                        label = "bestCandidate",
+                    ) { name ->
                     Text(
-                        text = best.profile.name,
+                        text = name,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
                     )
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),

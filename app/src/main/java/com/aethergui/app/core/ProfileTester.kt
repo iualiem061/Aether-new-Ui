@@ -79,13 +79,13 @@ object ProfileTester {
     const val THRESHOLD_OK_MS = 150L
     const val THRESHOLD_SLOW_MS = 300L
     /** Bounded concurrency for a batch of [count] profiles: small lists
-     *  dial everything at once, big public lists cap at 16 simultaneous
+     *  dial everything at once, big public lists cap at 24 simultaneous
      *  endpoint dials - fast without flooding the radio or the resolver. */
     fun parallelismFor(count: Int): Int = when {
         count <= 0 -> 1
         count <= 6 -> count
         count <= 60 -> 12
-        else -> 16
+        else -> 24
     }
 
     /** The endpoint a TCP probe can honestly dial for [profile], or null
@@ -307,6 +307,10 @@ object ProfileTester {
         withContext(Dispatchers.IO) {
             val first = NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
                 ?: return@withContext null
+            // Already fast: a second dial only slows the sweep. The
+            // re-sample exists to rescue jitter-buried endpoints, and
+            // an <=80 ms handshake needs no rescue.
+            if (first <= 80L) return@withContext first
             val second = NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
             if (second == null) first else minOf(first, second)
         }

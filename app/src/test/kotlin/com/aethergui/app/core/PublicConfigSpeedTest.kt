@@ -31,8 +31,8 @@ class PublicConfigSpeedTest {
         assertEquals(6, ProfileTester.parallelismFor(6))
         assertEquals(12, ProfileTester.parallelismFor(7))
         assertEquals(12, ProfileTester.parallelismFor(60))
-        assertEquals(16, ProfileTester.parallelismFor(61))
-        assertEquals(16, ProfileTester.parallelismFor(5_000))
+        assertEquals(24, ProfileTester.parallelismFor(61))
+        assertEquals(24, ProfileTester.parallelismFor(5_000))
     }
 
     // ---------------------------------------------------------- endpoint --

@@ -82,6 +82,18 @@ object WhatsNew {
                     ),
                 ),
             ),
+                Item(
+                    title = LocalizedText(
+                        fa = "سریع‌تر و سبک‌تر، بدون گزینه تازه",
+                        en = "Faster and lighter, no new options",
+                        ar = "أسرع وأخف، بلا خيارات جديدة",
+                    ),
+                    body = LocalizedText(
+                        fa = "تست دسته‌ای کانفیگ‌های عمومی موازی‌تر شد و برای سرورهای سریع نمونه دوم حذف شد تا سریع‌ترین زودتر پیدا شود؛ برنامه‌ریزی بهترین اتصال هم هنگام تست سبک‌تر شد و تغییر گزینه برتر نرم انیمیشن دارد.",
+                        en = "The public-config batch test runs wider in parallel and skips the second sample for already-fast servers, so the fastest is found sooner; best-connection planning is lighter during a sweep and the top pick now changes with a soft animation.",
+                        ar = "اختبار الإعدادات العامة صار أوسع توازياً ويتخطى العينة الثانية للخوادم السريعة أصلاً، فيُعثر على الأسرع أبكر؛ وتخطيط أفضل اتصال أخف أثناء الاختبار وتغيّر الخيار الأول بحركة ناعمة.",
+                    ),
+                ),
         ),
         Entry(
             key = "1.2.7",
