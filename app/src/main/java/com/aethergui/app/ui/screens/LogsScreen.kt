@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,7 +146,7 @@ fun LogsScreen(
         }
     }
     LaunchedEffect(logVersion, follow, filter) {
-        if (follow && visible.isNotEmpty()) {
+        if (follow && visible.isNotEmpty() && !listState.isScrollInProgress) {
             val last = visible.size - 1
             val current = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
             listState.scrollToItem(last)
@@ -360,7 +361,7 @@ fun LogsScreen(
                 .softAppear(delayMillis = 90, rise = 8.dp),
         ) {
             Row(
-                Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+                Modifier.heightIn(min = 40.dp).padding(horizontal = 18.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -445,6 +446,7 @@ fun LogsScreen(
                     bottom = com.aethergui.app.ui.LocalNavClearance.current + 10.dp,
                 ),
                 modifier = Modifier
+                    .testTag("logs-scroll")
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -467,6 +469,7 @@ fun LogsScreen(
                     ) {
                     Row(
                         Modifier
+                            .animateItem()
                             .fillMaxWidth()
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.Top,

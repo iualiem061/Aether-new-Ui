@@ -139,6 +139,7 @@ class EmulatorSmokeTest {
         val html = java.net.URL("http://127.0.0.1:$port/").readText()
         assertTrue("dashboard html served locally", html.contains("داشبورد کانفیگ"))
         assertTrue("SVG flags, no flag emoji", html.contains("/flags/") && !html.contains("127462"))
+        assertTrue("flags small icon size", html.contains("img[src^=\"/flags/\"]{width:27px!important;height:18px!important"))
         val flag = java.net.URL("http://127.0.0.1:$port/flags/nl.svg").readText()
         assertTrue("nl flag svg served locally", flag.contains("<svg"))
         val body = java.net.URL("http://127.0.0.1:$port/api?path=iran%2Fconfigs.txt")
@@ -183,6 +184,22 @@ class EmulatorSmokeTest {
         Thread.sleep(4_500) // let the import toast expire
         compose.activity.runOnUiThread { compose.activity.finish() }
         Thread.sleep(1_000)
+    }
+
+
+    @Test
+    fun logsPageScrollsWithManyLines() {
+        dismissInstagramIfShown()
+        com.aethergui.app.core.AetherProcess.clearLog()
+        repeat(200) { i -> com.aethergui.app.core.AetherProcess.append("[+] log-scroll-line-$i") }
+        compose.onNodeWithText("Logs").performClick(); settle()
+        compose.onNodeWithTag("logs-scroll").assertIsDisplayed()
+        // Follow lands at bottom; user can scroll back to the top line.
+        compose.onNodeWithTag("logs-scroll").performScrollToIndex(0); settle()
+        compose.onNodeWithText("[+] log-scroll-line-0").assertIsDisplayed()
+        compose.onNodeWithTag("logs-scroll").performScrollToIndex(199); settle()
+        compose.onNodeWithText("[+] log-scroll-line-199").assertIsDisplayed()
+        Log.i(TAG, "logs scrolled top and bottom with 200 lines")
     }
 
     companion object {
