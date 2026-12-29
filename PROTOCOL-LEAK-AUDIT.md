@@ -276,3 +276,33 @@ audit and were not touched.
 ## Probe results (raw)
 
 Raw probe JSON was kept in `/tmp/aether-audit/*.jsonl` during the audit (ephemeral); the table above is the record.
+
+## Round 2 (2026-12-29, user approved all healthy IPs; sandbox only)
+
+Psiphon-in-MASQUE-H2 side exits now proven in requested country for
+20/22 regions: previous DE/GB/FR/SE/SG/US/NL plus AT 5.254.51.67,
+AU 194.195.251.202, BE 185.232.21.114, CA 154.21.146.114,
+CH 37.46.119.200, DK 146.70.251.194, ES 212.227.226.241,
+FI 83.143.242.210, IN 172.237.46.175, IT 172.232.204.151,
+JP 172.104.101.188, NO 146.70.219.162, PL 57.128.202.122
+(main WARP exit US each time, steady main trace ~300-720 ms).
+TR and BR side exits remained unproven after repeated attempts
+including 240 s polling (main US WARP OK); Tor side exit likewise
+unproven after 240 s polling (main US WARP OK). Not proven != broken
+on Android/Iran; sandbox meek path differs.
+
+Psiphon-only: FR (round 1) and NO 146.70.219.186 (147.8 s connect,
+steady median 4240 ms) proven; AT/AU/BE/BR/CA/CH/DK/ES/FI/IN/IT/JP/
+PL/SE/SG failed in 180 s window via sandbox proxy, as NL/DE/GB/US/TR
+did in round 1. gool H2 auto and NAT64 NL retry with seeded identity
+still failed in sandbox (inner WireGuard validation timeout).
+MASQUE H3 / WireGuard / WiW remain UDP-impossible in this sandbox.
+
+Leak checks (MASQUE H2, sandbox): exit 104.28.241.114 US warp=on,
+differs from baseline egress; DoH query through tunnel answered
+(remote resolution OK). IPv6 trace through SOCKS returned nothing
+under `--ip v4` — no IPv6 exit proven, and no IPv6 leak observed in
+this setup; Android TUN IPv6 fail-closed fix is code-level, device
+proof still needed. SOCKS UDP-associate DNS could not be tested:
+sandbox forbids UDP socket creation (PermissionError) — untested,
+not an app verdict. DNS/IPv6/WebRTC on Android/Iran remain unproven.
