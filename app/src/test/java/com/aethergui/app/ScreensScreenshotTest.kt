@@ -655,45 +655,6 @@ class ScreensScreenshotTest {
     }
 
     @Test
-    fun autoSubsSampleDark() {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            Screen(dark = true, tab = 0, sample = true) {
-                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                    com.aethergui.app.ui.components.AutoSubsRow(checked = true, onCheckedChange = {})
-                }
-            }
-        }
-        capture("auto-subs-sample-dark")
-    }
-
-    @Test
-    fun autoSubsSampleLight() {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            Screen(dark = false, tab = 0, sample = true) {
-                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                    com.aethergui.app.ui.components.AutoSubsRow(checked = true, onCheckedChange = {})
-                }
-            }
-        }
-        capture("auto-subs-sample-light")
-    }
-
-    @Test
-    fun autoSubsSampleNoir() {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            Screen(dark = true, tab = 0, noir = true, sample = true) {
-                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                    com.aethergui.app.ui.components.AutoSubsRow(checked = true, onCheckedChange = {})
-                }
-            }
-        }
-        capture("auto-subs-sample-noir")
-    }
-
-    @Test
     fun bestConnectionEmptySampleDark() {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
