@@ -166,7 +166,7 @@ class OvernightRoundTest {
 
         val mux = XrayConfig.config(tlsWs, 10808, bindAll = false)["outbounds"]!!
             .jsonArray[0].jsonObject["mux"]!!.jsonObject
-        assertEquals("allow", mux["xudpProxyUDP443"]!!.jsonPrimitive.content)
+        assertEquals("reject", mux["xudpProxyUDP443"]!!.jsonPrimitive.content)
     }
 
     @Test
