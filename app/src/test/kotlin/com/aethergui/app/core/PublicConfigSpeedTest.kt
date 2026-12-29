@@ -125,7 +125,7 @@ class PublicConfigSpeedTest {
         assertTrue(XrayConfig.muxEligible(ws))
         val mux = outbound(ws)["mux"]!!.jsonObject
         assertEquals("true", mux["enabled"]!!.jsonPrimitive.content)
-        assertEquals("8", mux["concurrency"]!!.jsonPrimitive.content)
+        assertEquals("16", mux["concurrency"]!!.jsonPrimitive.content)
         assertEquals("allow", mux["xudpProxyUDP443"]!!.jsonPrimitive.content)
 
         val upgrade = XrayConfig.parseLink(

@@ -213,7 +213,7 @@ class XrayConfigFixesTest {
         val tags = doc["outbounds"]!!.jsonArray.map {
             it.jsonObject["tag"]!!.jsonPrimitive.content
         }
-        assertEquals(listOf("proxy", "dns-out", "direct"), tags)
+        assertEquals(listOf("proxy", "dns-out", "block", "direct"), tags)
         val dns = doc["dns"]!!.jsonObject
         assertEquals("UseIPv4", dns["queryStrategy"]!!.jsonPrimitive.content)
         // DoH over TCP through the proxy, never plain UDP DNS (dead on
