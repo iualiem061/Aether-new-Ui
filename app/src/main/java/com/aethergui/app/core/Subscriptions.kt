@@ -315,49 +315,6 @@ object Subscriptions {
         }
     }
 
-    /** Daily auto-refresh: refresh only saved subscriptions whose last
-     *  successful refresh (or addition) is older than [maxAgeMs],
-     *  sequentially. Returns (refreshed, attempted). A source that fails
-     *  or parses empty keeps its existing configs untouched. */
-    suspend fun refreshStale(
-        context: Context?,
-        store: SubscriptionStore,
-        profiles: ProfileStore,
-        maxAgeMs: Long = 24L * 60 * 60 * 1000,
-        nowMs: Long = System.currentTimeMillis(),
-    ): Pair<Int, Int> {
-        val stale = store.subscriptions.value.filter { sub ->
-            sub.url.isNotBlank() &&
-                nowMs - maxOf(sub.lastRefreshAt, sub.addedAt) >= maxAgeMs
-        }
-        var ok = 0
-        for (sub in stale) {
-            val done = runCatching {
-                var body = ""
-                for (cand in candidateSubscriptionUrls(sub.url)) {
-                    val b = runCatching { fetchBody(context, cand) }.getOrNull()
-                    if (!b.isNullOrEmpty()) {
-                        body = b
-                        if (parseSubscriptionBody(b).isNotEmpty()) break
-                    }
-                }
-                if (body.isEmpty() || parseSubscriptionBody(body).isEmpty()) {
-                    false
-                } else {
-                    val res = applySubscriptionBody(profiles, sub.id, body)
-                    if (res.error == null) {
-                        store.markRefreshed(sub.id)
-                        true
-                    } else {
-                        false
-                    }
-                }
-            }.getOrDefault(false)
-            if (done) ok++
-        }
-        return ok to stale.size
-    }
-
     // -------------------------------------------------------------- network --
 
     /** A fetch failure whose message is safe and useful in a snackbar:

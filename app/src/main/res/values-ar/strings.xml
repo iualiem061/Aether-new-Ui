@@ -1156,7 +1156,4 @@
     <string name="config_health_tunnel_fmt">إثبات النفق · %1$d/%2$d</string>
     <string name="config_health_empty_hint">بضعة اختبارات TCP أو اتصال حقيقي واحد سيبني النتيجة من أدلة حقيقية.</string>
     <string name="screenshot_sample_data">بيانات تجريبية</string>
-    <string name="auto_subs_title">تحديث الاشتراكات تلقائياً يومياً</string>
-    <string name="auto_subs_hint">عند الفتح، تُحدَّث المصادر المحفوظة الأقدم من يوم مرة واحدة — الإعدادات القديمة هي السبب الأول لفشل الاتصال</string>
-    <string name="auto_subs_done_fmt">حُدِّثت الاشتراكات: %1$d من %2$d</string>
 </resources>

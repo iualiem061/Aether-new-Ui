@@ -52,8 +52,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -177,28 +175,6 @@ fun HomeScreen(
     val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
     LaunchedEffect(allProfiles, healthMap, advisorRoutes, settings.activeProfileId, state) {
         ConnectionManager.planBestConnection()
-    }
-    // Daily auto-refresh of saved subscriptions (the practical option
-    // that replaced the duplicate diagnosis launcher): once per day on
-    // open, stale sources only, attempt stamped before fetching.
-    LaunchedEffect(Unit) {
-        val s0 = ConnectionManager.settings.settings.value
-        val now = System.currentTimeMillis()
-        if (s0.autoUpdateSubsDaily &&
-            now - s0.lastAutoSubUpdateAt >= 24L * 60 * 60 * 1000
-        ) {
-            ConnectionManager.settings.update { it.copy(lastAutoSubUpdateAt = now) }
-            val (ok, attempted) = com.aethergui.app.core.Subscriptions.refreshStale(
-                context.applicationContext,
-                ConnectionManager.subscriptions,
-                ConnectionManager.profiles,
-            )
-            if (attempted > 0 && ok > 0) {
-                snackbar.showSnackbar(
-                    context.getString(R.string.auto_subs_done_fmt, ok, attempted),
-                )
-            }
-        }
     }
     // Honest leak label from the shield model: PARTIAL and UNKNOWN
     // read as themselves, never collapsed into "-" or "Protected".
@@ -626,18 +602,6 @@ fun HomeScreen(
         // under the hero) is the separate one-tap apply/connect action
         // that consumes those measurements - the two are not the same
         // feature, so no second diagnosis launcher lives here.
-        // The practical replacement for that duplicate entry: daily
-        // auto-refresh of saved subscriptions, one clean toggle row.
-        com.aethergui.app.ui.components.AutoSubsRow(
-            checked = settings.autoUpdateSubsDaily,
-            onCheckedChange = { on ->
-                haptic(ExpressiveHaptic.Tap)
-                ConnectionManager.settings.update {
-                    it.copy(autoUpdateSubsDaily = on)
-                }
-            },
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
 
         // v1.0.26: the REAL speed test card (the user's ask) - Cloudflare
         // measured through the active path (the tunnel in VPN mode, the

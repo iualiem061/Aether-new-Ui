@@ -1163,7 +1163,4 @@
     <string name="config_health_tunnel_fmt">اثبات تانل · %1$d/%2$d</string>
     <string name="config_health_empty_hint">با چند تست TCP یا یک اتصال واقعی، نمره از روی شواهد واقعی ساخته می‌شود.</string>
     <string name="screenshot_sample_data">داده نمونه</string>
-    <string name="auto_subs_title">به‌روزرسانی خودکار روزانه اشتراک‌ها</string>
-    <string name="auto_subs_hint">هنگام باز شدن برنامه، منابع ذخیره‌شده قدیمی‌تر از یک روز یک‌بار تازه می‌شوند؛ کانفیگ کهنه علت اصلی وصل‌نشدن است</string>
-    <string name="auto_subs_done_fmt">اشتراک‌ها به‌روز شدند: %1$d از %2$d</string>
 </resources>
