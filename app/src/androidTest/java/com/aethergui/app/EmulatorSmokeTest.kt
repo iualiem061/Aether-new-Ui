@@ -226,14 +226,17 @@ class EmulatorSmokeTest {
             android.content.Intent.ACTION_MAIN,
         ).setClass(compose.activity, MainActivity::class.java)
         Thread.sleep(4_500) // let the import toast expire
+        // Unfreeze only now that the dialog is asserted gone: the
+        // Dialog's own compose hierarchy otherwise keeps the frozen
+        // clock's idling resource busy and scenario close times out
+        // with the activity still RESUMED (CI, repeatedly).
+        compose.mainClock.autoAdvance = true
+        Thread.sleep(1_500)
         compose.activity.runOnUiThread { compose.activity.finish() }
-        // Wait (driving the clock) until the activity is really gone
-        // so the rule's scenario close does not time out.
         val deadline = System.currentTimeMillis() + 15_000
         while (!compose.activity.isDestroyed &&
             System.currentTimeMillis() < deadline
         ) {
-            compose.mainClock.advanceTimeBy(250)
             Thread.sleep(250)
         }
         Log.i(TAG, "deep-link activity destroyed=${compose.activity.isDestroyed}")
