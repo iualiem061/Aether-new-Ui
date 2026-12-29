@@ -136,14 +136,40 @@ class EmulatorSmokeTest {
     fun localhostDashboardLoadsConfigs() {
         val port = DashboardServer.start(compose.activity)
         assertTrue("localhost port bound", port > 0)
-        val html = java.net.URL("http://127.0.0.1:$port/").readText()
+        // No token: loopback alone must not be enough (any app can dial it).
+        val unauth = java.net.URL("http://127.0.0.1:$port/")
+            .openConnection() as java.net.HttpURLConnection
+        assertTrue(
+            "dashboard without token refused, was ${unauth.responseCode}",
+            unauth.responseCode == 401,
+        )
+        val html = java.net.URL(DashboardServer.url()).readText()
         assertTrue("dashboard html served locally", html.contains("داشبورد کانفیگ"))
-        assertTrue("SVG flags, no flag emoji", html.contains("/flags/") && !html.contains("127462"))
-        assertTrue("flags small icon size", html.contains("img[src^=\"/flags/\"]{width:27px!important;height:18px!important"))
-        val flag = java.net.URL("http://127.0.0.1:$port/flags/nl.svg").readText()
-        assertTrue("nl flag svg served locally", flag.contains("<svg"))
+        assertTrue(
+            "flags embedded inline, no external flag files",
+            html.contains("window.__AETHER_FLAGS") &&
+                html.contains("data:image/svg+xml") &&
+                !html.contains("/flags/") && !html.contains("127462"),
+        )
+        assertTrue(
+            "flags normal size 40x28, dropdown proportional",
+            html.contains("width:40px!important;height:28px!important") &&
+                html.contains("[role=\"option\"] img") &&
+                html.contains("width:34px!important"),
+        )
+        assertTrue(
+            "no external Google Fonts",
+            !html.contains("fonts.googleapis.com"),
+        )
+        // /api rides the cookie the page response set.
+        val cookie = java.net.URL(DashboardServer.url())
+            .openConnection().getHeaderField("Set-Cookie")
+        assertTrue("auth cookie set", cookie != null && cookie.contains("aether_dash="))
         val body = java.net.URL("http://127.0.0.1:$port/api?path=iran%2Fconfigs.txt")
-            .openConnection().apply { connectTimeout = 10_000; readTimeout = 40_000 }
+            .openConnection().apply {
+                connectTimeout = 10_000; readTimeout = 40_000
+                setRequestProperty("Cookie", cookie!!.substringBefore(';'))
+            }
             .getInputStream().bufferedReader().readText()
         val links = body.lines().count { it.contains("://") }
         Log.i(TAG, "localhost dashboard iran configs=$links")
@@ -151,7 +177,7 @@ class EmulatorSmokeTest {
     }
 
     @Test
-    fun addToAetherDeepLinkImportsAndSelects() {
+    fun addToAetherDeepLinkConfirmsThenImportsAndSelects() {
         dismissInstagramIfShown()
         val link = "vless://22222222-2222-4222-8222-222222222222@nl.example.com:443?security=tls#dashboard-nl"
         val intent = android.content.Intent(
@@ -168,9 +194,18 @@ class EmulatorSmokeTest {
         m.isAccessible = true
         compose.activity.runOnUiThread { m.invoke(compose.activity, intent) }
         settle(); Thread.sleep(1_000); settle()
+        // Browsable link: nothing is added until the user confirms.
+        assertTrue(
+            "deep link waits for confirmation",
+            ConnectionManager.profiles.profiles.value
+                .none { it.name.contains("dashboard-nl") },
+        )
+        compose.onNodeWithText("Add this config?").assertIsDisplayed()
+        compose.onNodeWithText("Add config").performClick()
+        settle(); Thread.sleep(1_000); settle()
         val saved = ConnectionManager.profiles.profiles.value
             .firstOrNull { it.name.contains("dashboard-nl") }
-        assertTrue("deep link config added", saved != null)
+        assertTrue("deep link config added after confirm", saved != null)
         assertTrue(
             "deep link config selected ready to use",
             ConnectionManager.settings.settings.value.activeProfileId == saved!!.id,

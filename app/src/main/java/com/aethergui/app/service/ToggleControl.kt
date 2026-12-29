@@ -23,6 +23,16 @@ import com.aethergui.app.core.ConnectionState
  * the app from a widget tap on every Android generation. The tile passes its
  * own startActivityAndCollapse flavour ([handoff]).
  */
+/**
+ * Per-process token proving a "connect" intent came from our own
+ * tile/widget consent hand-off, not another app mimicking the extra
+ * on the exported MainActivity. External aethergui://connect links
+ * and token-less extras require user confirmation instead.
+ */
+object InternalConnectToken {
+    val value: String = java.util.UUID.randomUUID().toString()
+}
+
 object ToggleControl {
 
     /** The intent that opens the app asking for the one-time VPN consent. */
@@ -30,6 +40,7 @@ object ToggleControl {
         Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("connect", true)
+            .putExtra("internal_token", InternalConnectToken.value)
 
     /**
      * The one toggle. [handoff] launches the consent activity from the

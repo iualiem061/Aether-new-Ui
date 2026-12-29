@@ -1478,7 +1478,7 @@ fun SettingsScreen(
     LaunchedEffect(showUpdateDialog) {
         if (showUpdateDialog) {
             updateResult = null
-            updateResult = CoreUpdater.check()
+            updateResult = CoreUpdater.check(context.applicationContext)
         }
     }
     if (showUpdateDialog) {

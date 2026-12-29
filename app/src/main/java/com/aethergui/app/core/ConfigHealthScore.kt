@@ -433,9 +433,16 @@ object ConfigHealthStore {
 
     private fun persist() {
         if (PrivacySweep.zeroTrace()) return
-        runCatching {
-            val dir = filesDir ?: return
-            AtomicFile.write(File(dir, FILE), json.encodeToString(_journals.value.values.toList()))
+        // Snapshot now, encode+write on the coalescing writer: the
+        // batch tester records one verdict per endpoint and used to
+        // rewrite the whole journal file for every single one.
+        val snapshot = _journals.value.values.toList()
+        val dir = filesDir ?: return
+        AsyncFileWriter.schedule("config-health") {
+            if (PrivacySweep.zeroTrace()) return@schedule
+            runCatching {
+                AtomicFile.write(File(dir, FILE), json.encodeToString(snapshot))
+            }
         }
     }
 

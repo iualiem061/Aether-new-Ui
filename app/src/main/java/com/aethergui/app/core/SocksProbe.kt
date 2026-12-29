@@ -94,17 +94,66 @@ object SocksProbe {
      * 1.1.1.1 literal itself: resolving www.cloudflare.com happens at the
      * proxy, so this still proves end-to-end traffic, never local DNS.
      */
-    @Volatile private var proofPort: Int = -1
-    @Volatile private var proofAtMs: Long = 0L
+    /**
+     * Proof cache keyed by CONFIG IDENTITY + port, never port alone:
+     * every config shares the same SOCKS port, so a port-only cache
+     * let config A's traffic proof declare config B connected for up
+     * to 8 s (30 s for app-level) after a switch - exactly the fake
+     * "connected, nothing loads" shape. [bindIdentity] is called by
+     * Engines on every start/stop; a different identity misses.
+     */
+    internal class ProofCache {
+        @Volatile var identity: String = ""
+        @Volatile private var port: Int = -1
+        @Volatile private var ok: Boolean = false
+        @Volatile private var atMs: Long = 0L
+
+        fun bind(newIdentity: String) {
+            if (newIdentity != identity) {
+                identity = newIdentity
+                port = -1
+                ok = false
+                atMs = 0L
+            }
+        }
+
+        /** Cached verdict for [port] under the bound identity, or
+         *  null when there is no fresh verdict for THIS config. */
+        fun cached(port: Int, nowMs: Long, okTtlMs: Long, failTtlMs: Long): Boolean? {
+            if (identity.isEmpty() || port != this.port) return null
+            val age = nowMs - atMs
+            return when {
+                ok && age < okTtlMs -> true
+                !ok && age < failTtlMs -> false
+                else -> null
+            }
+        }
+
+        fun record(port: Int, ok: Boolean, nowMs: Long) {
+            this.port = port
+            this.ok = ok
+            this.atMs = nowMs
+        }
+    }
+
+    internal val trafficProof = ProofCache()
+    internal val appProof = ProofCache()
+
+    /** Engines binds the running config's identity ("" on stop). */
+    fun bindIdentity(identity: String) {
+        trafficProof.bind(identity)
+        appProof.bind(identity)
+    }
 
     fun trafficVerified(port: Int, timeoutMs: Int = 4_000): Boolean {
         // Gate loops poll ~1x/s; a just-proven tunnel must not pay a
         // fresh multi-second probe on every poll (v1.2.9 regression:
-        // CONNECTING long after gool was ready). Success cached 8 s.
-        val now = System.currentTimeMillis()
-        if (port == proofPort && now - proofAtMs < 8_000L) return true
+        // CONNECTING long after gool was ready). Success cached 8 s,
+        // for this config identity only.
+        trafficProof.cached(port, System.currentTimeMillis(), 8_000L, 0L)
+            ?.let { return it }
         val ok = trafficVerifiedMs(port, timeoutMs) != null
-        if (ok) { proofPort = port; proofAtMs = System.currentTimeMillis() }
+        if (ok) trafficProof.record(port, true, System.currentTimeMillis())
         return ok
     }
 
@@ -324,6 +373,29 @@ object SocksProbe {
         }
     }.getOrNull()
 
+    /**
+     * SOCKS CONNECT round-trip to [host]:[targetPort] through the
+     * listener on [socksPort], domain form (DNS resolves at the
+     * exit). The batch config tester uses this while the tunnel is
+     * up so endpoint dials never leak the real IP / local DNS.
+     * Null when the CONNECT does not complete inside [timeoutMs].
+     */
+    fun connectRttTo(host: String, targetPort: Int, socksPort: Int, timeoutMs: Int = 2_500): Long? {
+        val hostBytes = host.trim().toByteArray(Charsets.US_ASCII)
+        if (hostBytes.isEmpty() || hostBytes.size > 255) return null
+        // IP literals keep their literal form; names ride as domain.
+        val literal = runCatching {
+            java.net.InetAddress.getByName(host.trim())
+                .takeIf { it.hostAddress == host.trim() }
+        }.getOrNull()
+        val address = if (literal != null && literal.address.size == 4) {
+            byteArrayOf(0x01) + literal.address
+        } else {
+            byteArrayOf(0x03, hostBytes.size.toByte()) + hostBytes
+        }
+        return connectThrough(socksPort, address, targetPort, timeoutMs)
+    }
+
     /** Blocking exact read; false when the stream ends or the timeout hits. */
     private fun readFully(input: InputStream, into: ByteArray): Boolean {
         var got = 0
@@ -354,17 +426,9 @@ object SocksProbe {
      * and the health monitor do not re-probe on every tick; failure
      * is cached only a few seconds so a recovering line is rechecked.
      */
-    @Volatile private var appProofPort: Int = -1
-    @Volatile private var appProofOk: Boolean = false
-    @Volatile private var appProofAtMs: Long = 0L
-
     fun appLevelVerified(port: Int, timeoutMs: Int = 3_000): Boolean {
-        val now = System.currentTimeMillis()
-        if (port == appProofPort) {
-            val age = now - appProofAtMs
-            if (appProofOk && age < 30_000L) return true
-            if (!appProofOk && age < 3_000L) return false
-        }
+        appProof.cached(port, System.currentTimeMillis(), 30_000L, 3_000L)
+            ?.let { return it }
         // UDP/DNS and Telegram DC in PARALLEL (was serial, doubling
         // connect latency); advisory only - never a CONNECTED gate.
         val budget = timeoutMs.coerceAtLeast(700)
@@ -373,9 +437,7 @@ object SocksProbe {
             { udpDnsVerified(port, budget).also { results.add(it) } },
             { telegramDcVerified(port, budget).also { results.add(it) } },
         )) && results.count { it } >= 2
-        appProofPort = port
-        appProofOk = ok
-        appProofAtMs = System.currentTimeMillis()
+        appProof.record(port, ok, System.currentTimeMillis())
         return ok
     }
 

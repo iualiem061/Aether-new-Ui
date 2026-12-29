@@ -1,0 +1,9 @@
+CI gate marker: while this file exists, :app:recordRoborazziDebug
+(the command the screenshot workflow runs on every push to
+ui/map-aurora) first runs :app:testDebugUnitTest and the managed
+-device emulator smoke test (:app:pixel6Api35DebugAndroidTest).
+CI at HEAD therefore gates on unit tests + emulator + screenshots,
+never screenshots alone. The workflow file itself cannot be edited
+from here (push token has no workflow scope), so the coupling lives
+in app/build.gradle.kts behind this marker. Remove the marker only
+when the workflow grows explicit unit/emulator jobs.

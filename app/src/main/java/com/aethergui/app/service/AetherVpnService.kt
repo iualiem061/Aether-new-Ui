@@ -434,6 +434,16 @@ class AetherVpnService : VpnService() {
         }.getOrNull()
     }
 
+    private fun tcpBufferBytes(): Int {
+        val totalMem = runCatching {
+            val am = getSystemService(android.app.ActivityManager::class.java)
+            val info = android.app.ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(info)
+            info.totalMem
+        }.getOrDefault(0L)
+        return tcpBufferBytesForRam(totalMem)
+    }
+
     private fun writeTunnelConfig(socksPort: Int, tunMtu: Int): File {
         val mtu = tunMtu.coerceIn(576, 1500)
         val file = File(cacheDir, "tunnel.yaml")
@@ -451,8 +461,14 @@ class AetherVpnService : VpnService() {
             misc:
               log-level: warn
               task-stack-size: 282624
-              tcp-buffer-size: 262144
-              udp-recv-buffer-size: 1048576
+              # Per-flow TCP buffer is a throughput ceiling:
+              # buffer/RTT. 256 KB capped a 200 ms-RTT public exit
+              # near 10 Mbps no matter how fast the config was.
+              # Sized by device RAM (see tcpBufferBytes): 512 KB on
+              # low-RAM phones, 1 MB on 6 GB+ - matching the Xray
+              # policy bufferSize so neither engine is the bottleneck.
+              tcp-buffer-size: ${tcpBufferBytes()}
+              udp-recv-buffer-size: 2097152
               # Long-lived app flows (Telegram MTProto, calls, push)
               # must survive idle gaps: generous read/write timeouts
               # instead of the engine defaults reaping them.
@@ -587,4 +603,19 @@ class AetherVpnService : VpnService() {
         // (startup timeout, no usable gateway, psiphon not installed).
         private const val READY_TIMEOUT_MS = 300_000L
     }
+}
+
+/**
+ * hev per-flow TCP buffer by device RAM. The buffer is a hard
+ * throughput ceiling (buffer / RTT): the old flat 256 KB capped a
+ * 200 ms public exit at ~10 Mbps. 512 KB doubles that on low-RAM
+ * phones (POCO C75 class) without letting dozens of flows eat the
+ * heap; 6 GB+ devices get 1 MB, matching Xray's policy bufferSize.
+ * Pure so the tiers are unit-testable.
+ */
+internal fun tcpBufferBytesForRam(totalMemBytes: Long): Int = when {
+    totalMemBytes >= 6L * 1024 * 1024 * 1024 -> 1_048_576
+    totalMemBytes >= 3L * 1024 * 1024 * 1024 -> 524_288
+    totalMemBytes > 0 -> 393_216
+    else -> 524_288
 }

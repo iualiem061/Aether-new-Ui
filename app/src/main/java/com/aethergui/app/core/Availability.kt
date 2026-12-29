@@ -171,33 +171,9 @@ object Availability {
     fun bestWorking(nowMs: Long = System.currentTimeMillis()): Entry? =
         ProvenRoutes.bestProven(_routes.value, nowMs)
 
-    /**
-     * A quick, honest reachability answer for an Xray server: a TCP dial to
-     * host:port with a 3.5s cap. It cannot vouch for the handshake inside,
-     * but a server that refuses TCP will never carry traffic, so "no
-     * connection" is a real verdict. Memoised for [TCP_TTL_MS].
-     */
-    suspend fun probeTcp(host: String, port: Int): TcpEntry = withContext(Dispatchers.IO) {
-        val k = "$host:$port"
-        _tcp.value[k]?.let { cached ->
-            if (System.currentTimeMillis() - cached.at < TCP_TTL_MS) return@withContext cached
-        }
-        val t0 = System.currentTimeMillis()
-        val ok = runCatching {
-            Socket().use { s ->
-                s.connect(InetSocketAddress(host, port), 3_500)
-                true
-            }
-        }.getOrDefault(false)
-        val entry = TcpEntry(
-            host = host,
-            port = port,
-            ok = ok,
-            ms = if (ok) System.currentTimeMillis() - t0 else -1,
-            at = System.currentTimeMillis(),
-        )
-        _tcp.value = _tcp.value + (k to entry)
-        persist()
-        entry
-    }
+    // probeTcp (direct TCP dial to a config server) was removed in the
+    // audit round: it had no caller, and a silent direct dial leaks
+    // the real IP/DNS. Endpoint probing lives in ProfileTester, which
+    // dials through the tunnel when connected and asks first when not.
+
 }

@@ -257,6 +257,13 @@ fun AdvisorScreen(
                             else stringResource(R.string.advisor_run_again),
                         )
                     }
+                    // Honest scope: diagnosis measures the REAL line
+                    // directly - say so before the user starts it.
+                    Text(
+                        text = stringResource(R.string.advisor_direct_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = heroMuted,
+                    )
                     if (state.aborted) {
                         Text(
                             text = stringResource(R.string.advisor_aborted),

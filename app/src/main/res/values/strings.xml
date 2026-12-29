@@ -1164,4 +1164,19 @@
     <string name="dashboard_hint">Free public configs</string>
     <string name="dashboard_import_done">Added to Aether: %1$s — ready to connect</string>
     <string name="dashboard_import_invalid">That config link could not be read</string>
+    <string name="import_confirm_title">Add this config?</string>
+    <string name="import_confirm_body">%1$s\n%2$s · %3$s\n\nIt will be added and selected, ready to connect. Nothing connects until you tap connect.</string>
+    <string name="import_confirm_add">Add config</string>
+    <string name="automation_confirm_title">Automation request</string>
+    <string name="automation_confirm_body">Another app asked Aether to: %1$s\n\nConfirm only if you set this up yourself (for example in Tasker).</string>
+    <string name="automation_action_connect">Connect</string>
+    <string name="automation_action_disconnect">Disconnect</string>
+    <string name="automation_action_toggle">Toggle connection</string>
+    <string name="automation_notif_title">Automation request: %1$s</string>
+    <string name="automation_notif_body">Tap to review and confirm. Nothing happens until you confirm.</string>
+    <string name="batch_test_direct_title">Test configs directly?</string>
+    <string name="batch_test_direct_body">The tunnel is off, so testing dials each config server directly: those servers see your real IP, and hostnames resolve on your line. Connect first to test through the tunnel instead.</string>
+    <string name="batch_test_direct_run">Test directly</string>
+    <string name="advisor_direct_note">Diagnosis probes your real line directly (real IP, DNS and endpoints) - that is what it measures. Run it only when that is OK.</string>
+    <string name="speed_test_needs_tunnel">Connect first - the speed test only runs through the tunnel, never on your real line.</string>
 </resources>

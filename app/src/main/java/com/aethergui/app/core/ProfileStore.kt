@@ -30,8 +30,24 @@ class ProfileStore(context: Context) {
             ?: emptyList()
 
     private fun write(list: List<Profile>) {
-        runCatching { AtomicFile.write(file, json.encodeToString(list)) }
+        // Flow first (UI truth), disk on the coalescing writer: with
+        // thousands of public configs the encode+rewrite is megabytes
+        // and used to freeze single delete/import/favourite taps.
         _profiles.update { list }
+        AsyncFileWriter.schedule("profiles") {
+            runCatching { AtomicFile.write(file, json.encodeToString(list)) }
+        }
+    }
+
+    /** Many profiles, ONE flow emission and ONE disk write (pasted
+     *  link lists used to upsert one by one = full rewrite per link). */
+    fun addAll(newProfiles: List<Profile>): List<Profile> {
+        if (newProfiles.isEmpty()) return emptyList()
+        val withIds = newProfiles.map {
+            if (it.id.isBlank()) it.copy(id = UUID.randomUUID().toString()) else it
+        }
+        write(_profiles.value + withIds)
+        return withIds
     }
 
     fun byId(id: String?): Profile? = _profiles.value.firstOrNull { it.id == id }
@@ -53,16 +69,23 @@ class ProfileStore(context: Context) {
      * [removedIds] get the same identity-directory cleanup [delete] does.
      */
     fun replaceAll(list: List<Profile>, removedIds: Set<String> = emptySet()) {
-        removedIds.forEach { id ->
-            // A removed config's health evidence goes with it.
-            runCatching { ConfigHealthStore.forget(id) }
-            runCatching {
-                val dir = AetherArgs.identityDir(filesDir, id)
-                dir.listFiles()?.forEach { it.delete() }
-                dir.delete()
+        write(list)
+        if (removedIds.isNotEmpty()) {
+            AsyncFileWriter.schedule("profiles-cleanup-" + System.nanoTime()) {
+                removedIds.forEach { id -> cleanupRemoved(id) }
             }
         }
-        write(list)
+    }
+
+    /** Health journal + identity directory of a removed config. File
+     *  work: only ever called on the writer thread. */
+    private fun cleanupRemoved(id: String) {
+        runCatching { ConfigHealthStore.forget(id) }
+        runCatching {
+            val dir = AetherArgs.identityDir(filesDir, id)
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
     }
 
     fun upsert(profile: Profile) {
@@ -70,16 +93,10 @@ class ProfileStore(context: Context) {
     }
 
     fun delete(id: String) {
-        // The config-health journal entry goes with the config.
-        runCatching { ConfigHealthStore.forget(id) }
-        // v1.0.17: the profile's private identity directory goes with it;
-        // a deleted config must not leave its registration behind.
-        runCatching {
-            val dir = AetherArgs.identityDir(filesDir, id)
-            dir.listFiles()?.forEach { it.delete() }
-            dir.delete()
-        }
+        // List first, file cleanup on the writer: a single delete with
+        // thousands of configs must never hang the UI thread.
         write(_profiles.value.filterNot { it.id == id })
+        AsyncFileWriter.schedule("profiles-cleanup-$id") { cleanupRemoved(id) }
     }
 
     /** Bulk delete in ONE write: removing a public subscription can mean
@@ -87,15 +104,17 @@ class ProfileStore(context: Context) {
      *  re-emitted the flow for every one and froze the UI ("stuck deleting"). */
     fun deleteMany(ids: Set<String>) {
         if (ids.isEmpty()) return
-        runCatching { ConfigHealthStore.forgetMany(ids) }
-        ids.forEach { id ->
-            runCatching {
-                val dir = AetherArgs.identityDir(filesDir, id)
-                dir.listFiles()?.forEach { it.delete() }
-                dir.delete()
+        write(_profiles.value.filterNot { it.id in ids })
+        AsyncFileWriter.schedule("profiles-cleanup-" + System.nanoTime()) {
+            runCatching { ConfigHealthStore.forgetMany(ids) }
+            ids.forEach { id ->
+                runCatching {
+                    val dir = AetherArgs.identityDir(filesDir, id)
+                    dir.listFiles()?.forEach { it.delete() }
+                    dir.delete()
+                }
             }
         }
-        write(_profiles.value.filterNot { it.id in ids })
     }
 
     fun toggleFavorite(id: String) {

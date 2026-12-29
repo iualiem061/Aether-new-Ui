@@ -147,6 +147,9 @@ object Engines {
     private fun startInternal(context: Context, profile: Profile, fresh: Boolean): Boolean {
         val s = ConnectionManager.settings.settings.value
         activeProfileId = profile.id
+        // Proof caches belong to THIS config from now on; the previous
+        // config's verdict on the same port is void.
+        SocksProbe.bindIdentity(profile.identityKey())
         return if (profile.method.xrayFamily) {
             if (!XrayProcess.available(context)) {
                 active = Kind.XRAY
@@ -201,6 +204,7 @@ object Engines {
      *  with [startInternal] - see its note. */
     @Synchronized
     fun stop() {
+        SocksProbe.bindIdentity("")
         XrayProcess.stop()
         AetherProcess.stop()
     }

@@ -124,8 +124,16 @@ object IpInfoFetcher {
      * home screen compares the tunneled address against. v1.0.19: the same
      * provider ladder backs it up when the trace host alone refuses.
      */
-    suspend fun fetchDirect(timeoutMs: Int = 8000): IpInfo? = withContext(Dispatchers.IO) {
-        fetch(null, timeoutMs) ?: fetchIpify(null, timeoutMs)
+    suspend fun fetchDirect(timeoutMs: Int = 8000): IpInfo? {
+        // Fail closed: the direct reference probe exists only to
+        // compare against a LIVE tunnel exit (and only under the
+        // ipLookup opt-in its callers check). With the tunnel down
+        // there is nothing to compare, so the real IP is never sent
+        // to an IP-echo service just for display.
+        if (ConnectionManager.state.value != ConnectionState.CONNECTED) return null
+        return withContext(Dispatchers.IO) {
+            fetch(null, timeoutMs) ?: fetchIpify(null, timeoutMs)
+        }
     }
 
     private const val TAG_FETCH = 0xA37E

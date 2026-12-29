@@ -1162,4 +1162,19 @@
     <string name="dashboard_hint">کانفیگ عمومی رایگان</string>
     <string name="dashboard_import_done">به Aether اضافه شد: %1$s — آماده اتصال</string>
     <string name="dashboard_import_invalid">این لینک کانفیگ خوانده نشد</string>
+    <string name="import_confirm_title">این کانفیگ اضافه شود؟</string>
+    <string name="import_confirm_body">%1$s\n%2$s · %3$s\n\nاضافه و انتخاب می‌شود و آماده اتصال است. تا وقتی خودت اتصال را نزنی، چیزی وصل نمی‌شود.</string>
+    <string name="import_confirm_add">افزودن کانفیگ</string>
+    <string name="automation_confirm_title">درخواست اتوماسیون</string>
+    <string name="automation_confirm_body">یک برنامه دیگر از Aether خواست: %1$s\n\nفقط وقتی تأیید کن که خودت این را تنظیم کرده‌ای (مثلاً در Tasker).</string>
+    <string name="automation_action_connect">اتصال</string>
+    <string name="automation_action_disconnect">قطع اتصال</string>
+    <string name="automation_action_toggle">تغییر وضعیت اتصال</string>
+    <string name="automation_notif_title">درخواست اتوماسیون: %1$s</string>
+    <string name="automation_notif_body">برای بررسی و تأیید بزن. تا تأیید نکنی هیچ اتفاقی نمی‌افتد.</string>
+    <string name="batch_test_direct_title">کانفیگ‌ها مستقیم تست شوند؟</string>
+    <string name="batch_test_direct_body">تونل خاموش است؛ تست، مستقیم به سرور هر کانفیگ وصل می‌شود: آن سرورها آی‌پی واقعی تو را می‌بینند و نام دامنه‌ها روی خط خودت حل می‌شود. برای تست از داخل تونل، اول وصل شو.</string>
+    <string name="batch_test_direct_run">تست مستقیم</string>
+    <string name="advisor_direct_note">تشخیص، خط واقعی تو را مستقیم بررسی می‌کند (آی‌پی واقعی، DNS و مقصدها)؛ همین را اندازه می‌گیرد. فقط وقتی اجراش کن که با این مشکلی نداری.</string>
+    <string name="speed_test_needs_tunnel">اول وصل شو؛ تست سرعت فقط از داخل تونل اجرا می‌شود، نه روی خط واقعی تو.</string>
 </resources>

@@ -1155,4 +1155,19 @@
     <string name="dashboard_hint">إعدادات عامة مجانية</string>
     <string name="dashboard_import_done">أُضيف إلى Aether: %1$s — جاهز للاتصال</string>
     <string name="dashboard_import_invalid">تعذّرت قراءة رابط الإعداد هذا</string>
+    <string name="import_confirm_title">إضافة هذا الإعداد؟</string>
+    <string name="import_confirm_body">%1$s\n%2$s · %3$s\n\nسيُضاف ويُختار جاهزًا للاتصال. لن يتصل شيء حتى تضغط الاتصال بنفسك.</string>
+    <string name="import_confirm_add">إضافة الإعداد</string>
+    <string name="automation_confirm_title">طلب أتمتة</string>
+    <string name="automation_confirm_body">طلب تطبيق آخر من Aether: %1$s\n\nأكّد فقط إذا كنت أنت من أعددت هذا (مثلًا في Tasker).</string>
+    <string name="automation_action_connect">اتصال</string>
+    <string name="automation_action_disconnect">قطع الاتصال</string>
+    <string name="automation_action_toggle">تبديل الاتصال</string>
+    <string name="automation_notif_title">طلب أتمتة: %1$s</string>
+    <string name="automation_notif_body">اضغط للمراجعة والتأكيد. لن يحدث شيء حتى تؤكد.</string>
+    <string name="batch_test_direct_title">اختبار الإعدادات مباشرة؟</string>
+    <string name="batch_test_direct_body">النفق متوقف، لذا يتصل الاختبار مباشرة بخادم كل إعداد: ترى تلك الخوادم عنوان IP الحقيقي، وتُحل أسماء النطاقات على خطك. اتصل أولًا للاختبار عبر النفق.</string>
+    <string name="batch_test_direct_run">اختبار مباشر</string>
+    <string name="advisor_direct_note">التشخيص يفحص خطك الحقيقي مباشرة (IP الحقيقي وDNS والوجهات)؛ هذا ما يقيسه. شغّله فقط عندما يكون ذلك مقبولًا.</string>
+    <string name="speed_test_needs_tunnel">اتصل أولًا؛ اختبار السرعة يعمل عبر النفق فقط، لا على خطك الحقيقي.</string>
 </resources>

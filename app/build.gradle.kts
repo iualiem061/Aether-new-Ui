@@ -220,11 +220,12 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.12.1")
 }
 
-// The screenshot workflow runs :app:recordRoborazziDebug on every push to
-// the working branch and the workflow file itself cannot be edited from
-// here (token has no workflow scope). While the marker file exists, that
-// command also runs the unit tests and the managed-device emulator smoke
-// test first; remove the marker to go back to screenshots only.
+// CI GATE: the screenshot workflow runs :app:recordRoborazziDebug on
+// every push to the working branch and the workflow file itself cannot
+// be edited from here (token has no workflow scope). While the marker
+// file exists (it must - see ci-emulator-smoke.txt), that command runs
+// the unit tests AND the managed-device emulator smoke test first, so
+// CI gates on unit + emulator + screenshots, never screenshots alone.
 if (rootProject.file("ci-emulator-smoke.txt").exists()) {
     // GitHub-hosted runners expose /dev/kvm without usable permissions;
     // the emulator refuses to start ("x86_64 emulation currently requires

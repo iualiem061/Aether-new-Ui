@@ -173,6 +173,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     var scanning by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Profile?>(null) }
     var deleteFor by remember { mutableStateOf<Profile?>(null) }
+    var confirmDirectBatchTest by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     // v1.0.21, Feature A: the subscription import card's state.
     var subUrl by remember { mutableStateOf("") }
@@ -219,20 +220,24 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val text = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull()
-            if (text != null) {
-                val ok = (ConnectionManager.profiles.importJson(text) != null) ||
-                    (ConnectionManager.profiles.importBackup(text) > 0)
-                scope.launch {
-                    snackbar.showSnackbar(
-                        if (ok) context.getString(R.string.import_done)
-                        else context.getString(R.string.sub_import_invalid),
-                    )
+            // Read + parse + store off the main thread (a backup can
+            // hold thousands of configs).
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    val text = runCatching {
+                        context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull() ?: return@withContext null
+                    (ConnectionManager.profiles.importJson(text) != null) ||
+                        (ConnectionManager.profiles.importBackup(text) > 0)
                 }
-            } else {
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.error_file_read)) }
+                snackbar.showSnackbar(
+                    when (ok) {
+                        null -> context.getString(R.string.error_file_read)
+                        true -> context.getString(R.string.import_done)
+                        false -> context.getString(R.string.sub_import_invalid)
+                    },
+                )
             }
         }
     }
@@ -503,28 +508,29 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         // v1.0.20, injected from PattNG: vless:// / trojan:// / vmess:// share
         // links land as ready-to-connect configs; a line can carry SEVERAL
         // links (subscriptions pasted as text) - import them all.
-        val links = text.split('\n')
-            .map { it.trim() }
-            .filter { com.aethergui.app.core.XrayConfig.isXrayLink(it) }
-        if (links.isNotEmpty()) {
-            val profiles = links.mapNotNull { com.aethergui.app.core.XrayConfig.parseLink(it) }
-            if (profiles.isNotEmpty()) {
-                profiles.forEach { ConnectionManager.profiles.upsert(it) }
-                scope.launch {
-                    snackbar.showSnackbar(
-                        context.getString(
-                            R.string.import_links_done,
-                            profiles.size,
-                        ),
-                    )
+        // Parse + store off the main thread: a pasted list can carry
+        // thousands of links, and per-link upserts rewrote the whole
+        // store each time (the import freeze).
+        scope.launch {
+            val links = text.split('\n')
+                .map { it.trim() }
+                .filter { com.aethergui.app.core.XrayConfig.isXrayLink(it) }
+            val parsed = if (links.isEmpty()) emptyList() else
+                withContext(Dispatchers.Default) {
+                    links.mapNotNull { com.aethergui.app.core.XrayConfig.parseLink(it) }
                 }
+            if (parsed.isNotEmpty()) {
+                ConnectionManager.profiles.addAll(parsed)
+                snackbar.showSnackbar(
+                    context.getString(R.string.import_links_done, parsed.size),
+                )
                 // v1.0.22: freshly pasted share links ride the auto-test too.
                 maybeAutoTest()
-                return
+                return@launch
             }
-        }
-        val added = ConnectionManager.profiles.importJson(text)
-        scope.launch {
+            val added = withContext(Dispatchers.IO) {
+                ConnectionManager.profiles.importJson(text)
+            }
             snackbar.showSnackbar(
                 // v1.0.24: pasted text gets the honest "nothing usable in
                 // this text" line; the QR path still says its own sentence.
@@ -831,12 +837,17 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 },
                 onRun = {
                     haptic(ExpressiveHaptic.Confirm)
-                    ProfileTester.testAll(
-                        scope,
-                        profiles,
-                        activeId,
-                        ConnectionManager.latencyMs.value,
-                    )
+                    // Tunnel up: dials ride the tunnel. Tunnel down:
+                    // direct dials expose the real IP/DNS to every
+                    // config server - ask first, every time.
+                    if (tunnelState == ConnectionState.CONNECTED) {
+                        ProfileTester.testAll(
+                            scope, profiles, activeId,
+                            ConnectionManager.latencyMs.value,
+                        )
+                    } else {
+                        confirmDirectBatchTest = true
+                    }
                 },
                 onCancel = { ProfileTester.cancel() },
                 modifier = Modifier.fillMaxWidth(),
@@ -1179,6 +1190,27 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
 
     // v1.0.19: the confirmation dialog only appears when its switch is on;
     // with the switch off the delete is immediate and the snackbar confirms.
+    if (confirmDirectBatchTest) {
+        AetherAlertDialog(
+            onDismissRequest = { confirmDirectBatchTest = false },
+            title = { Text(stringResource(R.string.batch_test_direct_title)) },
+            text = { Text(stringResource(R.string.batch_test_direct_body)) },
+            confirmButton = {
+                SoftTextButton(onClick = {
+                    confirmDirectBatchTest = false
+                    ProfileTester.testAll(
+                        scope, profiles, activeId,
+                        ConnectionManager.latencyMs.value,
+                    )
+                }) { Text(stringResource(R.string.batch_test_direct_run)) }
+            },
+            dismissButton = {
+                SoftTextButton(onClick = { confirmDirectBatchTest = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
     deleteFor?.let { profile ->
         AetherAlertDialog(
             onDismissRequest = { deleteFor = null },

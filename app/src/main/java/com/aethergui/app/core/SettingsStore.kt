@@ -96,7 +96,7 @@ data class Settings(
     /** After a subscription import/refresh or a link paste lands new configs,
      *  sweep them with the TCP batch tester automatically - the badges are on
      *  the rows before the person ever looks for the test button. */
-    val autoTestOnImport: Boolean = true,
+    val autoTestOnImport: Boolean = false,
     // -- v1.0.23 new options (the user's "add new useful options" + battery) --
     /** Freeze every ambient animation automatically when the battery is low
      *  or the system power saver is on - the aurora, the wave and the sparkles
@@ -289,7 +289,7 @@ class SettingsStore(context: Context) {
         profileSort = enumOr("profile_sort", ProfileSort.NEWEST),
         smartIranianBypass = prefs.getBoolean("smart_iranian_bypass", false),
         auroraIntensityPct = prefs.getInt("aurora_intensity_pct", 100).coerceIn(60, 140),
-        autoTestOnImport = prefs.getBoolean("auto_test_on_import", true),
+        autoTestOnImport = prefs.getBoolean("auto_test_on_import", false),
         batterySaver = prefs.getBoolean("battery_saver", true),
         resumeOnLink = prefs.getBoolean("resume_on_link", false),
         healthAlerts = prefs.getBoolean("health_alerts", true),

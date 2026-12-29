@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.LocalVpnGate
@@ -81,6 +82,12 @@ import com.aethergui.app.ui.theme.AetherThemeHost
 class MainActivity : AppCompatActivity() {
 
     private var pendingConnect: (() -> Unit)? = null
+
+    // External requests waiting for the user's explicit confirmation:
+    // aether://import configs and automation/connect requests from
+    // other apps NEVER apply silently.
+    private val pendingImport = mutableStateOf<com.aethergui.app.core.Profile?>(null)
+    private val pendingAutomation = mutableStateOf<Pair<String, String?>?>(null)
 
     private val vpnConsentLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -244,6 +251,67 @@ class MainActivity : AppCompatActivity() {
                     ) {
                         com.aethergui.app.ui.AppRoot()
                     }
+                    // External-request confirmations (import/automation).
+                    pendingImport.value?.let { profile ->
+                        com.aethergui.app.ui.components.AetherAlertDialog(
+                            onDismissRequest = { pendingImport.value = null },
+                            title = { Text(stringResource(R.string.import_confirm_title)) },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        R.string.import_confirm_body,
+                                        profile.name,
+                                        profile.methodLabel,
+                                        listOf(profile.xrayAddress, profile.peer)
+                                            .firstOrNull { it.isNotBlank() }.orEmpty() +
+                                            if (profile.xrayPort > 0) ":${profile.xrayPort}" else "",
+                                    ),
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    pendingImport.value = null
+                                    confirmImport(profile)
+                                }) { Text(stringResource(R.string.import_confirm_add)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { pendingImport.value = null }) {
+                                    Text(stringResource(R.string.cancel))
+                                }
+                            },
+                        )
+                    }
+                    pendingAutomation.value?.let { (action, mode) ->
+                        val actionLabel = stringResource(
+                            when (action) {
+                                "CONNECT" -> R.string.automation_action_connect
+                                "DISCONNECT" -> R.string.automation_action_disconnect
+                                else -> R.string.automation_action_toggle
+                            },
+                        )
+                        com.aethergui.app.ui.components.AetherAlertDialog(
+                            onDismissRequest = { pendingAutomation.value = null },
+                            title = { Text(stringResource(R.string.automation_confirm_title)) },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        R.string.automation_confirm_body, actionLabel,
+                                    ),
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    pendingAutomation.value = null
+                                    confirmAutomation(action, mode)
+                                }) { Text(actionLabel) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { pendingAutomation.value = null }) {
+                                    Text(stringResource(R.string.cancel))
+                                }
+                            },
+                        )
+                    }
                     // Inside the theme host so the page inherits the palette.
                     if (showInstaPage) {
                         InstagramFollowPage(
@@ -280,8 +348,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Dashboard handoff: aether://import?config=<vless://...|vmess://...>
-     *  Adds the config and selects it, ready to connect. A config that is
-     *  already saved (same method+endpoint+identity) is selected, not
+     *  The link is browsable, so ANY web page/app can fire it: parse,
+     *  then ask. Only the user's confirm adds+selects the config
+     *  (ready to connect, never auto-connected). A config already
+     *  saved (same method+endpoint+identity) is selected, not
      *  duplicated. Invalid payloads say so honestly. */
     private fun maybeImportConfig(intent: Intent?) {
         val data = intent?.data ?: return
@@ -295,23 +365,66 @@ class MainActivity : AppCompatActivity() {
             ).show()
             return
         }
-        val existing = ConnectionManager.profiles.profiles.value.firstOrNull {
-            it.method == parsed.method && it.peer == parsed.peer &&
-                it.xrayId == parsed.xrayId && it.sni == parsed.sni
-        }
-        val saved = existing ?: ConnectionManager.profiles.add(parsed)
-        ConnectionManager.selectProfile(this, saved.id)
-        android.widget.Toast.makeText(
-            this, getString(R.string.dashboard_import_done, saved.name),
-            android.widget.Toast.LENGTH_LONG,
-        ).show()
+        pendingImport.value = parsed
     }
 
-    /** Handles tile handoff and aethergui://connect deep links. */
+    private fun confirmImport(parsed: com.aethergui.app.core.Profile) {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val existing = ConnectionManager.profiles.profiles.value.firstOrNull {
+                it.method == parsed.method && it.peer == parsed.peer &&
+                    it.xrayId == parsed.xrayId && it.sni == parsed.sni
+            }
+            val saved = existing ?: ConnectionManager.profiles.add(parsed)
+            ConnectionManager.selectProfile(this@MainActivity, saved.id)
+            launch(kotlinx.coroutines.Dispatchers.Main) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.dashboard_import_done, saved.name),
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
+    private fun confirmAutomation(action: String, mode: String?) {
+        when (action) {
+            "CONNECT" -> {
+                val trafficMode = mode?.let {
+                    runCatching {
+                        com.aethergui.app.core.TrafficMode.valueOf(it.uppercase())
+                    }.getOrNull()
+                }
+                vpnGate { ConnectionManager.connect(this, trafficMode) }
+            }
+            "DISCONNECT" -> ConnectionManager.disconnect(this)
+            "TOGGLE" -> vpnGate { ConnectionManager.toggle(this) }
+        }
+    }
+
+    /** Tile/widget consent hand-off (internal token), automation
+     *  confirmation taps, and aethergui://connect deep links. Only
+     *  the internal hand-off connects directly - it is the user's
+     *  own tile tap. Everything external asks first. */
     private fun maybeAutoConnect(intent: Intent?) {
-        val wantsConnect = intent?.getBooleanExtra("connect", false) == true ||
-            intent?.data?.host == "connect"
-        if (!wantsConnect) return
+        val automationAction = intent?.getStringExtra(
+            com.aethergui.app.service.AutomationReceiver.EXTRA_ACTION,
+        )
+        if (automationAction != null) {
+            pendingAutomation.value = automationAction to intent.getStringExtra(
+                com.aethergui.app.service.AutomationReceiver.EXTRA_MODE,
+            )
+            return
+        }
+        val internal = intent?.getBooleanExtra("connect", false) == true &&
+            intent.getStringExtra("internal_token") ==
+            com.aethergui.app.service.InternalConnectToken.value
+        val external = intent?.data?.host == "connect" ||
+            (intent?.getBooleanExtra("connect", false) == true && !internal)
+        if (external) {
+            pendingAutomation.value = "CONNECT" to null
+            return
+        }
+        if (!internal) return
         if (ConnectionManager.state.value != com.aethergui.app.core.ConnectionState.DISCONNECTED &&
             ConnectionManager.state.value != com.aethergui.app.core.ConnectionState.ERROR
         ) {

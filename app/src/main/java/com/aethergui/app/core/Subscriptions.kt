@@ -45,6 +45,16 @@ import javax.net.ssl.SSLSocketFactory
  */
 object Subscriptions {
 
+    /** Fail-closed fetch routing: while a tunnel is expected, no
+     *  direct fetch may leak the real IP/DNS. Pure for unit tests. */
+    internal fun tunnelExpected(state: ConnectionState): Boolean =
+        state == ConnectionState.CONNECTED ||
+            state == ConnectionState.CONNECTING ||
+            state == ConnectionState.DISCONNECTING
+
+    internal fun directFetchAllowed(state: ConnectionState): Boolean =
+        !tunnelExpected(state)
+
     @Serializable
     data class Subscription(
         val id: String,
@@ -345,8 +355,15 @@ object Subscriptions {
      *     DNS happens on that network. This is the route for domestic
      *     providers and for fetching while disconnected.
      *
-     * Connected: tunnel first, direct as fallback. Disconnected: direct
-     * (plus the tunnel if a listener still answers). Every attempt is
+     * FAIL-CLOSED routing: while a tunnel is expected (CONNECTING /
+     * CONNECTED / DISCONNECTING) the fetch goes through the tunnel or
+     * not at all - a direct fallback would leak the real IP and local
+     * DNS to the provider exactly when the user believes they are
+     * protected, and a dead tunnel must surface as an honest error,
+     * not a silent direct fetch. Direct is only for the disconnected
+     * bootstrap the user explicitly started (refresh/import/dashboard
+     * with no tunnel to ride yet), plus a still-answering listener.
+     * Every attempt is
      * logged (host + route only) and the thrown [FetchException] carries
      * each attempt's reason for the snackbar - never a bare "failed".
      *
@@ -370,19 +387,30 @@ object Subscriptions {
             throw FetchException("bad-url")
         }
         val host = uri.host
-        val connected = runCatching {
-            ConnectionManager.state.value == ConnectionState.CONNECTED
-        }.getOrDefault(false)
+        val state = runCatching { ConnectionManager.state.value }
+            .getOrDefault(ConnectionState.DISCONNECTED)
+        val tunnelExpected = tunnelExpected(state)
         val socksPort = runCatching {
             ConnectionManager.settings.settings.value.socksPort
         }.getOrDefault(1819)
-        val socksUp = connected || SocksProbe.answers(socksPort, 900)
+        val socksUp = SocksProbe.answers(socksPort, 900)
+        if (tunnelExpected && !socksUp) {
+            // Tunnel expected but its listener is down: fail closed.
+            throw FetchException(
+                "tunnel-down: refusing direct fetch while $state " +
+                    "(would leak real IP/DNS)",
+            )
+        }
 
         val attempts = mutableListOf<Pair<String, () -> String>>()
         if (socksUp) {
             attempts += "tunnel" to {
                 fetchViaSocks(uri, socksPort, timeoutConnectMs, timeoutReadMs)
             }
+        }
+        if (tunnelExpected) {
+            // Tunnel-only from here: no direct attempts are added.
+            return@withContext runAttempts(host, attempts)
         }
         val networks = underlyingNetworks(context)
         if (networks.isEmpty()) {
@@ -397,6 +425,13 @@ object Subscriptions {
             }
         }
 
+        runAttempts(host, attempts)
+    }
+
+    private fun runAttempts(
+        host: String,
+        attempts: List<Pair<String, () -> String>>,
+    ): String {
         val errors = mutableListOf<String>()
         for ((route, attempt) in attempts) {
             val body = runCatching { attemptWithRetry(attempt) }
@@ -414,7 +449,7 @@ object Subscriptions {
                 runCatching {
                     AetherProcess.append("[+] subscription fetch $host via $route ok (${body.length} chars)")
                 }
-                return@withContext body
+                return body
             }
             if (body != null) errors += "$route: empty body"
         }

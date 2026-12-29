@@ -363,6 +363,29 @@ data class Profile(
     /** Short label used on the home screen method chip; delegates to [methodLabel]. */
     val methodLabel: String
         get() = method.methodLabel
+
+    /**
+     * Stable identity of WHAT this config dials (method + endpoint +
+     * credentials + routing), hashed so logs/caches never carry the
+     * raw secret. Connection proof caches key on this, not just the
+     * SOCKS port: switching configs on the same port must never let
+     * the previous config's traffic proof pose as the new one's.
+     * Name/favourite/createdAt are deliberately excluded - renaming
+     * a config does not change what it dials.
+     */
+    fun identityKey(): String {
+        val material = listOf(
+            method.name, peer, sni, exitLoc, nat64, handshakeVia,
+            upstreamProxy, wiwOuter, wiwInner, mimOuter, mimInner,
+            psiphonRegion, xrayAddress, xrayPort.toString(), xrayId,
+            xrayFlow, xrayCipher, xraySecurity.name, xrayTransport.name,
+            xraySni, xrayHost, xrayPath, xrayPbk, xraySid,
+            xrayObfs, xrayObfsPassword, chainProfileId,
+        ).joinToString("\u0000")
+        return java.security.MessageDigest.getInstance("SHA-256")
+            .digest(material.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
 }
 
 /** Method short label, usable on raw [Method] values (editor chips, avatars). */

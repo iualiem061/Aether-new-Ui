@@ -495,7 +495,13 @@ fun SpeedTestCard(
             // A failed run says so, quietly, under the chips.
             if (state.phase == SpeedTest.Phase.FAILED && state.error != null) {
                 Text(
-                    text = stringResource(R.string.speed_test_failed),
+                    text = stringResource(
+                        if (state.error == SpeedTest.ERROR_TUNNEL_REQUIRED) {
+                            R.string.speed_test_needs_tunnel
+                        } else {
+                            R.string.speed_test_failed
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.error,
                     modifier = Modifier.padding(top = 8.dp),

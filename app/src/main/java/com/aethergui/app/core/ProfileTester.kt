@@ -31,6 +31,7 @@ import java.io.File
  * an aether profile that lets the core scan its own endpoint gets UNKNOWN
  * ("endpoint is found at connect") - no number is ever invented for it. The
  * ACTIVE profile of a live session is not dialled at all: the health
+ * (dial routing/leak rules live on dialOnce below)
  * monitor's real end-to-end round trip is the best data there is, and
  * spawning a second core inside a live tunnel is architecturally forbidden.
  *
@@ -207,9 +208,13 @@ object ProfileTester {
         // v1.1.2 privacy: zero-trace mode keeps the badges for this session
         // but writes nothing to the disk.
         if (PrivacySweep.zeroTrace()) return
-        runCatching {
-            val dir = filesDir ?: return
-            AtomicFile.write(File(dir, FILE), json.encodeToString(_health.value.values.toList()))
+        val snapshot = _health.value.values.toList()
+        val dir = filesDir ?: return
+        AsyncFileWriter.schedule("profile-health") {
+            if (PrivacySweep.zeroTrace()) return@schedule
+            runCatching {
+                AtomicFile.write(File(dir, FILE), json.encodeToString(snapshot))
+            }
         }
     }
 
@@ -303,15 +308,37 @@ object ProfileTester {
      * reachable one is sampled a second time and the better handshake
      * counts, so jitter cannot hide the fastest public config.
      */
+    /**
+     * One dial, routed honestly:
+     *  - tunnel CONNECTED: SOCKS CONNECT through the tunnel (domain
+     *    form, DNS at the exit) - config servers never see the real
+     *    IP. The number is then tunnel+endpoint round trip.
+     *  - tunnel down: a DIRECT dial. That reveals the real IP to
+     *    every config server and resolves hostnames locally; it only
+     *    ever runs after the user's explicit confirmation in the UI
+     *    (or their auto-test opt-in), never silently.
+     */
+    private fun dialOnce(host: String, port: Int): Long? {
+        val connected = runCatching {
+            ConnectionManager.state.value == ConnectionState.CONNECTED
+        }.getOrDefault(false)
+        if (connected) {
+            val socksPort = runCatching {
+                ConnectionManager.settings.settings.value.socksPort
+            }.getOrDefault(1819)
+            return SocksProbe.connectRttTo(host, port, socksPort)
+        }
+        return NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
+    }
+
     private suspend fun probeEndpoint(host: String, port: Int): Long? =
         withContext(Dispatchers.IO) {
-            val first = NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
-                ?: return@withContext null
+            val first = dialOnce(host, port) ?: return@withContext null
             // Already fast: a second dial only slows the sweep. The
             // re-sample exists to rescue jitter-buried endpoints, and
             // an <=80 ms handshake needs no rescue.
             if (first <= 80L) return@withContext first
-            val second = NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
+            val second = dialOnce(host, port)
             if (second == null) first else minOf(first, second)
         }
 

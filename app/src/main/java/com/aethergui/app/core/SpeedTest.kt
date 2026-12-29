@@ -34,10 +34,12 @@ import javax.net.ssl.HttpsURLConnection
  *  - every byte is counted in the read loop, so the LIVE number the gauge
  *    shows is the true wire speed of the last 250 ms window, never a guess.
  *
- * Routing is what makes it a VPN test: in VPN mode the request rides the
- * tunnel because the system routes it there; in plain SOCKS mode the engine
- * dials through 127.0.0.1:<socksPort> explicitly, so the measurement always
- * crosses the same path the person's traffic does.
+ * Routing is what makes it a VPN test: the engine ALWAYS dials through
+ * 127.0.0.1:<socksPort> explicitly, in both modes. This app is excluded
+ * from its own VPN (the core needs the real network), so a "direct"
+ * request in VPN mode would ride the real line and leak the real IP to
+ * Cloudflare while claiming to measure the tunnel. Fail-closed: with
+ * no live tunnel the test refuses to run at all.
  *
  * The whole run lives in one cancellable Job on Dispatchers.IO; [cancel]
  * drops it on the spot and keeps whatever results already landed.
@@ -69,6 +71,8 @@ object SpeedTest {
     private const val PHASE_BUDGET_MS = 8_000L
     private const val LIVE_TICK_MS = 250L
 
+    const val ERROR_TUNNEL_REQUIRED = "tunnel-required"
+
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -90,20 +94,24 @@ object SpeedTest {
         _state.value.phase == Phase.UPLOAD
 
     /**
-     * Starts a fresh run. [mode] decides the routing: VPN goes direct (the
-     * system carries it through the tunnel), SOCKS dials through the local
-     * proxy so the numbers describe the tunnel, not the bare line.
+     * Starts a fresh run, always through the local SOCKS listener
+     * ([mode] kept for call-site compatibility; routing no longer
+     * depends on it). Refuses when the tunnel is not CONNECTED -
+     * a speed test on the bare line would leak the real IP and lie
+     * about the tunnel.
      */
     fun start(mode: TrafficMode, socksPort: Int) {
         if (running) return
+        if (ConnectionManager.state.value != ConnectionState.CONNECTED) {
+            _state.value = State(phase = Phase.FAILED, error = ERROR_TUNNEL_REQUIRED)
+            return
+        }
         _state.value = State(phase = Phase.PING)
         job = scope.launch {
             runCatching {
-                val proxy = if (mode == TrafficMode.SOCKS) {
-                    Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort))
-                } else {
-                    null
-                }
+                val proxy = Proxy(
+                    Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort),
+                )
                 val ping = ping(proxy)
                 // v1.1.0 fix: a cancel during the ping must not let its last
                 // result overwrite the settled IDLE/DONE state the cancel
@@ -168,13 +176,13 @@ object SpeedTest {
 
     /** A one-stop connection factory with the engine's shared timeouts. */
     private fun open(
-        proxy: Proxy?,
+        proxy: Proxy,
         path: String,
         method: String,
         bodyBytes: Long = 0,
     ): HttpsURLConnection {
         val url = URL("https://$HOST/$path")
-        val conn = (if (proxy != null) url.openConnection(proxy) else url.openConnection())
+        val conn = url.openConnection(proxy)
             as HttpsURLConnection
         conn.requestMethod = method
         conn.connectTimeout = 8_000
@@ -188,7 +196,7 @@ object SpeedTest {
     }
 
     /** Median time-to-first-byte of three zero-byte pulls. */
-    private suspend fun ping(proxy: Proxy?): Long {
+    private suspend fun ping(proxy: Proxy): Long {
         val samples = mutableListOf<Long>()
         repeat(3) {
             val conn = open(proxy, "__down?bytes=0", "GET")
@@ -212,7 +220,7 @@ object SpeedTest {
      * window every LIVE_TICK_MS; the budget caps slow lines so the test
      * never hangs the person's patience.
      */
-    private suspend fun download(proxy: Proxy?, bytes: Long, measure: Boolean): Double {
+    private suspend fun download(proxy: Proxy, bytes: Long, measure: Boolean): Double {
         val conn = open(proxy, "__down?bytes=$bytes", "GET")
         try {
             val start = System.nanoTime()
@@ -257,7 +265,7 @@ object SpeedTest {
     }
 
     /** One upload pass - a fixed 4 MB body POSTed under the same budget. */
-    private suspend fun upload(proxy: Proxy?): Double {
+    private suspend fun upload(proxy: Proxy): Double {
         val conn = open(proxy, "__up", "POST", bodyBytes = UP_BYTES)
         try {
             val payload = ByteArray(64 * 1024) // zeros are fine - the wire sees bytes

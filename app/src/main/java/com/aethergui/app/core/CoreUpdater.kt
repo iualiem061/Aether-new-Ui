@@ -1,10 +1,9 @@
 package com.aethergui.app.core
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Checks the CluvexStudio/Aether GitHub releases for a newer core than the
@@ -23,15 +22,18 @@ object CoreUpdater {
         data object Failed : Result()
     }
 
-    suspend fun check(): Result = withContext(Dispatchers.IO) {
+    /**
+     * Explicit user tap only. Routed through [Subscriptions.fetchBody]
+     * so the check rides the tunnel while connected and fails closed
+     * instead of leaking the real IP/DNS to GitHub when a tunnel is
+     * expected but down. Disconnected, the tap itself is the consent
+     * for a direct bootstrap fetch.
+     */
+    suspend fun check(context: Context?): Result = withContext(Dispatchers.IO) {
         runCatching {
-            val conn = URL(API_URL).openConnection() as HttpURLConnection
-            conn.connectTimeout = 15000
-            conn.readTimeout = 15000
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
-            conn.setRequestProperty("User-Agent", "aethergui")
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
+            val body = Subscriptions.fetchBody(
+                context, API_URL, timeoutConnectMs = 15_000, timeoutReadMs = 15_000,
+            )
             val tag = JSONObject(body).optString("tag_name", "")
             if (tag.isBlank()) return@withContext Result.Failed
             if (isNewer(tag, BuildCoreVersion()) && tag != BuildCoreVersion()) {
