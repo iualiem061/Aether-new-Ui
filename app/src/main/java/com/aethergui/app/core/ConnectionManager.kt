@@ -87,6 +87,24 @@ object ConnectionManager {
     private val _errorHint = MutableStateFlow<String?>(null)
     val errorHint: StateFlow<String?> = _errorHint.asStateFlow()
 
+    /**
+     * One-tap best-connection + auto-failover (priorities 1-2): the
+     * last computed planner chain, for the UI highlight. Only a
+     * measured candidate is ever in it ([BestConnectionPlanner]);
+     * an empty plan carries the reason instead of a guessed pick.
+     * The UI hook is: call [planBestConnection] when showing the
+     * button, highlight only when `plan.highlightable`, and call
+     * [connectBest] on tap.
+     */
+    private val _bestPlan = MutableStateFlow(BestConnectionPlanner.Plan())
+    val bestPlan: StateFlow<BestConnectionPlanner.Plan> = _bestPlan.asStateFlow()
+
+    /** Live failover episode snapshot for the UI (attempt, cooldown). */
+    private val _failoverState =
+        MutableStateFlow(AutoFailoverMachine.Snapshot())
+    val failoverState: StateFlow<AutoFailoverMachine.Snapshot> =
+        _failoverState.asStateFlow()
+
     @Volatile
     var activeMode: TrafficMode? = null
         private set
@@ -123,6 +141,77 @@ object ConnectionManager {
     private val lastNetRestart = AtomicLong(0)
     private var netMonitorInstalled = false
 
+    // One-tap / auto-failover episode state. The machine owns the
+    // decisions (visited set, cooldowns, caps, circuit breaker);
+    // these fields are only the execution context it decides over.
+    // Guarded by failoverLock where mutated from several reporters
+    // (service error, watchdog, health monitor, deadline timer) -
+    // the machine itself makes duplicate reports inert.
+    private val failoverMachine = AutoFailoverMachine()
+    private val failoverLock = Any()
+    private var failoverChain: Map<String, BestConnectionPlanner.Candidate> =
+        emptyMap()
+    private var failoverMode: TrafficMode? = null
+    private var failoverNetworkHash: String? = null
+    private var failoverJob: Job? = null
+    private var failoverDeadlineJob: Job? = null
+
+    /** A failover relaunch is scheduled: service teardown landing in
+     *  the meantime must not settle the UI to DISCONNECTED. */
+    @Volatile
+    private var failoverPendingRelaunch = false
+
+    /** connect() called by the failover/one-tap path itself, not the
+     *  user - it must not cancel the episode it is launching. */
+    @Volatile
+    private var failoverInternalConnect = false
+
+    /** The last gate-verified target, for memory latency/failure
+     *  attribution even when no failover episode is armed. */
+    private var lastConnectedTargetKey: String? = null
+    private var lastConnectedProfileId: String? = null
+    private var lastConnectedNetworkHash: String? = null
+    private var lastMemorySuccessAtMs: Long = 0
+
+    /** Config-health tunnel outcomes: last recorded (profile, proven,
+     *  at) so one proof/failure episode can never double-count when
+     *  several reporters (gate, health monitor, failover, markError)
+     *  describe the same event within a minute. */
+    private var lastHealthOutcomeProfileId: String? = null
+    private var lastHealthOutcomeProven: Boolean? = null
+    private var lastHealthOutcomeAtMs: Long = 0
+
+    /**
+     * Records ONE config-health tunnel outcome. [proven] may only be
+     * true after real bytes crossed the tunnel (the CONNECTED gate);
+     * failures are gate timeouts, health loss and candidate failures -
+     * never unsupported configs, missing consent or launch plumbing.
+     * Same profile + same verdict inside 60 s is the same episode
+     * reported twice and is dropped.
+     */
+    private fun recordHealthTunnel(
+        profileId: String?,
+        proven: Boolean,
+        latencyMs: Long? = null,
+    ) {
+        if (profileId.isNullOrBlank()) return
+        val now = nowMs()
+        synchronized(failoverLock) {
+            if (profileId == lastHealthOutcomeProfileId &&
+                proven == lastHealthOutcomeProven &&
+                now - lastHealthOutcomeAtMs < 60_000L
+            ) {
+                return
+            }
+            lastHealthOutcomeProfileId = profileId
+            lastHealthOutcomeProven = proven
+            lastHealthOutcomeAtMs = now
+        }
+        runCatching {
+            ConfigHealthStore.recordTunnel(profileId, proven, latencyMs, now)
+        }
+    }
+
     fun init(context: Context, applicationScope: CoroutineScope) {
         if (this::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -134,6 +223,12 @@ object ConnectionManager {
         // v1.0.21: restore the batch tester's last verdicts before any list
         // that badges them renders.
         ProfileTester.init(appContext)
+        // Per-config health evidence journal (TCP samples + real tunnel
+        // outcomes; zero-trace keeps it in memory only).
+        ConfigHealthStore.init(appContext)
+        // Per-network best-route memory (salted hashes only, no SSID,
+        // no location permission - see NetworkRouteMemory).
+        NetworkRouteMemory.init(appContext)
         // After a sudden exit (crash, swipe-away, vendor kill) an orphaned
         // core may still hold the SOCKS port and the identity files; clear it
         // before the first connect ever runs.
@@ -228,6 +323,434 @@ object ConnectionManager {
             true
         }
 
+    // One-tap best connection + auto-failover -------------------------------
+
+    /**
+     * Builds the unified measured chain for THIS network: remembered
+     * traffic proof first, then traffic-proven advisor routes, then
+     * fresh TCP-measured Xray configs ([BestConnectionPlanner] owns
+     * the honesty tiers). Safe to call for the UI highlight; only a
+     * highlightable plan may be presented as "best".
+     */
+    fun planBestConnection(): BestConnectionPlanner.Plan {
+        val plan = runCatching {
+            val networkHash = NetworkRouteMemory.currentNetworkHash(appContext)
+            val remembered = NetworkRouteMemory.recordFor(networkHash)?.let { record ->
+                val method = runCatching { Method.valueOf(record.method) }
+                    .getOrNull() ?: return@let null
+                BestConnectionPlanner.RememberedEvidence(
+                    targetKey = record.targetKey,
+                    profileId = record.profileId,
+                    method = method,
+                    successes = record.successes,
+                    consecutiveFailures = record.consecutiveFailures,
+                    lastSuccessAtMs = record.lastSuccessAtMs,
+                    ewmaLatencyMs = record.ewmaLatencyMs,
+                )
+            }
+            BestConnectionPlanner.plan(
+                BestConnectionPlanner.Inputs(
+                    profiles = profiles.profiles.value,
+                    routes = Availability.routes.value,
+                    health = ProfileTester.health.value,
+                    activeProfileId = settings.settings.value.activeProfileId,
+                    remembered = remembered,
+                ),
+            )
+        }.getOrDefault(
+            BestConnectionPlanner.Plan(
+                emptyReason = BestConnectionPlanner.EmptyReason.NO_MEASURED_EVIDENCE,
+            ),
+        )
+        _bestPlan.value = plan
+        return plan
+    }
+
+    /**
+     * The one-tap entry point. Launches the planner's best measured
+     * candidate and arms the failover chain behind it: if the attempt
+     * errors, times out, dies twice, or later loses health, the next
+     * measured candidate launches after its cooldown, bounded by the
+     * machine's attempt cap - Aether routes and Xray configs fail
+     * over into each other. Nothing measured = [OneTapOutcome.NoEvidence]
+     * and nothing launches; there is no guessed fallback pick.
+     */
+    fun connectBest(
+        context: Context,
+        forceRestart: Boolean = false,
+    ): OneTapOutcome {
+        val plan = planBestConnection()
+        val best = plan.best ?: return OneTapOutcome.NoEvidence(plan)
+        val mode = activeMode ?: settings.settings.value.defaultMode
+        if (mode == TrafficMode.VPN && !vpnPrepared(context)) {
+            // Burning the chain on a missing consent dialog would
+            // record false failures against good candidates.
+            return OneTapOutcome.NeedsVpnConsent(plan)
+        }
+        if (!forceRestart && _state.value == ConnectionState.CONNECTED &&
+            _tunnelAlive.value &&
+            activeProfile()?.id == best.profile.id &&
+            !best.requiresProfileUpsert
+        ) {
+            // Already on the best measured target: no reconnect, but
+            // still arm the chain behind it for a later health loss.
+            synchronized(failoverLock) {
+                failoverChain = plan.candidates.associateBy { it.targetKey }
+                failoverMode = mode
+                failoverNetworkHash =
+                    NetworkRouteMemory.currentNetworkHash(appContext)
+                failoverMachine.start(
+                    plan.candidates.map {
+                        AutoFailoverMachine.CandidateRef(
+                            targetKey = it.targetKey,
+                            profileId = it.profile.id,
+                            attemptTimeoutMs = it.attemptTimeoutMs,
+                        )
+                    },
+                    nowMs(),
+                    userInitiated = true,
+                )
+                failoverMachine.onConnected(best.targetKey, nowMs())
+            }
+            publishFailoverState()
+            return OneTapOutcome.Started(plan, best, alreadyConnected = true)
+        }
+        val decision = synchronized(failoverLock) {
+            failoverChain = plan.candidates.associateBy { it.targetKey }
+            failoverMode = mode
+            failoverNetworkHash =
+                NetworkRouteMemory.currentNetworkHash(appContext)
+            failoverMachine.start(
+                plan.candidates.map {
+                    AutoFailoverMachine.CandidateRef(
+                        targetKey = it.targetKey,
+                        profileId = it.profile.id,
+                        attemptTimeoutMs = it.attemptTimeoutMs,
+                    )
+                },
+                nowMs(),
+                userInitiated = true,
+            )
+        }
+        publishFailoverState()
+        return when (decision) {
+            is AutoFailoverMachine.Decision.Launch -> {
+                AetherProcess.append(
+                    "[+] best connection: ${best.targetKey} " +
+                        "(${best.evidence}, ${best.measuredMs ?: -1} ms measured), " +
+                        "${plan.candidates.size} measured candidate(s) in chain",
+                )
+                launchFailoverCandidate(best, mode, viaService = true)
+                OneTapOutcome.Started(plan, best)
+            }
+            else -> OneTapOutcome.NoEvidence(plan)
+        }
+    }
+
+    private fun publishFailoverState() {
+        _failoverState.value = failoverMachine.snapshot()
+    }
+
+    /** True while a failover episode owns the session. */
+    private fun failoverActive(): Boolean = failoverMachine.isActive()
+
+    private fun currentFailoverCandidate(): BestConnectionPlanner.Candidate? =
+        failoverMachine.currentTargetKey()?.let { failoverChain[it] }
+
+    /** User intent (manual connect/switch/disconnect) ends the episode. */
+    private fun cancelFailover() {
+        synchronized(failoverLock) {
+            if (!failoverMachine.isActive() && !failoverPendingRelaunch) {
+                // A finished episode (exhausted/stopped) must not keep
+                // its status on the Home card after manual intent.
+                if (failoverMachine.snapshot().phase ==
+                    AutoFailoverMachine.Phase.EXHAUSTED
+                ) {
+                    failoverMachine.userStop()
+                    failoverChain = emptyMap()
+                    publishFailoverState()
+                }
+                return
+            }
+            failoverMachine.userStop()
+            failoverPendingRelaunch = false
+            failoverChain = emptyMap()
+        }
+        failoverJob?.cancel()
+        failoverJob = null
+        failoverDeadlineJob?.cancel()
+        failoverDeadlineJob = null
+        publishFailoverState()
+    }
+
+    /**
+     * Launches one chain candidate through the normal service path
+     * (TUN, watchdog, CONNECTED gate all stay the existing ones) and
+     * arms its attempt deadline. A route candidate first persists
+     * the applied profile, exactly like the Home suggestion apply.
+     */
+    private fun launchFailoverCandidate(
+        candidate: BestConnectionPlanner.Candidate,
+        mode: TrafficMode,
+        viaService: Boolean,
+        forceService: Boolean = false,
+    ) {
+        if (candidate.requiresProfileUpsert) {
+            profiles.upsert(candidate.profile)
+        }
+        setActiveProfile(candidate.profile.id)
+        _error.value = null
+        _errorHint.value = null
+        armFailoverDeadline(candidate)
+        if (viaService && (forceService ||
+                (_state.value != ConnectionState.CONNECTED &&
+                    _state.value != ConnectionState.CONNECTING))
+        ) {
+            if (forceService) _state.value = ConnectionState.CONNECTING
+            failoverInternalConnect = true
+            val started = try {
+                connect(appContext, mode)
+            } finally {
+                failoverInternalConnect = false
+            }
+            if (!started && _state.value != ConnectionState.CONNECTING &&
+                failoverMachine.currentTargetKey() == candidate.targetKey &&
+                failoverMachine.snapshot().phase ==
+                AutoFailoverMachine.Phase.TRYING
+            ) {
+                // connect() refused before a service started and no
+                // markError advanced the chain: count it honestly.
+                handleFailoverFailure(
+                    candidate.targetKey,
+                    AutoFailoverMachine.FailureKind.LAUNCH_FAILED,
+                )
+            }
+        } else {
+            // A session is live (or winding down): full reconnect so
+            // the TUN/service always belong to the new candidate. A
+            // core-only swap under a dying service is how fake
+            // "connected" states happen; the brief drop is honest.
+            scheduleFailoverRelaunch(candidate, mode, delayMs = 1_000)
+        }
+    }
+
+    private fun armFailoverDeadline(candidate: BestConnectionPlanner.Candidate) {
+        failoverDeadlineJob?.cancel()
+        val episode = failoverMachine.snapshot().episodeId
+        failoverDeadlineJob = scope.launch {
+            delay(candidate.attemptTimeoutMs)
+            if (failoverMachine.snapshot().episodeId != episode) return@launch
+            if (_state.value != ConnectionState.CONNECTING) return@launch
+            // Neither connected nor errored inside the attempt window:
+            // the machine turns the tick into a failover step.
+            val decision = synchronized(failoverLock) {
+                failoverMachine.onTick(nowMs())
+            }
+            publishFailoverState()
+            handleFailoverDecision(
+                decision,
+                failedTargetKey = candidate.targetKey,
+                kind = AutoFailoverMachine.FailureKind.TRAFFIC_TIMEOUT,
+            )
+        }
+    }
+
+    /**
+     * Reports a failure of the current candidate. Returns true when
+     * the failover chain handled it (next candidate scheduled, or a
+     * duplicate report of an already-replaced target) and the caller
+     * must NOT surface a terminal error; false when the chain is
+     * exhausted/absent and the caller owns the honest error.
+     */
+    private fun handleFailoverFailure(
+        targetKey: String,
+        kind: AutoFailoverMachine.FailureKind,
+    ): Boolean {
+        val decision = synchronized(failoverLock) {
+            failoverMachine.onFailure(targetKey, kind, nowMs())
+        }
+        publishFailoverState()
+        return handleFailoverDecision(decision, targetKey, kind)
+    }
+
+    private fun handleFailoverDecision(
+        decision: AutoFailoverMachine.Decision,
+        failedTargetKey: String,
+        kind: AutoFailoverMachine.FailureKind,
+    ): Boolean = when (decision) {
+        is AutoFailoverMachine.Decision.Launch -> {
+            // The failed target's memory verdict: only its own
+            // failure demotes it on this network.
+            NetworkRouteMemory.recordFailure(
+                failoverNetworkHash, failedTargetKey,
+            )
+            recordFailoverHealthFailure(failedTargetKey, kind)
+            val next = failoverChain[decision.candidate.targetKey]
+            if (next == null) {
+                false
+            } else {
+                AetherProcess.append(
+                    "[-] failover: $failedTargetKey failed ($kind); " +
+                        "next measured candidate ${next.targetKey} " +
+                        "(attempt ${decision.attempt})",
+                )
+                _error.value = null
+                _errorHint.value = null
+                _state.value = ConnectionState.CONNECTING
+                val waitMs = (decision.notBeforeMs - nowMs()).coerceAtLeast(0)
+                scheduleFailoverRelaunch(
+                    next,
+                    failoverMode ?: settings.settings.value.defaultMode,
+                    delayMs = waitMs,
+                    episode = decision.episodeId,
+                )
+                true
+            }
+        }
+        is AutoFailoverMachine.Decision.GiveUp -> {
+            NetworkRouteMemory.recordFailure(
+                failoverNetworkHash, failedTargetKey,
+            )
+            recordFailoverHealthFailure(failedTargetKey, kind)
+            AetherProcess.append(
+                "[-] failover: chain exhausted (${decision.reason}); " +
+                    "surfacing the original error",
+            )
+            synchronized(failoverLock) {
+                failoverPendingRelaunch = false
+                failoverChain = emptyMap()
+            }
+            failoverDeadlineJob?.cancel()
+            publishFailoverState()
+            false
+        }
+        is AutoFailoverMachine.Decision.None -> {
+            // Duplicate/stale report while the chain is already
+            // walking: handled. No episode at all: not ours.
+            failoverActive() || failoverPendingRelaunch
+        }
+        is AutoFailoverMachine.Decision.RetrySame -> true
+        is AutoFailoverMachine.Decision.Wait -> true
+    }
+
+    /** One config-health failure for a failover candidate that really
+     *  tried and failed to carry traffic. Unsupported configs and
+     *  launch plumbing are not tunnel failures and never count. */
+    private fun recordFailoverHealthFailure(
+        failedTargetKey: String,
+        kind: AutoFailoverMachine.FailureKind,
+    ) {
+        if (kind == AutoFailoverMachine.FailureKind.UNSUPPORTED ||
+            kind == AutoFailoverMachine.FailureKind.LAUNCH_FAILED
+        ) {
+            return
+        }
+        recordHealthTunnel(failoverChain[failedTargetKey]?.profile?.id, proven = false)
+    }
+
+    /**
+     * Teardown + reconnect for the next candidate, after its
+     * cooldown. The old service/TUN are stopped first and the new
+     * candidate goes through [connect] so the service, watchdog and
+     * traffic gate are the ordinary ones. Generation guards keep the
+     * old teardown from killing the new core.
+     */
+    private fun scheduleFailoverRelaunch(
+        candidate: BestConnectionPlanner.Candidate,
+        mode: TrafficMode,
+        delayMs: Long,
+        episode: Long = failoverMachine.snapshot().episodeId,
+    ) {
+        synchronized(failoverLock) { failoverPendingRelaunch = true }
+        failoverJob?.cancel()
+        failoverJob = scope.launch(Dispatchers.IO) {
+            // Stop the session jobs and the owning service now; the
+            // core kill is ordered before the reconnect in this same
+            // coroutine so it can never land on the new core.
+            stopSessionJobs()
+            val owner = activeMode ?: mode
+            when (owner) {
+                TrafficMode.VPN -> stopServiceSafe(
+                    appContext,
+                    AetherVpnService::class.java,
+                    AetherVpnService.ACTION_STOP,
+                )
+                TrafficMode.SOCKS -> stopServiceSafe(
+                    appContext,
+                    AetherSocksService::class.java,
+                    AetherSocksService.ACTION_STOP,
+                )
+            }
+            Engines.stop()
+            if (delayMs > 0) delay(delayMs)
+            val stillOurs = synchronized(failoverLock) {
+                failoverPendingRelaunch &&
+                    failoverMachine.markLaunched(
+                        candidate.targetKey, episode, nowMs(),
+                    )
+            }
+            publishFailoverState()
+            if (!stillOurs) return@launch
+            synchronized(failoverLock) { failoverPendingRelaunch = false }
+            withContext(Dispatchers.Main) {
+                launchFailoverCandidate(
+                    candidate, mode, viaService = true, forceService = true,
+                )
+            }
+        }
+    }
+
+    /**
+     * The CONNECTED gate passed: real traffic crossed this target on
+     * the current network. That is the only event allowed to write a
+     * per-network memory success, and it closes the failover attempt
+     * as connected (the chain stays armed for a later health loss).
+     */
+    private fun noteTrafficProven(profile: Profile) {
+        val candidate = currentFailoverCandidate()
+            ?.takeIf { it.profile.id == profile.id }
+        val targetKey = candidate?.targetKey
+            ?: BestConnectionPlanner.profileTargetKey(profile.id)
+        val networkHash = NetworkRouteMemory.currentNetworkHash(appContext)
+            ?: failoverNetworkHash
+        if (candidate != null) {
+            synchronized(failoverLock) {
+                failoverMachine.onConnected(candidate.targetKey, nowMs())
+                failoverNetworkHash = networkHash
+            }
+            failoverDeadlineJob?.cancel()
+            publishFailoverState()
+        }
+        val repeatProof = targetKey == lastConnectedTargetKey &&
+            networkHash == lastConnectedNetworkHash &&
+            nowMs() - lastMemorySuccessAtMs < 10 * 60_000L
+        lastConnectedTargetKey = targetKey
+        lastConnectedProfileId = profile.id
+        lastConnectedNetworkHash = networkHash
+        if (repeatProof) return
+        lastMemorySuccessAtMs = nowMs()
+        // Config health: this gate pass is the one tunnel proof for
+        // the session (the repeat-proof guard above is what makes it
+        // once, not per health tick). Latency rides along only when
+        // a real round trip has already been measured.
+        recordHealthTunnel(profile.id, proven = true, latencyMs = _latency.value)
+        NetworkRouteMemory.recordSuccess(
+            networkHash = networkHash,
+            targetKey = targetKey,
+            profileId = profile.id,
+            method = profile.method,
+            exit = profileExit(profile),
+        )
+    }
+
+    /** Exit country a profile's route fields pin, "" when none. */
+    private fun profileExit(profile: Profile): String = when (profile.method) {
+        Method.MASQUE, Method.MIM -> profile.handshakeVia
+        Method.GOOL -> profile.nat64
+        Method.PSIPHON, Method.PSIPHON_ONLY -> profile.psiphonRegion
+        else -> ""
+    }.trim().uppercase(java.util.Locale.US)
+
     /** Central teardown of the session's background jobs. Every exit path
      *  (disconnect, error, service stop) goes through here so no watchdog
      *  or health loop can outlive its session and wake the radio. */
@@ -266,6 +789,9 @@ object ConnectionManager {
      * out on connect").
      */
     fun connect(context: Context, mode: TrafficMode? = null): Boolean {
+        // A manual connect is fresh user intent and ends any failover
+        // episode; the one-tap/failover path flags its own calls.
+        if (!failoverInternalConnect) cancelFailover()
         return runCatching {
             // No default-profile seeding: silently inventing a "MASQUE"
             // profile made a fresh install connect with settings the user
@@ -355,6 +881,9 @@ object ConnectionManager {
     }
 
     fun disconnect(context: Context) {
+        // The user ended the session: no failover relaunch may
+        // resurrect it, whatever timer or callback is still pending.
+        cancelFailover()
         val generation = ++sessionGeneration
         _state.value = ConnectionState.DISCONNECTING
         stopSessionJobs()
@@ -475,6 +1004,8 @@ object ConnectionManager {
                 _errorHint.value = hint
                 return@runCatching false
             }
+            // A manual pick overrides any failover episode.
+            cancelFailover()
             val mode = activeMode ?: settings.settings.value.defaultMode
             setActiveProfile(id)
             _error.value = null
@@ -523,6 +1054,9 @@ object ConnectionManager {
                                 Engines.Gate.READY -> {
                                     _state.value = ConnectionState.CONNECTED
                                     _tunnelAlive.value = true
+                                    // Gate-verified traffic: this target
+                                    // is now proven on this network.
+                                    noteTrafficProven(profile)
                                     startHealthMonitor(port)
                                     return@launch
                                 }
@@ -553,6 +1087,7 @@ object ConnectionManager {
             }
         } else {
             // DISCONNECTED/ERROR: selection only, no surprise connect.
+            cancelFailover()
             setActiveProfile(id)
         }
         true
@@ -624,6 +1159,9 @@ object ConnectionManager {
             AetherProcess.append("[+] SOCKS port ${s.socksPort} is free; starting")
         }
         lastLaunchArgs = mode to profile
+        // A fresh launch has no measured round trip yet; yesterday's
+        // latency must never be attributed to this attempt's proof.
+        _latency.value = null
         // v1.0.20: the engine pick lives in Engines - Xray family or aether -
         // so both services and the watchdog stay core-agnostic.
         val started = Engines.start(context, mode, profile)
@@ -668,6 +1206,11 @@ object ConnectionManager {
         if (_state.value == ConnectionState.CONNECTED) return
         _state.value = ConnectionState.CONNECTED
         _tunnelAlive.value = true
+        // The gate that led here verified real traffic: record the
+        // per-network proof and close the failover attempt. A manual
+        // session records its profile the same way, which is how an
+        // Xray config earns traffic-proven tier on this network.
+        activeProfile()?.let { noteTrafficProven(it) }
         // A fresh session re-measures both ends of the route; yesterday's
         // origin must never pose as today's.
         _originIp.value = null
@@ -883,6 +1426,14 @@ object ConnectionManager {
                     // v1.0.21: every real measurement lands in the ring
                     // buffer the Details sheet draws.
                     com.aethergui.app.core.LatencyHistory.record(rtt)
+                    // The same real RTT feeds the per-network memory
+                    // EWMA (persist-throttled inside the store), so a
+                    // remembered target carries a measured latency.
+                    lastConnectedTargetKey?.let { target ->
+                        NetworkRouteMemory.recordLatency(
+                            lastConnectedNetworkHash, target, rtt,
+                        )
+                    }
                     // v1.1.0: ... and into the 5-minute buckets of the
                     // health journal the Stats card and the Pulse widget
                     // read from.
@@ -948,6 +1499,44 @@ object ConnectionManager {
                         _tunnelAlive.value = false
                         AetherProcess.append("[-] health check missed ($misses/2): no answer through the tunnel")
                         if (misses >= 2) {
+                            // Auto-failover first: a one-tap session
+                            // whose tunnel stopped carrying traffic
+                            // walks to the next measured candidate
+                            // instead of relaunching the black hole.
+                            // Only with auto-reconnect on - the same
+                            // consent the restart below already needs.
+                            val failoverTarget = currentFailoverCandidate()
+                                ?.targetKey
+                            if (settings.settings.value.autoReconnect &&
+                                failoverTarget != null &&
+                                handleFailoverFailure(
+                                    failoverTarget,
+                                    AutoFailoverMachine.FailureKind.HEALTH_LOST,
+                                )
+                            ) {
+                                return@launch
+                            }
+                            // No chain handled it: the dead target's
+                            // memory verdict still demotes it here.
+                            // (An exhausted chain already recorded it.)
+                            if (failoverTarget == null ||
+                                !settings.settings.value.autoReconnect
+                            ) {
+                                lastConnectedTargetKey?.let { target ->
+                                    NetworkRouteMemory.recordFailure(
+                                        lastConnectedNetworkHash, target,
+                                    )
+                                }
+                                // One health failure for the tunnel
+                                // that stopped carrying traffic; the
+                                // failover path records its own, and
+                                // the 60 s dedupe absorbs the markError
+                                // that may follow below.
+                                recordHealthTunnel(
+                                    lastConnectedProfileId,
+                                    proven = false,
+                                )
+                            }
                             if (settings.settings.value.autoReconnect && lastLaunchArgs != null) {
                                 AetherProcess.append("[-] tunnel stopped carrying traffic; restarting the core")
                                 // Engines.stop(), not AetherProcess.stop():
@@ -980,6 +1569,38 @@ object ConnectionManager {
 
     /** v1.0.15: an error plus the one-line "what now" hint under it. */
     fun markError(message: String?, hint: String?) {
+        // Auto-failover intercept: while a one-tap attempt is trying,
+        // a connect error (service deadline, fatal verdict, gate
+        // timeout) is a candidate failure, not the session's end.
+        // The next measured candidate launches after its cooldown
+        // and this error is suppressed; only an exhausted chain lets
+        // the original error surface. DISCONNECTING is excluded so a
+        // user disconnect can never be resurrected by a late error.
+        if (_state.value == ConnectionState.CONNECTING) {
+            val target = currentFailoverCandidate()?.targetKey
+            if (target != null &&
+                failoverMachine.snapshot().phase ==
+                AutoFailoverMachine.Phase.TRYING &&
+                handleFailoverFailure(
+                    target,
+                    AutoFailoverMachine.FailureKind.ATTEMPT_ERROR,
+                )
+            ) {
+                return
+            }
+        }
+        // A terminal error out of CONNECTING is a failed attempt to
+        // carry traffic (gate timeout, core verdict): one config-health
+        // failure for the active profile. Errors in any other state
+        // (no profile, consent, unsupported-before-launch, user
+        // disconnect) are not tunnel failures and never count; the
+        // failover intercept above already recorded its candidates,
+        // and the dedupe absorbs any double report.
+        if (_state.value == ConnectionState.CONNECTING) {
+            activeProfile()
+                ?.takeIf { unsupportedMessage(it) == null }
+                ?.let { recordHealthTunnel(it.id, proven = false) }
+        }
         _error.value = message
         _errorHint.value = hint
         // Terminal for the session's loops: the watchdog must not keep
@@ -1005,6 +1626,18 @@ object ConnectionManager {
         // clear the new activeMode or settle the UI to DISCONNECTED
         // under a live core. The owning service's own stop still runs
         // the full bookkeeping below.
+        // A failover relaunch is already scheduled behind its
+        // cooldown: this teardown is the old candidate leaving, not
+        // the session ending. Keep CONNECTING and the episode; the
+        // relaunch reconnects through the ordinary service path.
+        if (failoverPendingRelaunch && mode == (failoverMode ?: mode)) {
+            StatsBridge.tunnelStats = null
+            runCatching { stats.stop() }
+            AetherProcess.append(
+                "[-] service stopped; failover relaunch pending",
+            )
+            return
+        }
         val owner = activeMode
         if (owner != null && owner != mode &&
             (_state.value == ConnectionState.CONNECTING ||
@@ -1114,6 +1747,20 @@ object ConnectionManager {
                     // in a row (bad config/fields). Relaunching again only
                     // loops; surface its last log line and tear down.
                     Engines.xrayFatalError()?.let { detail ->
+                        // Failover: the instant-exit cap is this
+                        // candidate's verdict; walk the chain instead
+                        // of ending the session on it.
+                        val target = currentFailoverCandidate()?.targetKey
+                        if (target != null &&
+                            failoverMachine.snapshot().phase ==
+                            AutoFailoverMachine.Phase.TRYING &&
+                            handleFailoverFailure(
+                                target,
+                                AutoFailoverMachine.FailureKind.CORE_DIED,
+                            )
+                        ) {
+                            return@launch
+                        }
                         failXray(detail)
                         return@launch
                     }
@@ -1122,11 +1769,60 @@ object ConnectionManager {
                     // now with the localized reason, never loop.
                     lastLaunchArgs?.second?.let { profile ->
                         unsupportedMessage(profile)?.let { (message, hint) ->
+                            val target =
+                                currentFailoverCandidate()?.targetKey
+                            if (target != null &&
+                                failoverMachine.snapshot().phase ==
+                                AutoFailoverMachine.Phase.TRYING &&
+                                handleFailoverFailure(
+                                    target,
+                                    AutoFailoverMachine.FailureKind.UNSUPPORTED,
+                                )
+                            ) {
+                                return@launch
+                            }
                             failUnsupported(message, hint)
                             return@launch
                         }
                     }
-                    if (!s.autoReconnect || lastLaunchArgs == null) {
+                    // Failover core-death accounting: one same-target
+                    // relaunch for a bare process death, the second
+                    // death walks the chain. Without an episode this
+                    // is inert and the watchdog behaves as before.
+                    var failoverRetrySame = false
+                    val tryingTarget = currentFailoverCandidate()?.targetKey
+                        ?.takeIf {
+                            failoverMachine.snapshot().phase ==
+                                AutoFailoverMachine.Phase.TRYING
+                        }
+                    if (tryingTarget != null) {
+                        val decision = synchronized(failoverLock) {
+                            failoverMachine.onCoreDeath(tryingTarget, nowMs())
+                        }
+                        publishFailoverState()
+                        when (decision) {
+                            is AutoFailoverMachine.Decision.RetrySame ->
+                                failoverRetrySame = true
+                            is AutoFailoverMachine.Decision.Launch,
+                            is AutoFailoverMachine.Decision.GiveUp,
+                            -> {
+                                if (handleFailoverDecision(
+                                        decision,
+                                        tryingTarget,
+                                        AutoFailoverMachine.FailureKind.CORE_DIED,
+                                    )
+                                ) {
+                                    return@launch
+                                }
+                                // Exhausted: fall through to the
+                                // ordinary terminal error below.
+                            }
+                            else -> {}
+                        }
+                    }
+                    if ((!s.autoReconnect && !failoverRetrySame) ||
+                        lastLaunchArgs == null
+                    ) {
                         markError(
                             appContext.localized().getString(com.aethergui.app.R.string.error_generic) +
                                 xrayDetailSuffix(),
@@ -1195,6 +1891,19 @@ object ConnectionManager {
                                         "[-] xray traffic verification timed out after " +
                                             "relaunch; the outbound never dialed through",
                                     )
+                                    val target =
+                                        currentFailoverCandidate()?.targetKey
+                                    if (target != null &&
+                                        failoverMachine.snapshot().phase ==
+                                        AutoFailoverMachine.Phase.TRYING &&
+                                        handleFailoverFailure(
+                                            target,
+                                            AutoFailoverMachine.FailureKind
+                                                .TRAFFIC_TIMEOUT,
+                                        )
+                                    ) {
+                                        return@launch
+                                    }
                                     failXray(
                                         Engines.xrayErrorDetail()
                                             ?: appContext.localized().getString(
@@ -1294,7 +2003,35 @@ object ConnectionManager {
             if (!Engines.running()) return@launch // watchdog already owns it
             val port = settings.settings.value.socksPort
             val alive = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 5_000) }.getOrNull()
-            if (alive != null && alive.ip.isNotBlank()) return@launch
+            if (alive != null && alive.ip.isNotBlank()) {
+                // The tunnel carried traffic on the NEW network too:
+                // that is a per-network proof for this network.
+                activeProfile()?.let { noteTrafficProven(it) }
+                return@launch
+            }
+            // Failover episode on a dead tunnel after a network
+            // switch: the old chain's evidence belongs to the old
+            // network. Invalidate it and replan against the new
+            // network's remembered best; no measured candidate there
+            // falls through to the ordinary same-core restart.
+            if (settings.settings.value.autoReconnect && failoverActive()) {
+                synchronized(failoverLock) {
+                    failoverMachine.networkChanged()
+                    failoverChain = emptyMap()
+                    failoverPendingRelaunch = false
+                }
+                failoverJob?.cancel()
+                failoverDeadlineJob?.cancel()
+                publishFailoverState()
+                AetherProcess.append(
+                    "[-] network changed; replanning best connection " +
+                        "for the new network",
+                )
+                val outcome = withContext(Dispatchers.Main) {
+                    connectBest(appContext, forceRestart = true)
+                }
+                if (outcome is OneTapOutcome.Started) return@launch
+            }
             if (!settings.settings.value.autoReconnect || lastLaunchArgs == null) {
                 markError(appContext.localized().getString(com.aethergui.app.R.string.error_network_switch))
                 return@launch

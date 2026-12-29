@@ -55,6 +55,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.BuildConfig
 import com.aethergui.app.R
+import com.aethergui.app.core.ConfigHealthScore
+import com.aethergui.app.core.ConfigHealthStore
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.core.LatencyHistory
@@ -67,6 +69,7 @@ import com.aethergui.app.ui.motion.softListItem
 import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.animateContentSizeSoft
+import com.aethergui.app.ui.components.ConfigHealthScoreCard
 import com.aethergui.app.ui.components.Flag
 import com.aethergui.app.ui.theme.Aether
 import com.aethergui.app.ui.theme.AetherTextStyles
@@ -133,6 +136,19 @@ fun ConnectionDetailsSheet(
                         .clip(RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+
+            // Config health for the active config, in every state: the
+            // evidence journal is exactly what "is this config good"
+            // means, labelled TCP-only vs tunnel-proven.
+            if (profile != null) {
+                val healthJournals by ConfigHealthStore.journals
+                    .collectAsStateWithLifecycle()
+                ConfigHealthScoreCard(
+                    result = ConfigHealthScore.scoreFor(profile.id, healthJournals),
+                    profileName = profile.name,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 

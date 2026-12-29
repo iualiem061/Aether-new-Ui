@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
@@ -57,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.CrashGuard
+import com.aethergui.app.core.LogRedactor
 import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
@@ -90,17 +93,19 @@ enum class LogFilter(val matches: (String) -> Boolean) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LogsScreen(onBack: (() -> Unit)? = null) {
+fun LogsScreen(
+    onBack: (() -> Unit)? = null,
+    onOpenBugReport: (() -> Unit)? = null,
+) {
     val haptic = rememberHaptics()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val logVersion by AetherProcess.logVersion.collectAsStateWithLifecycle()
     val lines = remember(logVersion) { AetherProcess.logSnapshot() }
-    // v1.1.7 privacy («مخفی‌سازی در گزارش‌ها»): when the switch is on, no
-    // identifier leaves this screen - IPv4/v6 addresses and hostnames fold
-    // to their first label + •, on screen AND in copy/share, so a screenshot
-    // or a pasted log never carries an endpoint. The search still runs on
-    // the raw lines; the toggle only changes what is SHOWN and EXPORTED.
+    // Privacy («مخفی‌سازی در گزارش‌ها»): the switch decides what is SHOWN
+    // on screen; copy/share/crash-copy always go through LogRedactor by
+    // default (see exportText below), so a pasted log never carries an
+    // endpoint or credential by accident. Search runs on the raw lines.
     val settingsState by com.aethergui.app.core.ConnectionManager.settings.settings
         .collectAsStateWithLifecycle()
     val redact = settingsState.redactLogs
@@ -111,11 +116,23 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
     var crashReport by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashReport = runCatching { CrashGuard.lastReport(context) }.getOrNull() }
 
-    val visible = remember(lines, filter, query, redact) {
+    val filteredRaw = remember(lines, filter, query) {
         val q = query.trim().lowercase()
         lines.filter { line -> filter.matches(line) }
             .filter { line -> q.isEmpty() || line.lowercase().contains(q) }
-            .map { line -> if (redact) redactLine(line) else line }
+    }
+    // On screen the switch decides; the full LogRedactor (IPs, hosts,
+    // UUIDs, passwords, tokens, URLs, config links) replaces the old
+    // first-label folding, which let credentials through.
+    val visible = remember(filteredRaw, redact) {
+        if (redact) LogRedactor.redactLines(filteredRaw) else filteredRaw
+    }
+    // Copy/share ALWAYS leave through the redactor by default, switch
+    // or no switch: a pasted log must never carry an endpoint or a
+    // credential by accident. The bug-report screen is the explicit,
+    // warned path to an unredacted report.
+    val exportText = remember(filteredRaw) {
+        LogRedactor.redact(filteredRaw.joinToString("\n"))
     }
 
     val reducedLogs = com.aethergui.app.ui.motion.rememberReducedMotion()
@@ -154,7 +171,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 Row {
                     SoftIconButton(
                         onClick = {
-                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(visible.joinToString("\n")))
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(exportText))
                         },
                         icon = Icons.Filled.ContentCopy,
                         contentDescription = stringResource(R.string.copy_logs),
@@ -162,7 +179,7 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     SoftIconButton(
                         onClick = {
                             val send = Intent(Intent.ACTION_SEND)
-                                .putExtra(Intent.EXTRA_TEXT, visible.joinToString("\n"))
+                                .putExtra(Intent.EXTRA_TEXT, exportText)
                                 .setType("text/plain")
                             // v1.1.1: guarded - some OEM skins strip the chooser.
                             runCatching { context.startActivity(Intent.createChooser(send, null)) }
@@ -211,7 +228,8 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
                 Text(
-                    text = report.lineSequence().take(26).joinToString("\n"),
+                    text = (if (redact) LogRedactor.redact(report) else report)
+                        .lineSequence().take(26).joinToString("\n"),
                     style = AetherTextStyles.dataSmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     maxLines = 12,
@@ -220,7 +238,11 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SoftTextButton(onClick = {
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(report))
+                        clipboard.setText(
+                            androidx.compose.ui.text.AnnotatedString(
+                                LogRedactor.redact(report),
+                            ),
+                        )
                     }) { Text(stringResource(R.string.crash_copy)) }
                     SoftTextButton(onClick = {
                         runCatching { CrashGuard.clear(context) }
@@ -348,6 +370,48 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
             }
         }
 
+        if (onOpenBugReport != null) {
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                    .premiumEdge(RoundedCornerShape(32.dp))
+                    .softAppear(delayMillis = 105, rise = 8.dp),
+                onClick = {
+                    haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap)
+                    onOpenBugReport()
+                },
+            ) {
+                Row(
+                    Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BugReport,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.bug_report_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.logs_export_redacted_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
         if (visible.isEmpty()) {
             EmptyState(
                 title = stringResource(R.string.logs_title),
@@ -421,20 +485,6 @@ fun LogsScreen(onBack: (() -> Unit)? = null) {
 
 /** AetherST's level coloring: errors read instantly red, warnings amber,
  * happy events primary, everything else stays muted. */
-
-// v1.1.7 privacy redaction: keep the FIRST label of every identifier so the
-// line still reads ("the gateway answered" stays understandable), hide the
-// rest. IPv4 keeps its first octet; IPv6 folds entirely; a dotted hostname
-// keeps its first label. The tail must be alphabetic, so version strings
-// like v1.1.6 or 127.0.0.1-style numerics never get caught by the HOST rule.
-private val REDACT_IPV4 = Regex("""\b(\d{1,3})\.\d{1,3}\.\d{1,3}\.\d{1,3}\b""")
-private val REDACT_IPV6 = Regex("""\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{0,4}\b""")
-private val REDACT_HOST = Regex("""\b([a-zA-Z0-9-]+)\.(?:[a-zA-Z0-9-]+\.)*[a-zA-Z]{2,}\b""")
-
-private fun redactLine(line: String): String = line
-    .replace(REDACT_IPV6) { "•:•" }
-    .replace(REDACT_IPV4) { m -> m.groupValues[1] + ".•.•.•" }
-    .replace(REDACT_HOST) { m -> m.groupValues[1] + ".•" }
 
 @Composable
 private fun logColor(line: String): androidx.compose.ui.graphics.Color {

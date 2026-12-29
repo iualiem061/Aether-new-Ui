@@ -327,10 +327,17 @@ object ProfileTester {
             try {
                 var done = 0
                 var ok = 0
-                fun record(verdicts: List<ProfileHealth>) {
+                fun record(verdicts: List<ProfileHealth>, dialled: Boolean = true) {
                     if (verdicts.isEmpty() || gen != generation) return
                     _health.update { current ->
                         current + verdicts.associateBy { it.profileId }
+                    }
+                    // Config-health evidence: one TCP sample per real
+                    // verdict. The live-active verdict rides tunnel
+                    // latency, not a dial, so it is never recorded as
+                    // TCP (dialled=false for the immediate batch).
+                    if (dialled) {
+                        verdicts.forEach { runCatching { ConfigHealthStore.recordTcp(it) } }
                     }
                     synchronized(Unit) {
                         done += verdicts.size
@@ -366,7 +373,13 @@ object ProfileTester {
                         } += profile
                     }
                 }
-                record(immediate)
+                // Immediate verdicts: unsupported/unknown are honest
+                // health evidence; the live-active one is excluded
+                // inside record() via dialled=false only for it, so
+                // split the batch here.
+                val liveActiveId = activeId?.takeIf { liveLatencyMs != null }
+                record(immediate.filter { it.profileId != liveActiveId })
+                record(immediate.filter { it.profileId == liveActiveId }, dialled = false)
                 val semaphore = Semaphore(parallelismFor(byEndpoint.size))
                 val work = byEndpoint.values.map { group ->
                     async(Dispatchers.IO) {
@@ -413,6 +426,11 @@ object ProfileTester {
                 ProfileHealth(profile.id, null, HealthState.DEAD.name, System.currentTimeMillis())
             }
             _health.update { it + (verdict.profileId to verdict) }
+            // Same honesty rule as the batch: a live-active verdict is
+            // tunnel latency, never a TCP sample.
+            if (!isLiveActive) {
+                runCatching { ConfigHealthStore.recordTcp(verdict) }
+            }
             persist()
         }
     }

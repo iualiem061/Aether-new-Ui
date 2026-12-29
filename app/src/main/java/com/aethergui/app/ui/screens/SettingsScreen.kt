@@ -126,7 +126,12 @@ private enum class SubScreen { NONE, SPLIT, HOTSPOT, ARGS }
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsScreen(snackbar: SnackbarHostState) {
+fun SettingsScreen(
+    snackbar: SnackbarHostState,
+    onOpenLeakShield: () -> Unit = {},
+    onOpenBugReport: () -> Unit = {},
+    onOpenWhatsNew: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
@@ -972,6 +977,36 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                             )
                         }
                     }
+                    // Leak shield: what is proven about this connection
+                    // (IP/DNS/IPv6/kill switch/split), honestly labelled.
+                    GroupedRow(
+                        position = RowPosition.MIDDLE,
+                        onClick = {
+                            haptic(ExpressiveHaptic.Tap)
+                            onOpenLeakShield()
+                        },
+                    ) {
+                        SettingLink(
+                            title = stringResource(R.string.leak_shield_title),
+                            hint = stringResource(R.string.leak_shield_hint),
+                            value = "",
+                        )
+                    }
+                    // Sanitized bug report: preview first, private data
+                    // hidden by default.
+                    GroupedRow(
+                        position = RowPosition.MIDDLE,
+                        onClick = {
+                            haptic(ExpressiveHaptic.Tap)
+                            onOpenBugReport()
+                        },
+                    ) {
+                        SettingLink(
+                            title = stringResource(R.string.bug_report_title),
+                            hint = stringResource(R.string.bug_report_hint),
+                            value = "",
+                        )
+                    }
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SoftTextButton(onClick = { confirmEraseTraces = true }) {
                             Text(stringResource(R.string.privacy_erase))
@@ -1413,6 +1448,19 @@ fun SettingsScreen(snackbar: SnackbarHostState) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
+                    GroupedRow(
+                        position = RowPosition.MIDDLE,
+                        onClick = {
+                            haptic(ExpressiveHaptic.Tap)
+                            onOpenWhatsNew()
+                        },
+                    ) {
+                        SettingLink(
+                            title = stringResource(R.string.whats_new_title),
+                            hint = stringResource(R.string.whats_new_hint),
+                            value = "",
+                        )
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {
                         Column {

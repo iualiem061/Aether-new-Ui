@@ -14,7 +14,14 @@ import java.io.File
  *  - usage.json           the per-day download/upload counters;
  *  - profile_health.json  the batch tester's verdict cache;
  *  - availability.json    the gateway reachability cache;
+ *  - network_route_memory.json/.salt
+ *                         the per-network best-route memory (salted
+ *                         hashes) and its salt;
+ *  - config_health_evidence.json
+ *                         the per-config health evidence journal;
  *  - files/crash/        the fatal/non-fatal reports the Logs tab reads.
+ *  AtomicFile `.bak`/`.tmp` siblings of every trace file go too - a
+ *  backup copy of a wiped journal is still the journal.
  *
  * What is deliberately NOT a trace: profiles, identities and settings -
  * they are the app's function and stay until the person deletes them.
@@ -29,6 +36,9 @@ object PrivacySweep {
         "usage.json",
         "profile_health.json",
         "availability.json",
+        "network_route_memory.json",
+        "network_route_memory.salt",
+        "config_health_evidence.json",
     )
 
     /** True when zero-trace mode is on. Safe before ConnectionManager.init
@@ -50,10 +60,18 @@ object PrivacySweep {
     suspend fun wipe(context: Context) {
         val app = context.applicationContext
         runCatching { CrashGuard.clear(app) }
-        traceFiles.forEach { name -> runCatching { File(app.filesDir, name).delete() } }
+        traceFiles.forEach { name ->
+            listOf(name, "$name.bak", "$name.tmp").forEach { fileName ->
+                runCatching { File(app.filesDir, fileName).delete() }
+            }
+        }
         runCatching { HealthLog.clearMemory() }
         runCatching { ProfileTester.clearMemory() }
         runCatching { Availability.clearMemory() }
+        // Route memory: records AND salt, in memory and on disk (the
+        // fresh salt it then mints is process-only under zero-trace).
+        runCatching { NetworkRouteMemory.clearPersisted() }
+        runCatching { ConfigHealthStore.clearMemory() }
         runCatching { ConnectionManager.purgeUsageStats() }
     }
 }

@@ -76,11 +76,17 @@ import com.aethergui.app.ui.motion.predictiveBack
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberPredictiveBackProgress
 import com.aethergui.app.ui.motion.rememberReducedMotion
+import com.aethergui.app.core.WhatsNew
 import com.aethergui.app.ui.screens.AdvisorScreen
+import com.aethergui.app.ui.screens.BugReportScreen
 import com.aethergui.app.ui.screens.HomeScreen
+import com.aethergui.app.ui.screens.LeakShieldScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
+import com.aethergui.app.ui.screens.WhatsNewScreen
+import com.aethergui.app.ui.screens.rememberBugReportStrings
+import com.aethergui.app.ui.screens.rememberLeakShieldStrings
 import com.aethergui.app.ui.theme.LocalNeoUi
 import com.aethergui.app.ui.theme.NAV_ROUNDNESS_COMPOSE
 import com.aethergui.app.ui.theme.auroraBackdrop
@@ -102,6 +108,9 @@ enum class Tab(val labelRes: Int, val icon: ImageVector) {
     LOGS(R.string.tab_logs, Icons.AutoMirrored.Rounded.Article),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
 }
+
+/** Sub-pages that ride over the tab layout (see AppRoot). */
+enum class Overlay { NONE, LEAK_SHIELD, BUG_REPORT, WHATS_NEW }
 
 /** Composition-local gate for the one-time VpnService consent dialog. */
 typealias VpnGate = (onReady: () -> Unit) -> Unit
@@ -161,6 +170,12 @@ fun AppRoot() {
     // opened from Home's sliding dropdown. Own state + its own back handling:
     // system back closes it instead of leaving the app.
     var advisorOpen by rememberSaveable { mutableStateOf(false) }
+    // Full-screen overlays over the tabs, same pattern as the advisor:
+    // leak shield (Home exit card / Settings > Privacy), bug report
+    // (Settings > Privacy, Logs, or from the leak shield) and What's
+    // New (once per version, plus Settings > About forever).
+    var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    var bugReportReturnsToLeak by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val haptic = rememberHaptics()
     val compact = LocalConfiguration.current.screenWidthDp < 840
@@ -216,7 +231,7 @@ fun AppRoot() {
     // advisor sub-page keeps its own back handling; this arms only while it
     // is closed, so nothing about the v1.1.6 advisor navigation changes.
     var confirmExitOpen by remember { mutableStateOf(false) }
-    val askExit = settings.confirmExit && state == ConnectionState.CONNECTED && !advisorOpen
+    val askExit = settings.confirmExit && state == ConnectionState.CONNECTED && !advisorOpen && overlay == Overlay.NONE
     if (askExit) {
         androidx.activity.compose.BackHandler { confirmExitOpen = true }
     }
@@ -235,6 +250,45 @@ fun AppRoot() {
         ) {
             vpnGate { ConnectionManager.connect(context) }
         }
+    }
+
+    // What's New, once per version: an upgrade that has not seen the
+    // current notes gets them once; a fresh install never gets the
+    // wall (the key is marked silently, notes stay in Settings >
+    // About). Marking seen happens on close, so a kill mid-read
+    // simply shows them again next launch.
+    var whatsNewChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (whatsNewChecked) return@LaunchedEffect
+        whatsNewChecked = true
+        val fresh = ConnectionManager.settings.freshInstallAtFirstRead
+        if (fresh) {
+            if (settings.whatsNewSeenKey != WhatsNew.CURRENT_KEY) {
+                ConnectionManager.settings.update {
+                    it.copy(whatsNewSeenKey = WhatsNew.CURRENT_KEY)
+                }
+            }
+        } else if (WhatsNew.shouldShow(settings.whatsNewSeenKey, isFreshInstall = false)) {
+            overlay = Overlay.WHATS_NEW
+        }
+    }
+    val closeOverlay: () -> Unit = {
+        if (overlay == Overlay.WHATS_NEW &&
+            settings.whatsNewSeenKey != WhatsNew.CURRENT_KEY
+        ) {
+            ConnectionManager.settings.update {
+                it.copy(whatsNewSeenKey = WhatsNew.CURRENT_KEY)
+            }
+        }
+        if (overlay == Overlay.BUG_REPORT && bugReportReturnsToLeak) {
+            bugReportReturnsToLeak = false
+            overlay = Overlay.LEAK_SHIELD
+        } else {
+            overlay = Overlay.NONE
+        }
+    }
+    if (overlay != Overlay.NONE) {
+        androidx.activity.compose.BackHandler { closeOverlay() }
     }
 
     // v1.0.15: the tab ride. Sliding one slot means the incoming page slides
@@ -309,11 +363,25 @@ fun AppRoot() {
                     Tab.HOME -> HomeScreen(
                         onOpenProfiles = { tab = Tab.PROFILES },
                         onOpenAdvisor = { advisorOpen = true },
+                        onOpenLeakShield = { overlay = Overlay.LEAK_SHIELD },
                         snackbar = snackbar,
                     )
                     Tab.PROFILES -> ProfilesScreen(snackbar = snackbar)
-                    Tab.LOGS -> LogsScreen()
-                    Tab.SETTINGS -> SettingsScreen(snackbar = snackbar)
+                    Tab.LOGS -> LogsScreen(
+                        onOpenBugReport = {
+                            bugReportReturnsToLeak = false
+                            overlay = Overlay.BUG_REPORT
+                        },
+                    )
+                    Tab.SETTINGS -> SettingsScreen(
+                        snackbar = snackbar,
+                        onOpenLeakShield = { overlay = Overlay.LEAK_SHIELD },
+                        onOpenBugReport = {
+                            bugReportReturnsToLeak = false
+                            overlay = Overlay.BUG_REPORT
+                        },
+                        onOpenWhatsNew = { overlay = Overlay.WHATS_NEW },
+                    )
                 }
             }
             // The detection sub-page slides over the tabs (and back out the
@@ -375,6 +443,85 @@ fun AppRoot() {
                         snackbar = snackbar,
                         onBack = { advisorOpen = false },
                     )
+                }
+            }
+            // Leak shield / bug report / what's new ride over the tabs
+            // exactly like the advisor sub-page: same slide+settle, the
+            // tab page stays composed underneath, taps never fall
+            // through, system back closes (handled above).
+            val overlayBack = rememberPredictiveBackProgress(
+                enabled = overlay != Overlay.NONE,
+            ) { closeOverlay() }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = overlay != Overlay.NONE,
+                enter = if (reduced) {
+                    fadeIn(tween(90))
+                } else {
+                    slideInHorizontally(
+                        spring(dampingRatio = 0.92f, stiffness = 330f),
+                    ) { if (rtl) -it / 5 else it / 5 } +
+                        androidx.compose.animation.scaleIn(
+                            initialScale = 0.99f,
+                            animationSpec = spring(dampingRatio = 0.92f, stiffness = 330f),
+                        ) +
+                        fadeIn(
+                            tween(
+                                220,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                            ),
+                        )
+                },
+                exit = if (reduced) {
+                    fadeOut(tween(90))
+                } else {
+                    androidx.compose.animation.slideOutHorizontally(
+                        spring(dampingRatio = 0.92f, stiffness = 330f),
+                    ) {
+                        if (rtl) -it / 5 else it / 5
+                    } + androidx.compose.animation.scaleOut(
+                        targetScale = 0.99f,
+                        animationSpec = spring(dampingRatio = 0.92f, stiffness = 330f),
+                    ) + fadeOut(tween(160))
+                },
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .clickable(
+                            interactionSource = androidx.compose.runtime.remember {
+                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                            },
+                            indication = null,
+                        ) {}
+                        .predictiveBack(overlayBack),
+                ) {
+                    // Keep the last real overlay composed through the
+                    // exit animation instead of blanking mid-slide.
+                    var shownOverlay by remember { mutableStateOf(Overlay.NONE) }
+                    if (overlay != Overlay.NONE) shownOverlay = overlay
+                    when (shownOverlay) {
+                        Overlay.LEAK_SHIELD -> LeakShieldScreen(
+                            strings = rememberLeakShieldStrings(),
+                            onBack = closeOverlay,
+                            onOpenBugReport = {
+                                bugReportReturnsToLeak = true
+                                overlay = Overlay.BUG_REPORT
+                            },
+                        )
+                        Overlay.BUG_REPORT -> BugReportScreen(
+                            strings = rememberBugReportStrings(),
+                            onBack = closeOverlay,
+                        )
+                        Overlay.WHATS_NEW -> Box(
+                            Modifier.padding(
+                                bottom = LocalNavClearance.current,
+                            ),
+                        ) {
+                            WhatsNewScreen(onClose = closeOverlay)
+                        }
+                        Overlay.NONE -> Unit
+                    }
                 }
             }
         }
@@ -442,6 +589,7 @@ fun AppRoot() {
                         // arrives (the analysis itself keeps running and still
                         // posts its completion notification).
                         if (advisorOpen) advisorOpen = false
+                        if (overlay != Overlay.NONE) closeOverlay()
                         tab = Tab.entries[index]
                     },
                     onBarHeightPx = { measuredBarPx = it },
@@ -470,6 +618,7 @@ fun AppRoot() {
                                 onClick = {
                                     haptic(ExpressiveHaptic.Tap)
                                     if (advisorOpen) advisorOpen = false
+                                    if (overlay != Overlay.NONE) closeOverlay()
                                     tab = t
                                 },
                             )

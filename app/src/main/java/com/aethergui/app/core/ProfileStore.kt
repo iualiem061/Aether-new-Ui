@@ -54,6 +54,8 @@ class ProfileStore(context: Context) {
      */
     fun replaceAll(list: List<Profile>, removedIds: Set<String> = emptySet()) {
         removedIds.forEach { id ->
+            // A removed config's health evidence goes with it.
+            runCatching { ConfigHealthStore.forget(id) }
             runCatching {
                 val dir = AetherArgs.identityDir(filesDir, id)
                 dir.listFiles()?.forEach { it.delete() }
@@ -68,6 +70,8 @@ class ProfileStore(context: Context) {
     }
 
     fun delete(id: String) {
+        // The config-health journal entry goes with the config.
+        runCatching { ConfigHealthStore.forget(id) }
         // v1.0.17: the profile's private identity directory goes with it;
         // a deleted config must not leave its registration behind.
         runCatching {

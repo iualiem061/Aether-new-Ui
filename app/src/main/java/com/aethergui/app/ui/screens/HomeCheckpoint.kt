@@ -1266,6 +1266,7 @@ fun HomeExitTicket(
     leakLabel: String,
     dark: Boolean,
     onCopyIp: (String) -> Unit,
+    onOpenLeakShield: (() -> Unit)? = null,
 ) {
     // Ticket silhouette: rounded card with semicircular notches where the
     // perforated stub (visual left) meets the body, like the board.
@@ -1304,11 +1305,31 @@ fun HomeExitTicket(
             close()
         }
     }
+    val ticketInteraction = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 96.dp)
             .softAppear(delayMillis = 240, rise = 10.dp)
+            .then(
+                if (onOpenLeakShield != null) {
+                    Modifier.softPressed(ticketInteraction, pressedScale = 0.98f)
+                } else {
+                    Modifier
+                },
+            )
             .clip(shape).background(cardBg(dark))
             .border(1.dp, hairline(dark), shape)
+            .then(
+                if (onOpenLeakShield != null) {
+                    // Whole ticket opens the leak shield; the IP text
+                    // keeps its own nested copy tap.
+                    Modifier.clickable(
+                        interactionSource = ticketInteraction,
+                        indication = null,
+                    ) { onOpenLeakShield() }
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

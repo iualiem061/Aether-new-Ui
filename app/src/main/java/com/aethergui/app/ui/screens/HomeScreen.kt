@@ -9,6 +9,7 @@ import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +88,10 @@ import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Method
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.core.methodLabel
+import com.aethergui.app.core.BestConnectionPlanner
+import com.aethergui.app.core.LeakShield
+import com.aethergui.app.core.OneTapOutcome
+import com.aethergui.app.ui.components.BestConnectionCard
 import com.aethergui.app.ui.components.SpeedTestCard
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SelectedCheck
@@ -123,6 +129,7 @@ fun HomeScreen(
     onOpenProfiles: () -> Unit,
     onOpenAdvisor: () -> Unit,
     snackbar: SnackbarHostState,
+    onOpenLeakShield: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = rememberHaptics()
@@ -155,6 +162,54 @@ fun HomeScreen(
     val activeProfile = ConnectionManager.activeProfile()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
     val latency by ConnectionManager.latencyMs.collectAsStateWithLifecycle()
+    val originIp by ConnectionManager.originIpInfo.collectAsStateWithLifecycle()
+
+    // One-tap best connection: the planner chain + failover episode,
+    // replanned whenever the measured evidence moves (profiles, TCP
+    // verdicts, advisor routes, active pick, connection state). The
+    // card highlights only a highlightable (measured) plan.
+    val bestPlan by ConnectionManager.bestPlan.collectAsStateWithLifecycle()
+    val failoverState by ConnectionManager.failoverState.collectAsStateWithLifecycle()
+    val advisorRoutes by com.aethergui.app.core.Availability.routes
+        .collectAsStateWithLifecycle()
+    val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
+    LaunchedEffect(allProfiles, healthMap, advisorRoutes, settings.activeProfileId, state) {
+        ConnectionManager.planBestConnection()
+    }
+    // Honest leak label from the shield model: PARTIAL and UNKNOWN
+    // read as themselves, never collapsed into "-" or "Protected".
+    val leakReport = if (state == ConnectionState.CONNECTED) {
+        LeakShield.evaluate(
+            LeakShield.Input(
+                connectionState = state,
+                mode = ConnectionManager.activeMode,
+                exitIp = ip,
+                originIp = originIp,
+                ipLookupEnabled = settings.ipLookup,
+                splitMode = settings.splitMode,
+                splitPackageCount = settings.splitPackages.size,
+                smartIranianBypass = settings.smartIranianBypass,
+                routeDirectCount = LeakShield.routeDirectCount(
+                    activeProfile?.routeDirect.orEmpty(),
+                ),
+                dnsServersRaw = settings.dnsServers,
+            ),
+        )
+    } else {
+        null
+    }
+    val leakLabel = when {
+        ipProtected == false -> stringResource(R.string.leak_detected_short)
+        leakReport == null -> stringResource(R.string.leak_shield_state_unknown)
+        else -> stringResource(
+            when (leakReport.overall) {
+                LeakShield.ShieldState.PROVEN -> R.string.leak_protected_short
+                LeakShield.ShieldState.PARTIAL -> R.string.leak_shield_state_partial
+                LeakShield.ShieldState.EXPOSED -> R.string.leak_detected_short
+                LeakShield.ShieldState.UNKNOWN -> R.string.leak_shield_state_unknown
+            },
+        )
+    }
 
 
     val homeScroll = rememberScrollState()
@@ -347,6 +402,76 @@ fun HomeScreen(
                 onOpenProfiles = { haptic(ExpressiveHaptic.Tap); onOpenProfiles() },
             )
         }
+        // One-tap best connection + auto-failover status. Consent goes
+        // through the same VPN gate as every connect; the outcome is
+        // reported honestly (started / already there / no evidence /
+        // consent missing) and nothing launches on a guess.
+        BestConnectionCard(
+            plan = bestPlan,
+            failover = failoverState,
+            state = state,
+            activeProfileId = settings.activeProfileId,
+            testRunning = testProgress.running,
+            onConnectBest = {
+                haptic(ExpressiveHaptic.Confirm)
+                vpnGate {
+                    when (val outcome = ConnectionManager.connectBest(context)) {
+                        is OneTapOutcome.Started -> scope.launch {
+                            snackbar.showSnackbar(
+                                if (outcome.alreadyConnected) {
+                                    context.getString(R.string.best_already)
+                                } else {
+                                    context.getString(
+                                        R.string.best_started_fmt,
+                                        outcome.candidate.profile.name,
+                                    )
+                                },
+                            )
+                        }
+                        is OneTapOutcome.NoEvidence -> scope.launch {
+                            snackbar.showSnackbar(
+                                context.getString(
+                                    when (outcome.plan.emptyReason) {
+                                        BestConnectionPlanner.EmptyReason.NO_PROFILES ->
+                                            R.string.best_empty_no_profiles
+                                        BestConnectionPlanner.EmptyReason
+                                            .ALL_EVIDENCE_STALE_OR_FAILED ->
+                                            R.string.best_empty_stale
+                                        BestConnectionPlanner.EmptyReason
+                                            .NO_AETHER_BASE_PROFILE ->
+                                            R.string.best_empty_no_base
+                                        else -> R.string.best_empty_no_evidence
+                                    },
+                                ),
+                            )
+                        }
+                        is OneTapOutcome.NeedsVpnConsent -> scope.launch {
+                            snackbar.showSnackbar(
+                                context.getString(R.string.error_vpn_permission),
+                            )
+                        }
+                    }
+                }
+            },
+            onRunAdvisor = {
+                haptic(ExpressiveHaptic.Tap)
+                onOpenAdvisor()
+            },
+            onTestConfigs = {
+                haptic(ExpressiveHaptic.Confirm)
+                ProfileTester.testAll(
+                    scope,
+                    allProfiles,
+                    settings.activeProfileId,
+                    latency,
+                )
+            },
+            onAddConfig = {
+                haptic(ExpressiveHaptic.Tap)
+                onOpenProfiles()
+            },
+            modifier = Modifier.padding(horizontal = 14.dp),
+        )
         HomeModeSegmented(
             mode = settings.defaultMode,
             socksPort = settings.socksPort,
@@ -401,12 +526,12 @@ fun HomeScreen(
                 },
                 warpOn = ip?.warpOn == true,
                 colo = ip?.colo ?: "",
-                leakLabel = when (ipProtected) {
-                    true -> stringResource(R.string.leak_protected_short)
-                    false -> stringResource(R.string.leak_detected_short)
-                    null -> "-"
-                },
+                leakLabel = leakLabel,
                 dark = homeDark,
+                onOpenLeakShield = {
+                    haptic(ExpressiveHaptic.Tap)
+                    onOpenLeakShield()
+                },
                 onCopyIp = { text ->
                     clipboard.setText(AnnotatedString(text))
                     haptic(ExpressiveHaptic.Confirm)
@@ -579,7 +704,11 @@ fun HomeScreen(
         if (state == ConnectionState.CONNECTED) {
             ExitCard(
                 ip = ip,
-                ipProtected = ipProtected,
+                leakLabel = leakLabel,
+                onOpenLeakShield = {
+                    haptic(ExpressiveHaptic.Tap)
+                    onOpenLeakShield()
+                },
                 requestedExit = activeProfile?.exitLoc ?: "",
                 showTorProxy = activeProfile?.method == Method.TOR,
                 showPsiphonProxy = activeProfile?.method == Method.PSIPHON,
@@ -983,7 +1112,8 @@ private fun SpeedSparkline(
 @Composable
 private fun ExitCard(
     ip: com.aethergui.app.core.IpInfo?,
-    ipProtected: Boolean?,
+    leakLabel: String,
+    onOpenLeakShield: () -> Unit,
     requestedExit: String,
     showTorProxy: Boolean,
     showPsiphonProxy: Boolean,
@@ -992,8 +1122,17 @@ private fun ExitCard(
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val exitCardInteraction = androidx.compose.runtime.remember {
+        androidx.compose.foundation.interaction.MutableInteractionSource()
+    }
     Box(
-        modifier.fillMaxWidth().livelyBounceIn(ip?.ip).aetherModule()
+        modifier.fillMaxWidth()
+            .softPressed(exitCardInteraction, pressedScale = 0.98f)
+            .clickable(
+                interactionSource = exitCardInteraction,
+                indication = null,
+            ) { onOpenLeakShield() }
+            .livelyBounceIn(ip?.ip).aetherModule()
             // One quiet light sweep when the real exit IP lands - then
             // still; skipped under reduce-motion / battery guard.
             .premiumSheenOnce(
@@ -1173,11 +1312,7 @@ private fun ExitCard(
                         )
                         ExitCell(
                             label = stringResource(R.string.leak_label),
-                            value = when (ipProtected) {
-                                true -> stringResource(R.string.leak_protected_short)
-                                false -> stringResource(R.string.leak_detected_short)
-                                null -> "-"
-                            },
+                            value = leakLabel,
                             modifier = Modifier.weight(1f),
                         )
                     }

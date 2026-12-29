@@ -4,6 +4,8 @@ import android.content.Intent
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.components.AetherAlertDialog
+import com.aethergui.app.core.ConfigHealthStore
+import com.aethergui.app.ui.components.ConfigHealthScoreCard
 import com.aethergui.app.ui.components.labelRes
 import com.aethergui.app.ui.motion.accordionEnter
 import com.aethergui.app.ui.motion.accordionExit
@@ -790,6 +792,23 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     }
                 },
             )
+
+            // Config health for the ACTIVE config only - one clean card,
+            // evidence-labelled (TCP only vs tunnel proven), never a
+            // score on every row. Selecting another config moves it.
+            val activeProfileForHealth = profiles.firstOrNull { it.id == activeId }
+            if (activeProfileForHealth != null) {
+                val healthJournals by ConfigHealthStore.journals
+                    .collectAsStateWithLifecycle()
+                ConfigHealthScoreCard(
+                    result = com.aethergui.app.core.ConfigHealthScore.scoreFor(
+                        activeProfileForHealth.id,
+                        healthJournals,
+                    ),
+                    profileName = activeProfileForHealth.name,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
 
             if (profiles.isEmpty()) {
                 EmptyState(
