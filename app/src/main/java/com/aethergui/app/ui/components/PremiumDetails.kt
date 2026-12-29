@@ -317,16 +317,9 @@ private fun Modifier.premiumMenuStagger(index: Int): Modifier {
         kotlinx.coroutines.delay((index.coerceIn(0, 8) * 30).toLong())
         progress.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
     }
-    return androidx.compose.ui.draw.alpha(0.35f + 0.65f * progress.value)
-        .androidxGraphicsLayerRise(progress.value)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return androidx.compose.ui.graphics.graphicsLayer {
+        alpha = 0.35f + 0.65f * progress.value
+        translationY = with(density) { (1f - progress.value) * 6.dp.toPx() }
+    }
 }
-
-private fun Modifier.androidxGraphicsLayerRise(progress: Float): Modifier =
-    this.then(
-        Modifier.drawWithContent {
-            // Draw-phase only: translate via canvas, no relayout.
-            withTransform({ translate(top = (1f - progress) * 6.dp.toPx()) }) {
-                this@drawWithContent.drawContent()
-            }
-        },
-    )
