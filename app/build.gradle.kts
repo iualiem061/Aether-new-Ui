@@ -259,7 +259,7 @@ if (rootProject.file("ci-emulator-smoke.txt").exists()) {
                 "outputs/androidTest-results/managedDevice/debug/pixel6Api35",
             ).get().asFile
             outputs.walkTopDown().filter { it.isFile }.forEach { f ->
-                println("--- ${f.name}: ${f.readText().take(4000)}")
+                println("--- ${f.name}: ${f.readText().take(60000)}")
             }
         }
     }
