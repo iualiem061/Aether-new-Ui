@@ -57,6 +57,19 @@ def minify_svg(text: str) -> str:
             s,
         )
     # Root width/height fight the CSS box; viewBox alone scales.
+    # BUT 124 of the source flags carry ONLY width/height and no
+    # viewBox (e.g. fr.svg 900x600): stripping both left the SVG
+    # with a default 300x150 viewport, so those flags rendered
+    # clipped/tiny or not at all. Synthesize the viewBox first.
+    if "viewBox=" not in s:
+        wm = re.search(r'<svg[^>]*?\swidth="([\d.]+)"', s)
+        hm = re.search(r'<svg[^>]*?\sheight="([\d.]+)"', s)
+        if wm and hm:
+            s = s.replace(
+                "<svg",
+                f'<svg viewBox="0 0 {wm.group(1)} {hm.group(1)}"',
+                1,
+            )
     s = re.sub(r'(<svg[^>]*?)\s(?:width|height)="[^"]*"', r"\1", s)
     s = re.sub(r'(<svg[^>]*?)\s(?:width|height)="[^"]*"', r"\1", s)
     s = re.sub(r"\s+", " ", s)
@@ -161,6 +174,25 @@ def main() -> None:
         html = html.replace(bases_old, bases_new)
     elif bases_new not in html:
         sys.exit("fetch base list not found; dashboard bundle changed shape")
+
+    # Country-code extraction from config remarks: the bundle only
+    # matched a leading uppercase "NL " - remarks starting with a
+    # flag emoji, brackets, or lowercase lost their country (and
+    # flag) entirely, and "UK" had no flag file. Patch K0 to decode
+    # regional-indicator emoji, accept [NL]/(NL)/nl, and map UK->GB.
+    k0_old = 'function K0(r){return r.trim().match(/^([A-Z]{2})\\b/)?.[1]??""}'
+    k0_new = (
+        'function K0(r){let t=r.trim();'
+        'let e=[...t].slice(0,2);'
+        'if(e.length===2&&e.every(c=>c.codePointAt(0)>=0x1F1E6&&c.codePointAt(0)<=0x1F1FF))'
+        'return e.map(c=>String.fromCharCode(c.codePointAt(0)-0x1F1E6+65)).join("");'
+        'let m=t.match(/^[\\[(]?([A-Za-z]{2})\\b/);'
+        'if(!m)return"";let c=m[1].toUpperCase();return c==="UK"?"GB":c}'
+    )
+    if k0_old in html:
+        html = html.replace(k0_old, k0_new)
+    elif k0_new not in html:
+        sys.exit("K0 country extractor not found; bundle changed shape")
 
     with open(HTML, "w", encoding="utf-8") as f:
         f.write(html)
