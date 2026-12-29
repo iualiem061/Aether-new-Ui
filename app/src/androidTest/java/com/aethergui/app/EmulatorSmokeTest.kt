@@ -202,7 +202,11 @@ class EmulatorSmokeTest {
         )
         compose.onNodeWithText("Add this config?").assertIsDisplayed()
         compose.onNodeWithText("Add config").performClick()
-        settle(); Thread.sleep(1_000); settle()
+        // Unfreeze the clock so the dialog exit animation can finish;
+        // a frozen clock left the dialog window (and activity) alive
+        // past teardown in CI.
+        compose.mainClock.autoAdvance = true
+        Thread.sleep(1_500)
         val saved = ConnectionManager.profiles.profiles.value
             .firstOrNull { it.name.contains("dashboard-nl") }
         assertTrue("deep link config added after confirm", saved != null)
@@ -215,10 +219,9 @@ class EmulatorSmokeTest {
             android.content.Intent.ACTION_MAIN,
         ).setClass(compose.activity, MainActivity::class.java)
         ConnectionManager.disconnect(compose.activity)
-        compose.mainClock.autoAdvance = true
         Thread.sleep(4_500) // let the import toast expire
-        compose.activity.runOnUiThread { compose.activity.finish() }
-        Thread.sleep(1_000)
+        compose.activity.runOnUiThread { compose.activity.finishAndRemoveTask() }
+        Thread.sleep(2_000)
     }
 
 
