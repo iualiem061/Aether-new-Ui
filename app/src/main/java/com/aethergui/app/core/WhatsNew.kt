@@ -29,7 +29,7 @@ package com.aethergui.app.core
 object WhatsNew {
 
     /** Bump when a new entry becomes the "show once" one. */
-    const val CURRENT_KEY = "1.2.7"
+    const val CURRENT_KEY = "1.2.8"
 
     /** One text in all three app languages; the UI renders exactly one. */
     data class LocalizedText(val fa: String, val en: String, val ar: String) {
@@ -61,6 +61,30 @@ object WhatsNew {
     val entries: List<Entry> = listOf(
         Entry(
             key = CURRENT_KEY,
+            versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۸", en = "Version 1.2.8", ar = "الإصدار 1.2.8"),
+            released = true,
+            headline = LocalizedText(
+                fa = "تشخیص و بهترین اتصال، جدا و بدون تکرار",
+                en = "Diagnosis and Best connection, separate and de-duplicated",
+                ar = "التشخيص وأفضل اتصال، منفصلان وبلا تكرار",
+            ),
+            items = listOf(
+                Item(
+                    title = LocalizedText(
+                        fa = "هرکدام یک کار",
+                        en = "Each does one job",
+                        ar = "لكلٍّ وظيفة واحدة",
+                    ),
+                    body = LocalizedText(
+                        fa = "«تشخیص اتصال» فقط تست و تحلیل می‌کند و خودش وصل نمی‌کند؛ «بهترین اتصال» بدون تست تازه، با یک ضربه به بهترین مسیر اندازه‌گیری‌شده وصل می‌شود. ورودی تکراری تشخیص و کارت پیشنهاد قدیمی از خانه حذف شدند.",
+                        en = "Connection diagnosis only tests and analyses and never connects you; Best connection runs no new test and connects in one tap to the best measured route. The duplicate diagnosis entry and the old suggestion card were removed from Home.",
+                        ar = "«تشخيص الاتصال» يختبر ويحلل فقط ولا يصلك بنفسه؛ و«أفضل اتصال» لا يشغّل اختباراً جديداً ويصلك بلمسة واحدة بأفضل مسار مقاس. حُذف مدخل التشخيص المكرر وبطاقة الاقتراح القديمة من الرئيسية.",
+                    ),
+                ),
+            ),
+        ),
+        Entry(
+            key = "1.2.7",
             versionLabel = LocalizedText(fa = "نسخه‌ی ۱٫۲٫۷", en = "Version 1.2.7", ar = "الإصدار 1.2.7"),
             released = true,
             headline = LocalizedText(

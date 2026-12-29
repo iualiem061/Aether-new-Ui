@@ -597,32 +597,11 @@ fun HomeScreen(
             )
         }
 
-        // v1.0.23: the detection (advisor) module - the old bottom-bar tab
-        // moved home as one sliding dropdown field, exactly the pattern the
-        // quick switcher uses. Unfolds INLINE into the two actions: the full
-        // detection page and the one-tap quick check of this network. No
-        // popup windows; the list scrolls with the page and never misplaces
-        // itself in RTL.
-        AdvisorLauncher(
-            onOpen = {
-                haptic(ExpressiveHaptic.Tap)
-                onOpenAdvisor()
-            },
-            onQuickCheck = {
-                haptic(ExpressiveHaptic.Confirm)
-                val base = activeProfile
-                    ?: ConnectionManager.profiles.profiles.value.firstOrNull()
-                    ?: com.aethergui.app.core.Profile(id = "advisor", name = "Advisor")
-                com.aethergui.app.core.NetworkAdvisor.reset()
-                com.aethergui.app.core.NetworkAdvisor.start(context, base)
-                scope.launch {
-                    snackbar.showSnackbar(context.getString(R.string.advisor_started_hint))
-                }
-            },
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .softAppear(delayMillis = 60, rise = 8.dp),
-        )
+        // Diagnosis has exactly ONE Home entry: the hero pill above.
+        // It only tests/analyses this network. Best connection (card
+        // under the hero) is the separate one-tap apply/connect action
+        // that consumes those measurements - the two are not the same
+        // feature, so no second diagnosis launcher lives here.
 
         // v1.0.26: the REAL speed test card (the user's ask) - Cloudflare
         // measured through the active path (the tunnel in VPN mode, the
@@ -641,64 +620,8 @@ fun HomeScreen(
                 .softAppear(delayMillis = 90, rise = 10.dp),
         )
 
-        // v1.0.20: the measured suggestion. When the advisor has already
-        // proven a route on THIS network, one tap applies it to the active
-        // profile - a real measurement, not a guess, exactly what the user
-        // asked for after the exit-location surprises.
-        if (state == ConnectionState.DISCONNECTED) {
-            val measured by com.aethergui.app.core.Availability.routes.collectAsStateWithLifecycle()
-            // Only a PROVEN route is suggested: fresh, and a pinned exit
-            // that really landed in the pinned country (ProvenRoutes).
-            val best = com.aethergui.app.core.ProvenRoutes.bestProven(
-                measured, System.currentTimeMillis(),
-            )
-            best?.let { entry ->
-                val m = runCatching { Method.valueOf(entry.method) }.getOrNull()
-                if (m != null) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .softAppear(delayMillis = 60, rise = 8.dp),
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(
-                                text = stringResource(R.string.suggest_title),
-                                style = MaterialTheme.typography.titleSmallEmphasized,
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.suggest_body_fmt,
-                                    m.methodLabel,
-                                    entry.exitCountry.ifBlank { entry.exit.ifBlank { "-" } },
-                                    String.format(java.util.Locale.US, "%.1fs", entry.ms / 1000.0),
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                            TextButton(onClick = {
-                                haptic(ExpressiveHaptic.Confirm)
-                                val p = activeProfile
-                                if (p != null) {
-                                    // Mirror the exact probed route - a
-                                    // MASQUE|DE verdict was proven through
-                                    // the DE handshake helper, and applying
-                                    // it must keep that helper.
-                                    com.aethergui.app.core.ProvenRoutes
-                                        .applyToProfile(p, entry)
-                                        ?.let { ConnectionManager.profiles.upsert(it) }
-                                }
-                            }) {
-                                Text(stringResource(R.string.suggest_apply))
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // No separate "measured suggestion" card: applying a proven
+        // route is exactly what the Best connection card does.
 
         // Exit info card.
         if (state == ConnectionState.CONNECTED) {
@@ -1468,163 +1391,6 @@ private fun MiniSparkline(
         }
         drawPath(area, color.copy(alpha = 0.10f))
         drawPath(path, color, style = Stroke(width = 2f))
-    }
-}
-
-/**
- * v1.0.23: the advisor launcher - the old "Detect" bottom-bar tab as one
- * sliding dropdown field on Home (the user: "move its place, keep it clean").
- * The collapsed field carries the troubleshoot glyph and the one honest line
- * about what detection is; expanding it reveals the two actions inline, with
- * the same bounded-height rule the crash fix teaches: ALWAYS cap the height
- * before scrolling, the parent page is itself a scrollable.
- */
-@Composable
-private fun AdvisorLauncher(
-    onOpen: () -> Unit,
-    onQuickCheck: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val advisorState by com.aethergui.app.core.NetworkAdvisor.state.collectAsStateWithLifecycle()
-    val advisorRunning = advisorState.phase != com.aethergui.app.core.NetworkAdvisor.Phase.IDLE || advisorState.running
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val chevron by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
-        label = "advisorChevron",
-    )
-    Column(modifier.fillMaxWidth()) {
-        val fieldInteraction = remember { MutableInteractionSource() }
-        Surface(
-            onClick = { expanded = !expanded },
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier
-                .fillMaxWidth()
-                .softPressed(fieldInteraction, pressedScale = 0.985f),
-            interactionSource = fieldInteraction,
-        ) {
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (advisorRunning) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Troubleshoot,
-                        contentDescription = null,
-                        tint = if (advisorRunning) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.home_advisor_title),
-                        style = MaterialTheme.typography.titleSmallEmphasized,
-                    )
-                    Text(
-                        text = stringResource(
-                            if (advisorRunning) R.string.home_advisor_running
-                            else R.string.home_advisor_idle,
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.graphicsLayer { rotationZ = chevron },
-                )
-            }
-        }
-        androidx.compose.animation.AnimatedVisibility(
-            visible = expanded,
-            enter = accordionEnter(),
-            exit = accordionExit(),
-        ) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-            ) {
-                Column(
-                    Modifier
-                        .heightIn(max = 220.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.home_advisor_open),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    text = stringResource(R.string.home_advisor_open_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        onClick = {
-                            expanded = false
-                            onOpen()
-                        },
-                        modifier = Modifier.softListItem(0, stepMillis = 24),
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.home_advisor_quick),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    text = stringResource(R.string.home_advisor_quick_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Rounded.Troubleshoot,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        onClick = {
-                            expanded = false
-                            onQuickCheck()
-                        },
-                        modifier = Modifier.softListItem(1, stepMillis = 24),
-                    )
-                }
-            }
-        }
     }
 }
 

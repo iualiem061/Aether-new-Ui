@@ -453,8 +453,8 @@
     <string name="editor_advanced_fold_hint">DNS النفق، البروكسي العلوي، keepalive وخيارات النواة الدقيقة</string>
 
     <!-- المستشار الذكي -->
-    <string name="advisor_title">تشخيص الاتصال الأفضل</string>
-    <string name="advisor_subtitle">يختبر كل تركيبات البروتوكول بأنفاق حقيقية على هذه الشبكة ويقترح أفضل إعداد</string>
+    <string name="advisor_title">تشخيص الاتصال</string>
+    <string name="advisor_subtitle">اختبار وتحليل فقط: تُقاس الأنفاق الحقيقية على هذه الشبكة. لا يصلك بنفسه — نتائجه تغذي «أفضل اتصال».</string>
     <string name="advisor_short">اقتراح أفضل إعداد</string>
     <string name="advisor_start">ابدأ التحليل</string>
     <string name="advisor_stop">إيقاف التحليل</string>
@@ -1067,7 +1067,7 @@
 
     <!-- Best connection / leak shield / bug report / whats new / config health -->
     <string name="best_title">أفضل اتصال</string>
-    <string name="best_subtitle">بلمسة واحدة إلى أفضل مسار مقاس على هذه الشبكة. إذا فشل، يتولى المرشح المقاس التالي تلقائياً.</string>
+    <string name="best_subtitle">اتصل بلمسة واحدة بأفضل مسار قِيس سابقاً على هذه الشبكة — لا يُشغَّل اختبار جديد. إذا فشل، يتولى المرشح المقاس التالي تلقائياً.</string>
     <string name="best_connect">اتصل بالأفضل</string>
     <string name="best_evidence_memory">مثبت على هذه الشبكة</string>
     <string name="best_evidence_route">مسار مثبت بحركة حقيقية</string>
@@ -1076,10 +1076,10 @@
     <string name="best_candidate_fmt">%1$s · %2$s</string>
     <string name="best_chain_fmt">%1$d مرشحات مقاسة جاهزة للتبديل التلقائي</string>
     <string name="best_empty_no_profiles">لا يوجد إعداد بعد، فلا شيء مقاساً للاختيار. أضف إعداداً أولاً.</string>
-    <string name="best_empty_no_evidence">لم يُقَس شيء على هذه الشبكة بعد. شغّل فحص الاتصال أو اختبر إعداداتك — أفضل اختيار يأتي فقط من قياسات حقيقية.</string>
+    <string name="best_empty_no_evidence">لم يُقَس شيء على هذه الشبكة بعد. شغّل تشخيص الاتصال أو اختبر إعداداتك — أفضل اختيار يأتي فقط من قياسات حقيقية.</string>
     <string name="best_empty_stale">القياسات المسجلة قديمة أو فاشلة، لذا لا يُبرَز شيء كأفضل. قِس مجدداً لاختيار جديد.</string>
     <string name="best_empty_no_base">يوجد مسار مثبت، لكن لا يوجد إعداد Aether لتطبيقه عليه. أضف واحداً لكي تستطيع هذه البطاقة تشغيله.</string>
-    <string name="best_run_advisor">تشغيل الفحص</string>
+    <string name="best_run_advisor">تشخيص وقياس</string>
     <string name="best_test_configs">اختبار الإعدادات</string>
     <string name="best_testing">جارٍ الاختبار…</string>
     <string name="best_add_config">إضافة إعداد</string>

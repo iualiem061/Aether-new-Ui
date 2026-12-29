@@ -549,8 +549,8 @@
     <string name="editor_advanced_fold_hint">DNS تونل، پروکسی بالادستی، کیپ‌آلیو و فلگ‌های دقیق هسته</string>
 
     <!-- مشاور هوشمند -->
-    <string name="advisor_title">تشخیص اتصال بهتر</string>
-    <string name="advisor_subtitle">تونل واقعی روی همین شبکه تست می‌شود و بهترین تنظیم پیشنهاد می‌شود</string>
+    <string name="advisor_title">تشخیص اتصال</string>
+    <string name="advisor_subtitle">فقط تست و تحلیل: تونل‌های واقعی روی همین شبکه اندازه‌گیری می‌شوند. خودش وصل نمی‌کند؛ نتیجه‌اش خوراک «بهترین اتصال» است.</string>
     <string name="advisor_short">پیشنهاد بهترین تنظیم</string>
     <string name="advisor_start">شروع تحلیل</string>
     <string name="advisor_stop">توقف تحلیل</string>
@@ -1074,7 +1074,7 @@
 
     <!-- Best connection / leak shield / bug report / whats new / config health -->
     <string name="best_title">بهترین اتصال</string>
-    <string name="best_subtitle">با یک ضربه به بهترین مسیر اندازه‌گیری‌شده روی همین شبکه وصل شوید. اگر خطا بدهد، گزینه اندازه‌گیری‌شده بعدی خودکار ادامه می‌دهد.</string>
+    <string name="best_subtitle">با یک ضربه به بهترین مسیری که قبلاً روی همین شبکه اندازه‌گیری شده وصل شوید؛ تست تازه‌ای اجرا نمی‌شود. اگر خطا بدهد، گزینه اندازه‌گیری‌شده بعدی خودکار ادامه می‌دهد.</string>
     <string name="best_connect">اتصال به بهترین</string>
     <string name="best_evidence_memory">روی همین شبکه اثبات شده</string>
     <string name="best_evidence_route">مسیر با ترافیک واقعی اثبات شده</string>
@@ -1086,7 +1086,7 @@
     <string name="best_empty_no_evidence">روی این شبکه هنوز چیزی اندازه‌گیری نشده است. تشخیص اتصال را اجرا کنید یا کانفیگ‌ها را تست کنید؛ بهترین گزینه فقط از اندازه‌گیری واقعی می‌آید.</string>
     <string name="best_empty_stale">اندازه‌گیری‌های ثبت‌شده قدیمی یا ناموفق‌اند، پس چیزی به‌عنوان بهترین نشان داده نمی‌شود. برای انتخاب تازه دوباره اندازه بگیرید.</string>
     <string name="best_empty_no_base">یک مسیر اثبات‌شده هست، اما کانفیگ Aether برای اعمال آن وجود ندارد. یکی اضافه کنید تا این کارت بتواند آن را اجرا کند.</string>
-    <string name="best_run_advisor">اجرای تشخیص</string>
+    <string name="best_run_advisor">تشخیص و اندازه‌گیری</string>
     <string name="best_test_configs">تست کانفیگ‌ها</string>
     <string name="best_testing">در حال تست…</string>
     <string name="best_add_config">افزودن کانفیگ</string>

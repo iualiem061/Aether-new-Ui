@@ -550,8 +550,8 @@
     <string name="editor_advanced_fold_hint">Tunnel DNS, upstream proxy, keepalive and the core\'s fine flags</string>
 
     <!-- Smart Advisor -->
-    <string name="advisor_title">Better Connection Check</string>
-    <string name="advisor_subtitle">Tests real tunnels on this network and suggests the best configuration</string>
+    <string name="advisor_title">Connection diagnosis</string>
+    <string name="advisor_subtitle">Test and analyse only: real tunnels are measured on this network. It does not connect you — its results feed Best connection.</string>
     <string name="advisor_short">Suggest the best configuration</string>
     <string name="advisor_start">Start analysis</string>
     <string name="advisor_stop">Stop analysis</string>
@@ -1076,7 +1076,7 @@
 
     <!-- Best connection / leak shield / bug report / whats new / config health -->
     <string name="best_title">Best connection</string>
-    <string name="best_subtitle">One tap to the best measured route on this network. If it fails, the next measured candidate takes over automatically.</string>
+    <string name="best_subtitle">Connect in one tap to the best route already measured on this network — no new test runs. If it fails, the next measured candidate takes over automatically.</string>
     <string name="best_connect">Connect best</string>
     <string name="best_evidence_memory">Proven on this network</string>
     <string name="best_evidence_route">Traffic-proven route</string>
@@ -1085,10 +1085,10 @@
     <string name="best_candidate_fmt">%1$s · %2$s</string>
     <string name="best_chain_fmt">%1$d measured candidates ready for auto-failover</string>
     <string name="best_empty_no_profiles">No config yet, so there is nothing measured to pick. Add a config first.</string>
-    <string name="best_empty_no_evidence">Nothing measured on this network yet. Run connection detection or test your configs — the best pick only ever comes from real measurements.</string>
+    <string name="best_empty_no_evidence">Nothing measured on this network yet. Run connection diagnosis or test your configs — the best pick only ever comes from real measurements.</string>
     <string name="best_empty_stale">The measurements on record are stale or failed, so nothing is highlighted as best. Measure again to get a fresh pick.</string>
     <string name="best_empty_no_base">A proven route exists, but there is no Aether config to apply it to. Add one, then this card can launch it.</string>
-    <string name="best_run_advisor">Run detection</string>
+    <string name="best_run_advisor">Diagnose &amp; measure</string>
     <string name="best_test_configs">Test configs</string>
     <string name="best_testing">Testing…</string>
     <string name="best_add_config">Add a config</string>
