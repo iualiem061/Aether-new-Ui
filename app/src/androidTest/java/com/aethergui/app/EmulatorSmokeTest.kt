@@ -138,6 +138,9 @@ class EmulatorSmokeTest {
         assertTrue("localhost port bound", port > 0)
         val html = java.net.URL("http://127.0.0.1:$port/").readText()
         assertTrue("dashboard html served locally", html.contains("داشبورد کانفیگ"))
+        assertTrue("SVG flags, no flag emoji", html.contains("/flags/") && !html.contains("127462"))
+        val flag = java.net.URL("http://127.0.0.1:$port/flags/nl.svg").readText()
+        assertTrue("nl flag svg served locally", flag.contains("<svg"))
         val body = java.net.URL("http://127.0.0.1:$port/api?path=iran%2Fconfigs.txt")
             .openConnection().apply { connectTimeout = 10_000; readTimeout = 40_000 }
             .getInputStream().bufferedReader().readText()
@@ -178,6 +181,8 @@ class EmulatorSmokeTest {
         ConnectionManager.disconnect(compose.activity)
         compose.mainClock.autoAdvance = true
         Thread.sleep(4_500) // let the import toast expire
+        compose.activity.runOnUiThread { compose.activity.finish() }
+        Thread.sleep(1_000)
     }
 
     companion object {

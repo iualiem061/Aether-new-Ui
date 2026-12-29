@@ -34,7 +34,7 @@ object DashboardServer {
         private set
     private val cache = ConcurrentHashMap<String, Pair<Long, String>>()
     private val allowed = Regex(
-        """^(iran|fast|secure|verified)/configs\.txt$|^Countries/[A-Za-z_]+\.(txt|json)$""",
+        """^(iran|fast|secure|verified)/configs\.txt$|^Countries/[A-Za-z_]+\.(txt|json)$|^index\.json$""",
     )
     private val bases = listOf(
         "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main",
@@ -68,16 +68,28 @@ object DashboardServer {
             }
             val target = line.split(' ').getOrNull(1) ?: "/"
             val uri = runCatching { Uri.parse(target) }.getOrNull()
-            when (uri?.path) {
-                "/", "/index.html" -> {
+            when {
+                uri?.path == "/" || uri?.path == "/index.html" -> {
                     val html = runCatching {
                         context.assets.open("dashboard/index.html")
                             .bufferedReader().use { it.readText() }
                     }.getOrDefault("dashboard missing")
                     respond(s, 200, "text/html; charset=utf-8", html)
                 }
-                "/api" -> {
-                    val path = uri.getQueryParameter("path").orEmpty()
+                uri?.path?.startsWith("/flags/") == true -> {
+                    val code = uri.path!!.removePrefix("/flags/")
+                        .removeSuffix(".svg").lowercase()
+                    val svg = if (code.matches(Regex("[a-z]{2}"))) {
+                        runCatching {
+                            context.assets.open("flags/$code.svg")
+                                .bufferedReader().use { it.readText() }
+                        }.getOrNull()
+                    } else null
+                    if (svg == null) respond(s, 404, "text/plain", "not found")
+                    else respond(s, 200, "image/svg+xml; charset=utf-8", svg)
+                }
+                uri?.path == "/api" -> {
+                    val path = uri.getQueryParameter("path").orEmpty().trimStart('/')
                     if (!allowed.matches(path)) {
                         respond(s, 400, "text/plain", "bad path")
                         return
