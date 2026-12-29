@@ -76,7 +76,6 @@ import com.aethergui.app.ui.motion.predictiveBack
 import com.aethergui.app.ui.motion.rememberHaptics
 import com.aethergui.app.ui.motion.rememberPredictiveBackProgress
 import com.aethergui.app.ui.motion.rememberReducedMotion
-import com.aethergui.app.core.WhatsNew
 import com.aethergui.app.ui.screens.AdvisorScreen
 import com.aethergui.app.ui.screens.BugReportScreen
 import com.aethergui.app.ui.screens.HomeScreen
@@ -84,7 +83,6 @@ import com.aethergui.app.ui.screens.LeakShieldScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
-import com.aethergui.app.ui.screens.WhatsNewScreen
 import com.aethergui.app.ui.screens.rememberBugReportStrings
 import com.aethergui.app.ui.screens.rememberLeakShieldStrings
 import com.aethergui.app.ui.theme.LocalNeoUi
@@ -110,7 +108,7 @@ enum class Tab(val labelRes: Int, val icon: ImageVector) {
 }
 
 /** Sub-pages that ride over the tab layout (see AppRoot). */
-enum class Overlay { NONE, LEAK_SHIELD, BUG_REPORT, WHATS_NEW }
+enum class Overlay { NONE, LEAK_SHIELD, BUG_REPORT }
 
 /** Composition-local gate for the one-time VpnService consent dialog. */
 typealias VpnGate = (onReady: () -> Unit) -> Unit
@@ -171,9 +169,8 @@ fun AppRoot() {
     // system back closes it instead of leaving the app.
     var advisorOpen by rememberSaveable { mutableStateOf(false) }
     // Full-screen overlays over the tabs, same pattern as the advisor:
-    // leak shield (Home exit card / Settings > Privacy), bug report
-    // (Settings > Privacy, Logs, or from the leak shield) and What's
-    // New (once per version, plus Settings > About forever).
+    // leak shield (Home exit card / Settings > Privacy) and bug report
+    // (Settings > Privacy, Logs, or from the leak shield).
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
     var bugReportReturnsToLeak by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -252,33 +249,7 @@ fun AppRoot() {
         }
     }
 
-    // What's New, once per version: an upgrade that has not seen the
-    // current notes gets them once; a fresh install never gets the
-    // wall (the key is marked silently, notes stay in Settings >
-    // About). Marking seen happens on close, so a kill mid-read
-    // simply shows them again next launch.
-    var whatsNewChecked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (whatsNewChecked) return@LaunchedEffect
-        whatsNewChecked = true
-        val fresh = ConnectionManager.settings.freshInstallAtFirstRead
-        if (fresh) {
-            if (settings.whatsNewSeenKey != WhatsNew.CURRENT_KEY) {
-                ConnectionManager.settings.update {
-                    it.copy(whatsNewSeenKey = WhatsNew.CURRENT_KEY)
-                }
-            }
-        } else if (WhatsNew.shouldShow(settings.whatsNewSeenKey, isFreshInstall = false)) {
-            overlay = Overlay.WHATS_NEW
-        }
-    }
     val closeOverlay: () -> Unit = {
-        if (overlay == Overlay.WHATS_NEW &&
-            settings.whatsNewSeenKey != WhatsNew.CURRENT_KEY
-        ) {
-            ConnectionManager.settings.update {
-                it.copy(whatsNewSeenKey = WhatsNew.CURRENT_KEY)
-            }
         }
         if (overlay == Overlay.BUG_REPORT && bugReportReturnsToLeak) {
             bugReportReturnsToLeak = false
@@ -380,7 +351,6 @@ fun AppRoot() {
                             bugReportReturnsToLeak = false
                             overlay = Overlay.BUG_REPORT
                         },
-                        onOpenWhatsNew = { overlay = Overlay.WHATS_NEW },
                     )
                 }
             }
@@ -513,13 +483,6 @@ fun AppRoot() {
                             strings = rememberBugReportStrings(),
                             onBack = closeOverlay,
                         )
-                        Overlay.WHATS_NEW -> Box(
-                            Modifier.padding(
-                                bottom = LocalNavClearance.current,
-                            ),
-                        ) {
-                            WhatsNewScreen(onClose = closeOverlay)
-                        }
                         Overlay.NONE -> Unit
                     }
                 }

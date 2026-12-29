@@ -701,28 +701,74 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             // the user browses free public configs and taps
             // "Add to Aether" - the aether://import deep link lands the
             // config here, selected and ready. Opens in the browser.
-            androidx.compose.material3.OutlinedButton(
-                onClick = {
-                    haptic(ExpressiveHaptic.Tap)
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(DASHBOARD_URL),
-                            ),
-                        )
-                    }
-                },
-                shape = RoundedCornerShape(50),
+            // Concise premium pill: globe disc, short title + hint, chevron.
+            val dashboardInteraction = remember { MutableInteractionSource() }
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 64.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                            ),
+                        ),
+                    )
+                    .premiumEdge(RoundedCornerShape(50))
+                    .softPressed(dashboardInteraction, pressedScale = 0.98f)
+                    .clickable(interactionSource = dashboardInteraction, indication = null) {
+                        haptic(ExpressiveHaptic.Tap)
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(DASHBOARD_URL),
+                                ),
+                            )
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
                     .testTag("dashboard-open"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.dashboard_open))
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Public,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.dashboard_open),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        stringResource(R.string.dashboard_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f),
+                        maxLines = 1,
+                    )
+                }
+                Icon(
+                    Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = -90f },
+                )
             }
 
             SubscriptionImportCard(
@@ -2052,7 +2098,7 @@ private fun normalizeSubUrl(raw: String): String {
 }
 
 private const val DASHBOARD_URL =
-    "https://iualiem061.github.io/Aether-new-ui/dashboard/"
+    "https://muse.ai/s/dshbwrd-khnfyg-xny7axsxpxlx0xkxht/RSKDCmihZ-VC1RAvoqBor1lBP5-TgyzuRwylc8Mzg9Q"
 
 private val FREE_SOURCES = listOf(
     FreeSource("barry-far Sub1", "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt"),

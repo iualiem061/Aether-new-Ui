@@ -130,7 +130,6 @@ fun SettingsScreen(
     snackbar: SnackbarHostState,
     onOpenLeakShield: () -> Unit = {},
     onOpenBugReport: () -> Unit = {},
-    onOpenWhatsNew: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1448,19 +1447,6 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
-                    GroupedRow(
-                        position = RowPosition.MIDDLE,
-                        onClick = {
-                            haptic(ExpressiveHaptic.Tap)
-                            onOpenWhatsNew()
-                        },
-                    ) {
-                        SettingLink(
-                            title = stringResource(R.string.whats_new_title),
-                            hint = stringResource(R.string.whats_new_hint),
-                            value = "",
-                        )
                     }
                     GroupedRow(position = RowPosition.BOTTOM) {
                         Column {

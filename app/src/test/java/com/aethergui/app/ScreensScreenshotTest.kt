@@ -44,7 +44,6 @@ import com.aethergui.app.ui.components.ConfigHealthScoreCard
 import com.aethergui.app.ui.components.SpeedTestCard
 import com.aethergui.app.ui.screens.BugReportScreen
 import com.aethergui.app.ui.screens.LeakShieldContent
-import com.aethergui.app.ui.screens.WhatsNewScreen
 import com.aethergui.app.ui.screens.rememberBugReportStrings
 import com.aethergui.app.ui.screens.rememberLeakShieldStrings
 import com.aethergui.app.ui.screens.ConnectionDetailsSheet
@@ -732,30 +731,9 @@ class ScreensScreenshotTest {
         capture("bug-report-sample-noir")
     }
 
-    @Composable
-    private fun WhatsNewSample() {
-        Box(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-            WhatsNewScreen(onClose = {})
-        }
-    }
 
-    @Test
-    fun whatsNewSampleLight() {
-        composeRule.setContent { Screen(dark = false, tab = 3, sample = true) { WhatsNewSample() } }
-        capture("whats-new-sample-light")
-    }
 
-    @Test
-    fun whatsNewSampleDark() {
-        composeRule.setContent { Screen(dark = true, tab = 3, sample = true) { WhatsNewSample() } }
-        capture("whats-new-sample-dark")
-    }
 
-    @Test
-    fun whatsNewSampleNoir() {
-        composeRule.setContent { Screen(dark = true, tab = 3, noir = true, sample = true) { WhatsNewSample() } }
-        capture("whats-new-sample-noir")
-    }
 
     @Composable
     private fun HealthSample() {

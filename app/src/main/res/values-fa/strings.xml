@@ -1139,11 +1139,6 @@
     <string name="bug_report_copy">کپی گزارش</string>
     <string name="bug_report_share">اشتراک‌گذاری گزارش</string>
     <string name="logs_export_redacted_note">کپی و اشتراک‌گذاری همیشه داده‌های خصوصی را مخفی می‌کند. برای گزارش کامل از «گزارش خطا» استفاده کنید.</string>
-    <string name="whats_new_title">تازه‌ها</string>
-    <string name="whats_new_subtitle">تغییرات هر نسخه، کوتاه و صادقانه</string>
-    <string name="whats_new_hint">در این نسخه چه چیزی تغییر کرده است</string>
-    <string name="whats_new_got_it">فهمیدم</string>
-    <string name="whats_new_close">بستن</string>
     <string name="config_health_title">سلامت کانفیگ</string>
     <string name="config_health_for_fmt">سلامت کانفیگ · %1$s</string>
     <string name="config_health_grade_excellent">عالی</string>
@@ -1163,7 +1158,8 @@
     <string name="config_health_tunnel_fmt">اثبات تانل · %1$d/%2$d</string>
     <string name="config_health_empty_hint">با چند تست TCP یا یک اتصال واقعی، نمره از روی شواهد واقعی ساخته می‌شود.</string>
     <string name="screenshot_sample_data">داده نمونه</string>
-    <string name="dashboard_open">داشبورد کانفیگ عمومی رایگان</string>
+    <string name="dashboard_open">داشبورد کانفیگ</string>
+    <string name="dashboard_hint">کانفیگ عمومی رایگان</string>
     <string name="dashboard_import_done">به Aether اضافه شد: %1$s — آماده اتصال</string>
     <string name="dashboard_import_invalid">این لینک کانفیگ خوانده نشد</string>
 </resources>

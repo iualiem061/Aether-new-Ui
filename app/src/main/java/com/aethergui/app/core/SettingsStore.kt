@@ -167,10 +167,6 @@ data class Settings(
     /** The CUSTOM cap in GB (decimal allowed, e.g. 2.5); kept even while a
      *  ready-made cap is picked so switching back restores the amount. */
     val dailyDataLimitCustomGb: Double = 5.0,
-    /** What's New show-once: the [WhatsNew.CURRENT_KEY] last presented
-     *  (or silently marked on a fresh install, which never gets the
-     *  wall). Null = never shown; the notes stay in Settings > About. */
-    val whatsNewSeenKey: String? = null,
 )
 
 /**
@@ -183,9 +179,7 @@ class SettingsStore(context: Context) {
         context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** True only when this process first read a completely empty
-     *  settings file: a fresh install. Captured BEFORE the migrations
-     *  below write anything, so What's New can tell "just installed"
-     *  (never show the wall) from "upgraded" (show once). */
+     *  settings file: a fresh install. */
     val freshInstallAtFirstRead: Boolean = prefs.all.isEmpty()
 
     // v1.0.1: Material You dynamic colour became the default. Clear the one
@@ -314,7 +308,6 @@ class SettingsStore(context: Context) {
         dailyDataLimitMode = enumOr("daily_data_limit_mode", DailyDataLimitMode.OFF),
         dailyDataLimitCustomGb = prefs.getFloat("daily_data_limit_custom_gb", 5.0f)
             .toDouble().coerceIn(0.1, 1000.0),
-        whatsNewSeenKey = prefs.getString("whats_new_seen_key", null),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -383,7 +376,6 @@ class SettingsStore(context: Context) {
                 next.dailyDataLimitCustomGb.coerceIn(0.1, 1000.0).toFloat(),
             )
             putBoolean("nav_labels", next.navLabels)
-            putString("whats_new_seen_key", next.whatsNewSeenKey)
             apply()
         }
         _settings.update { next }
@@ -414,9 +406,6 @@ class SettingsStore(context: Context) {
             "insta_shows_date",
             "insta_shows_count",
             "active_profile_id",
-            // One-time session flag like the others: a defaults reset
-            // must not resurrect the What's New wall.
-            "whats_new_seen_key",
         )
         prefs.edit().apply {
             prefs.all.keys.filter { it !in keep }.forEach { remove(it) }

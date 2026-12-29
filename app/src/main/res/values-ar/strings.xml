@@ -1132,11 +1132,6 @@
     <string name="bug_report_copy">نسخ التقرير</string>
     <string name="bug_report_share">مشاركة التقرير</string>
     <string name="logs_export_redacted_note">النسخ والمشاركة يخفيان دائماً البيانات الخاصة. لتقرير كامل استخدم «تقرير خطأ».</string>
-    <string name="whats_new_title">الجديد</string>
-    <string name="whats_new_subtitle">تغييرات كل إصدار، باختصار وصدق</string>
-    <string name="whats_new_hint">ما الذي تغيّر في هذا الإصدار</string>
-    <string name="whats_new_got_it">فهمت</string>
-    <string name="whats_new_close">إغلاق</string>
     <string name="config_health_title">صحة الإعداد</string>
     <string name="config_health_for_fmt">صحة الإعداد · %1$s</string>
     <string name="config_health_grade_excellent">ممتاز</string>
@@ -1156,7 +1151,8 @@
     <string name="config_health_tunnel_fmt">إثبات النفق · %1$d/%2$d</string>
     <string name="config_health_empty_hint">بضعة اختبارات TCP أو اتصال حقيقي واحد سيبني النتيجة من أدلة حقيقية.</string>
     <string name="screenshot_sample_data">بيانات تجريبية</string>
-    <string name="dashboard_open">لوحة الإعدادات العامة المجانية</string>
+    <string name="dashboard_open">لوحة الإعدادات</string>
+    <string name="dashboard_hint">إعدادات عامة مجانية</string>
     <string name="dashboard_import_done">أُضيف إلى Aether: %1$s — جاهز للاتصال</string>
     <string name="dashboard_import_invalid">تعذّرت قراءة رابط الإعداد هذا</string>
 </resources>

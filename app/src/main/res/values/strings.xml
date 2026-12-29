@@ -1141,11 +1141,6 @@
     <string name="bug_report_copy">Copy report</string>
     <string name="bug_report_share">Share report</string>
     <string name="logs_export_redacted_note">Copy and share always hide private data. For a full report, use Bug report.</string>
-    <string name="whats_new_title">What\'s new</string>
-    <string name="whats_new_subtitle">Each version\'s changes, briefly and honestly</string>
-    <string name="whats_new_hint">What changed in this version</string>
-    <string name="whats_new_got_it">Got it</string>
-    <string name="whats_new_close">Close</string>
     <string name="config_health_title">Config health</string>
     <string name="config_health_for_fmt">Config health · %1$s</string>
     <string name="config_health_grade_excellent">Excellent</string>
@@ -1165,7 +1160,8 @@
     <string name="config_health_tunnel_fmt">Tunnel proof · %1$d/%2$d</string>
     <string name="config_health_empty_hint">A few TCP tests or one real connection will build the score from real evidence.</string>
     <string name="screenshot_sample_data">Sample data</string>
-    <string name="dashboard_open">Dashboard — free public configs</string>
+    <string name="dashboard_open">Config dashboard</string>
+    <string name="dashboard_hint">Free public configs</string>
     <string name="dashboard_import_done">Added to Aether: %1$s — ready to connect</string>
     <string name="dashboard_import_invalid">That config link could not be read</string>
 </resources>
