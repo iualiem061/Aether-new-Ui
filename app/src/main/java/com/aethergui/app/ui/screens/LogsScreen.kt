@@ -466,9 +466,7 @@ fun LogsScreen(
                             androidx.compose.ui.unit.LayoutDirection.Ltr,
                     ) {
                     Row(
-                        Modifier,
-                                fadeOutSpec = androidx.compose.animation.core.tween(120),
-                            )
+                        Modifier
                             .fillMaxWidth()
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.Top,
