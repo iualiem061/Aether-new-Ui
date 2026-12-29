@@ -218,7 +218,7 @@ fun LogsScreen(
                     .softAppear(rise = 8.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.errorContainer)
-                    .premiumEdge(RoundedCornerShape(32.dp))
+                    .premiumEdge(RoundedCornerShape(32.dp)),
                     .padding(14.dp),
             ) {
                 SectionEyebrow(stringResource(R.string.crash_report_title))
@@ -356,7 +356,7 @@ fun LogsScreen(
             shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                .premiumEdge(RoundedCornerShape(32.dp))
+                .premiumEdge(RoundedCornerShape(32.dp)),
                 .softAppear(delayMillis = 90, rise = 8.dp),
         ) {
             Row(
@@ -378,7 +378,7 @@ fun LogsScreen(
                 shape = RoundedCornerShape(32.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                    .premiumEdge(RoundedCornerShape(32.dp))
+                    .premiumEdge(RoundedCornerShape(32.dp)),
                     .softAppear(delayMillis = 105, rise = 8.dp),
                 onClick = {
                     haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap)
@@ -451,7 +451,7 @@ fun LogsScreen(
                     .softAppear(delayMillis = 120, rise = 10.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f))
-                    .premiumEdge(RoundedCornerShape(32.dp))
+                    .premiumEdge(RoundedCornerShape(32.dp)),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(
