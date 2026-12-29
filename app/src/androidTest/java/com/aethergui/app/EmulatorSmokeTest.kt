@@ -171,9 +171,12 @@ class EmulatorSmokeTest {
             ConnectionManager.settings.settings.value.activeProfileId == saved!!.id,
         )
         ConnectionManager.profiles.deleteMany(setOf(saved.id))
+        compose.activity.intent = android.content.Intent(
+            android.content.Intent.ACTION_MAIN,
+        ).setClass(compose.activity, MainActivity::class.java)
+        ConnectionManager.disconnect(compose.activity)
         compose.mainClock.autoAdvance = true
-        compose.activity.finish()
-        Thread.sleep(1_500)
+        Thread.sleep(4_500) // let the import toast expire
     }
 
     companion object {
