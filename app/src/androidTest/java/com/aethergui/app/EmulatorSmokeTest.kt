@@ -148,6 +148,7 @@ class EmulatorSmokeTest {
 
     @Test
     fun addToAetherDeepLinkImportsAndSelects() {
+        dismissInstagramIfShown()
         val link = "vless://22222222-2222-4222-8222-222222222222@nl.example.com:443?security=tls#dashboard-nl"
         val intent = android.content.Intent(
             android.content.Intent.ACTION_VIEW,
