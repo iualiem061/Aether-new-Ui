@@ -171,6 +171,13 @@ data class Settings(
      *  (or silently marked on a fresh install, which never gets the
      *  wall). Null = never shown; the notes stay in Settings > About. */
     val whatsNewSeenKey: String? = null,
+    /** Daily auto-refresh of saved subscriptions on app open (stale public
+     *  configs are the top cause of "nothing connects"). Once per day,
+     *  sequential, only subscriptions the user already added. */
+    val autoUpdateSubsDaily: Boolean = true,
+    /** Last daily auto-refresh attempt (epoch ms); set before fetching so
+     *  a failing source is retried tomorrow, not on every open. */
+    val lastAutoSubUpdateAt: Long = 0L,
 )
 
 /**
@@ -315,6 +322,8 @@ class SettingsStore(context: Context) {
         dailyDataLimitCustomGb = prefs.getFloat("daily_data_limit_custom_gb", 5.0f)
             .toDouble().coerceIn(0.1, 1000.0),
         whatsNewSeenKey = prefs.getString("whats_new_seen_key", null),
+        autoUpdateSubsDaily = prefs.getBoolean("auto_update_subs_daily", true),
+        lastAutoSubUpdateAt = prefs.getLong("last_auto_sub_update_at", 0L),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -384,6 +393,8 @@ class SettingsStore(context: Context) {
             )
             putBoolean("nav_labels", next.navLabels)
             putString("whats_new_seen_key", next.whatsNewSeenKey)
+            putBoolean("auto_update_subs_daily", next.autoUpdateSubsDaily)
+            putLong("last_auto_sub_update_at", next.lastAutoSubUpdateAt)
             apply()
         }
         _settings.update { next }
