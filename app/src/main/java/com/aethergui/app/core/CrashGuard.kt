@@ -30,6 +30,14 @@ object CrashGuard {
         val dir = crashDir(context)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            // Background IO (broken pipe/reset on a socket thread) must
+            // never kill a live VPN session: record non-fatal, keep going.
+            if (throwable is java.io.IOException &&
+                thread != android.os.Looper.getMainLooper().thread
+            ) {
+                runCatching { record("io/${thread.name}", throwable) }
+                return@setDefaultUncaughtExceptionHandler
+            }
             runCatching { write(dir, thread, throwable) }
             // Chain to the platform handler so the system still shows the
             // "app stopped" dialog and logs to logcat as usual.

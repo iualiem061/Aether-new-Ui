@@ -51,14 +51,14 @@ object DashboardServer {
         thread(name = "aether-dashboard", isDaemon = true) {
             while (!server.isClosed) {
                 val client = runCatching { server.accept() }.getOrNull() ?: break
-                thread(isDaemon = true) { handle(app, client) }
+                thread(name = "aether-dashboard-client", isDaemon = true) { runCatching { handle(app, client) } }
             }
         }
         return port
     }
 
     private fun handle(context: Context, client: Socket) {
-        client.use { s ->
+        runCatching { client.use { s ->
             s.soTimeout = 40_000
             val reader = BufferedReader(InputStreamReader(s.getInputStream()))
             val line = reader.readLine() ?: return
@@ -129,7 +129,7 @@ object DashboardServer {
                 }
                 else -> respond(s, 404, "text/plain", "not found")
             }
-        }
+        } }
     }
 
     private fun respond(s: Socket, code: Int, type: String, body: String) {
@@ -137,10 +137,14 @@ object DashboardServer {
         val head = "HTTP/1.1 $code OK\r\nContent-Type: $type\r\n" +
             "Content-Length: ${bytes.size}\r\nCache-Control: no-store\r\n" +
             "Connection: close\r\n\r\n"
-        s.getOutputStream().apply {
-            write(head.toByteArray(Charsets.US_ASCII))
-            write(bytes)
-            flush()
+        // Client may close early (WebView reload/navigation): a broken
+        // pipe here is normal, never a fatal thread crash.
+        runCatching {
+            s.getOutputStream().apply {
+                write(head.toByteArray(Charsets.US_ASCII))
+                write(bytes)
+                flush()
+            }
         }
     }
 }

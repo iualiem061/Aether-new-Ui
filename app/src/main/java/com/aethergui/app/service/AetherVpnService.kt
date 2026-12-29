@@ -450,9 +450,9 @@ class AetherVpnService : VpnService() {
               udp: 'udp'
             misc:
               log-level: warn
-              task-stack-size: 86016
-              tcp-buffer-size: 131072
-              udp-recv-buffer-size: 524288
+              task-stack-size: 282624
+              tcp-buffer-size: 262144
+              udp-recv-buffer-size: 1048576
               # Long-lived app flows (Telegram MTProto, calls, push)
               # must survive idle gaps: generous read/write timeouts
               # instead of the engine defaults reaping them.

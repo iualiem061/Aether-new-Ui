@@ -131,25 +131,24 @@ fun LogsScreen(
     // or no switch: a pasted log must never carry an endpoint or a
     // credential by accident. The bug-report screen is the explicit,
     // warned path to an unredacted report.
-    val exportText = remember(filteredRaw) {
-        LogRedactor.redact(filteredRaw.joinToString("\n"))
-    }
+    val exportText: () -> String = { LogRedactor.redact(filteredRaw.joinToString("\n")) }
 
     val reducedLogs = com.aethergui.app.ui.motion.rememberReducedMotion()
+    val visibleSize by androidx.compose.runtime.rememberUpdatedState(visible.size)
     LaunchedEffect(listState) {
         androidx.compose.runtime.snapshotFlow {
             listState.isScrollInProgress to
                 (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1)
         }.collect { (scrolling, lastVisible) ->
-            if (scrolling && visible.isNotEmpty() && lastVisible < visible.size - 2) follow = false
+            if (scrolling && visibleSize > 0 && lastVisible < visibleSize - 6) follow = false
+            if (!scrolling && visibleSize > 0 && lastVisible >= visibleSize - 1) follow = true
         }
     }
     LaunchedEffect(logVersion, follow, filter) {
         if (follow && visible.isNotEmpty()) {
             val last = visible.size - 1
             val current = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            if (reducedLogs || kotlin.math.abs(last - current) > 40) listState.scrollToItem(last)
-            else listState.animateScrollToItem(last)
+            listState.scrollToItem(last)
         }
     }
 
@@ -171,7 +170,7 @@ fun LogsScreen(
                 Row {
                     SoftIconButton(
                         onClick = {
-                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(exportText))
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(exportText()))
                         },
                         icon = Icons.Filled.ContentCopy,
                         contentDescription = stringResource(R.string.copy_logs),
@@ -179,7 +178,7 @@ fun LogsScreen(
                     SoftIconButton(
                         onClick = {
                             val send = Intent(Intent.ACTION_SEND)
-                                .putExtra(Intent.EXTRA_TEXT, exportText)
+                                .putExtra(Intent.EXTRA_TEXT, exportText())
                                 .setType("text/plain")
                             // v1.1.1: guarded - some OEM skins strip the chooser.
                             runCatching { context.startActivity(Intent.createChooser(send, null)) }
@@ -349,7 +348,7 @@ fun LogsScreen(
                 maxLines = 1,
                 // v1.0.25: the count pops as fresh lines land - the buffer's
                 // heartbeat is visible even while scrolled away.
-                modifier = Modifier.softPopOnChange(key = visible.size, scale = 1.12f),
+
             )
         }
 
@@ -361,7 +360,7 @@ fun LogsScreen(
                 .softAppear(delayMillis = 90, rise = 8.dp),
         ) {
             Row(
-                Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+                Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -387,7 +386,7 @@ fun LogsScreen(
                 },
             ) {
                 Row(
-                    Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+                    Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -423,19 +422,36 @@ fun LogsScreen(
                 modifier = Modifier.weight(1f),
             )
         } else {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !follow,
+                enter = androidx.compose.animation.fadeIn() +
+                    androidx.compose.animation.slideInVertically { it / 2 },
+                exit = androidx.compose.animation.fadeOut() +
+                    androidx.compose.animation.slideOutVertically { it / 2 },
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    SoftTextButton(onClick = { follow = true }) {
+                        Text(stringResource(R.string.autoscroll) + " ↓")
+                    }
+                }
+            }
             LazyColumn(
                 state = listState,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 14.dp, end = 14.dp, top = 10.dp,
+                    bottom = com.aethergui.app.ui.LocalNavClearance.current + 10.dp,
+                ),
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .softAppear(delayMillis = 120, rise = 10.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f))
                     .premiumEdge(RoundedCornerShape(32.dp))
-                    .padding(
-                        start = 14.dp, end = 14.dp, top = 10.dp,
-                        bottom = com.aethergui.app.ui.LocalNavClearance.current + 10.dp,
-                    ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(
@@ -451,14 +467,6 @@ fun LogsScreen(
                     ) {
                     Row(
                         Modifier
-                            .animateItem(
-                                fadeInSpec = androidx.compose.animation.core.tween(160),
-                                placementSpec = androidx.compose.animation.core.spring(
-                                    dampingRatio = 1f,
-                                    stiffness = 420f,
-                                ),
-                                fadeOutSpec = androidx.compose.animation.core.tween(120),
-                            )
                             .fillMaxWidth()
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.Top,
@@ -481,7 +489,6 @@ fun LogsScreen(
                     }
                     }
                 }
-                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }

@@ -302,6 +302,11 @@ object XrayConfig {
                         put("connIdle", 600)
                         put("uplinkOnly", 5)
                         put("downlinkOnly", 15)
+                        // Per-connection buffer: Xray default is tiny
+                        // (4 KB) and caps throughput on high-RTT public
+                        // exits far below the config's real speed.
+                        // 1024 KB matches v2rayNG-class clients.
+                        put("bufferSize", 1024)
                     })
                 })
             })
@@ -420,6 +425,7 @@ object XrayConfig {
                     // the same two fields the parser fills from the link.
                     put("serviceName", p.xrayPath.trimStart('/'))
                     put("multiMode", p.xrayGrpcMultiMode)
+                    put("initial_windows_size", 524288)
                     val authority = hostHeaderFor(p)
                     if (authority.isNotBlank()) put("authority", authority)
                 })
@@ -588,14 +594,14 @@ object XrayConfig {
             if (muxEligible(p)) {
                 put("mux", buildJsonObject {
                     put("enabled", true)
-                    put("concurrency", 16)
+                    put("concurrency", -1)
                     put("xudpConcurrency", 16)
                     // Allow UDP/443 through xudp: skipping it forced
                     // every QUIC flow to time out and fall back, which
                     // read as stalls on HTTP/3-heavy pages; exits that
                     // cannot carry it fail the flow fast and the browser
                     // still falls back to TCP on its own.
-                    put("xudpProxyUDP443", "allow")
+                    put("xudpProxyUDP443", "reject")
                 })
             }
         }
