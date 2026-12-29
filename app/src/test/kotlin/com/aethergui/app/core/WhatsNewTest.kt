@@ -15,17 +15,17 @@ class WhatsNewTest {
     fun currentReleaseComesFirst() {
         val first = WhatsNew.entries.first()
         assertEquals(WhatsNew.CURRENT_KEY, first.key)
-        assertEquals("1.2.7", first.key)
+        assertEquals("1.2.8", first.key)
         assertTrue(first.released)
-        assertTrue(first.versionLabel.en.contains("1.2.7"))
+        assertTrue(first.versionLabel.en.contains("1.2.8"))
         assertTrue(first.versionLabel.fa.isNotBlank())
     }
 
     @Test
-    fun recentReleaseIs127() {
+    fun recentReleaseIs128() {
         val released = WhatsNew.entries.filter { it.released }
         assertTrue(released.isNotEmpty())
-        assertEquals("1.2.7", released.first().key)
+        assertEquals("1.2.8", released.first().key)
     }
 
     @Test
