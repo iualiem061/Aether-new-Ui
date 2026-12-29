@@ -120,8 +120,9 @@ class EmulatorSmokeTest {
         compose.onNodeWithTag("dashboard-open").assertIsDisplayed()
         compose.onNodeWithTag("profiles-scroll").performScrollToIndex(62)
         settle()
-        compose.onNodeWithText("scroll-59").assertIsDisplayed()
+        compose.onNodeWithText("scroll-0").assertIsDisplayed() // newest-first: last row
         Log.i(TAG, "scrolled to last of 60 configs")
+        compose.mainClock.autoAdvance = true
         // Bulk delete (the 5,053-config stuck-delete path) must finish fast.
         val t0 = System.currentTimeMillis()
         ConnectionManager.profiles.deleteMany(ids)
@@ -170,6 +171,7 @@ class EmulatorSmokeTest {
             ConnectionManager.settings.settings.value.activeProfileId == saved!!.id,
         )
         ConnectionManager.profiles.deleteMany(setOf(saved.id))
+        compose.mainClock.autoAdvance = true
     }
 
     companion object {
