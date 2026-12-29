@@ -250,7 +250,6 @@ fun AppRoot() {
     }
 
     val closeOverlay: () -> Unit = {
-        }
         if (overlay == Overlay.BUG_REPORT && bugReportReturnsToLeak) {
             bugReportReturnsToLeak = false
             overlay = Overlay.LEAK_SHIELD
