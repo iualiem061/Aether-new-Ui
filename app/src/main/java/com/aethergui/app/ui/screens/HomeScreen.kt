@@ -628,55 +628,16 @@ fun HomeScreen(
         // feature, so no second diagnosis launcher lives here.
         // The practical replacement for that duplicate entry: daily
         // auto-refresh of saved subscriptions, one clean toggle row.
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .fillMaxWidth()
-                .softAppear(delayMillis = 60, rise = 8.dp),
-        ) {
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Autorenew,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp),
-                    )
+        com.aethergui.app.ui.components.AutoSubsRow(
+            checked = settings.autoUpdateSubsDaily,
+            onCheckedChange = { on ->
+                haptic(ExpressiveHaptic.Tap)
+                ConnectionManager.settings.update {
+                    it.copy(autoUpdateSubsDaily = on)
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.auto_subs_title),
-                        style = MaterialTheme.typography.titleSmallEmphasized,
-                    )
-                    Text(
-                        text = stringResource(R.string.auto_subs_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = settings.autoUpdateSubsDaily,
-                    onCheckedChange = { on ->
-                        haptic(ExpressiveHaptic.Tap)
-                        ConnectionManager.settings.update {
-                            it.copy(autoUpdateSubsDaily = on)
-                        }
-                    },
-                )
-            }
-        }
+            },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
 
         // v1.0.26: the REAL speed test card (the user's ask) - Cloudflare
         // measured through the active path (the tunnel in VPN mode, the
