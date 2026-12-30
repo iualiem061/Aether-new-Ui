@@ -89,6 +89,9 @@ import com.aethergui.app.core.SpeedSample
 import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.core.methodLabel
 import com.aethergui.app.ui.components.MethodAvatar
+import com.aethergui.app.ui.components.premiumEdge
+import com.aethergui.app.ui.components.premiumFinish
+import com.aethergui.app.ui.components.premiumSheenOnce
 import com.aethergui.app.ui.motion.DigitRoll
 import com.aethergui.app.ui.motion.livelyBurst
 import com.aethergui.app.ui.motion.motionSpec
@@ -194,8 +197,14 @@ fun HomeHeroCard(
     }
     val gradient = remember(dark) {
         if (dark) {
-            Brush.horizontalGradient(
-                listOf(Color(0xFF050505), Color(0xFF111111), Color(0xFF1C1C1C)),
+            // Diagonal falloff instead of a flat slab: light rests on
+            // the top-start face, foot settles near-black (no blue).
+            Brush.linearGradient(
+                0f to Color(0xFF1B1B1B),
+                0.45f to Color(0xFF101010),
+                1f to Color(0xFF060606),
+                start = Offset(0f, 0f),
+                end = Offset(900f, 700f),
             )
         } else {
             // Crop: near-white blue at the visual left, saturated at right.
@@ -245,7 +254,8 @@ fun HomeHeroCard(
         Box(
             Modifier.fillMaxWidth().heightIn(min = 318.dp)
                 .clip(blob).background(gradient)
-                .border(1.dp, if (dark) Color(0xFF2E2E2E) else Color(0xFFB9D9FF), blob),
+                .premiumFinish(blob, strength = if (dark) 0.9f else 0.45f)
+                .premiumEdge(blob, strength = if (dark) 0.9f else 0.55f),
         ) {
             Column(
                 Modifier.width(textColumnWidth)
@@ -426,16 +436,21 @@ fun HomeHeroCard(
                 // the left edge, and 12dp of air stays between them. A
                 // long label wraps inside this budget instead of being
                 // truncated by the disc (EN "Connection diagnosis").
-                .widthIn(max = (heroWidth - 146.dp).coerceAtLeast(140.dp))
+                // Compact phones get a wider share + tighter chrome
+                // below, so «تشخیص اتصال» stays on ONE line instead of
+                // wrapping squeezed beside the power disc.
+                .widthIn(max = (heroWidth - if (compactHero) 122.dp else 146.dp).coerceAtLeast(140.dp))
                 .onSizeChanged { pillHeight = with(heroDensity) { it.height.toDp() } }
                 .softPressed(diagnosisInteraction, pressedScale = 0.96f)
                 .heightIn(min = 52.dp).clip(RoundedCornerShape(50))
                 .background(if (dark) Color(0xFF1A1A1A) else Color.White)
-                .border(1.dp, hairline(dark), RoundedCornerShape(50))
+                .premiumFinish(RoundedCornerShape(50))
+                .premiumEdge(RoundedCornerShape(50))
+                .premiumSheenOnce(RoundedCornerShape(50), key = connected)
                 .clickable(interactionSource = diagnosisInteraction, indication = null) {
                     onOpenAdvisor()
                 }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = if (compactHero) 11.dp else 14.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             // Crop order, left to right: dot, equalizer glyph, label, chevron.
@@ -454,27 +469,28 @@ fun HomeHeroCard(
                     Icon(
                         Icons.Rounded.GraphicEq, null,
                         tint = homeAccent(),
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(if (compactHero) 15.dp else 17.dp),
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
                         stringResource(R.string.home_diagnosis),
                         color = ink(dark),
-                        fontSize = 15.sp,
-                        lineHeight = 19.sp,
+                        fontSize = if (compactHero) 13.5.sp else 15.sp,
+                        lineHeight = if (compactHero) 18.sp else 19.sp,
                         fontWeight = FontWeight.Bold,
                         softWrap = true,
                         // Pill budget minus dot/icons/chevron/padding:
                         // the label wraps within its own share, it is
                         // never squeezed by the power circle.
                         modifier = Modifier.widthIn(
-                            max = (heroWidth - 227.dp).coerceAtLeast(64.dp),
+                            max = (heroWidth - if (compactHero) 192.dp else 227.dp)
+                                .coerceAtLeast(84.dp),
                         ),
                     )
                     Icon(
                         Icons.Rounded.ChevronRight, null,
                         tint = muted(dark),
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(if (compactHero) 15.dp else 17.dp),
                     )
                 }
             }
@@ -1111,7 +1127,8 @@ fun HomeSpeedPill(
             .softPressed(speedInteraction, pressedScale = 0.98f)
             .clip(RoundedCornerShape(50))
             .background(cardBg(dark))
-            .border(1.dp, hairline(dark), RoundedCornerShape(50))
+            .premiumFinish(RoundedCornerShape(50))
+            .premiumEdge(RoundedCornerShape(50))
             .clickable(interactionSource = speedInteraction, indication = null) { onClick() },
     ) {
         // Blue arc hugging the visual-left edge, like the reference.
@@ -1154,8 +1171,16 @@ fun HomeSpeedPill(
         ) {
             Box(
                 Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50))
-                    .background(homeAccent())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                homeAccent(),
+                                homeAccent().copy(alpha = 0.82f),
+                            ),
+                        ),
+                    )
+                    .premiumFinish(RoundedCornerShape(50), strength = 0.7f)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1172,7 +1197,10 @@ fun HomeSpeedPill(
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(
-                    Modifier.weight(1f).padding(bottom = 10.dp),
+                    // Reserve the arc's zone at the visual-left edge:
+                    // the readings used to run under the blue arc and
+                    // read as clipped on narrow phones.
+                    Modifier.weight(1f).padding(bottom = 10.dp, end = 30.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     DigitRoll(
@@ -1180,7 +1208,7 @@ fun HomeSpeedPill(
                         style = androidx.compose.ui.text.TextStyle(
                             color = ink(dark),
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
+                            fontSize = 12.5.sp,
                             lineHeight = 18.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -1202,7 +1230,8 @@ fun HomeActiveConfigPill(profile: Profile, dark: Boolean, onClick: () -> Unit) {
             .softAppear(delayMillis = 210, rise = 8.dp)
             .softPressed(configInteraction, pressedScale = 0.98f)
             .clip(RoundedCornerShape(50)).background(cardBg(dark))
-            .border(1.dp, hairline(dark), RoundedCornerShape(50))
+            .premiumFinish(RoundedCornerShape(50))
+            .premiumEdge(RoundedCornerShape(50))
             .clickable(interactionSource = configInteraction, indication = null) { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -38,6 +38,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /**
@@ -112,6 +113,7 @@ fun rememberCappedElapsedState(fps: Int, active: Boolean = true): State<Long> {
         var virtualNanos = elapsed.longValue * 1_000_000L
         var deadline = 0L
         while (isActive) {
+            var sleepMs = 0L
             withFrameNanos { now ->
                 if (deadline == 0L) deadline = now + intervalNanos
                 if (now >= deadline - slackNanos) {
@@ -123,7 +125,21 @@ fun rememberCappedElapsedState(fps: Int, active: Boolean = true): State<Long> {
                     // resumes where it froze instead of teleporting.
                     if (deadline <= now) deadline = now + intervalNanos
                 }
+                // Battery: withFrameNanos alone resumes this loop on EVERY
+                // vsync (60-120 Hz) just to check a deadline that is a cap
+                // interval away - with dozens of ambient loops composed at
+                // once that frame storm was the cost the cap meant to cut.
+                // Sleep until just before the next deadline, then let
+                // withFrameNanos land the tick on its vsync as before. The
+                // 2 ms guard keeps a short remainder on the frame path, and
+                // an overslept tick is absorbed by the resync above (one
+                // fixed step, never a teleport), so motion is unchanged.
+                val remainingNanos = deadline - slackNanos - now
+                if (remainingNanos > 2_000_000L) {
+                    sleepMs = remainingNanos / 1_000_000L - 1L
+                }
             }
+            if (sleepMs > 0L) delay(sleepMs)
         }
     }
     return elapsed

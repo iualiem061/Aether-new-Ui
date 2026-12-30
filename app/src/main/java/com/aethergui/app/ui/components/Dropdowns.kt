@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,18 +119,38 @@ fun SelectionField(
                 },
                 leadingIcon = leadingIcon,
                 trailingIcon = {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.graphicsLayer { rotationZ = chevron },
-                    )
+                    // Chevron sits in a soft circular seat that fills
+                    // with the accent wash while the list is open.
+                    Box(
+                        Modifier
+                            .size(30.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(
+                                if (expanded) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp)
+                                .graphicsLayer { rotationZ = chevron },
+                        )
+                    }
                 },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                 colors = androidx.compose.material3.TextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                    // premiumEdge below IS the border; the stock
+                    // indicator on top of it was the old double-outline
+                    // surface. Focus keeps a soft accent line only.
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                    unfocusedIndicatorColor = Color.Transparent,
                 ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -165,6 +186,7 @@ fun SelectionField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp)
+                    .premiumFinish(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
                     .premiumEdge(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)),
             ) {
                 val scroll = rememberScrollState()

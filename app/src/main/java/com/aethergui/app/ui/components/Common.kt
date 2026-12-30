@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -175,6 +176,7 @@ fun GroupedAccordionSection(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier
                 .fillMaxWidth()
+                .premiumFinish(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
                 .premiumEdge(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
                 .softPressed(headerInteraction)
                 .semantics { contentDescription = title },
@@ -252,7 +254,7 @@ fun GroupedRow(
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
     val rowInteraction = androidx.compose.runtime.remember { MutableInteractionSource() }
     Surface(
-        modifier = modifier.fillMaxWidth().premiumEdge(shape).animateContentSizeSoft().let { m ->
+        modifier = modifier.fillMaxWidth().premiumFinish(shape).premiumEdge(shape).animateContentSizeSoft().let { m ->
             if (onClick != null) {
                 m.softPressed(rowInteraction, pressedScale = 0.98f)
                     .clickable(
@@ -355,6 +357,7 @@ fun StatTile(
     Surface(
         modifier = modifier
             .softAppear(delayMillis = appearDelayMillis, rise = 8.dp)
+            .premiumFinish(MaterialTheme.shapes.extraLarge)
             .premiumEdge(MaterialTheme.shapes.extraLarge)
             .premiumSheenOnce(MaterialTheme.shapes.extraLarge, key = emphasized),
         shape = MaterialTheme.shapes.extraLarge,
@@ -394,6 +397,7 @@ fun EmptyState(
     body: String,
     modifier: Modifier = Modifier,
     shapeSeat: androidx.compose.ui.graphics.Shape = MaterialShapes.SoftBurst.toShape(),
+    icon: ImageVector = Icons.Rounded.Inbox,
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -408,10 +412,24 @@ fun EmptyState(
                 .size(96.dp)
                 .softFloat()
                 .clip(shapeSeat)
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                    ),
+                )
+                .premiumFinish(shapeSeat)
                 .premiumEdge(shapeSeat, strength = 0.7f),
             contentAlignment = Alignment.Center,
-        ) {}
+        ) {
+            Icon(
+                icon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                modifier = Modifier.size(40.dp),
+            )
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
@@ -817,6 +835,7 @@ fun AetherAlertDialog(
                 .widthIn(min = 280.dp, max = 560.dp)
                 .fillMaxWidth()
                 .heightIn(max = 640.dp)
+                .premiumFinish(dialogShape)
                 .premiumEdge(dialogShape)
                 .premiumSheenOnce(dialogShape)
                 .popEntrance(),

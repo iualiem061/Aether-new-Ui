@@ -1409,6 +1409,10 @@ object ConnectionManager {
             var lastSessionBytes = -1L
             var skippedProbes = 0
             var appMisses = 0
+            // Tick of the last exit-location fetch made because the
+            // shown location was stale/missing. Far past, so the first
+            // stale tick fetches immediately; retries then throttle.
+            var lastStaleExitFetchTick = -100
             while (isActive && _state.value == ConnectionState.CONNECTED) {
                 delay(interval * 1000L)
                 if (_state.value != ConnectionState.CONNECTED) break
@@ -1519,7 +1523,17 @@ object ConnectionManager {
                     // v1.1.2 privacy: skipped entirely when the person asked
                     // for no IP lookups - the health logic below still runs.
                     val ipStale = _ip.value == null || _ip.value?.loc.isNullOrBlank()
-                    if (settings.settings.value.ipLookup && (ticks % 10 == 0 || ipStale)) {
+                    // Battery: a stale/missing exit location used to
+                    // refetch on EVERY health tick (a 4 s network call
+                    // each interval) until one answered. Retry at most
+                    // every 4th tick instead; the regular every-10th
+                    // refresh of a known location is unchanged.
+                    val staleRetryDue = ipStale &&
+                        ticks - lastStaleExitFetchTick >= 4
+                    if (settings.settings.value.ipLookup &&
+                        (ticks % 10 == 0 || staleRetryDue)
+                    ) {
+                        if (ipStale) lastStaleExitFetchTick = ticks
                         val info = runCatching { IpInfoFetcher.fetchAny(port, timeoutMs = 4_000) }.getOrNull()
                         if (info != null && info.ip.isNotBlank() && info.loc.isNotBlank()) _ip.value = info
                     }

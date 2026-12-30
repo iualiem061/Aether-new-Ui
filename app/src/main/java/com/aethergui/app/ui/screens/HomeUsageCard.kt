@@ -40,6 +40,8 @@ import com.aethergui.app.R
 import com.aethergui.app.core.DailyDataLimitMode
 import com.aethergui.app.core.DataUsageLimit
 import com.aethergui.app.core.DayUsage
+import com.aethergui.app.ui.components.premiumEdge
+import com.aethergui.app.ui.components.premiumFinish
 import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberAnimatedFloatState
 import com.aethergui.app.ui.motion.rememberReducedMotion
@@ -92,7 +94,8 @@ fun HomeDataUsageCard(
             .softAppear(delayMillis = 255, rise = 10.dp)
             .clip(RoundedCornerShape(32.dp))
             .background(usageCardBg(dark))
-            .border(1.dp, usageHairline(dark), RoundedCornerShape(32.dp))
+            .premiumFinish(RoundedCornerShape(32.dp))
+            .premiumEdge(RoundedCornerShape(32.dp))
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,6 +243,8 @@ private fun UsageSplitCell(
         modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
             .background(if (dark) Color(0xFF1A1A1A) else Color(0xFFEEF1F5))
+            .premiumFinish(RoundedCornerShape(50), strength = 0.8f)
+            .premiumEdge(RoundedCornerShape(50), strength = 0.55f)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -358,7 +358,8 @@ private fun AetherIslandBar(
                     clip = true
                 }
                 .background(selectedBg, CircleShape)
-                .border(1.dp, scheme.outlineVariant, CircleShape)
+                .premiumFinish(CircleShape, strength = 0.7f)
+                .premiumEdge(CircleShape, strength = 0.8f)
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

@@ -83,6 +83,7 @@ fun ConfigHealthScoreCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .premiumFinish(shape)
             .premiumEdge(shape),
         shape = shape,
         color = scheme.surfaceContainerLow,
@@ -100,7 +101,15 @@ fun ConfigHealthScoreCard(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(evidenceColor.copy(alpha = 0.14f)),
+                        .background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(
+                                    evidenceColor.copy(alpha = 0.22f),
+                                    evidenceColor.copy(alpha = 0.08f),
+                                ),
+                            ),
+                        )
+                        .premiumEdge(CircleShape, strength = 0.6f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -114,14 +123,17 @@ fun ConfigHealthScoreCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    // Title alone on its line; the grade rides as a
+                    // pill in the evidence row below instead of
+                    // wrapping the title into a squeezed second line.
                     Text(
-                        text = (profileName?.takeIf { it.isNotBlank() }?.let {
+                        text = profileName?.takeIf { it.isNotBlank() }?.let {
                             stringResource(R.string.config_health_for_fmt, it)
-                        } ?: stringResource(R.string.config_health_title)) +
-                            " · " + gradeLabel,
+                        } ?: stringResource(R.string.config_health_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
+                        softWrap = true,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -143,7 +155,23 @@ fun ConfigHealthScoreCard(
                             text = evidenceLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
+                            softWrap = true,
                         )
+                        Box(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(evidenceColor.copy(alpha = 0.14f))
+                                .premiumEdge(CircleShape, strength = 0.5f)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = gradeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = evidenceColor,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
                 Icon(

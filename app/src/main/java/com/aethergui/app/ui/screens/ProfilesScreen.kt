@@ -128,6 +128,7 @@ import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.premiumEdge
+import com.aethergui.app.ui.components.premiumFinish
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -646,8 +647,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     colors = androidx.compose.material3.TextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                        unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                        // premiumEdge is the border; no double outline.
+                        focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                     ),
                     placeholder = { Text(stringResource(R.string.profiles_search)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -1110,7 +1112,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             expanded = fabExpanded || profiles.isEmpty(),
             onClick = { editorFor = null; showEditor = true },
             shape = RoundedCornerShape(50),
-            containerColor = MaterialTheme.colorScheme.onSurface,
+            // Gradient body (below) instead of the flat slab; the
+            // container stays transparent so the finish shows.
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.background,
             interactionSource = fabInteraction,
             modifier = Modifier
@@ -1132,6 +1136,18 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 // sweep - but only while it is inviting (empty list or
                 // connecting); a settled list keeps a still ring so no
                 // perpetual clock burns battery over the configs.
+                // Shape-scoped background (no clip): the aura ring
+                // after this must still paint past the pill edge.
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.onSurface,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                        ),
+                    ),
+                    RoundedCornerShape(50),
+                )
+                .premiumFinish(RoundedCornerShape(50), strength = 0.8f)
                 .premiumEdge(RoundedCornerShape(50))
                 .livelyFabAura(
                     active = profiles.isEmpty() ||

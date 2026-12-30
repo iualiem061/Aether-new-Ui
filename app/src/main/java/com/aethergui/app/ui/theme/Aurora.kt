@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.aethergui.app.ui.motion.ambientFps
 import com.aethergui.app.ui.motion.ambientRich
 import com.aethergui.app.ui.motion.rememberDeviceTier
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.cos
 import kotlin.math.sin
@@ -98,6 +99,7 @@ private fun rememberAuroraPhases(
         var virtualNanos = 0L
         var deadline = 0L
         while (isActive) {
+            var sleepMs = 0L
             withFrameNanos { now ->
                 if (deadline == 0L) deadline = now + intervalNanos
                 if (now >= deadline - slackNanos) {
@@ -109,7 +111,16 @@ private fun rememberAuroraPhases(
                     deadline += intervalNanos
                     if (deadline <= now) deadline = now + intervalNanos
                 }
+                // Battery: sleep until just before the next cap deadline
+                // instead of waking on every vsync to check it (same fix
+                // as CappedAmbient; the tick still lands via withFrameNanos
+                // and an oversleep is absorbed by the resync above).
+                val remainingNanos = deadline - slackNanos - now
+                if (remainingNanos > 2_000_000L) {
+                    sleepMs = remainingNanos / 1_000_000L - 1L
+                }
             }
+            if (sleepMs > 0L) delay(sleepMs)
         }
     }
     return phaseA to phaseB

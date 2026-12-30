@@ -65,6 +65,7 @@ import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.premiumEdge
+import com.aethergui.app.ui.components.premiumFinish
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -264,8 +265,9 @@ fun LogsScreen(
             colors = androidx.compose.material3.TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                // premiumEdge is the border; no stock double outline.
+                focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
             ),
             placeholder = { Text(stringResource(R.string.logs_search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
@@ -308,7 +310,8 @@ fun LogsScreen(
                     selected = filter == f,
                     interactionSource = chipInteraction,
                     modifier = Modifier
-                        .premiumEdge(RoundedCornerShape(50), strength = if (filter == f) 0f else 0.8f)
+                        .premiumFinish(RoundedCornerShape(50), strength = if (filter == f) 0f else 0.8f)
+                        .premiumEdge(RoundedCornerShape(50), strength = if (filter == f) 0.45f else 0.8f)
                         .softPressed(chipInteraction, pressedScale = 0.94f),
                     shape = RoundedCornerShape(50),
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
@@ -317,12 +320,9 @@ fun LogsScreen(
                         selectedContainerColor = MaterialTheme.colorScheme.onSurface,
                         selectedLabelColor = MaterialTheme.colorScheme.background,
                     ),
-                    border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = filter == f,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant,
-                        selectedBorderColor = MaterialTheme.colorScheme.onSurface,
-                    ),
+                    // No stock chip border stacked under premiumEdge
+                    // (the doubled outline in the screenshots).
+                    border = null,
                     onClick = {
                         haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap)
                         filter = f

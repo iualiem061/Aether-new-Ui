@@ -75,14 +75,24 @@ class FloatingStatsService : android.app.Service() {
 
         ticker = scope.launch {
             while (isActive && ConnectionManager.state.value.name == "CONNECTED") {
-                val list = ConnectionManager.stats.speeds.value
-                val last = list.lastOrNull()
-                text.text = if (last != null) {
-                    "\u2193 ${Format.speed(last.rxPerSec)}  \u2191 ${Format.speed(last.txPerSec)}"
-                } else {
-                    "\u2193 0 B/s  \u2191 0 B/s"
+                // Battery: the overlay is invisible with the screen off,
+                // so tick slowly and skip the layout entirely then; while
+                // visible, only touch the TextView when the readout
+                // actually changed (an idle tunnel used to relayout the
+                // bubble every second with identical text).
+                val interactive = runCatching {
+                    getSystemService(android.os.PowerManager::class.java)?.isInteractive
+                }.getOrNull() ?: true
+                if (interactive) {
+                    val last = ConnectionManager.stats.speeds.value.lastOrNull()
+                    val readout = if (last != null) {
+                        "\u2193 ${Format.speed(last.rxPerSec)}  \u2191 ${Format.speed(last.txPerSec)}"
+                    } else {
+                        "\u2193 0 B/s  \u2191 0 B/s"
+                    }
+                    if (text.text?.toString() != readout) text.text = readout
                 }
-                delay(1000)
+                delay(if (interactive) 1000 else 5000)
             }
             if (!isActive || ConnectionManager.state.value.name != "CONNECTED") stopSelfSafely()
         }

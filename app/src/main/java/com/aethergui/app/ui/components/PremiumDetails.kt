@@ -54,6 +54,9 @@ import com.aethergui.app.ui.motion.rememberReducedMotion
  *  - [PremiumHairline]: a fading rule that closes a section title row.
  *  - [premiumSheenOnce]: a single light sweep when a surface first
  *    appears / its key changes - never a perpetual loop.
+ *  - [premiumFinish]: a static tonal falloff (light resting on the top
+ *    face, a whisper of accent at the foot) so flat container fills
+ *    read as one finished material instead of plain slabs.
  *
  * Battery contract: every animated detail here is one-shot, and even
  * that one shot is skipped (snapped to its resting frame) when
@@ -98,6 +101,36 @@ fun Modifier.premiumEdge(shape: Shape, strength: Float = 1f): Modifier {
         onDrawWithContent {
             drawContent()
             drawPath(path, brush, style = Stroke(width = stroke))
+        }
+    }
+}
+
+/**
+ * Static premium finish for a card surface: a barely-there vertical
+ * tonal gradient clipped to [shape] - top face catches the light,
+ * foot settles into a whisper of the accent (silver in Noir, where
+ * the accent is white). Painted once per size via drawWithCache;
+ * no clock, no blur, safe to stack over any container fill. Apply
+ * AFTER the background/clip and BEFORE content padding so the
+ * falloff covers the whole card, not just the text block.
+ */
+@Composable
+fun Modifier.premiumFinish(shape: Shape, strength: Float = 1f): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val s = strength.coerceIn(0f, 1f)
+    if (s <= 0.01f) return this
+    val top = scheme.onSurface.copy(alpha = 0.045f * s)
+    val foot = scheme.primary.copy(alpha = 0.030f * s)
+    return drawWithCache {
+        val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        val brush = Brush.verticalGradient(
+            0f to top,
+            0.42f to Color.Transparent,
+            1f to foot,
+        )
+        onDrawWithContent {
+            drawContent()
+            clipPath(path) { drawRect(brush) }
         }
     }
 }
@@ -217,6 +250,7 @@ fun PremiumDropdownMenu(
         tonalElevation = 0.dp,
         shadowElevation = 12.dp,
         modifier = modifier
+            .premiumFinish(shape)
             .premiumEdge(shape)
             .premiumSheenOnce(shape, key = expanded),
         content = content,
@@ -250,6 +284,9 @@ fun PremiumMenuItem(
                     text = text,
                     style = MaterialTheme.typography.bodyLarge,
                     color = fg,
+                    // Menu labels breathe: never squeezed against the
+                    // seat/check, long names wrap instead of clipping.
+                    softWrap = true,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     androidx.compose.material3.Text(

@@ -95,18 +95,25 @@ class StatsCollector(private val context: Context) {
             sample(vpnActive, statsPort, 1.0)
             while (isActive) {
                 // Adaptive cadence (battery): 1 s while the screen is on
-                // (the gauge/notification are being watched), 5 s with
+                // (the gauge/notification are being watched), 10 s with
                 // the screen off - totals stay exact because sample()
                 // divides by the real elapsed time, only the readout
-                // granularity relaxes when nobody can see it.
-                val cadenceMs = if (screenInteractive()) 1_000L else 5_000L
+                // granularity relaxes when nobody can see it. 10 s is
+                // still well inside the health monitor's 30 s tick, so
+                // its traffic-advance liveness proof keeps working, and
+                // the daily-usage warning lags by at most one cadence.
+                val cadenceMs = if (screenInteractive()) 1_000L else 10_000L
                 delay(cadenceMs)
                 val now = SystemClock.elapsedRealtime()
                 val elapsedSec = ((now - lastTickAt).coerceAtLeast(1L)) / 1000.0
                 lastTickAt = now
                 sample(vpnActive, statsPort, elapsedSec)
                 sinceSaveMs += cadenceMs
-                if (sinceSaveMs >= 15_000L) {
+                // Usage file rewrite every ~30 s instead of ~15 s: the
+                // in-memory totals are authoritative while connected and
+                // stop() saves on disconnect; only a hard process kill
+                // can lose the last <30 s of daily accounting.
+                if (sinceSaveMs >= 30_000L) {
                     sinceSaveMs = 0L
                     saveDays()
                 }

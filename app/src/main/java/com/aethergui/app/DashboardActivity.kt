@@ -76,6 +76,24 @@ object DashboardServer {
         return port
     }
 
+    /**
+     * Battery/memory: the server used to outlive the dashboard forever -
+     * an accept thread parked in the process, the fetched-config cache
+     * (megabytes of bodies) held in RAM, and a still-valid token, all
+     * after the user had left. Closing the socket ends the accept loop;
+     * the next dashboard visit mints a fresh port/token and refetches
+     * (the 120 s cache only ever served repeat opens inside one visit
+     * anyway, since a new visit reloaded the page either way).
+     */
+    @Synchronized
+    fun stop() {
+        runCatching { socket?.close() }
+        socket = null
+        port = 0
+        token = ""
+        cache.clear()
+    }
+
     /** Constant-time token check for the query token or the cookie. */
     internal fun authorized(queryToken: String?, cookieHeader: String?, expected: String): Boolean {
         if (expected.isEmpty()) return false
@@ -247,9 +265,25 @@ class DashboardActivity : Activity() {
         view.loadUrl(DashboardServer.url())
     }
 
+    override fun onPause() {
+        // Park the page's JS timers/animations while backgrounded; the
+        // dashboard animates, and none of it is visible off-screen.
+        webView?.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView?.onResume()
+    }
+
     override fun onDestroy() {
         webView?.destroy()
         webView = null
+        // Only a real exit stops the server: a rotation recreates this
+        // activity and must keep its port/token/cache, or the reload
+        // would refetch every config list for a tilt of the phone.
+        if (isFinishing) DashboardServer.stop()
         super.onDestroy()
     }
 }
