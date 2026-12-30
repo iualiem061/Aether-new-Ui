@@ -184,6 +184,7 @@ class OvernightRoundTest {
                 "https://1.1.1.1/dns-query",
                 "https://8.8.8.8/dns-query",
                 "tcp://1.1.1.1",
+                "udp://1.1.1.1",
             ),
             servers,
         )

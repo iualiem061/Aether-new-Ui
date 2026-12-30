@@ -543,12 +543,15 @@ class XrayConfigFixesTest {
         // DNS hijack first, IPv6 blackhole second: apps with hardcoded
         // v6 endpoints (Telegram DCs) get an instant refusal and fall
         // back to IPv4 instead of hanging on a v6-less exit.
-        assertEquals("dns-out", rules[0].jsonObject["outboundTag"]!!.jsonPrimitive.content)
-        assertEquals("53", rules[0].jsonObject["port"]!!.jsonPrimitive.content)
-        assertEquals("block", rules[1].jsonObject["outboundTag"]!!.jsonPrimitive.content)
+        // Resolver's own queries pinned to proxy first (dns-in), then
+        // app DNS hijack, then IPv6 blackhole.
+        assertEquals("proxy", rules[0].jsonObject["outboundTag"]!!.jsonPrimitive.content)
+        assertEquals("dns-out", rules[1].jsonObject["outboundTag"]!!.jsonPrimitive.content)
+        assertEquals("53", rules[1].jsonObject["port"]!!.jsonPrimitive.content)
+        assertEquals("block", rules[2].jsonObject["outboundTag"]!!.jsonPrimitive.content)
         assertEquals(
             "::/0",
-            rules[1].jsonObject["ip"]!!.jsonArray[0].jsonPrimitive.content,
+            rules[2].jsonObject["ip"]!!.jsonArray[0].jsonPrimitive.content,
         )
         val tags = cfg["outbounds"]!!.jsonArray.map {
             it.jsonObject["tag"]!!.jsonPrimitive.content
