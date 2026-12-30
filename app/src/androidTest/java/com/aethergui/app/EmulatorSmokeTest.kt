@@ -222,9 +222,10 @@ class EmulatorSmokeTest {
             ConnectionManager.settings.settings.value.activeProfileId == saved!!.id,
         )
         ConnectionManager.profiles.deleteMany(setOf(saved.id))
-        compose.activity.intent = android.content.Intent(
-            android.content.Intent.ACTION_MAIN,
-        ).setClass(compose.activity, MainActivity::class.java)
+        // Do NOT replace activity.intent here: ActivityScenario
+        // matches lifecycle events by intent, and a swapped intent
+        // made it ignore PAUSED/DESTROYED, timing out teardown
+        // with the activity already destroyed (CI logcat proof).
         Thread.sleep(4_500) // let the import toast expire
         // Unfreeze only now that the dialog is asserted gone: the
         // Dialog's own compose hierarchy otherwise keeps the frozen
