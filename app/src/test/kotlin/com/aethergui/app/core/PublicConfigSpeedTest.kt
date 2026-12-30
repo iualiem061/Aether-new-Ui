@@ -31,8 +31,9 @@ class PublicConfigSpeedTest {
         assertEquals(6, ProfileTester.parallelismFor(6))
         assertEquals(12, ProfileTester.parallelismFor(7))
         assertEquals(12, ProfileTester.parallelismFor(60))
-        assertEquals(24, ProfileTester.parallelismFor(61))
-        assertEquals(24, ProfileTester.parallelismFor(5_000))
+        // Capped at 12: more probes contend and inflate the delay.
+        assertEquals(12, ProfileTester.parallelismFor(61))
+        assertEquals(12, ProfileTester.parallelismFor(5_000))
     }
 
     // ---------------------------------------------------------- endpoint --

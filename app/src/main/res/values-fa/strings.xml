@@ -895,6 +895,8 @@
     <string name="batch_progress_fmt">%1$d از %2$d · %3$d سالم</string>
     <string name="batch_idle_hint">%1$d کانفیگ · آستانه ۱۵۰/۳۰۰ میلی‌ثانیه</string>
     <string name="batch_dead">دستنیافتنی</string>
+    <string name="batch_route_direct">مستقیم</string>
+    <string name="batch_route_via_tunnel">از داخل تونل</string>
     <string name="batch_unknown">نقطه پایانی هنگام اتصال پیدا می‌شود</string>
     <string name="batch_unsupported">پشتیبانی نمی‌شود: بدون TLS/رمزنگاری</string>
     <string name="batch_pick_fastest">انتخاب سریع‌ترین</string>

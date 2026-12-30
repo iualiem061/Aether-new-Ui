@@ -68,12 +68,30 @@ object ConnectionManager {
     private val _ipProtected = MutableStateFlow<Boolean?>(null)
     val ipProtected: StateFlow<Boolean?> = _ipProtected.asStateFlow()
 
-    /** Round-trip of the last real request pushed through the tunnel, ms.
-     * Measured by the health monitor while CONNECTED; null = not measured. */
+    /**
+     * Tunnel round-trip delay, ms: the health monitor's TLS-hello
+     * median through the tunnel ([SocksProbe.tunnelRttMs]), measured
+     * separately from the boolean traffic proof. Null = not measured
+     * or the last measurement missed - a stale number is cleared on
+     * miss, never left posing as current. [latencyMeasuredAtMs] is
+     * when the shown number was measured.
+     */
     private val _latency = MutableStateFlow<Long?>(null)
     val latencyMs: StateFlow<Long?> = _latency.asStateFlow()
 
-    /** True while the health monitor has seen the tunnel answer recently. */
+    private val _latencyMeasuredAt = MutableStateFlow<Long?>(null)
+    val latencyMeasuredAtMs: StateFlow<Long?> = _latencyMeasuredAt.asStateFlow()
+
+    /** Clears the latency readout and its timestamp together. */
+    private fun clearLatency() {
+        _latency.value = null
+        _latencyMeasuredAt.value = null
+    }
+
+    /** True while the health monitor has seen the tunnel answer recently.
+     *  This boolean proof is separate from [latencyMs]: the tunnel can
+     *  be proven alive with no current latency number, and vice versa
+     *  a number alone never proves traffic. */
     private val _tunnelAlive = MutableStateFlow(false)
     val tunnelAlive: StateFlow<Boolean> = _tunnelAlive.asStateFlow()
 
@@ -1016,7 +1034,7 @@ object ConnectionManager {
             _ip.value = null
             _originIp.value = null
             _ipProtected.value = null
-            _latency.value = null
+            clearLatency()
             _state.value = ConnectionState.CONNECTING
             lastLaunchArgs = mode to profile
             // The old core's monitor must not judge the new core's warm-up
@@ -1161,7 +1179,7 @@ object ConnectionManager {
         lastLaunchArgs = mode to profile
         // A fresh launch has no measured round trip yet; yesterday's
         // latency must never be attributed to this attempt's proof.
-        _latency.value = null
+        clearLatency()
         // v1.0.20: the engine pick lives in Engines - Xray family or aether -
         // so both services and the watchdog stay core-agnostic.
         val started = Engines.start(context, mode, profile)
@@ -1362,11 +1380,12 @@ object ConnectionManager {
     /**
      * "Connected" now means the tunnel answered a REAL request recently.
      *
-     * v1.0.22, the "fix the ping display" pass: the latency readout is a true
-     * tunnel round trip - one SOCKS5 CONNECT to 1.1.1.1:80 through the local
-     * listener ([SocksProbe.connectRttMs]) - no DNS, no TLS, no HTTP body,
-     * the number every client calls a TCP ping. The old readout timed the
-     * full Cloudflare trace (DNS+TCP+TLS+HTTP) and read 1-4 seconds.
+     * Proof and latency are separate measurements: [SocksProbe.trafficVerified]
+     * is the boolean real-bytes proof that decides alive/dead, and
+     * [SocksProbe.tunnelRttMs] (TLS-hello median, warm-up excluded) is
+     * the delay number. A proof miss - or a latency miss - clears the
+     * shown latency and its timestamp instead of leaving a stale
+     * number on screen.
      *
      * The heavier trace still runs, but on its own slow cadence (every 4th
      * healthy tick) because that is what keeps the EXIT CARD honest, not the
@@ -1379,7 +1398,7 @@ object ConnectionManager {
      */
     private fun startHealthMonitor(port: Int) {
         healthJob?.cancel()
-        _latency.value = null
+        clearLatency()
         val interval = settings.settings.value.healthCheckSecs
         if (interval <= 0) return
         healthJob = scope.launch(Dispatchers.IO) {
@@ -1413,17 +1432,30 @@ object ConnectionManager {
                     continue
                 }
                 skippedProbes = 0
-                // Real-bytes proof every tick: a bare CONNECT is answered
-                // instantly by no-handshake outbounds (Shadowsocks) even
-                // when the server is dead, so it can never detect the
-                // black hole it exists to catch.
-                val rtt = runCatching {
-                    SocksProbe.trafficVerifiedMs(port, timeoutMs = 4_000)
-                }.getOrNull()
-                if (rtt != null) {
+                // Real-bytes proof every tick, as a BOOLEAN: a bare
+                // CONNECT is answered instantly by no-handshake
+                // outbounds (Shadowsocks) even when the server is
+                // dead, so it can never detect the black hole it
+                // exists to catch.
+                val proven = runCatching {
+                    SocksProbe.trafficVerified(port, timeoutMs = 4_000)
+                }.getOrDefault(false)
+                if (proven) {
                     misses = 0
                     _tunnelAlive.value = true
-                    _latency.value = rtt
+                    // Latency on its own: TLS-hello median. A miss
+                    // clears the readout (proof stays alive - the
+                    // tunnel carried bytes, it just has no current
+                    // delay number).
+                    val rtt = runCatching {
+                        SocksProbe.tunnelRttMs(port)
+                    }.getOrNull()
+                    if (rtt != null) {
+                        _latency.value = rtt
+                        _latencyMeasuredAt.value = nowMs()
+                    } else {
+                        clearLatency()
+                    }
                     // Advisory app-level check, slow cadence, LOG ONLY:
                     // a UDP/Telegram probe miss must never kill or
                     // fail over a tunnel that just proved real HTTP
@@ -1442,43 +1474,45 @@ object ConnectionManager {
                             )
                         }
                     }
-                    // v1.0.21: every real measurement lands in the ring
-                    // buffer the Details sheet draws.
-                    com.aethergui.app.core.LatencyHistory.record(rtt)
-                    // The same real RTT feeds the per-network memory
-                    // EWMA (persist-throttled inside the store), so a
-                    // remembered target carries a measured latency.
-                    lastConnectedTargetKey?.let { target ->
-                        NetworkRouteMemory.recordLatency(
-                            lastConnectedNetworkHash, target, rtt,
-                        )
-                    }
-                    // v1.1.0: ... and into the 5-minute buckets of the
-                    // health journal the Stats card and the Pulse widget
-                    // read from.
-                    runCatching { HealthLog.recordPing(appContext, rtt) }
-                    // v1.1.0: the quality alert - a persistently high ping
-                    // (above 400 ms for 3 straight minutes) says so once,
-                    // quietly, at most every 30 minutes, only while the
-                    // user's "connection quality alerts" switch is on.
-                    // v1.1.7: the threshold is the Connection & stability
-                    // picker now, read fresh every tick so a change steers
-                    // the LIVE session without a reconnect.
-                    if (rtt > settings.settings.value.healthPingMs) {
-                        highStreakMs += interval * 1000L
-                        if (highStreakMs >= QUALITY_STREAK_MS &&
-                            nowMs() - lastQualityAlertAt >= QUALITY_ALERT_COOLDOWN_MS &&
-                            settings.settings.value.healthAlerts
-                        ) {
-                            lastQualityAlertAt = nowMs()
-                            highStreakMs = 0
-                            runCatching {
-                                com.aethergui.app.service.NotificationHelper
-                                    .healthAlert(appContext, rtt)
-                            }
+                    if (rtt != null) {
+                        // v1.0.21: every real measurement lands in the ring
+                        // buffer the Details sheet draws.
+                        com.aethergui.app.core.LatencyHistory.record(rtt)
+                        // The same real RTT feeds the per-network memory
+                        // EWMA (persist-throttled inside the store), so a
+                        // remembered target carries a measured latency.
+                        lastConnectedTargetKey?.let { target ->
+                            NetworkRouteMemory.recordLatency(
+                                lastConnectedNetworkHash, target, rtt,
+                            )
                         }
-                    } else {
-                        highStreakMs = 0
+                        // v1.1.0: ... and into the 5-minute buckets of the
+                        // health journal the Stats card and the Pulse widget
+                        // read from.
+                        runCatching { HealthLog.recordPing(appContext, rtt) }
+                        // v1.1.0: the quality alert - a persistently high ping
+                        // (above 400 ms for 3 straight minutes) says so once,
+                        // quietly, at most every 30 minutes, only while the
+                        // user's "connection quality alerts" switch is on.
+                        // v1.1.7: the threshold is the Connection & stability
+                        // picker now, read fresh every tick so a change steers
+                        // the LIVE session without a reconnect.
+                        if (rtt > settings.settings.value.healthPingMs) {
+                            highStreakMs += interval * 1000L
+                            if (highStreakMs >= QUALITY_STREAK_MS &&
+                                nowMs() - lastQualityAlertAt >= QUALITY_ALERT_COOLDOWN_MS &&
+                                settings.settings.value.healthAlerts
+                            ) {
+                                lastQualityAlertAt = nowMs()
+                                highStreakMs = 0
+                                runCatching {
+                                    com.aethergui.app.service.NotificationHelper
+                                        .healthAlert(appContext, rtt)
+                                }
+                            }
+                        } else {
+                            highStreakMs = 0
+                        }
                     }
                     // Keep the exit card honest: handshake-via can move the
                     // exit mid-session and the trace tells where we ride now.
@@ -1510,12 +1544,16 @@ object ConnectionManager {
                     if (info != null && info.ip.isNotBlank()) {
                         misses = 0
                         _tunnelAlive.value = true
+                        // Alive by fallback proof, but no latency was
+                        // measured this tick: clear the stale number.
+                        clearLatency()
                         // v1.1.2 privacy: the probe stays (liveness needs it);
                         // only the display write is gated.
                         if (info.loc.isNotBlank() && settings.settings.value.ipLookup) _ip.value = info
                     } else {
                         misses++
                         _tunnelAlive.value = false
+                        clearLatency()
                         AetherProcess.append("[-] health check missed ($misses/2): no answer through the tunnel")
                         if (misses >= 2) {
                             // Auto-failover first: a one-tap session
@@ -1679,7 +1717,7 @@ object ConnectionManager {
         _ip.value = null
         _originIp.value = null
         _ipProtected.value = null
-        _latency.value = null
+        clearLatency()
         _tunnelAlive.value = false
         foreignGuardAttempts = 0
         if (_state.value != ConnectionState.ERROR) {

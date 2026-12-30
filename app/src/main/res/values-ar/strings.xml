@@ -885,6 +885,8 @@
     <string name="batch_progress_fmt">%1$d من %2$d · %3$d سليم</string>
     <string name="batch_idle_hint">%1$d إعداد · العتبة 150/300 ms</string>
     <string name="batch_dead">لا يستجيب</string>
+    <string name="batch_route_direct">مباشر</string>
+    <string name="batch_route_via_tunnel">عبر النفق</string>
     <string name="batch_unknown">تُوجد نقطة النهاية عند الاتصال</string>
     <string name="batch_unsupported">غير مدعوم: بلا TLS/تشفير</string>
     <string name="batch_pick_fastest">اختيار الأسرع</string>

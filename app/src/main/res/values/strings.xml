@@ -898,6 +898,8 @@
     <string name="batch_progress_fmt">%1$d of %2$d \u00b7 %3$d healthy</string>
     <string name="batch_idle_hint">%1$d configs \u00b7 thresholds 150/300 ms</string>
     <string name="batch_dead">Unreachable</string>
+    <string name="batch_route_direct">direct</string>
+    <string name="batch_route_via_tunnel">via tunnel</string>
     <string name="batch_unknown">Endpoint found at connect</string>
     <string name="batch_unsupported">Unsupported: no TLS/encryption</string>
     <string name="batch_pick_fastest">Pick fastest</string>

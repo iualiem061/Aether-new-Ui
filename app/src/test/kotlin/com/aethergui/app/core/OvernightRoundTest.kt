@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.2.6 overnight round: pick-fastest honesty (no DEAD, no stale),
+ * v1.2.6 overnight round: pick-fastest honesty (no-answer never ranks, no stale),
  * atomic store persistence, the probe's overall deadline arithmetic,
  * and the narrowed mux / DoH-first DNS tuning. Pure logic only.
  */
@@ -30,25 +30,34 @@ class OvernightRoundTest {
     // ------------------------------------------------------- ranking --
 
     @Test
-    fun deadWithNumberNeverWinsFastest() {
+    fun verySlowRanksAfterSlowButStillRanks() {
         val now = 1_000_000_000L
-        val dead = profile("dead")
+        val verySlow = profile("very")
         val slow = profile("slow")
         val verdicts = mapOf(
-            // bucket() marks >300 ms DEAD but keeps the number; that
-            // number must not let it outrank an honest SLOW verdict,
-            // and alone it must pick nothing at all.
-            "dead" to health("dead", 350, ProfileTester.HealthState.DEAD, now),
+            // >300 ms answered: VERY_SLOW with its real number. It
+            // ranks after an honest SLOW, but alone it is still a
+            // pickable config - only a no-answer is DEAD.
+            "very" to health("very", 350, ProfileTester.HealthState.VERY_SLOW, now),
             "slow" to health("slow", 290, ProfileTester.HealthState.SLOW, now),
         )
         assertEquals(
-            listOf("slow"),
-            ProfileTester.rankCandidates(listOf(dead, slow), verdicts, nowMs = now).map { it.id },
+            listOf("slow", "very"),
+            ProfileTester.rankCandidates(listOf(verySlow, slow), verdicts, nowMs = now).map { it.id },
         )
+        assertEquals(
+            "very",
+            ProfileTester.fastestProfile(
+                listOf(verySlow),
+                mapOf("very" to health("very", 350, ProfileTester.HealthState.VERY_SLOW, now)),
+                nowMs = now,
+            )?.id,
+        )
+        // A true no-answer still picks nothing.
         assertNull(
             ProfileTester.fastestProfile(
-                listOf(dead),
-                mapOf("dead" to health("dead", 350, ProfileTester.HealthState.DEAD, now)),
+                listOf(verySlow),
+                mapOf("very" to health("very", null, ProfileTester.HealthState.DEAD, now)),
                 nowMs = now,
             ),
         )

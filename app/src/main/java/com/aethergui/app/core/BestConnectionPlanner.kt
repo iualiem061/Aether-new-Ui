@@ -219,8 +219,9 @@ object BestConnectionPlanner {
         }
 
         // -- Tier 3: fresh TCP-measured Xray configs. ----------------
-        // rankCandidates owns the freshness/dead/unsupported rules
-        // (OK/SLOW only, <=30 min); the planner only re-tiers them.
+        // rankCandidates owns the freshness/route rules (answered
+        // only incl. VERY_SLOW, one route, <=30 min); the planner
+        // only re-tiers them.
         if (inputs.health.isNotEmpty()) sawAnyEvidence = true
         val measuredConfigs = ProfileTester.rankCandidates(
             inputs.profiles.filter { it.method.xrayFamily },

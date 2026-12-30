@@ -24,7 +24,7 @@ class ConfigHealthScoreTest {
             ms == null -> ProfileTester.HealthState.DEAD.name
             ms <= ProfileTester.THRESHOLD_OK_MS -> ProfileTester.HealthState.OK.name
             ms <= ProfileTester.THRESHOLD_SLOW_MS -> ProfileTester.HealthState.SLOW.name
-            else -> ProfileTester.HealthState.DEAD.name
+            else -> ProfileTester.HealthState.VERY_SLOW.name
         },
     )
 
@@ -200,6 +200,56 @@ class ConfigHealthScoreTest {
         assertEquals(points.sortedDescending(), points)
         assertEquals(100, points.first())
         assertTrue(points.last() <= 5)
+    }
+
+    @Test
+    fun verySlowAnswerIsNotAFailure() {
+        // Only no-answer counts as failure: a config that answers at
+        // 450 ms every time has zero failures, however slow it is.
+        val dials = (1..4).map { tcp(now - it * hour, 450) }
+        val r = ConfigHealthScore.score(journal(tcp = dials), now)
+        assertNotNull(r.score)
+        assertEquals(0, r.breakdown.tcpFailures)
+        assertEquals(450L, r.breakdown.medianLatencyMs)
+        // Legacy DEAD that kept its number answered too.
+        val legacy = (1..4).map {
+            ConfigHealthScore.TcpSample(
+                now - it * hour, 450, ProfileTester.HealthState.DEAD.name,
+            )
+        }
+        val legacyScore = ConfigHealthScore.score(journal(tcp = legacy), now)
+        assertEquals(0, legacyScore.breakdown.tcpFailures)
+    }
+
+    @Test
+    fun recentEvidenceOutweighsOldEvidence() {
+        // Same counts, opposite order: failures long ago + answers
+        // now must score above answers long ago + failures now.
+        val recovered = journal(
+            tcp = listOf(
+                tcp(now - 6 * day, null), tcp(now - 6 * day + hour, null),
+                tcp(now - 6 * day + 2 * hour, null),
+                tcp(now - 2 * hour, 80), tcp(now - hour, 80), tcp(now, 80),
+            ),
+        )
+        val died = journal(
+            tcp = listOf(
+                tcp(now - 6 * day, 80), tcp(now - 6 * day + hour, 80),
+                tcp(now - 6 * day + 2 * hour, 80),
+                tcp(now - 2 * hour, null), tcp(now - hour, null), tcp(now, null),
+            ),
+        )
+        val a = ConfigHealthScore.score(recovered, now)
+        val b = ConfigHealthScore.score(died, now)
+        assertNotNull(a.score)
+        assertNotNull(b.score)
+        assertTrue(
+            a.score > b.score,
+            "recovered ${a.score} must outscore died ${b.score}",
+        )
+        assertTrue(
+            (a.breakdown.stability ?: 0) > (b.breakdown.stability ?: 100),
+        )
     }
 
     @Test

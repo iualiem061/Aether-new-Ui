@@ -35,21 +35,48 @@ import java.io.File
  * monitor's real end-to-end round trip is the best data there is, and
  * spawning a second core inside a live tunnel is architecturally forbidden.
  *
- * Probes run in parallel with bounded concurrency ([parallelismFor]: up to
- * 16 endpoint dials at once on a big public list, fewer on a small one).
- * Public lists repeat the same CDN endpoint across dozens of configs, so
- * the batch dedupes by endpoint: one dial, every config sharing that
- * endpoint gets the same measured verdict - a 500-config sweep is really
- * ~50 dials. A reachable endpoint is sampled twice and the better (lower)
- * handshake counts, so one jitter spike cannot bury the fastest config;
- * a dead endpoint is dialled once, never twice. The progress flow carries
- * (done, total, ok) for the progress bar, and the last verdict of every
- * profile is persisted so the badges survive a process kill.
+ * Probes run in parallel with bounded concurrency ([parallelismFor]:
+ * never more than 12 endpoint probes at once - more than that and the
+ * probes contend with each other and inflate the very delay they
+ * measure). Public lists repeat the same CDN endpoint across dozens of
+ * configs, so the batch dedupes by endpoint: one probe, every config
+ * sharing that endpoint gets the same measured verdict - a 500-config
+ * sweep is really ~50 probes.
+ *
+ * Every endpoint is measured the [DelayMeasure] way: one warm-up dial
+ * (excluded) plus three measured dials, median reported - never the
+ * flattering minimum. DNS resolution happens OUTSIDE the timed section
+ * on the direct route (the name is resolved once, then only the TCP
+ * connect to the resolved address is timed); on the via-tunnel route
+ * the name stays a domain form resolved at the exit (local resolution
+ * would leak DNS), and the excluded warm-up absorbs that exit-side
+ * resolution so the measured dials are handshake delay.
+ *
+ * The ROUTE is part of the verdict ([ProbeRoute]): a number measured
+ * direct and a number measured through the live tunnel are different
+ * quantities, so the badge names its route and ranking never mixes
+ * routes. The route is captured once per batch - if the tunnel drops
+ * mid-sweep the remaining via-tunnel dials fail honestly instead of
+ * silently going direct and leaking the real IP.
+ *
+ * A slow answer is still an answer: >300 ms is [HealthState.VERY_SLOW]
+ * with its real number, and only a true no-answer is
+ * [HealthState.DEAD]. Verdicts persist so badges survive a process
+ * kill, but they expire after 30 minutes ([STALE_AFTER_MS]) - a
+ * persisted badge older than that is dropped, never shown as current.
  */
 object ProfileTester {
 
     enum class HealthState {
-        OK, SLOW, DEAD, UNKNOWN,
+        OK, SLOW,
+
+        /** Answered, but slower than [THRESHOLD_SLOW_MS]. Reachable -
+         *  it keeps its real number and stays rankable; only a true
+         *  no-answer is [DEAD]. */
+        VERY_SLOW,
+
+        /** No answer at all. Never carries a number. */
+        DEAD, UNKNOWN,
 
         /** The core refuses this config outright (plaintext public
          *  VLESS/Trojan): never dialled, never counted healthy, and
@@ -57,15 +84,49 @@ object ProfileTester {
         UNSUPPORTED,
     }
 
+    /** How a verdict's number was measured. Direct and via-tunnel
+     *  delays are different quantities and are never ranked together. */
+    enum class ProbeRoute { DIRECT, VIA_TUNNEL }
+
     @Serializable
     data class ProfileHealth(
         val profileId: String,
         val latencyMs: Long? = null,
         val state: String = HealthState.UNKNOWN.name,
         val testedAt: Long = 0,
+        /** [ProbeRoute] name; "" for verdicts persisted before routes
+         *  were recorded (badge shows plain TCP, ranking keeps them in
+         *  their own group). */
+        val route: String = "",
     ) {
         val healthState: HealthState
             get() = runCatching { HealthState.valueOf(state) }.getOrDefault(HealthState.UNKNOWN)
+
+        val probeRoute: ProbeRoute?
+            get() = runCatching { ProbeRoute.valueOf(route) }.getOrNull()
+
+        /** True when the endpoint answered with a real number. */
+        val reachable: Boolean
+            get() = latencyMs != null && when (healthState) {
+                HealthState.OK, HealthState.SLOW, HealthState.VERY_SLOW -> true
+                // Legacy verdicts marked >300 ms DEAD but kept the
+                // number: that endpoint answered, whatever the old
+                // label said.
+                HealthState.DEAD -> true
+                else -> false
+            }
+
+        /** A badge is only current inside the 30-minute window. */
+        fun isFresh(nowMs: Long = System.currentTimeMillis()): Boolean =
+            testedAt > 0 && nowMs - testedAt in 0..STALE_AFTER_MS
+
+        /** Legacy DEAD-with-a-number reads as what it is: VERY_SLOW. */
+        fun normalized(): ProfileHealth =
+            if (healthState == HealthState.DEAD && latencyMs != null) {
+                copy(state = HealthState.VERY_SLOW.name)
+            } else {
+                this
+            }
     }
 
     /** One progress tick for the batch card. */
@@ -76,17 +137,22 @@ object ProfileTester {
         val running: Boolean = false,
     )
 
-    /** Thresholds: green up to 150 ms, amber up to 300 ms, red beyond. */
+    /** Thresholds: green up to 150 ms, amber up to 300 ms, VERY_SLOW
+     *  (still reachable, still numbered) beyond. */
     const val THRESHOLD_OK_MS = 150L
     const val THRESHOLD_SLOW_MS = 300L
-    /** Bounded concurrency for a batch of [count] profiles: small lists
-     *  dial everything at once, big public lists cap at 24 simultaneous
-     *  endpoint dials - fast without flooding the radio or the resolver. */
+
+    /** Hard cap on simultaneous endpoint probes: past 12 the probes
+     *  contend for the radio and inflate each other's delay. */
+    const val MAX_PARALLELISM = 12
+
+    /** Bounded concurrency for a batch of [count] endpoints: small
+     *  lists probe everything at once, big public lists cap at
+     *  [MAX_PARALLELISM]. */
     fun parallelismFor(count: Int): Int = when {
         count <= 0 -> 1
         count <= 6 -> count
-        count <= 60 -> 12
-        else -> 24
+        else -> MAX_PARALLELISM
     }
 
     /** The endpoint a TCP probe can honestly dial for [profile], or null
@@ -108,43 +174,76 @@ object ProfileTester {
     fun endpointKey(host: String, port: Int): String = host.trim().lowercase() + ":" + port
 
     /**
+     * The route group ranking is allowed to compare: the route with the
+     * most fresh reachable verdicts (a full batch outweighs a stray
+     * single verdict from the other route), ties broken by the newest
+     * verdict, then DIRECT. Null when nothing fresh answered. Legacy
+     * verdicts without a recorded route form their own group ("").
+     */
+    fun rankRoute(
+        health: Collection<ProfileHealth>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): String? {
+        val fresh = health.filter { it.reachable && it.isFresh(nowMs) }
+        if (fresh.isEmpty()) return null
+        return fresh.groupBy { it.route }
+            .entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, List<ProfileHealth>>> { it.value.size }
+                    .thenByDescending { entry -> entry.value.maxOf { it.testedAt } }
+                    .thenBy { if (it.key == ProbeRoute.DIRECT.name) 0 else 1 },
+            )
+            .first().key
+    }
+
+    /**
      * Fastest-working candidates from measured verdicts: only profiles
-     * with a real TCP latency (never UNSUPPORTED/DEAD-without-a-number/
-     * UNKNOWN), quickest first, stable name/id tie-break. This ranks TCP
-     * reachability only - the honest CONNECTED gate still requires real
-     * HTTP bytes through the tunnel before anything claims connected.
+     * whose endpoint ANSWERED with a real number (OK/SLOW/VERY_SLOW -
+     * a slow answer ranks last, it is not dead), fresh inside the
+     * 30-minute window, and all measured on the SAME route
+     * ([rankRoute]): direct and via-tunnel delays are different
+     * quantities and comparing them would crown whichever route is
+     * shorter, not whichever config is fastest. Quickest first, stable
+     * name/id tie-break. This ranks TCP reachability only - the honest
+     * CONNECTED gate still requires real HTTP bytes through the tunnel
+     * before anything claims connected.
      */
     fun rankCandidates(
         profiles: List<Profile>,
         health: Map<String, ProfileHealth>,
         limit: Int = Int.MAX_VALUE,
         nowMs: Long = System.currentTimeMillis(),
-    ): List<Profile> = profiles
-        .filter { profile ->
-            val verdict = health[profile.id]
-            // DEAD is excluded even when it carries a number: bucket()
-            // marks >300 ms DEAD, and a slow-but-measured endpoint must
-            // never win "pick fastest" over an honest OK/SLOW one - and
-            // when every verdict is DEAD, picking none (and letting the
-            // user re-test) beats silently selecting a dead config.
-            // Stale verdicts (>30 min) are excluded for the same reason:
-            // public endpoints churn, the number no longer describes now.
-            verdict?.latencyMs != null &&
-                (verdict.healthState == HealthState.OK ||
-                    verdict.healthState == HealthState.SLOW) &&
-                verdict.testedAt > 0 &&
-                nowMs - verdict.testedAt <= STALE_AFTER_MS
-        }
-        .sortedWith(
-            compareBy<Profile> { health[it.id]?.latencyMs ?: Long.MAX_VALUE }
-                .thenBy { it.name.lowercase() }
-                .thenBy { it.id },
-        )
-        .take(limit.coerceAtLeast(0))
+    ): List<Profile> {
+        val route = rankRoute(health.values, nowMs) ?: return emptyList()
+        return profiles
+            .filter { profile ->
+                val verdict = health[profile.id]
+                verdict != null && verdict.reachable &&
+                    verdict.isFresh(nowMs) && verdict.route == route
+            }
+            .sortedWith(
+                compareBy<Profile> { health[it.id]?.latencyMs ?: Long.MAX_VALUE }
+                    .thenBy { it.name.lowercase() }
+                    .thenBy { it.id },
+            )
+            .take(limit.coerceAtLeast(0))
+    }
 
-    /** Verdicts older than this no longer pick a "fastest" config: public
-     *  endpoints churn within the hour, and yesterday's 40 ms winner is
-     *  today's dead server. The badge still shows; only ranking ignores it. */
+    /** Drops expired badges (older than [STALE_AFTER_MS], untested, or
+     *  stamped in the future) and normalizes legacy verdicts. Applied
+     *  when persisted badges load and whenever they are written back,
+     *  so a badge can never outlive its 30 minutes. */
+    fun pruneExpired(
+        health: Map<String, ProfileHealth>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Map<String, ProfileHealth> = health
+        .filterValues { it.isFresh(nowMs) }
+        .mapValues { it.value.normalized() }
+
+    /** Badges expire after 30 minutes: public endpoints churn within
+     *  the hour, and yesterday's 40 ms winner is today's dead server.
+     *  Expired verdicts are dropped from persistence, hidden by the
+     *  badge, and ignored by ranking. */
     const val STALE_AFTER_MS = 30 * 60_000L
 
     /** The single fastest measured profile, or null when none measured. */
@@ -191,7 +290,8 @@ object ProfileTester {
     @Volatile
     private var generation: Long = 0L
 
-    /** Loads the persisted verdicts; called once at app start. */
+    /** Loads the persisted verdicts; called once at app start.
+     *  Expired badges (>30 min) are dropped on load, never revived. */
     fun init(context: Context) {
         filesDir = context.filesDir.absolutePath
         runCatching {
@@ -199,12 +299,14 @@ object ProfileTester {
                 json.decodeFromString<List<ProfileHealth>>(it)
             }
             if (stored != null) {
-                _health.value = stored.associateBy { it.profileId }
+                _health.value = pruneExpired(stored.associateBy { it.profileId })
             }
         }
     }
 
     private fun persist() {
+        // Expired badges leave memory and disk together.
+        _health.value = pruneExpired(_health.value)
         // v1.1.2 privacy: zero-trace mode keeps the badges for this session
         // but writes nothing to the disk.
         if (PrivacySweep.zeroTrace()) return
@@ -223,11 +325,27 @@ object ProfileTester {
         _health.value = emptyMap()
     }
 
-    /** The verdict bucket for a measured round trip. */
+    /** The verdict bucket for a measured round trip. A measured number
+     *  is always reachable: >300 ms is VERY_SLOW, never DEAD - DEAD is
+     *  reserved for a true no-answer (no number at all). */
     fun bucket(ms: Long): HealthState = when {
         ms <= THRESHOLD_OK_MS -> HealthState.OK
         ms <= THRESHOLD_SLOW_MS -> HealthState.SLOW
-        else -> HealthState.DEAD
+        else -> HealthState.VERY_SLOW
+    }
+
+    /** The route a probe starting NOW would take, with the SOCKS port
+     *  for the via-tunnel route. Captured once per batch/single test:
+     *  a tunnel dropping mid-sweep must fail the remaining dials, not
+     *  silently reroute them direct past the user's consent. */
+    private fun currentRoute(): Pair<ProbeRoute, Int> {
+        val connected = runCatching {
+            ConnectionManager.state.value == ConnectionState.CONNECTED
+        }.getOrDefault(false)
+        val socksPort = runCatching {
+            ConnectionManager.settings.settings.value.socksPort
+        }.getOrDefault(1819)
+        return (if (connected) ProbeRoute.VIA_TUNNEL else ProbeRoute.DIRECT) to socksPort
     }
 
     /**
@@ -253,6 +371,7 @@ object ProfileTester {
                 latencyMs = liveLatencyMs,
                 state = liveLatencyMs?.let { bucket(it).name } ?: HealthState.UNKNOWN.name,
                 testedAt = System.currentTimeMillis(),
+                route = ProbeRoute.VIA_TUNNEL.name,
             )
         }
         val endpoint = endpointOf(profile)
@@ -264,15 +383,23 @@ object ProfileTester {
                 testedAt = System.currentTimeMillis(),
             )
         }
-        val ms = probeEndpoint(endpoint.first, endpoint.second)
-        return verdictFor(profile.id, ms)
+        val (route, socksPort) = currentRoute()
+        val ms = probeEndpoint(endpoint.first, endpoint.second, route, socksPort)
+        return verdictFor(profile.id, ms, route)
     }
 
-    private fun verdictFor(profileId: String, ms: Long?): ProfileHealth =
+    private fun verdictFor(profileId: String, ms: Long?, route: ProbeRoute): ProfileHealth =
         if (ms == null) {
-            ProfileHealth(profileId, null, HealthState.DEAD.name, System.currentTimeMillis())
+            // No answer on any measured dial: DEAD, and no number.
+            ProfileHealth(
+                profileId, null, HealthState.DEAD.name,
+                System.currentTimeMillis(), route.name,
+            )
         } else {
-            ProfileHealth(profileId, ms, bucket(ms).name, System.currentTimeMillis())
+            ProfileHealth(
+                profileId, ms, bucket(ms).name,
+                System.currentTimeMillis(), route.name,
+            )
         }
 
     /** Verdicts that need no dial: unsupported, live-active, no endpoint.
@@ -293,6 +420,7 @@ object ProfileTester {
             latencyMs = liveLatencyMs,
             state = liveLatencyMs?.let { bucket(it).name } ?: HealthState.UNKNOWN.name,
             testedAt = System.currentTimeMillis(),
+            route = ProbeRoute.VIA_TUNNEL.name,
         )
         endpointOf(profile) == null -> ProfileHealth(
             profileId = profile.id,
@@ -304,43 +432,77 @@ object ProfileTester {
     }
 
     /**
-     * One endpoint, honestly measured: a dead endpoint costs one dial; a
-     * reachable one is sampled a second time and the better handshake
-     * counts, so jitter cannot hide the fastest public config.
+     * One endpoint, honestly measured the [DelayMeasure] way: one
+     * warm-up dial (excluded) + three measured dials, median reported.
+     * Null only when no measured dial answered.
+     *
+     * Route honesty:
+     *  - [ProbeRoute.VIA_TUNNEL]: SOCKS CONNECT through the live tunnel,
+     *    domain form (DNS at the exit, never local) - config servers
+     *    never see the real IP. The excluded warm-up absorbs the
+     *    exit-side DNS resolution, so measured dials are handshake
+     *    delay through the tunnel.
+     *  - [ProbeRoute.DIRECT]: the name is resolved ONCE, before any
+     *    timing, and only the TCP connect to the resolved address is
+     *    timed - DNS time is not delay. This reveals the real IP to
+     *    the config server and resolves locally; it only ever runs
+     *    after the user's explicit confirmation in the UI (or their
+     *    auto-test opt-in), never silently.
      */
-    /**
-     * One dial, routed honestly:
-     *  - tunnel CONNECTED: SOCKS CONNECT through the tunnel (domain
-     *    form, DNS at the exit) - config servers never see the real
-     *    IP. The number is then tunnel+endpoint round trip.
-     *  - tunnel down: a DIRECT dial. That reveals the real IP to
-     *    every config server and resolves hostnames locally; it only
-     *    ever runs after the user's explicit confirmation in the UI
-     *    (or their auto-test opt-in), never silently.
-     */
-    private fun dialOnce(host: String, port: Int): Long? {
-        val connected = runCatching {
-            ConnectionManager.state.value == ConnectionState.CONNECTED
-        }.getOrDefault(false)
-        if (connected) {
-            val socksPort = runCatching {
-                ConnectionManager.settings.settings.value.socksPort
-            }.getOrDefault(1819)
-            return SocksProbe.connectRttTo(host, port, socksPort)
+    private suspend fun probeEndpoint(
+        host: String,
+        port: Int,
+        route: ProbeRoute,
+        socksPort: Int,
+    ): Long? = withContext(Dispatchers.IO) {
+        when (route) {
+            ProbeRoute.VIA_TUNNEL -> DelayMeasure.sampleMedianMs {
+                SocksProbe.connectRttToNs(host, port, socksPort)
+            }
+            ProbeRoute.DIRECT -> {
+                // DNS outside the timing: resolve once, up front. A
+                // name that does not resolve is a no-answer.
+                val addresses = runCatching {
+                    java.net.InetAddress.getAllByName(host.trim()).toList()
+                }.getOrDefault(emptyList())
+                if (addresses.isEmpty()) return@withContext null
+                // Pin the first address that answers (a name can carry
+                // a dead A record beside a live one); later dials time
+                // that same address so the median is one endpoint.
+                var pinned: java.net.InetAddress? = null
+                DelayMeasure.sampleMedianMs {
+                    val candidates = pinned?.let { listOf(it) } ?: addresses
+                    var answered: Long? = null
+                    for (address in candidates) {
+                        answered = dialDirectNs(address, port)
+                        if (answered != null) {
+                            pinned = address
+                            break
+                        }
+                    }
+                    answered
+                }
+            }
         }
-        return NetworkAdvisor.tcpLatencyMs(host, port, 1).firstOrNull()
     }
 
-    private suspend fun probeEndpoint(host: String, port: Int): Long? =
-        withContext(Dispatchers.IO) {
-            val first = dialOnce(host, port) ?: return@withContext null
-            // Already fast: a second dial only slows the sweep. The
-            // re-sample exists to rescue jitter-buried endpoints, and
-            // an <=80 ms handshake needs no rescue.
-            if (first <= 80L) return@withContext first
-            val second = dialOnce(host, port)
-            if (second == null) first else minOf(first, second)
-        }
+    /** One direct TCP connect to an already-resolved [address]; the
+     *  timed section is the connect alone. Duration ns, null on
+     *  no-answer. */
+    private fun dialDirectNs(address: java.net.InetAddress, port: Int): Long? =
+        runCatching {
+            java.net.Socket().use { socket ->
+                socket.tcpNoDelay = true
+                val t0 = System.nanoTime()
+                socket.connect(java.net.InetSocketAddress(address, port), DIAL_TIMEOUT_MS)
+                System.nanoTime() - t0
+            }
+        }.getOrNull()
+
+    /** Per-dial no-answer timeout. A handshake slower than this is
+     *  indistinguishable from dead for picking purposes; anything that
+     *  answers inside it keeps its real (possibly VERY_SLOW) number. */
+    private const val DIAL_TIMEOUT_MS = 1_500
 
     /**
      * Tests every profile with real progress; [activeId] + [liveLatencyMs]
@@ -353,6 +515,8 @@ object ProfileTester {
         if (_progress.value.running) return
         job?.cancel()
         val gen = ++generation
+        // Route captured once for the whole batch (see currentRoute).
+        val (route, socksPort) = currentRoute()
         job = ownScope.launch {
             _progress.value = Progress(total = profiles.size, running = true)
             try {
@@ -372,10 +536,9 @@ object ProfileTester {
                     }
                     synchronized(Unit) {
                         done += verdicts.size
-                        ok += verdicts.count {
-                            it.healthState == HealthState.OK ||
-                                it.healthState == HealthState.SLOW
-                        }
+                        // Answered counts as ok, VERY_SLOW included:
+                        // slow is reachable, only no-answer is dead.
+                        ok += verdicts.count { it.reachable }
                         _progress.value = Progress(
                             done = done,
                             total = profiles.size,
@@ -417,9 +580,9 @@ object ProfileTester {
                         semaphore.withPermit {
                             val endpoint = endpointOf(group.first())!!
                             val ms = runCatching {
-                                probeEndpoint(endpoint.first, endpoint.second)
+                                probeEndpoint(endpoint.first, endpoint.second, route, socksPort)
                             }.getOrNull()
-                            record(group.map { verdictFor(it.id, ms) })
+                            record(group.map { verdictFor(it.id, ms, route) })
                         }
                     }
                 }

@@ -66,23 +66,6 @@ object SocksProbe {
     }.getOrDefault(false)
 
     /**
-     * v1.0.22, the "real ping" fix: the honest round trip of the TUNNEL
-     * itself - one SOCKS5 CONNECT to a fast IP-literal target through the
-     * local proxy, measured from the first byte of the greeting to the
-     * connect verdict. No DNS (the address is literal), no TLS, no HTTP
-     * body - the number is the proxy round trip plus the remote TCP
-     * handshake, the same thing every client calls a "TCP ping". The old
-     * readout timed a full Cloudflare trace (DNS + TCP + TLS + HTTP) and
-     * read 1-4 SECONDS, which is a page load, not a ping.
-     *
-     * Null when the proxy does not complete the CONNECT in [timeoutMs].
-     */
-    fun connectRttMs(port: Int, timeoutMs: Int = 4_000): Long? =
-        // CONNECT 1.1.1.1:80 - an IP literal, so the proxy never resolves
-        // anything and the verdict is pure tunnel round trip.
-        connectThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), 80, timeoutMs)
-
-    /**
      * Traffic proof for the Xray family: a real SOCKS5 CONNECT through the
      * local listener to 1.1.1.1:443. The greeting alone ([answers]) only
      * proves Xray's inbound is listening - with a dead server, wrong
@@ -145,6 +128,14 @@ object SocksProbe {
         appProof.bind(identity)
     }
 
+    /**
+     * PROOF, as a boolean and nothing else: real bytes (HTTP status
+     * line or TLS ServerHello) came back through the tunnel. This is
+     * deliberately separate from [tunnelRttMs], the latency number -
+     * the old combined probe reported the proof race's elapsed time
+     * as "latency", which measured whichever of three parallel shapes
+     * happened to win, not the tunnel's round trip.
+     */
     fun trafficVerified(port: Int, timeoutMs: Int = 4_000): Boolean {
         // Gate loops poll ~1x/s; a just-proven tunnel must not pay a
         // fresh multi-second probe on every poll (v1.2.9 regression:
@@ -152,7 +143,7 @@ object SocksProbe {
         // for this config identity only.
         trafficProof.cached(port, System.currentTimeMillis(), 8_000L, 0L)
             ?.let { return it }
-        val ok = trafficVerifiedMs(port, timeoutMs) != null
+        val ok = trafficProofRace(port, timeoutMs)
         if (ok) trafficProof.record(port, true, System.currentTimeMillis())
         return ok
     }
@@ -179,9 +170,7 @@ object SocksProbe {
         } finally { pool.shutdownNow() }
     }
 
-    /** Same proof as [trafficVerified], returning the round-trip ms so the
-     *  health monitor can show a latency that rests on real bytes, not on
-     *  a no-handshake CONNECT reply. */
+    /** The proof race behind [trafficVerified]: boolean only. */
     /** Remaining budget of an overall probe deadline, ms; <=0 = expired.
      *  Pure arithmetic so the deadline logic is unit-testable without a
      *  socket: every attempt of one verification shares ONE deadline
@@ -190,8 +179,7 @@ object SocksProbe {
     internal fun remainingMs(deadlineNanos: Long, nowNanos: Long): Int =
         ((deadlineNanos - nowNanos) / 1_000_000L).coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt()
 
-    fun trafficVerifiedMs(port: Int, timeoutMs: Int = 4_000): Long? {
-        val start = System.nanoTime()
+    private fun trafficProofRace(port: Int, timeoutMs: Int): Boolean {
         // Parallel lightweight proof (was serial domain->IP->TLS, up to
         // the full budget each gate poll): all three real-bytes shapes
         // race, first answer wins. Still honest: HTTP status line or
@@ -199,56 +187,92 @@ object SocksProbe {
         val host = "www.cloudflare.com".toByteArray(Charsets.US_ASCII)
         val domain = byteArrayOf(0x03, host.size.toByte()) + host
         val budget = timeoutMs.coerceAtLeast(800)
-        val ok = raceAny(budget, listOf(
+        return raceAny(budget, listOf(
             { httpThrough(port, domain, "www.cloudflare.com", budget) },
             { httpThrough(port, byteArrayOf(0x01, 1, 1, 1, 1), "one.one.one.one", budget) },
             { tlsThrough(port, domain, "www.cloudflare.com", budget) },
         ))
-        return if (ok) (System.nanoTime() - start) / 1_000_000 else null
     }
 
-    /** SOCKS CONNECT to [host]:443, then a minimal TLS ClientHello (SNI
-     *  [sni]); true only when a TLS handshake record (0x16) returns. */
+    /**
+     * The tunnel's round-trip delay, measured on its own: one warm-up
+     * TLS hello through the tunnel (excluded - it absorbs exit-side
+     * DNS for the domain form), then three measured hellos, median
+     * reported ([DelayMeasure]). Each sample times ONLY the hello:
+     * ClientHello write to first ServerHello/alert byte, after the
+     * SOCKS CONNECT is already established, so the number is one
+     * tunnel round trip to the target, not local proxy setup and not
+     * a proof race. Sequential, never parallel - parallel samples
+     * would contend and inflate each other.
+     *
+     * Null when no measured hello answered; callers must clear any
+     * previous latency on null rather than keep showing it as current.
+     * Proof that the tunnel carries traffic at all is the separate
+     * boolean [trafficVerified].
+     */
+    fun tunnelRttMs(port: Int, timeoutMs: Int = 2_000): Long? {
+        val host = "www.cloudflare.com".toByteArray(Charsets.US_ASCII)
+        val domain = byteArrayOf(0x03, host.size.toByte()) + host
+        return DelayMeasure.sampleMedianMs {
+            tlsHelloNs(port, domain, "www.cloudflare.com", timeoutMs)
+        }
+    }
+
+    /** SOCKS CONNECT to [sni]:443, then a minimal TLS ClientHello;
+     *  true only when a TLS handshake record (0x16) returns. */
     private fun tlsThrough(
         port: Int,
         address: ByteArray,
         sni: String,
         timeoutMs: Int,
-    ): Boolean = runCatching {
+    ): Boolean = tlsHelloNs(port, address, sni, timeoutMs) != null
+
+    /**
+     * One TLS hello through the tunnel. The CONNECT setup is untimed;
+     * the clock runs from ClientHello write to the first reply byte.
+     * Duration ns, or null when no TLS record answers in [timeoutMs].
+     */
+    private fun tlsHelloNs(
+        port: Int,
+        address: ByteArray,
+        sni: String,
+        timeoutMs: Int,
+    ): Long? = runCatching {
         Socket().use { s ->
             s.tcpNoDelay = true
             s.connect(InetSocketAddress("127.0.0.1", port), minOf(1_500, timeoutMs))
             val local = s.localSocketAddress
             val remote = s.remoteSocketAddress
-            if (local != null && remote != null && local == remote) return@runCatching false
+            if (local != null && remote != null && local == remote) return@runCatching null
             s.soTimeout = timeoutMs
             val out = s.getOutputStream()
             val input: InputStream = s.getInputStream()
             out.write(byteArrayOf(0x05, 0x01, 0x00)); out.flush()
             val greet = ByteArray(2)
-            if (!readFully(input, greet)) return@runCatching false
-            if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching false
+            if (!readFully(input, greet)) return@runCatching null
+            if (greet[0] != 0x05.toByte() || greet[1] != 0x00.toByte()) return@runCatching null
             out.write(byteArrayOf(0x05, 0x01, 0x00) + address + byteArrayOf(0x01, 0xBB.toByte())); out.flush()
             val head = ByteArray(4)
-            if (!readFully(input, head)) return@runCatching false
-            if (head[1] != 0x00.toByte()) return@runCatching false
+            if (!readFully(input, head)) return@runCatching null
+            if (head[1] != 0x00.toByte()) return@runCatching null
             when (head[3].toInt() and 0xFF) {
-                0x01 -> if (!readFully(input, ByteArray(6))) return@runCatching false
+                0x01 -> if (!readFully(input, ByteArray(6))) return@runCatching null
                 0x03 -> {
                     val len = ByteArray(1)
-                    if (!readFully(input, len)) return@runCatching false
-                    if (!readFully(input, ByteArray((len[0].toInt() and 0xFF) + 2))) return@runCatching false
+                    if (!readFully(input, len)) return@runCatching null
+                    if (!readFully(input, ByteArray((len[0].toInt() and 0xFF) + 2))) return@runCatching null
                 }
-                0x04 -> if (!readFully(input, ByteArray(18))) return@runCatching false
-                else -> return@runCatching false
+                0x04 -> if (!readFully(input, ByteArray(18))) return@runCatching null
+                else -> return@runCatching null
             }
+            val t0 = System.nanoTime()
             out.write(clientHello(sni)); out.flush()
             val first = input.read()
             // 0x16 = TLS handshake record (ServerHello); 0x15 = alert,
             // which still proves real TLS bytes crossed the tunnel.
-            first == 0x16 || first == 0x15
+            if (first == 0x16 || first == 0x15) System.nanoTime() - t0 else null
         }
-    }.getOrDefault(false)
+    }.getOrNull()
 
     /** Minimal TLS 1.2 ClientHello with SNI - enough for any server to
      *  answer with a ServerHello; no session is ever established. */
@@ -324,10 +348,10 @@ object SocksProbe {
 
     /**
      * One SOCKS5 CONNECT to [address] (ATYP byte + address bytes) at
-     * [targetPort] through the listener on [port]; round-trip ms, or null
-     * when the greeting/CONNECT does not complete inside [timeoutMs].
+     * [targetPort] through the listener on [port]; round-trip ns, or
+     * null when the greeting/CONNECT does not complete in [timeoutMs].
      */
-    private fun connectThrough(
+    private fun connectThroughNs(
         port: Int,
         address: ByteArray,
         targetPort: Int,
@@ -369,9 +393,17 @@ object SocksProbe {
                 0x04 -> { if (!readFully(input, ByteArray(16 + 2))) return@runCatching null }
                 else -> return@runCatching null
             }
-            (System.nanoTime() - t0) / 1_000_000
+            System.nanoTime() - t0
         }
     }.getOrNull()
+
+    private fun connectThrough(
+        port: Int,
+        address: ByteArray,
+        targetPort: Int,
+        timeoutMs: Int,
+    ): Long? = connectThroughNs(port, address, targetPort, timeoutMs)
+        ?.let { DelayMeasure.medianMsFromNanos(listOf(it)) }
 
     /**
      * SOCKS CONNECT round-trip to [host]:[targetPort] through the
@@ -380,20 +412,50 @@ object SocksProbe {
      * up so endpoint dials never leak the real IP / local DNS.
      * Null when the CONNECT does not complete inside [timeoutMs].
      */
-    fun connectRttTo(host: String, targetPort: Int, socksPort: Int, timeoutMs: Int = 2_500): Long? {
-        val hostBytes = host.trim().toByteArray(Charsets.US_ASCII)
+    fun connectRttTo(host: String, targetPort: Int, socksPort: Int, timeoutMs: Int = 2_500): Long? =
+        connectRttToNs(host, targetPort, socksPort, timeoutMs)
+            ?.let { DelayMeasure.medianMsFromNanos(listOf(it)) }
+
+    /** [connectRttTo] in nanoseconds, for [DelayMeasure] sampling. */
+    fun connectRttToNs(host: String, targetPort: Int, socksPort: Int, timeoutMs: Int = 2_500): Long? {
+        val trimmed = host.trim().removeSurrounding("[", "]")
+        val hostBytes = trimmed.toByteArray(Charsets.US_ASCII)
         if (hostBytes.isEmpty() || hostBytes.size > 255) return null
-        // IP literals keep their literal form; names ride as domain.
-        val literal = runCatching {
-            java.net.InetAddress.getByName(host.trim())
-                .takeIf { it.hostAddress == host.trim() }
-        }.getOrNull()
-        val address = if (literal != null && literal.address.size == 4) {
-            byteArrayOf(0x01) + literal.address
-        } else {
-            byteArrayOf(0x03, hostBytes.size.toByte()) + hostBytes
+        // IP literals keep their literal form; names ride as domain so
+        // DNS resolves at the exit. The literal check must NEVER call
+        // InetAddress.getByName on a name - that resolves locally and
+        // leaks the lookup the tunnel route exists to prevent.
+        val literal = ipLiteralBytes(trimmed)
+        val address = when (literal?.size) {
+            4 -> byteArrayOf(0x01) + literal
+            16 -> byteArrayOf(0x04) + literal
+            else -> byteArrayOf(0x03, hostBytes.size.toByte()) + hostBytes
         }
-        return connectThrough(socksPort, address, targetPort, timeoutMs)
+        return connectThroughNs(socksPort, address, targetPort, timeoutMs)
+    }
+
+
+    /** Address bytes when [host] is an IPv4/IPv6 literal, else null.
+     *  Pure parsing - no DNS is ever consulted. */
+    internal fun ipLiteralBytes(host: String): ByteArray? {
+        val v4 = host.split('.')
+        if (v4.size == 4 && v4.all { part ->
+                part.isNotEmpty() && part.length <= 3 &&
+                    part.all { it.isDigit() } &&
+                    (part.length == 1 || part[0] != '0') &&
+                    part.toInt() <= 255
+            }
+        ) {
+            return ByteArray(4) { v4[it].toInt().toByte() }
+        }
+        if (':' in host) {
+            // IPv6 literal: getByName on a literal parses, never resolves.
+            return runCatching {
+                java.net.InetAddress.getByName(host).address
+                    .takeIf { it.size == 16 }
+            }.getOrNull()
+        }
+        return null
     }
 
     /** Blocking exact read; false when the stream ends or the timeout hits. */

@@ -20,7 +20,7 @@ import java.io.File
  *    for a disconnect, the reason (the error banner's own words, or null
  *    for a clean stop);
  *  - PING buckets: the honest TCP round trips the health monitor already
- *    measures every check ([SocksProbe.connectRttMs] - the same number the
+ *    measures every check ([SocksProbe.tunnelRttMs] - the same number the
  *    home card and the notification show), aggregated per 5 minutes into
  *    min/avg/max so the journal stays a few KB even after a week.
  *

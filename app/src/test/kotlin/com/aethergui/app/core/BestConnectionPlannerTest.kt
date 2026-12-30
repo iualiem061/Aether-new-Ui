@@ -232,7 +232,8 @@ class BestConnectionPlannerTest {
             health = mapOf(
                 "slow" to health("slow", 280, ProfileTester.HealthState.SLOW),
                 "fast" to health("fast", 60),
-                "dead" to health("dead", 30, ProfileTester.HealthState.DEAD),
+                // DEAD is no-answer only: no number, never ranked.
+                "dead" to health("dead", null, ProfileTester.HealthState.DEAD),
                 "stale" to health(
                     "stale", 20,
                     at = now - ProfileTester.STALE_AFTER_MS - 1,

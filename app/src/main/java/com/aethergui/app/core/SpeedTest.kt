@@ -25,7 +25,9 @@ import javax.net.ssl.HttpsURLConnection
  * endpoint (speed.cloudflare.com), following the reference client's engine
  * shape:
  *
- *  - PING: three zero-byte requests, median time-to-first-byte;
+ *  - PING: one warm-up zero-byte request (excluded) plus three
+ *    measured ones, median time-to-first-byte ([DelayMeasure]);
+ *    null when none answered - never 0;
  *  - DOWNLOAD: a warm-up pass the measurement ignores, then a 10 MB pass
  *    with a hard time budget; if the line eats 10 MB in under 3.5 s the
  *    engine adds a 25 MB pass so fast lines are not measured by their
@@ -59,7 +61,9 @@ object SpeedTest {
         /** The settled results, once each phase lands; 0 until then. */
         val downBps: Double = 0.0,
         val upBps: Double = 0.0,
-        val pingMs: Long = 0L,
+        /** Median ping once measured; null until then and null when
+         *  no ping attempt answered. Never a fabricated 0. */
+        val pingMs: Long? = null,
         val error: String? = null,
     )
 
@@ -163,7 +167,7 @@ object SpeedTest {
         job = null
         _state.update {
             if (it.phase == Phase.PING || it.phase == Phase.DOWNLOAD || it.phase == Phase.UPLOAD) {
-                it.copy(phase = if (it.downBps > 0 || it.upBps > 0 || it.pingMs > 0) {
+                it.copy(phase = if (it.downBps > 0 || it.upBps > 0 || it.pingMs != null) {
                     Phase.DONE
                 } else {
                     Phase.IDLE
@@ -195,22 +199,34 @@ object SpeedTest {
         return conn
     }
 
-    /** Median time-to-first-byte of three zero-byte pulls. */
-    private suspend fun ping(proxy: Proxy): Long {
-        val samples = mutableListOf<Long>()
-        repeat(3) {
+    /**
+     * Ping the [DelayMeasure] way: one warm-up zero-byte pull
+     * (excluded - it absorbs DNS/TLS setup through the tunnel) plus
+     * three measured pulls, median time-to-first-byte, rounded, min
+     * 1 ms. Null when no measured pull answered; a failed ping does
+     * not kill the throughput phases that follow.
+     */
+    private suspend fun ping(proxy: Proxy): Long? {
+        // Cancellation is checked between attempts; DelayMeasure
+        // propagates it instead of counting it as a no-answer.
+        val context = currentCoroutineContext()
+        return DelayMeasure.sampleMedianMs {
+            context.ensureActive()
             val conn = open(proxy, "__down?bytes=0", "GET")
             try {
                 val start = System.nanoTime()
                 conn.inputStream.use { stream ->
                     stream.read()
                 }
-                samples += (System.nanoTime() - start) / 1_000_000L
+                System.nanoTime() - start
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
             } finally {
                 conn.disconnect()
             }
         }
-        return samples.sorted().let { it[it.size / 2] }
     }
 
     /**

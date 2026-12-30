@@ -204,12 +204,23 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 norm(it.peer).contains(q) || norm(it.sni).contains(q)
         }
     }
-    // v1.0.21: the LATENCY order - the batch test's verdicts, unknowns last.
+    // The LATENCY order - fresh reachable verdicts first, quickest
+    // first, unknowns/stale last. Direct and via-tunnel numbers are
+    // never interleaved: the ranked route group (ProfileTester
+    // .rankRoute) sorts ahead of the other route's verdicts.
     val comparator = when (settings.profileSort) {
         ProfileSort.NEWEST -> compareByDescending<Profile> { it.createdAt }
         ProfileSort.NAME -> compareBy<Profile> { it.name.lowercase() }
-        ProfileSort.LATENCY -> compareBy<Profile> {
-            healthMap[it.id]?.latencyMs ?: Long.MAX_VALUE
+        ProfileSort.LATENCY -> {
+            val rankedRoute = ProfileTester.rankRoute(healthMap.values)
+            compareBy<Profile> { profile ->
+                val verdict = healthMap[profile.id]
+                when {
+                    verdict == null || !verdict.reachable || !verdict.isFresh() -> 2
+                    verdict.route == rankedRoute -> 0
+                    else -> 1
+                }
+            }.thenBy { healthMap[it.id]?.latencyMs ?: Long.MAX_VALUE }
         }
     }
     val favourites = remember(filtered, settings.profileSort, healthMap) { filtered.filter { it.favorite }.sortedWith(comparator) }
@@ -854,18 +865,27 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 fastestName = ProfileTester.fastestProfile(profiles, healthMap)?.name,
                 fastestMs = ProfileTester.fastestProfile(profiles, healthMap)
                     ?.let { healthMap[it.id]?.latencyMs },
+                fastestRoute = ProfileTester.fastestProfile(profiles, healthMap)
+                    ?.let { healthMap[it.id]?.probeRoute },
                 onPickFastest = {
                     val fastest = ProfileTester.fastestProfile(profiles, healthMap)
                     if (fastest != null) {
                         haptic(ExpressiveHaptic.Confirm)
                         ConnectionManager.selectProfile(context, fastest.id)
                         scope.launch {
+                            val routeLabel = when (healthMap[fastest.id]?.probeRoute) {
+                                ProfileTester.ProbeRoute.DIRECT ->
+                                    " · " + context.getString(R.string.batch_route_direct)
+                                ProfileTester.ProbeRoute.VIA_TUNNEL ->
+                                    " · " + context.getString(R.string.batch_route_via_tunnel)
+                                null -> ""
+                            }
                             snackbar.showSnackbar(
                                 context.getString(
                                     R.string.batch_fastest_picked,
                                     fastest.name,
                                     healthMap[fastest.id]?.latencyMs ?: 0L,
-                                ),
+                                ) + routeLabel,
                             )
                         }
                     }
@@ -1660,11 +1680,14 @@ fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
 }
 
 /**
- * v1.0.21: the verdict pill every config row wears - the batch tester's last
- * honest answer. Green/amber/red thresholds (150/300 ms), a timeout is DEAD,
- * and a profile with no fixed endpoint says "endpoint is found at connect"
- * instead of carrying an invented number. The live active profile shows the
- * health monitor's REAL end-to-end round trip.
+ * The verdict pill every config row wears - the batch tester's last
+ * honest answer. Green/amber/red thresholds (150/300 ms); slower than
+ * 300 ms is VERY_SLOW and still shows its real number, only a true
+ * no-answer is DEAD. The badge names its ROUTE (direct vs via
+ * tunnel - different quantities), expires after 30 minutes, and a
+ * profile with no fixed endpoint says "endpoint is found at connect"
+ * instead of carrying an invented number. The live active profile
+ * shows the health monitor's REAL tunnel round trip.
  */
 @Composable
 private fun HealthBadge(
@@ -1675,9 +1698,12 @@ private fun HealthBadge(
 ) {
     val liveLatencyState = ConnectionManager.latencyMs.collectAsStateWithLifecycle()
     val liveLatency = liveLatencyState.value
+    // Persisted badges expire after 30 minutes: an old verdict is no
+    // badge at all, never a current-looking number.
+    val verdict = health?.normalized()?.takeIf { it.isFresh() }
     val ms = when {
         activeLive && liveLatency != null -> liveLatency
-        else -> health?.latencyMs
+        else -> verdict?.latencyMs
     }
     val state = when {
         // Marked before connect and before any batch run: the core
@@ -1685,17 +1711,31 @@ private fun HealthBadge(
         // stale TCP verdict may dress it up as reachable.
         unsupported -> ProfileTester.HealthState.UNSUPPORTED
         activeLive && liveLatency != null -> ProfileTester.bucket(liveLatency)
-        health == null -> null
-        else -> health.healthState
+        verdict == null -> null
+        else -> verdict.healthState
     }
-    // TCP-only batch verdicts are labelled TCP so a green badge never
-    // implies a working tunnel; the live active row is tunnel latency.
+    // TCP-only batch verdicts are labelled TCP plus their route so a
+    // green badge never implies a working tunnel and a via-tunnel
+    // number is never read as a direct one; the live active row is
+    // tunnel latency.
     val live = activeLive && liveLatency != null
+    val routeLabel = when (verdict?.probeRoute) {
+        ProfileTester.ProbeRoute.DIRECT -> " · " + stringResource(R.string.batch_route_direct)
+        ProfileTester.ProbeRoute.VIA_TUNNEL -> " · " + stringResource(R.string.batch_route_via_tunnel)
+        null -> ""
+    }
     val text = when (state) {
         null -> null
-        ProfileTester.HealthState.OK, ProfileTester.HealthState.SLOW ->
-            if (live) stringResource(R.string.tunnel_latency) + " ${ms}ms" else "TCP ${ms}ms"
-        ProfileTester.HealthState.DEAD -> "TCP · " + stringResource(R.string.batch_dead)
+        ProfileTester.HealthState.OK,
+        ProfileTester.HealthState.SLOW,
+        ProfileTester.HealthState.VERY_SLOW ->
+            if (live) {
+                stringResource(R.string.tunnel_latency) + " ${ms}ms"
+            } else {
+                "TCP$routeLabel ${ms}ms"
+            }
+        ProfileTester.HealthState.DEAD ->
+            "TCP$routeLabel · " + stringResource(R.string.batch_dead)
         ProfileTester.HealthState.UNKNOWN -> stringResource(R.string.batch_unknown)
         ProfileTester.HealthState.UNSUPPORTED -> stringResource(R.string.batch_unsupported)
     }
@@ -1703,6 +1743,7 @@ private fun HealthBadge(
     val color = when (state) {
         ProfileTester.HealthState.OK -> MaterialTheme.colorScheme.primary
         ProfileTester.HealthState.SLOW -> com.aethergui.app.ui.theme.Aether.extended.highlight
+        ProfileTester.HealthState.VERY_SLOW,
         ProfileTester.HealthState.DEAD,
         ProfileTester.HealthState.UNSUPPORTED -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -2182,6 +2223,7 @@ private fun BatchTestCard(
     modifier: Modifier = Modifier,
     fastestName: String? = null,
     fastestMs: Long? = null,
+    fastestRoute: ProfileTester.ProbeRoute? = null,
     onPickFastest: () -> Unit = {},
 ) {
     val headerInteraction = remember { MutableInteractionSource() }
@@ -2302,7 +2344,13 @@ private fun BatchTestCard(
                             R.string.batch_fastest_fmt,
                             fastestName.orEmpty(),
                             fastestMs ?: 0L,
-                        ),
+                        ) + when (fastestRoute) {
+                            ProfileTester.ProbeRoute.DIRECT ->
+                                " · " + stringResource(R.string.batch_route_direct)
+                            ProfileTester.ProbeRoute.VIA_TUNNEL ->
+                                " · " + stringResource(R.string.batch_route_via_tunnel)
+                            null -> ""
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp)

@@ -210,9 +210,9 @@ fun SpeedTestCard(
                 append(Format.speed(state.liveBps))
             }
         }
-        state.pingMs > 0 || state.downBps > 0 || state.upBps > 0 ->
+        state.pingMs != null || state.downBps > 0 || state.upBps > 0 ->
             listOfNotNull(
-                state.pingMs.takeIf { it > 0 }?.let { SpeedTest.ms(it) },
+                state.pingMs?.let { SpeedTest.ms(it) },
                 state.downBps.takeIf { it > 0 }?.let { Format.speed(it) },
                 state.upBps.takeIf { it > 0 }?.let { Format.speed(it) },
             ).joinToString(" · ")
@@ -332,9 +332,9 @@ fun SpeedTestCard(
             ) {
                 StepMark(
                     label = stringResource(R.string.speed_test_phase_ping),
-                    value = if (state.pingMs > 0) SpeedTest.ms(state.pingMs) else "-",
+                    value = state.pingMs?.let { SpeedTest.ms(it) } ?: "-",
                     active = running && state.phase == SpeedTest.Phase.PING,
-                    done = state.pingMs > 0,
+                    done = state.pingMs != null,
                     breath = softPulse(breath),
                     modifier = Modifier.weight(1f),
                 )
@@ -474,7 +474,7 @@ fun SpeedTestCard(
             ) {
                 ResultChip(
                     label = stringResource(R.string.speed_test_phase_ping),
-                    value = if (state.pingMs > 0) SpeedTest.ms(state.pingMs) else "-",
+                    value = state.pingMs?.let { SpeedTest.ms(it) } ?: "-",
                     tint = scheme.secondary,
                     modifier = Modifier.weight(1f),
                 )

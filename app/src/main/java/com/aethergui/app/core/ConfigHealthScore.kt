@@ -17,7 +17,8 @@ import kotlin.math.roundToInt
  *
  * Why this exists: until now a config only ever carried ONE verdict -
  * [ProfileTester.ProfileHealth], the latest TCP handshake bucket
- * (OK <= 150 ms / SLOW <= 300 ms / DEAD). [LatencyHistory] and [HealthLog]
+ * (OK <= 150 ms / SLOW <= 300 ms / VERY_SLOW beyond, DEAD only when
+ * nothing answered). [LatencyHistory] and [HealthLog]
  * are real tunnel data, but they are GLOBAL (the live session, whichever
  * profile that was), never attributed to a profile id. So there was no
  * honest way to say "this config is usually good" - only "its endpoint
@@ -38,7 +39,7 @@ import kotlin.math.roundToInt
  *  3. Tunnel proof means real bytes: a [TunnelOutcome] with
  *     `proven = true` may only be recorded where the app already demands
  *     real HTTP/TLS bytes through the tunnel (the CONNECTED gate /
- *     [SocksProbe.trafficVerifiedMs] health tick), never from a bare
+ *     [SocksProbe.trafficVerified] health tick), never from a bare
  *     SOCKS CONNECT or a TCP dial. Failures are the matching misses
  *     (gate timeout, health monitor declaring the tunnel dead).
  *  4. Every component is exposed in [Breakdown] so the UI can show WHY,
@@ -72,10 +73,14 @@ object ConfigHealthScore {
     @Serializable
     data class TcpSample(
         val at: Long,
-        /** Null when the dial failed (DEAD without a number). */
+        /** Null only when nothing answered. A slow answer keeps its
+         *  number and is never counted as a failure. */
         val latencyMs: Long? = null,
         /** [ProfileTester.HealthState] name; UNKNOWN/UNSUPPORTED never score. */
         val state: String = ProfileTester.HealthState.UNKNOWN.name,
+        /** [ProfileTester.ProbeRoute] name the dial rode; "" for
+         *  samples recorded before routes existed. */
+        val route: String = "",
     )
 
     /** One real-tunnel outcome for this profile. See honesty rule 3 above. */
@@ -205,16 +210,18 @@ object ConfigHealthScore {
             )
         }
 
-        // Only dials that actually happened count: OK/SLOW carry a number,
-        // DEAD is a failed dial. UNKNOWN (no endpoint) is not evidence.
+        // Only dials that actually happened count: OK/SLOW/VERY_SLOW
+        // answered with a number; DEAD is a no-answer. UNKNOWN (no
+        // endpoint) is not evidence. Failure means ONLY no-answer -
+        // a VERY_SLOW answer (or a legacy DEAD that kept its number)
+        // is reachable evidence, never a failure.
         val dials = tcpAll.filter {
             it.state == ProfileTester.HealthState.OK.name ||
                 it.state == ProfileTester.HealthState.SLOW.name ||
+                it.state == ProfileTester.HealthState.VERY_SLOW.name ||
                 it.state == ProfileTester.HealthState.DEAD.name
         }.sortedBy { it.at }
-        val tcpFailures = dials.count {
-            it.state == ProfileTester.HealthState.DEAD.name || it.latencyMs == null
-        }
+        val tcpFailures = dials.count { it.latencyMs == null }
         val tcpLatencies = dials.mapNotNull { it.latencyMs }.filter { it > 0 }
         val tunnelSuccesses = tunnel.count { it.proven }
         val tunnelFailures = tunnel.size - tunnelSuccesses
@@ -237,24 +244,31 @@ object ConfigHealthScore {
         val median = medianOf(latencyPool)
         val latencyScore = median?.let { latencyPoints(it) }
 
-        // Stability: dial success rate, discounted by jitter (median
-        // absolute deviation relative to the median) so a config that
-        // swings 40 ms -> 900 ms cannot pose as steady.
+        // Stability: RECENCY-WEIGHTED dial success rate (24 h
+        // half-life, so last week's dead dials cannot bury a config
+        // that answers now, and yesterday's success cannot cover a
+        // config that stopped answering), discounted by jitter
+        // (median absolute deviation relative to the median) so a
+        // config that swings 40 ms -> 900 ms cannot pose as steady.
         val stabilityScore = if (dials.isEmpty()) {
             null
         } else {
-            val successRate = (dials.size - tcpFailures).toDouble() / dials.size
+            val successRate = recencyWeightedRate(dials, nowMs) { it.latencyMs != null }
             val jitterPenalty = jitterPenalty(tcpLatencies)
             (successRate * 100.0 - jitterPenalty).roundToInt().coerceIn(0, 100)
         }
 
-        // Tunnel: Laplace-smoothed proof rate, so 1/1 is promising but not
-        // perfect and 0/1 is bad but not a death sentence; a trailing run
-        // of failures after the last proof costs extra.
+        // Tunnel: Laplace-smoothed, recency-weighted proof rate (same
+        // 24 h half-life), so 1/1 is promising but not perfect and 0/1
+        // is bad but not a death sentence; a trailing run of failures
+        // after the last proof costs extra.
         val tunnelScore = if (tunnel.isEmpty()) {
             null
         } else {
-            val smoothed = (tunnelSuccesses + 1.0) / (tunnel.size + 2.0)
+            val weightedTotal = tunnel.sumOf { recencyWeight(it.at, nowMs) }
+            val weightedProven = tunnel.filter { it.proven }
+                .sumOf { recencyWeight(it.at, nowMs) }
+            val smoothed = (weightedProven + 1.0) / (weightedTotal + 2.0)
             val trailingFailures = tunnel.takeLastWhile { !it.proven }.size
             (smoothed * 100.0 - trailingFailures * 8.0).roundToInt().coerceIn(0, 100)
         }
@@ -374,15 +388,28 @@ object ConfigHealthScore {
         return 5
     }
 
-    private fun medianOf(values: List<Long>): Long? {
-        if (values.isEmpty()) return null
-        val sorted = values.sorted()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) {
-            sorted[mid]
-        } else {
-            (sorted[mid - 1] + sorted[mid]) / 2
-        }
+    /** Median the shared [DelayMeasure] way: rounded, minimum 1. */
+    private fun medianOf(values: List<Long>): Long? =
+        DelayMeasure.medianMs(values.map { it.toDouble() })
+
+    /** Recency half-life for stability/tunnel evidence. */
+    const val RECENCY_HALF_LIFE_MS = 24L * 3_600_000L
+
+    /** 1.0 now, 0.5 a half-life ago, decaying from there. */
+    internal fun recencyWeight(atMs: Long, nowMs: Long): Double {
+        val age = (nowMs - atMs).coerceAtLeast(0L).toDouble()
+        return Math.pow(0.5, age / RECENCY_HALF_LIFE_MS.toDouble())
+    }
+
+    /** Recency-weighted share of [samples] satisfying [ok], 0..1. */
+    private fun recencyWeightedRate(
+        samples: List<TcpSample>,
+        nowMs: Long,
+        ok: (TcpSample) -> Boolean,
+    ): Double {
+        val total = samples.sumOf { recencyWeight(it.at, nowMs) }
+        if (total <= 0.0) return 0.0
+        return samples.filter(ok).sumOf { recencyWeight(it.at, nowMs) } / total
     }
 
     /** 0..35 points off for swingy dial times (MAD / median). */
@@ -476,6 +503,7 @@ object ConfigHealthStore {
                 at = if (verdict.testedAt > 0) verdict.testedAt else System.currentTimeMillis(),
                 latencyMs = verdict.latencyMs,
                 state = verdict.state,
+                route = verdict.route,
             ),
         )
     }

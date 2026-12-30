@@ -1468,13 +1468,25 @@ private fun QuickProfileSwitcher(
                         modifier = Modifier.padding(top = 1.dp),
                     )
                 }
-                // The live verdict of the active config rides the field's end.
+                // The live verdict of the active config rides the field's
+                // end. Persisted badges expire after 30 minutes and name
+                // their route; VERY_SLOW still shows its real number.
+                val activeVerdict = active?.let {
+                    healthMap[it.id]?.normalized()?.takeIf { verdict -> verdict.isFresh() }
+                }
+                val activeRoute = when (activeVerdict?.probeRoute) {
+                    ProfileTester.ProbeRoute.DIRECT ->
+                        stringResource(R.string.batch_route_direct) + " "
+                    ProfileTester.ProbeRoute.VIA_TUNNEL ->
+                        stringResource(R.string.batch_route_via_tunnel) + " "
+                    null -> ""
+                }
                 val liveBadge = when {
                     active == null -> null
                     connected && active.id == activeId -> liveLatencyMs?.let { "${it}ms" }
-                    healthMap[active.id]?.healthState == ProfileTester.HealthState.DEAD ->
-                        stringResource(R.string.batch_dead)
-                    else -> healthMap[active.id]?.latencyMs?.let { "${it}ms" }
+                    activeVerdict?.healthState == ProfileTester.HealthState.DEAD ->
+                        activeRoute + stringResource(R.string.batch_dead)
+                    else -> activeVerdict?.latencyMs?.let { "$activeRoute${it}ms" }
                 }
                 if (liveBadge != null) {
                     Text(
@@ -1523,14 +1535,23 @@ private fun QuickProfileSwitcher(
                 ) {
                     ordered.forEachIndexed { profileIndex, profile ->
                         val selected = profile.id == activeId
-                        val health = healthMap[profile.id]
+                        // Expired badges (>30 min) show as untested.
+                        val health = healthMap[profile.id]?.normalized()
+                            ?.takeIf { it.isFresh() }
+                        val routeLabel = when (health?.probeRoute) {
+                            ProfileTester.ProbeRoute.DIRECT ->
+                                stringResource(R.string.batch_route_direct) + " "
+                            ProfileTester.ProbeRoute.VIA_TUNNEL ->
+                                stringResource(R.string.batch_route_via_tunnel) + " "
+                            null -> ""
+                        }
                         val badgeText = when {
                             selected && connected -> liveLatencyMs?.let { "${it}ms" }
                             health == null -> null
                             health.healthState == ProfileTester.HealthState.DEAD ->
-                                stringResource(R.string.batch_dead)
+                                routeLabel + stringResource(R.string.batch_dead)
                             health.healthState == ProfileTester.HealthState.UNKNOWN -> "-"
-                            else -> health.latencyMs?.let { "${it}ms" }
+                            else -> health.latencyMs?.let { "$routeLabel${it}ms" }
                         }
                         val badgeColor = when {
                             selected && connected && liveLatencyMs != null ->
@@ -1541,6 +1562,7 @@ private fun QuickProfileSwitcher(
                                 }
                             health?.healthState == ProfileTester.HealthState.OK -> Aether.extended.positive
                             health?.healthState == ProfileTester.HealthState.SLOW -> Aether.extended.highlight
+                            health?.healthState == ProfileTester.HealthState.VERY_SLOW -> MaterialTheme.colorScheme.error
                             health?.healthState == ProfileTester.HealthState.DEAD -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
