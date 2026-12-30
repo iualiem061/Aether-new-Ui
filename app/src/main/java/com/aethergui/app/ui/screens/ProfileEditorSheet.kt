@@ -112,6 +112,7 @@ import com.aethergui.app.core.chainableTcp
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.masqueFamily
 import com.aethergui.app.core.routeFamily
+import com.aethergui.app.core.torFamily
 import com.aethergui.app.core.wgFamily
 import com.aethergui.app.core.xrayFamily
 import com.aethergui.app.ui.components.MethodAvatar

@@ -407,6 +407,8 @@ object NetworkAdvisor {
             // probes if a saved profile ever feeds one in.
             Method.PSIPHON -> { args += "--psiphon-only" }
             Method.PSIPHON_ONLY -> { args += "--psiphon-only" }
+            Method.TOR_REVERSE -> { args += "--masque"; args += "--tor-reverse" }
+            Method.PSIPHON_REVERSE -> { args += "--masque"; args += "--psiphon-reverse" }
             // v1.0.20: the Xray family cannot be probed without a real
             // server config; a saved profile feeds its own endpoint below.
             // v1.0.22: ss/hysteria2 are the same story.
