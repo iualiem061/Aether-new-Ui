@@ -1569,7 +1569,7 @@ object ConnectionManager {
                     val plan = PerformanceEngine.healthPlan(
                         trafficAdvanced = true, misses = misses,
                         rttMs = previousRtt,
-                        highPingMs = settings.settings.value.healthPingMs,
+                        highPingMs = settings.settings.value.healthPingMs.toLong(),
                         stableTicks = stableTicks,
                         batterySaver = BatteryGuard.active.value,
                     )
@@ -1630,7 +1630,7 @@ object ConnectionManager {
                         // remembered target carries a measured latency.
                         val throughputBps = runCatching {
                             stats.speeds.value.lastOrNull()?.let {
-                                (it.rxPerSec + it.txPerSec) * 8
+                                ((it.rxPerSec + it.txPerSec) * 8).toLong()
                             }
                         }.getOrNull()
                         val elapsedHours =
@@ -1683,7 +1683,7 @@ object ConnectionManager {
                         val plan = PerformanceEngine.healthPlan(
                             trafficAdvanced = trafficAdvanced, misses = misses,
                             rttMs = rtt,
-                            highPingMs = settings.settings.value.healthPingMs,
+                            highPingMs = settings.settings.value.healthPingMs.toLong(),
                             stableTicks = stableTicks,
                             batterySaver = BatteryGuard.active.value,
                         )
