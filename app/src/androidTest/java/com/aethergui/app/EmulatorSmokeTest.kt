@@ -233,14 +233,9 @@ class EmulatorSmokeTest {
         // with the activity still RESUMED (CI, repeatedly).
         compose.mainClock.autoAdvance = true
         Thread.sleep(1_500)
-        compose.activity.runOnUiThread { compose.activity.finish() }
-        val deadline = System.currentTimeMillis() + 15_000
-        while (!compose.activity.isDestroyed &&
-            System.currentTimeMillis() < deadline
-        ) {
-            Thread.sleep(250)
-        }
-        Log.i(TAG, "deep-link activity destroyed=${compose.activity.isDestroyed}")
+        // Do NOT finish manually: scenario close then NPEs with
+        // "Cannot run onActivity since Activity has been destroyed".
+        // The rule finishes it cleanly once the intent is untouched.
     }
 
 
