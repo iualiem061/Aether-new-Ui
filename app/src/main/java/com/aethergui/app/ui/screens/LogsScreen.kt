@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +64,6 @@ import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.premiumEdge
-import com.aethergui.app.ui.components.premiumFinish
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -146,11 +144,17 @@ fun LogsScreen(
             if (!scrolling && visibleSize > 0 && lastVisible >= visibleSize - 1) follow = true
         }
     }
-    LaunchedEffect(logVersion, follow, filter) {
+    // Pin to the very END of the log, not the top of its last line:
+    // scrollToItem(last) alone top-aligns that line, so a wrapped last
+    // line (and the nav-clearance tail under it) stayed below the fold
+    // and the list never quite reached its bottom. The MAX offset asks
+    // for the last line's bottom edge; the list clamps it to its true
+    // max scroll, which is exactly the end. Keyed on the visible count
+    // (not the raw log tick) so filter/search changes re-pin too, and
+    // toggling follow back on lands at the end immediately.
+    LaunchedEffect(visible.size, follow) {
         if (follow && visible.isNotEmpty() && !listState.isScrollInProgress) {
-            val last = visible.size - 1
-            val current = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            listState.scrollToItem(last)
+            listState.scrollToItem(visible.size - 1, Int.MAX_VALUE)
         }
     }
 
@@ -262,12 +266,15 @@ fun LogsScreen(
             onValueChange = { query = it },
             singleLine = true,
             shape = RoundedCornerShape(50),
-            colors = androidx.compose.material3.TextFieldDefaults.colors(
+            // ONE layer only: a single container fill and the field's own
+            // single border (quiet at rest, accent while focused). The old
+            // stack - fill + stock indicator + premiumEdge hairline - drew
+            // a box inside a box, worst while focused.
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                // premiumEdge is the border; no stock double outline.
-                focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
             ),
             placeholder = { Text(stringResource(R.string.logs_search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
@@ -284,7 +291,6 @@ fun LogsScreen(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                .premiumEdge(RoundedCornerShape(50))
                 .softAppear(delayMillis = 30, rise = 8.dp),
         )
 
@@ -306,12 +312,15 @@ fun LogsScreen(
                 }
                 // v1.0.24: the picked chip pops softly - the selection is
                 // answered in the filter row too, not only in the list.
+                // ONE clean layer per chip: a single fill, plus a single
+                // quiet hairline only while unselected (so the white chip
+                // still reads on the light page). No finish overlay and no
+                // second edge stacked on top - that layer-in-layer stack
+                // is what made the filter row look boxed twice.
                 FilterChip(
                     selected = filter == f,
                     interactionSource = chipInteraction,
                     modifier = Modifier
-                        .premiumFinish(RoundedCornerShape(50), strength = if (filter == f) 0f else 0.8f)
-                        .premiumEdge(RoundedCornerShape(50), strength = if (filter == f) 0.45f else 0.8f)
                         .softPressed(chipInteraction, pressedScale = 0.94f),
                     shape = RoundedCornerShape(50),
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
@@ -320,9 +329,14 @@ fun LogsScreen(
                         selectedContainerColor = MaterialTheme.colorScheme.onSurface,
                         selectedLabelColor = MaterialTheme.colorScheme.background,
                     ),
-                    // No stock chip border stacked under premiumEdge
-                    // (the doubled outline in the screenshots).
-                    border = null,
+                    border = if (filter == f) {
+                        null
+                    } else {
+                        androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        )
+                    },
                     onClick = {
                         haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Tap)
                         filter = f
@@ -452,7 +466,9 @@ fun LogsScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .softAppear(delayMillis = 120, rise = 10.dp)
                     .clip(RoundedCornerShape(32.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f))
+                    // Solid single fill (the translucent 0.55 fill let the
+                    // page tone bleed through as a second inner layer).
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .premiumEdge(RoundedCornerShape(32.dp)),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {

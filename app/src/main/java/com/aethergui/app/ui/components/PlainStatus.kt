@@ -202,7 +202,10 @@ fun PlainStatusBox(modifier: Modifier = Modifier) {
                     Icon(
                         Icons.Rounded.RecordVoiceOver,
                         contentDescription = null,
-                        tint = androidx.compose.ui.graphics.Color.White,
+                        // onPrimary, never plain white: in dark the primary
+                        // seat is light blue (white washed out on it) and
+                        // in Noir it IS white, so the glyph vanished.
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(21.dp),
                     )
                 }

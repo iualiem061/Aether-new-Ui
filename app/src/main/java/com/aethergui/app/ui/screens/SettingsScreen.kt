@@ -514,6 +514,10 @@ fun SettingsScreen(
                     )
                 }
 
+                // Smart connection: preset, subscription schedule,
+                // auto-disconnect, network rule, encrypted backup.
+                CleanOptionsSection(snackbar = snackbar)
+
                 // Appearance --------------------------------------------------------
                 // v1.0.12: every settings block is a collapsible accordion -
                 // the title is a button that folds its rows open, the same
@@ -610,6 +614,7 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    AccentPickerRow(settings = settings)
                     GroupedRow(position = RowPosition.MIDDLE) {
                         SelectionField(
                             label = stringResource(R.string.language),

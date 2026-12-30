@@ -126,6 +126,25 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK, NOIR }
  */
 enum class DailyDataLimitMode { OFF, FIVE_GB, TEN_GB, CUSTOM, UNLIMITED }
 
+/** Scheduled subscription refresh; runs only while the tunnel is connected. */
+enum class SubAutoUpdate(val intervalMs: Long) {
+    OFF(0L),
+    HOURS_6(6L * 60 * 60 * 1000),
+    HOURS_12(12L * 60 * 60 * 1000),
+    DAILY(24L * 60 * 60 * 1000),
+}
+
+/** One-tap bundle of existing connection settings (see CleanOptions). */
+enum class ConnectionPreset { NONE, FAST, STABLE, LOW_POWER }
+
+/** Disconnect automatically this long after a session connects. */
+enum class AutoDisconnect(val durationMs: Long) {
+    OFF(0L),
+    MINUTES_30(30L * 60 * 1000),
+    HOUR_1(60L * 60 * 1000),
+    HOURS_2(2L * 60 * 60 * 1000),
+}
+
 /**
  * The ready-made colour palette combinations. v1.0.22 adds six new ones on
  * the user's request ("add several ready-made palette combinations"):

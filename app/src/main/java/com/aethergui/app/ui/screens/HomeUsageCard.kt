@@ -2,6 +2,7 @@ package com.aethergui.app.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
@@ -32,6 +34,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -68,6 +73,7 @@ fun HomeDataUsageCard(
     limitMode: DailyDataLimitMode,
     limitBytes: Long?,
     dark: Boolean,
+    onClick: () -> Unit = {},
 ) {
     val used = today.total
     val level = DataUsageLimit.level(used, limitBytes)
@@ -89,10 +95,13 @@ fun HomeDataUsageCard(
         label = "dataUsageLevel",
     )
 
+    val openStatsLabel = stringResource(R.string.home_usage_open_stats)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp)
             .softAppear(delayMillis = 255, rise = 10.dp)
             .clip(RoundedCornerShape(32.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = openStatsLabel }
             .background(usageCardBg(dark))
             .premiumFinish(RoundedCornerShape(32.dp))
             .premiumEdge(RoundedCornerShape(32.dp))
@@ -117,6 +126,11 @@ fun HomeDataUsageCard(
                     fontWeight = FontWeight.ExtraBold, softWrap = false,
                 )
             }
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
+                tint = usageMuted(dark), modifier = Modifier.size(20.dp),
+            )
         }
 
         Spacer(Modifier.height(10.dp))

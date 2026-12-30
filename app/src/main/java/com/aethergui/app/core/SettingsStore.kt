@@ -167,6 +167,16 @@ data class Settings(
     /** The CUSTOM cap in GB (decimal allowed, e.g. 2.5); kept even while a
      *  ready-made cap is picked so switching back restores the amount. */
     val dailyDataLimitCustomGb: Double = 5.0,
+    // -- clean options ---------------------------------------------------------
+    /** Refresh subscriptions on a schedule, only through a live tunnel. */
+    val subAutoUpdate: SubAutoUpdate = SubAutoUpdate.OFF,
+    /** Last one-tap preset applied; NONE until the person picks one. */
+    val connectionPreset: ConnectionPreset = ConnectionPreset.NONE,
+    /** Auto-disconnect timer armed on every connect. */
+    val autoDisconnect: AutoDisconnect = AutoDisconnect.OFF,
+    /** Network rule: disconnect on Wi-Fi, connect on mobile data.
+     *  Transport type only - no SSID, no location permission. */
+    val networkRuleWifiMobile: Boolean = false,
 )
 
 /**
@@ -323,6 +333,10 @@ class SettingsStore(context: Context) {
         dailyDataLimitMode = enumOr("daily_data_limit_mode", DailyDataLimitMode.OFF),
         dailyDataLimitCustomGb = prefs.getFloat("daily_data_limit_custom_gb", 5.0f)
             .toDouble().coerceIn(0.1, 1000.0),
+        subAutoUpdate = enumOr("sub_auto_update", SubAutoUpdate.OFF),
+        connectionPreset = enumOr("connection_preset", ConnectionPreset.NONE),
+        autoDisconnect = enumOr("auto_disconnect", AutoDisconnect.OFF),
+        networkRuleWifiMobile = prefs.getBoolean("network_rule_wifi_mobile", false),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -391,6 +405,10 @@ class SettingsStore(context: Context) {
                 next.dailyDataLimitCustomGb.coerceIn(0.1, 1000.0).toFloat(),
             )
             putBoolean("nav_labels", next.navLabels)
+            putString("sub_auto_update", next.subAutoUpdate.name)
+            putString("connection_preset", next.connectionPreset.name)
+            putString("auto_disconnect", next.autoDisconnect.name)
+            putBoolean("network_rule_wifi_mobile", next.networkRuleWifiMobile)
             apply()
         }
         _settings.update { next }

@@ -128,7 +128,6 @@ import com.aethergui.app.ui.components.FloatingTitleBar
 import com.aethergui.app.ui.components.MethodAvatar
 import com.aethergui.app.ui.components.SectionEyebrow
 import com.aethergui.app.ui.components.premiumEdge
-import com.aethergui.app.ui.components.premiumFinish
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.SoftIconButton
 import com.aethergui.app.ui.motion.SoftTextButton
@@ -170,6 +169,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     var search by rememberSaveable { mutableStateOf("") }
     var editorFor by remember { mutableStateOf<Profile?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    var showBuilder by remember { mutableStateOf(false) }
     var qrProfile by remember { mutableStateOf<Profile?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Profile?>(null) }
@@ -804,6 +804,15 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 )
             }
 
+            // Config builder: auto/manual candidates that really run
+            // and must carry traffic before anything is saved.
+            ConfigBuilderEntryCard(
+                onClick = {
+                    haptic(ExpressiveHaptic.Tap)
+                    showBuilder = true
+                },
+            )
+
             SubscriptionImportCard(
                 url = subUrl,
                 busy = subBusy,
@@ -1112,10 +1121,23 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             expanded = fabExpanded || profiles.isEmpty(),
             onClick = { editorFor = null; showEditor = true },
             shape = RoundedCornerShape(50),
-            // Gradient body (below) instead of the flat slab; the
-            // container stays transparent so the finish shows.
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            // ONE clean layer in every theme and state: a solid pill in
+            // the page's inverse tone with inverse text - black pill /
+            // white text in light, white pill / black text in dark and
+            // Noir. The old stack (transparent container + gradient body
+            // + premium finish + premium edge + gradient aura + sheen)
+            // only read clean in light; in dark/Noir the layers dirtied
+            // each other. Flat elevation too, so pressed/expanded/
+            // collapsed never grow a shadow layer - the soft press
+            // scale is the feedback.
+            containerColor = MaterialTheme.colorScheme.onSurface,
             contentColor = MaterialTheme.colorScheme.background,
+            elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp,
+                focusedElevation = 0.dp,
+                hoveredElevation = 0.dp,
+            ),
             interactionSource = fabInteraction,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -1132,23 +1154,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     bottom = (com.aethergui.app.ui.LocalNavClearance.current - 4.dp)
                         .coerceAtLeast(16.dp),
                 )
-                // Not a plain slab: a soft gradient pulse ring + light
-                // sweep - but only while it is inviting (empty list or
-                // connecting); a settled list keeps a still ring so no
-                // perpetual clock burns battery over the configs.
-                // Shape-scoped background (no clip): the aura ring
-                // after this must still paint past the pill edge.
-                .background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.onSurface,
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                        ),
-                    ),
-                    RoundedCornerShape(50),
-                )
-                .premiumFinish(RoundedCornerShape(50), strength = 0.8f)
-                .premiumEdge(RoundedCornerShape(50))
+                // Not plain, but never layered: one monochrome pulse
+                // ring, and only while inviting (empty list or
+                // connecting) - a settled list keeps the bare clean
+                // pill, no still ring, no perpetual clock.
                 .livelyFabAura(
                     active = profiles.isEmpty() ||
                         tunnelState == ConnectionState.CONNECTING,
@@ -1189,6 +1198,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 )
             }
         }
+    }
+
+    if (showBuilder) {
+        ConfigBuilderSheet(onDismiss = { showBuilder = false })
     }
 
     if (showEditor) {
@@ -1422,11 +1435,13 @@ private fun ProfileRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // v1.0.16: a satellite circles the negotiating avatar instead
-                // of spinning the whole globe - the face stays readable and the
-                // motion reads as "reaching the network", not a loading wheel.
+                // One clean comet ring circles OUTSIDE the negotiating
+                // avatar - the face stays readable and the motion reads
+                // as "reaching the network", not a loading wheel. While
+                // it runs, the avatar's own active border/breathing step
+                // aside so there is never a second ring inside the first.
                 Box(Modifier.livelyOrbit(negotiating)) {
-                    MethodAvatar(profile.method, 48.dp, active = active)
+                    MethodAvatar(profile.method, 48.dp, active = active && !negotiating)
                 }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1596,8 +1611,10 @@ private fun ProfileGridCell(
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Same single comet ring as the row; the avatar's own
+                // active border steps aside while it runs.
                 Box(Modifier.livelyOrbit(negotiating)) {
-                    MethodAvatar(profile.method, 38.dp, active = active)
+                    MethodAvatar(profile.method, 38.dp, active = active && !negotiating)
                 }
                 Spacer(Modifier.weight(1f))
                 Box {

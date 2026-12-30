@@ -292,6 +292,9 @@ object ConnectionManager {
                 }
         }
         installNetworkMonitor()
+        // Clean options: scheduled subscription refresh (tunnel only),
+        // auto-disconnect timer, Wi-Fi/mobile network rule.
+        CleanOptionsEngine.start(appContext, scope)
     }
 
     fun activeProfile(): Profile? =

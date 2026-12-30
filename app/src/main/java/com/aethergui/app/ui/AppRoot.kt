@@ -83,6 +83,7 @@ import com.aethergui.app.ui.screens.LeakShieldScreen
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfilesScreen
 import com.aethergui.app.ui.screens.SettingsScreen
+import com.aethergui.app.ui.screens.StatsScreen
 import com.aethergui.app.ui.screens.rememberBugReportStrings
 import com.aethergui.app.ui.screens.rememberLeakShieldStrings
 import com.aethergui.app.ui.theme.LocalNeoUi
@@ -108,7 +109,7 @@ enum class Tab(val labelRes: Int, val icon: ImageVector) {
 }
 
 /** Sub-pages that ride over the tab layout (see AppRoot). */
-enum class Overlay { NONE, LEAK_SHIELD, BUG_REPORT }
+enum class Overlay { NONE, LEAK_SHIELD, BUG_REPORT, STATS }
 
 /** Composition-local gate for the one-time VpnService consent dialog. */
 typealias VpnGate = (onReady: () -> Unit) -> Unit
@@ -334,6 +335,7 @@ fun AppRoot() {
                         onOpenProfiles = { tab = Tab.PROFILES },
                         onOpenAdvisor = { advisorOpen = true },
                         onOpenLeakShield = { overlay = Overlay.LEAK_SHIELD },
+                        onOpenStats = { overlay = Overlay.STATS },
                         snackbar = snackbar,
                     )
                     Tab.PROFILES -> ProfilesScreen(snackbar = snackbar)
@@ -482,6 +484,10 @@ fun AppRoot() {
                             strings = rememberBugReportStrings(),
                             onBack = closeOverlay,
                         )
+                        Overlay.STATS -> Box(
+                            Modifier.fillMaxSize()
+                                .padding(bottom = LocalNavClearance.current),
+                        ) { StatsScreen(snackbar = snackbar) }
                         Overlay.NONE -> Unit
                     }
                 }

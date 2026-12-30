@@ -128,6 +128,7 @@ fun HomeScreen(
     onOpenAdvisor: () -> Unit,
     snackbar: SnackbarHostState,
     onOpenLeakShield: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptic = rememberHaptics()
@@ -478,6 +479,7 @@ fun HomeScreen(
             limitMode = settings.dailyDataLimitMode,
             limitBytes = com.aethergui.app.core.DataUsageLimit.limitBytes(settings),
             dark = homeDark,
+            onClick = { haptic(ExpressiveHaptic.Tap); onOpenStats() },
         )
 
         if (confirmDisconnect) {

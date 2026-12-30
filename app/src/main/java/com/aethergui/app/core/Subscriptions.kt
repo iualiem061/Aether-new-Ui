@@ -324,6 +324,11 @@ object Subscriptions {
         fun remove(id: String) {
             write(_subscriptions.value.filterNot { it.id == id })
         }
+
+        /** Whole-list replace in one write (encrypted-backup restore). */
+        fun replaceAll(list: List<Subscription>) {
+            write(list)
+        }
     }
 
     // -------------------------------------------------------------- network --

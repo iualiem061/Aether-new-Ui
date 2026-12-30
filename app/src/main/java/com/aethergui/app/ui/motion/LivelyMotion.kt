@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -380,64 +379,63 @@ fun TypingDots(
 }
 
 /**
- * 17. Orbit, v1.0.16: a small accent satellite tracing an elliptical loop
- * around the element while [active], with a short arc of light trailing it -
- * the busy mark for icons whose FACE must stay readable (a profile globe
- * spinning on its axis reads as a decade-old loading spinner; a satellite
- * circling it says "reaching the network" and keeps the glyph upright).
- * Parks hidden when off; reduced motion leaves a single quiet static ring.
+ * 17. Orbit, creative-clean edition: ONE comet ring around the element
+ * while [active] - a quiet full track circle hugging just outside the
+ * avatar, a single round-capped accent arc travelling it, and one small
+ * head dot at the arc's leading end. The old satellite-plus-ten-trail-dots
+ * ellipse painted a dotted loop across the avatar's face and read messy
+ * next to the shaped seat; this keeps the face completely clear, the ring
+ * sits outside the silhouette, and the accent is the theme primary (blue
+ * in light/dark, white in Noir) so it matches every appearance. Parks
+ * hidden when off; reduced motion leaves the same ring standing still.
  */
 @Composable
 fun Modifier.livelyOrbit(active: Boolean, color: Color? = null): Modifier {
     val reduced = rememberReducedMotion()
     if (!active) return this
     val orbitColor = color ?: MaterialTheme.colorScheme.primary
-    // v1.1.6: frame-capped ambient clock - the same satellite loop, lighter.
-    val ambient = rememberAmbientScale()  // v1.0.22: device-scaled period
-    val phaseState = rememberCappedPhaseState((1_900 * ambient).toInt(), active = !reduced)
+    // Frame-capped ambient clock, device-scaled period.
+    val ambient = rememberAmbientScale()
+    val phaseState = rememberCappedPhaseState((2_400 * ambient).toInt(), active = !reduced)
     return drawWithContent {
         drawContent()
-        val angle = if (reduced) 0f else 360f * phaseState.value
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val rx = size.width * 0.46f
-        val ry = size.height * 0.34f
-        if (reduced) {
-            // A still, faint ring carries the same meaning without motion.
-            drawCircle(
-                color = orbitColor.copy(alpha = 0.22f),
-                radius = kotlin.math.min(rx, ry),
-                center = Offset(cx, cy),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+        val center = Offset(size.width / 2f, size.height / 2f)
+        // Just outside the avatar silhouette (row/grid padding absorbs
+        // the overhang; nothing here changes layout).
+        val radius = kotlin.math.min(size.width, size.height) / 2f + 3.dp.toPx()
+        val trackStroke = 2.dp.toPx()
+        // The quiet track the comet rides.
+        drawCircle(
+            color = orbitColor.copy(alpha = 0.16f),
+            radius = radius,
+            center = center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = trackStroke),
+        )
+        val startAngle = if (reduced) -90f else -90f + 360f * phaseState.value
+        val sweep = 110f
+        drawArc(
+            color = orbitColor.copy(alpha = if (reduced) 0.55f else 0.9f),
+            startAngle = startAngle,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = Offset(center.x - radius, center.y - radius),
+            size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 2.5.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            ),
+        )
+        if (!reduced) {
+            // The comet head: one dot where the arc leads, with a soft
+            // halo - the single moving point the eye follows.
+            val headRad = kotlin.math.PI.toFloat() * (startAngle + sweep) / 180f
+            val head = Offset(
+                center.x + radius * kotlin.math.cos(headRad),
+                center.y + radius * kotlin.math.sin(headRad),
             )
-            return@drawWithContent
+            drawCircle(orbitColor.copy(alpha = 0.22f), radius = 5.dp.toPx(), center = head)
+            drawCircle(orbitColor, radius = 2.6.dp.toPx(), center = head)
         }
-        val rad = kotlin.math.PI.toFloat() * angle / 180f
-        // The elliptical path squashes the loop so it reads as a satellite
-        // field, not a clock hand.
-        val satX = cx + rx * kotlin.math.cos(rad)
-        val satY = cy + ry * kotlin.math.sin(rad)
-        // Trailing light: a short arc behind the satellite, thickest at the
-        // head, thinnest at the tail - the wake of the moving dot.
-        val tail = 70f
-        var t = 0
-        val steps = 10
-        while (t < steps) {
-            val f = t.toFloat() / steps
-            val tailRad = rad - (tail / 180f * kotlin.math.PI.toFloat()) * (1f - f)
-            val px = cx + rx * kotlin.math.cos(tailRad)
-            val py = cy + ry * kotlin.math.sin(tailRad)
-            drawCircle(
-                color = orbitColor.copy(alpha = 0.34f * (1f - f)),
-                radius = 1.6.dp.toPx() * (1f - 0.55f * f),
-                center = Offset(px, py),
-            )
-            t++
-        }
-        // The satellite itself, with a soft breathing halo so it never reads
-        // as a dead pixel.
-        drawCircle(orbitColor.copy(alpha = 0.20f), radius = 5.dp.toPx(), center = Offset(satX, satY))
-        drawCircle(orbitColor, radius = 2.4.dp.toPx(), center = Offset(satX, satY))
     }
 }
 
@@ -678,39 +676,37 @@ fun Modifier.livelyBorderGlow(active: Boolean, cornerRadius: androidx.compose.ui
 }
 
 /**
- * 17b. FAB aura: the "new config" pill stops being a plain slab - a soft
- * gradient ring breathes outward from its silhouette (two gentle pulses
- * per lap) while one light band sweeps across the pill itself, clipped to
- * the pill shape. One frame-capped clock drives both, draw-phase only, so
- * it costs a capped redraw of a small pill and nothing else; reduce-motion
- * parks it as a still faint ring with no sweep. The ring is drawn behind
- * the content and never changes layout, so the button's place and touch
- * target are exactly where they were.
+ * 17b. FAB aura, clean edition: while the create-config pill is inviting
+ * (empty list / connecting) ONE monochrome ring breathes outward from its
+ * silhouette - the pill's own tone at low alpha, so it reads the same in
+ * light (dark ring), dark and Noir (light ring). The old stack - primary
+ * -to-tertiary gradient ring PLUS a background-coloured sheen sweeping the
+ * pill - dirtied the white pill in dark/Noir and fought the pill's own
+ * gradient/finish/edge layers. A settled list gets no ring at all: the
+ * pill stands alone, one clean layer, in every theme and state.
+ * Draw-phase only; layout and touch target never change.
  */
 @Composable
 fun Modifier.livelyFabAura(active: Boolean = true): Modifier {
     val reduced = rememberReducedMotion()
     val ambient = rememberAmbientScale()
-    // Battery: the aura is an invitation, not wallpaper - it only runs
-    // while [active] (empty list / connecting); a settled list with
-    // configs keeps a still ring instead of a perpetual pulse clock.
     val phaseState = rememberCappedPhaseState(
         (5_200 * ambient).toInt(),
         active = !reduced && active,
     )
-    val ringA = MaterialTheme.colorScheme.primary
-    val ringB = MaterialTheme.colorScheme.tertiary
-    val sheen = MaterialTheme.colorScheme.background
+    if (!active) return this
+    val ring = MaterialTheme.colorScheme.onSurface
     return drawWithContent {
-        val phase = if (reduced || !active) 0f else phaseState.value
+        val phase = if (reduced) 0f else phaseState.value
         // Two soft pulses per lap: the ring grows 2dp -> 7dp past the
-        // pill edge while its alpha fades out, then rests.
+        // pill edge while its alpha fades out, then rests. Reduced
+        // motion parks it as one still faint ring.
         val pulse = (phase * 2f) % 1f
         val grow = if (reduced) 2.dp.toPx() else (2f + 5f * pulse).dp.toPx()
-        val ringAlpha = if (reduced || !active) 0.16f else (1f - pulse) * 0.30f
+        val ringAlpha = if (reduced) 0.18f else (1f - pulse) * 0.28f
         if (ringAlpha > 0.01f) {
             drawRoundRect(
-                brush = Brush.horizontalGradient(listOf(ringA, ringB)),
+                color = ring,
                 topLeft = Offset(-grow, -grow),
                 size = androidx.compose.ui.geometry.Size(
                     size.width + grow * 2f,
@@ -721,42 +717,10 @@ fun Modifier.livelyFabAura(active: Boolean = true): Modifier {
                     (size.height / 2f) + grow,
                 ),
                 alpha = ringAlpha,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
             )
         }
         drawContent()
-        if (!reduced && active) {
-            // One light sweep across the pill per lap, clipped to the
-            // pill so no corner of the band ever spills onto the page.
-            val fraction = -0.7f + 2.4f * phase
-            val bandWidth = size.width * 0.5f
-            val startX = size.width * fraction
-            val pill = androidx.compose.ui.graphics.Path().apply {
-                addRoundRect(
-                    androidx.compose.ui.geometry.RoundRect(
-                        rect = androidx.compose.ui.geometry.Rect(
-                            Offset.Zero,
-                            size,
-                        ),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                            size.height / 2f,
-                            size.height / 2f,
-                        ),
-                    ),
-                )
-            }
-            clipPath(pill) {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        0f to Color.Transparent,
-                        0.5f to sheen.copy(alpha = 0.16f),
-                        1f to Color.Transparent,
-                        start = Offset(startX, 0f),
-                        end = Offset(startX + bandWidth, size.height),
-                    ),
-                )
-            }
-        }
     }
 }
 
