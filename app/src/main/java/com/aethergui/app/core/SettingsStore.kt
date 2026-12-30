@@ -17,6 +17,14 @@ data class Settings(
      * this only shapes the app-to-tun hop. Large = fewer syscalls (default
      * 8500); lossy paths may prefer ~1400 to shrink per-packet stakes. */
     val tunMtu: Int = 8500,
+    /** True once a person (or a preset/backup they chose) deliberately
+     * set [tunMtu] to something other than what was there. Auto-tuning
+     * (AutoTuning) may only derive the MTU while this is false; an
+     * explicit value is always respected verbatim. Installs from
+     * before this flag read as explicit exactly when their stored MTU
+     * is not the 8500 factory default - the only value the old code
+     * could produce without a deliberate choice. */
+    val tunMtuExplicit: Boolean = false,
     val autoReconnect: Boolean = true,
     val autoConnectBoot: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -275,6 +283,13 @@ class SettingsStore(context: Context) {
         socksBindAll = prefs.getBoolean("socks_bind_all", false),
         dnsServers = prefs.getString("dns_servers", "1.1.1.1,8.8.8.8") ?: "1.1.1.1,8.8.8.8",
         tunMtu = prefs.getInt("tun_mtu", 8500).coerceIn(576, 9000),
+        // Pre-flag installs: a stored non-default MTU could only be a
+        // deliberate choice, so it reads as explicit; 8500/absent is
+        // the factory value and stays auto-tunable.
+        tunMtuExplicit = prefs.getBoolean(
+            "tun_mtu_explicit",
+            prefs.getInt("tun_mtu", 8500) != 8500,
+        ),
         autoReconnect = prefs.getBoolean("auto_reconnect", true),
         autoConnectBoot = prefs.getBoolean("auto_connect_boot", false),
         themeMode = enumOr("theme_mode", ThemeMode.SYSTEM),
@@ -343,13 +358,29 @@ class SettingsStore(context: Context) {
         runCatching { enumValueOf<T>(prefs.getString(key, null) ?: "") }.getOrDefault(fallback)
 
     fun update(transform: (Settings) -> Settings) {
-        val next = transform(_settings.value)
+        val transformed = transform(_settings.value)
+        // Any deliberate MTU change (settings field, preset, backup
+        // restore) makes the value explicit so auto-tuning stops
+        // deriving it. Re-typing the value already there is
+        // indistinguishable from the factory default and stays auto -
+        // the honest limit of what the stored state can prove.
+        val next = if (transformed.tunMtu != _settings.value.tunMtu &&
+            transformed.tunMtuExplicit == _settings.value.tunMtuExplicit
+        ) {
+            // Unless the transform itself moved the flag (a future
+            // explicit "back to auto" toggle), a changed MTU is a
+            // deliberate choice.
+            transformed.copy(tunMtuExplicit = true)
+        } else {
+            transformed
+        }
         prefs.edit().apply {
             putString("default_mode", next.defaultMode.name)
             putInt("socks_port", next.socksPort)
             putBoolean("socks_bind_all", next.socksBindAll)
             putString("dns_servers", next.dnsServers)
             putInt("tun_mtu", next.tunMtu)
+            putBoolean("tun_mtu_explicit", next.tunMtuExplicit)
             putBoolean("auto_reconnect", next.autoReconnect)
             putBoolean("auto_connect_boot", next.autoConnectBoot)
             putString("theme_mode", next.themeMode.name)

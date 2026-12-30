@@ -1,0 +1,255 @@
+package com.aethergui.app.core
+
+import kotlin.math.ceil
+
+/**
+ * Idea 4: auto MTU / buffer sizing from MEASURED evidence, never from a
+ * guess dressed as a measurement.
+ *
+ * What is actually known at connect time, and where it comes from:
+ *  - transport / metered / link-bandwidth estimate: the underlay
+ *    network's [android.net.NetworkCapabilities] (read by the VPN
+ *    service before the TUN exists, so the caps describe the real
+ *    radio/Wi-Fi, not our own tunnel);
+ *  - tunnel RTT: the per-network EWMA [NetworkRouteMemory] persisted
+ *    from the health monitor's real through-tunnel samples, else the
+ *    previous session's [LatencyHistory] median (it is only cleared
+ *    at markConnected, so at connect time it still holds the last
+ *    session), else the Smart Advisor's direct-TCP median;
+ *  - throughput: the previous/current session's measured peak from
+ *    [StatsCollector] (published here via [recordPeak] as it samples);
+ *  - path MTU: the Smart Advisor's DF-ping result, only when the
+ *    advisor ran on the same transport the phone is on now;
+ *  - RAM: the existing hev buffer tier input.
+ *
+ * The TUN MTU is the app<->hev hop (hev re-originates every flow), so
+ * 8500 stays the answer on a healthy line: fewer packets/syscalls per
+ * byte. It only steps DOWN when evidence says the path is constrained
+ * (cellular + metered + high RTT + thin link + a measured small path
+ * MTU), where giant UDP datagrams fragment on the real path and a
+ * lost packet costs an 8.5 KB retransmit. With no evidence at all the
+ * plan is exactly the old behaviour (8500, RAM-tier buffer), so this
+ * can never regress a first-ever connect.
+ *
+ * Buffers follow the bandwidth-delay product: a per-flow buffer below
+ * throughput x RTT caps the flow at buffer/RTT no matter how fast the
+ * config is. hev's tcp-buffer-size and Xray's policy bufferSize are
+ * set to the SAME derived tier so neither hop is the bottleneck.
+ *
+ * An explicit user MTU always wins (see Settings.tunMtuExplicit);
+ * auto-tuning then only sizes the buffers.
+ */
+object AutoTuning {
+
+    enum class Transport { WIFI, CELLULAR, ETHERNET, UNKNOWN }
+
+    /** Everything the derivation is allowed to look at. Null = unknown. */
+    data class Evidence(
+        val transport: Transport = Transport.UNKNOWN,
+        val metered: Boolean? = null,
+        /** Measured RTT in ms (tunnel EWMA/median preferred). */
+        val rttMs: Long? = null,
+        /** Measured peak throughput, bytes/sec, either direction. */
+        val peakBytesPerSec: Double? = null,
+        /** Android's link estimate; only a fallback when no peak was measured. */
+        val linkDownKbps: Int? = null,
+        /** Smart Advisor DF-ping optimum, same-transport only. */
+        val advisorOptimalMtu: Int? = null,
+        val totalRamBytes: Long = 0L,
+    )
+
+    data class Plan(
+        val mtu: Int,
+        val mtuExplicit: Boolean,
+        /** hev tcp-buffer-size, bytes. */
+        val hevTcpBufferBytes: Int,
+        /** Xray policy bufferSize, KB - the same tier as hev. */
+        val xrayBufferKb: Int,
+        /** One-line evidence summary for the Logs screen. */
+        val reason: String,
+    )
+
+    const val DEFAULT_MTU = 8500
+    const val MIN_MTU = 576
+    const val MAX_MTU = 9000
+
+    private const val KIB = 1024
+    private val BUFFER_TIERS = intArrayOf(512 * KIB, 1024 * KIB, 2048 * KIB)
+
+    // ------------------------------------------------------------- store --
+
+    /** The plan the VPN service computed for the current connect. Xray
+     *  renders its buffer from here, so a watchdog relaunch mid-session
+     *  keeps the same tier the TUN/hev were built with. */
+    @Volatile
+    var lastPlan: Plan? = null
+        private set
+
+    /** Measured peak throughput of the running/last session. */
+    @Volatile
+    private var recordedPeakBytesPerSec: Double = 0.0
+
+    fun publishPlan(plan: Plan) {
+        lastPlan = plan
+    }
+
+    /** [StatsCollector] feeds every sampled peak here. */
+    fun recordPeak(bytesPerSec: Double) {
+        if (bytesPerSec.isFinite() && bytesPerSec > recordedPeakBytesPerSec) {
+            recordedPeakBytesPerSec = bytesPerSec
+        }
+    }
+
+    /** A new session re-measures: last session's peak must not size
+     *  this session's buffers once sampling has started again. The
+     *  connect-time plan is computed BEFORE stats restart, so the
+     *  previous peak is still readable exactly when it is needed. */
+    fun resetPeak() {
+        recordedPeakBytesPerSec = 0.0
+    }
+
+    fun peakBytesPerSec(): Double? = recordedPeakBytesPerSec.takeIf { it > 0.0 }
+
+    /** Test hook: forget plan + peak so config rendering is pristine. */
+    fun clearForTest() {
+        lastPlan = null
+        recordedPeakBytesPerSec = 0.0
+    }
+
+    /**
+     * The Xray policy buffer for the next config render. With a VPN
+     * plan published, that plan's tier (RAM-aware). In SOCKS-only mode
+     * there is no TUN plan, so derive from whatever measured evidence
+     * exists (session peak + live latency median); with none, the old
+     * fixed 1024 KB.
+     */
+    fun xrayBufferKb(): Int {
+        lastPlan?.let { return it.xrayBufferKb }
+        val rtt = medianRttMs(LatencyHistory.samples.value)
+        val peak = peakBytesPerSec()
+        if (rtt == null && peak == null) return 1024
+        return bufferBytes(Evidence(rttMs = rtt, peakBytesPerSec = peak)) / KIB
+    }
+
+    /** Median of real RTT samples; null when there is nothing honest. */
+    fun medianRttMs(samples: List<Long>): Long? {
+        val clean = samples.filter { it > 0 }.sorted()
+        if (clean.isEmpty()) return null
+        return clean[clean.size / 2]
+    }
+
+    // -------------------------------------------------------- derivation --
+
+    fun plan(settingsMtu: Int, mtuExplicit: Boolean, evidence: Evidence): Plan {
+        val buffer = bufferBytes(evidence)
+        val mtu = if (mtuExplicit) {
+            settingsMtu.coerceIn(MIN_MTU, MAX_MTU)
+        } else {
+            autoMtu(evidence)
+        }
+        return Plan(
+            mtu = mtu,
+            mtuExplicit = mtuExplicit,
+            hevTcpBufferBytes = buffer,
+            xrayBufferKb = buffer / KIB,
+            reason = describe(evidence, mtuExplicit),
+        )
+    }
+
+    /**
+     * Evidence-gated step-down from [DEFAULT_MTU]. Each constraint the
+     * line actually shows adds a point; the tiers are the packet sizes
+     * the app<->hev hop then speaks. A measured path MTU under 1250
+     * (the advisor really DF-pinged it) jumps straight to 1400: UDP
+     * datagrams bigger than the path fragment, and fragmentation on a
+     * lossy radio is how "connected, nothing loads" happens.
+     */
+    fun autoMtu(evidence: Evidence): Int {
+        val advisor = evidence.advisorOptimalMtu?.takeIf { it > 0 }
+        if (advisor != null && advisor < 1250) return 1400
+        var points = 0
+        if (evidence.transport == Transport.CELLULAR) points++
+        if (evidence.metered == true) points++
+        val rtt = evidence.rttMs?.takeIf { it > 0 }
+        if (rtt != null && rtt >= 250) points++
+        if (rtt != null && rtt >= 450) points++
+        val downKbps = evidence.linkDownKbps?.takeIf { it > 0 }
+        if (downKbps != null && downKbps < 10_000) points++
+        if (downKbps != null && downKbps < 3_000) points++
+        if (advisor != null && advisor < 1350) points++
+        return when {
+            points >= 4 -> 1400
+            points == 3 -> 2800
+            points == 2 -> 4200
+            else -> DEFAULT_MTU
+        }
+    }
+
+    /**
+     * Per-flow buffer tier from the bandwidth-delay product, clamped
+     * by RAM. Throughput evidence is the measured session peak when
+     * there is one; Android's link estimate is only a fallback and is
+     * capped at 100 Mbps because Wi-Fi link rates (866 Mbps and up)
+     * say nothing about the tunnel's real speed. The peak is the
+     * aggregate of all flows, so using it whole for one flow is
+     * deliberately generous - the tier ceiling and RAM cap keep it
+     * honest. No evidence at all = the old RAM tier, unchanged.
+     */
+    fun bufferBytes(evidence: Evidence): Int {
+        val ramCap = ramCapBytes(evidence.totalRamBytes)
+        val peakBps = evidence.peakBytesPerSec
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.times(8.0)
+        val linkBps = evidence.linkDownKbps
+            ?.takeIf { it > 0 }
+            ?.let { minOf(it.toLong() * 1000L, 100_000_000L).toDouble() }
+        val throughputBps = peakBps ?: linkBps
+        val rttMs = evidence.rttMs?.takeIf { it > 0 }
+        if (throughputBps == null && rttMs == null) {
+            // Exactly the pre-auto-tuning behaviour.
+            return minOf(1024 * KIB, ramCap)
+        }
+        // Unknown RTT with known throughput: assume a typical public
+        // exit (200 ms) rather than pretending the path is local.
+        val effectiveRttMs = (rttMs ?: 200L).coerceIn(10L, 2000L)
+        var needed = if (throughputBps != null) {
+            throughputBps / 8.0 * (effectiveRttMs / 1000.0)
+        } else {
+            0.0
+        }
+        // A genuinely high-RTT path earns at least 1 MiB even before a
+        // throughput peak exists: 512 KiB at 450 ms caps one flow
+        // near 9 Mbps, below what most exits deliver.
+        if (effectiveRttMs >= 400) needed = maxOf(needed, (1024 * KIB).toDouble())
+        val tier = BUFFER_TIERS.firstOrNull { it >= ceil(needed).toLong() }
+            ?: BUFFER_TIERS.last()
+        return minOf(tier, ramCap)
+    }
+
+    /**
+     * RAM ceiling for one flow's buffer (hev task stack carries it,
+     * and many flows multiply it): under 3 GB keeps the old 512 KiB,
+     * 6 GB and up may use 2 MiB when the BDP asks, everything else -
+     * including unknown RAM - the old 1 MiB.
+     */
+    fun ramCapBytes(totalRamBytes: Long): Int = when {
+        totalRamBytes in 1 until 3L * 1024 * 1024 * 1024 -> 512 * KIB
+        totalRamBytes >= 6L * 1024 * 1024 * 1024 -> 2048 * KIB
+        else -> 1024 * KIB
+    }
+
+    private fun describe(evidence: Evidence, mtuExplicit: Boolean): String {
+        val parts = mutableListOf<String>()
+        parts += if (mtuExplicit) "mtu=user" else "mtu=auto"
+        parts += "net=" + evidence.transport.name.lowercase()
+        if (evidence.metered == true) parts += "metered"
+        evidence.rttMs?.takeIf { it > 0 }?.let { parts += "rtt=${it}ms" }
+        evidence.peakBytesPerSec?.takeIf { it > 0 }
+            ?.let { parts += "peak=${(it * 8 / 1_000_000).toInt()}Mbps" }
+        evidence.linkDownKbps?.takeIf { it > 0 }
+            ?.let { parts += "link=${it / 1000}Mbps" }
+        evidence.advisorOptimalMtu?.takeIf { it > 0 }
+            ?.let { parts += "pathMtu=$it" }
+        return parts.joinToString(" ")
+    }
+}

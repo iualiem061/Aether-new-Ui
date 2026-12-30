@@ -79,6 +79,12 @@ class StatsCollector(private val context: Context) {
 
     fun start(scope: CoroutineScope, vpnActive: Boolean, statsPort: Int) {
         stop()
+        // Auto-tuning evidence: this session re-measures its peak.
+        // The connect-time plan was already computed from the previous
+        // session's peak before stats restarted, so clearing here
+        // cannot starve it - it only stops a stale peak from sizing
+        // buffers on a later network.
+        AutoTuning.resetPeak()
         lastRx = -1
         lastTx = -1
         lastDevRx = -1
@@ -173,6 +179,9 @@ class StatsCollector(private val context: Context) {
                 peakTx = maxOf(it.peakTx, txPerSec),
             )
         }
+        // Publish the measured peak for AutoTuning's BDP buffer
+        // derivation (next connect's plan, SOCKS-mode Xray renders).
+        AutoTuning.recordPeak(maxOf(rxPerSec, txPerSec))
         accumulateToday(drx, dtx)
         sampleDirect(vpnActive, drx, dtx, elapsedSec)
         // Per-app sampling is GONE: it scanned every installed package

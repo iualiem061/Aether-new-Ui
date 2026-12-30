@@ -172,6 +172,22 @@ object ConnectionManager {
     private var failoverMode: TrafficMode? = null
     private var failoverNetworkHash: String? = null
     private var failoverJob: Job? = null
+    private var raceJob: Job? = null
+
+    /** Next measured candidate kept prepared behind the live route. */
+    private val _readyBackup =
+        MutableStateFlow<BestConnectionPlanner.Candidate?>(null)
+    val readyBackup: StateFlow<BestConnectionPlanner.Candidate?> =
+        _readyBackup.asStateFlow()
+
+    private fun updateReadyBackup(
+        candidates: List<BestConnectionPlanner.Candidate>,
+        liveTargetKey: String?,
+        liveProfileId: String?,
+    ) {
+        _readyBackup.value =
+            PerformanceEngine.readyBackup(candidates, liveTargetKey, liveProfileId)
+    }
     private var failoverDeadlineJob: Job? = null
 
     /** A failover relaunch is scheduled: service teardown landing in
@@ -356,19 +372,34 @@ object ConnectionManager {
     fun planBestConnection(): BestConnectionPlanner.Plan {
         val plan = runCatching {
             val networkHash = NetworkRouteMemory.currentNetworkHash(appContext)
-            val remembered = NetworkRouteMemory.recordFor(networkHash)?.let { record ->
-                val method = runCatching { Method.valueOf(record.method) }
-                    .getOrNull() ?: return@let null
-                BestConnectionPlanner.RememberedEvidence(
-                    targetKey = record.targetKey,
-                    profileId = record.profileId,
-                    method = method,
-                    successes = record.successes,
-                    consecutiveFailures = record.consecutiveFailures,
-                    lastSuccessAtMs = record.lastSuccessAtMs,
-                    ewmaLatencyMs = record.ewmaLatencyMs,
+            val record = NetworkRouteMemory.recordFor(networkHash)
+            fun evidence(
+                targetKey: String, profileId: String, methodName: String,
+                successes: Int, consecutiveFailures: Int,
+                lastSuccessAtMs: Long, ewmaLatencyMs: Long,
+                sample: PerformanceEngine.RouteSample?,
+            ): BestConnectionPlanner.RememberedEvidence? {
+                val method = runCatching { Method.valueOf(methodName) }.getOrNull()
+                    ?: return null
+                return BestConnectionPlanner.RememberedEvidence(
+                    targetKey, profileId, method, successes,
+                    consecutiveFailures, lastSuccessAtMs, ewmaLatencyMs, sample,
                 )
             }
+            val remembered = record?.let {
+                evidence(
+                    it.targetKey, it.profileId, it.method, it.successes,
+                    it.consecutiveFailures, it.lastSuccessAtMs, it.ewmaLatencyMs,
+                    it.routes[it.targetKey]?.sample(),
+                )
+            }
+            val rememberedRoutes = record?.routes?.values?.mapNotNull { st ->
+                evidence(
+                    st.targetKey, st.profileId, st.method, st.successes,
+                    st.consecutiveFailures, st.lastSuccessAtMs,
+                    st.ewmaLatencyMs, st.sample(),
+                )
+            }.orEmpty()
             BestConnectionPlanner.plan(
                 BestConnectionPlanner.Inputs(
                     profiles = profiles.profiles.value,
@@ -376,6 +407,7 @@ object ConnectionManager {
                     health = ProfileTester.health.value,
                     activeProfileId = settings.settings.value.activeProfileId,
                     remembered = remembered,
+                    rememberedRoutes = rememberedRoutes,
                 ),
             )
         }.getOrDefault(
@@ -434,8 +466,79 @@ object ConnectionManager {
                 failoverMachine.onConnected(best.targetKey, nowMs())
             }
             publishFailoverState()
+            updateReadyBackup(plan.candidates, best.targetKey, best.profile.id)
             return OneTapOutcome.Started(plan, best, alreadyConnected = true)
         }
+        val wave = PerformanceEngine.raceWave(plan.candidates)
+        if (_state.value == ConnectionState.DISCONNECTED &&
+            wave.size >= 2 && !Engines.running()
+        ) {
+            _state.value = ConnectionState.CONNECTING
+            _error.value = null
+            _errorHint.value = null
+            AetherProcess.append(
+                "[+] connection race: ${wave.size} measured candidates in parallel",
+            )
+            raceJob?.cancel()
+            raceJob = scope.launch(Dispatchers.IO) {
+                val winnerAttempt = runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(35_000L) {
+                        ConfigBuilder.raceExisting(
+                            appContext,
+                            wave.map { candidate ->
+                                ConfigBuilder.Candidate(
+                                    profile = candidate.profile,
+                                    expectedCountry = candidate.exitCountry,
+                                )
+                            },
+                        )
+                    }
+                }.getOrNull()
+                if (_state.value != ConnectionState.CONNECTING) return@launch
+                val winner = winnerAttempt?.let { attempt ->
+                    wave.firstOrNull { it.profile.id == attempt.candidate.profile.id }
+                } ?: best
+                if (winnerAttempt != null) {
+                    AetherProcess.append(
+                        "[+] connection race winner: ${winner.targetKey} " +
+                            "(${winnerAttempt.connectMs} ms to real traffic)",
+                    )
+                } else {
+                    AetherProcess.append(
+                        "[-] connection race: no winner in window; sequential chain",
+                    )
+                }
+                val ordered = listOf(winner) +
+                    plan.candidates.filter { it.targetKey != winner.targetKey }
+                val orderedPlan = plan.copy(candidates = ordered)
+                _bestPlan.value = orderedPlan
+                updateReadyBackup(ordered, winner.targetKey, winner.profile.id)
+                val raceDecision = synchronized(failoverLock) {
+                    failoverChain = ordered.associateBy { it.targetKey }
+                    failoverMode = mode
+                    failoverNetworkHash =
+                        NetworkRouteMemory.currentNetworkHash(appContext)
+                    failoverMachine.start(
+                        ordered.map {
+                            AutoFailoverMachine.CandidateRef(
+                                it.targetKey, it.profile.id, it.attemptTimeoutMs,
+                            )
+                        },
+                        nowMs(), userInitiated = true,
+                    )
+                }
+                publishFailoverState()
+                if (raceDecision is AutoFailoverMachine.Decision.Launch &&
+                    _state.value == ConnectionState.CONNECTING
+                ) {
+                    withContext(Dispatchers.Main) {
+                        launchFailoverCandidate(winner, mode, viaService = true, forceService = true)
+                    }
+                }
+            }
+            return OneTapOutcome.Started(plan, best)
+        }
+        updateReadyBackup(plan.candidates, best.targetKey, best.profile.id)
         val decision = synchronized(failoverLock) {
             failoverChain = plan.candidates.associateBy { it.targetKey }
             failoverMode = mode
@@ -499,6 +602,9 @@ object ConnectionManager {
         }
         failoverJob?.cancel()
         failoverJob = null
+        raceJob?.cancel()
+        raceJob = null
+        _readyBackup.value = null
         failoverDeadlineJob?.cancel()
         failoverDeadlineJob = null
         publishFailoverState()
@@ -618,7 +724,10 @@ object ConnectionManager {
                 _error.value = null
                 _errorHint.value = null
                 _state.value = ConnectionState.CONNECTING
-                val waitMs = (decision.notBeforeMs - nowMs()).coerceAtLeast(0)
+                // Ready backup: candidate/profile/evidence were prepared
+                // while the live route was healthy, so no cooldown wait.
+                val waitMs = if (_readyBackup.value?.targetKey == next.targetKey) 0L
+                    else (decision.notBeforeMs - nowMs()).coerceAtLeast(0)
                 scheduleFailoverRelaunch(
                     next,
                     failoverMode ?: settings.settings.value.defaultMode,
@@ -1402,6 +1511,15 @@ object ConnectionManager {
      * restarted through the watchdog when auto-reconnect is on, or the
      * failure is surfaced when not.
      */
+    private fun batteryPercent(): Double? = runCatching {
+        val intent = appContext.registerReceiver(
+            null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+        ) ?: return null
+        val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) null else level * 100.0 / scale
+    }.getOrNull()
+
     private fun startHealthMonitor(port: Int) {
         healthJob?.cancel()
         clearLatency()
@@ -1419,8 +1537,14 @@ object ConnectionManager {
             // shown location was stale/missing. Far past, so the first
             // stale tick fetches immediately; retries then throttle.
             var lastStaleExitFetchTick = -100
+            var stableTicks = 0
+            var previousRtt: Long? = null
+            var nextDelayMs = interval * 1000L
+            var maxTrafficSkips = 2
+            val batteryStartPct = batteryPercent()
+            val batteryStartAtMs = nowMs()
             while (isActive && _state.value == ConnectionState.CONNECTED) {
-                delay(interval * 1000L)
+                delay(nextDelayMs)
                 if (_state.value != ConnectionState.CONNECTED) break
                 ticks++
                 // Battery: real traffic counters advancing through the
@@ -1436,9 +1560,22 @@ object ConnectionManager {
                 val trafficAdvanced = lastSessionBytes >= 0 &&
                     sessionBytes > lastSessionBytes
                 lastSessionBytes = sessionBytes
-                if (trafficAdvanced && misses == 0 && skippedProbes < 2) {
+                if (trafficAdvanced && misses == 0 &&
+                    skippedProbes < maxTrafficSkips
+                ) {
                     skippedProbes++
+                    stableTicks++
                     _tunnelAlive.value = true
+                    val plan = PerformanceEngine.healthPlan(
+                        trafficAdvanced = true, misses = misses,
+                        rttMs = previousRtt,
+                        highPingMs = settings.settings.value.healthPingMs,
+                        stableTicks = stableTicks,
+                        batterySaver = BatteryGuard.active.value,
+                    )
+                    maxTrafficSkips = plan.maxTrafficSkips
+                    nextDelayMs = (interval * 1000L * plan.intervalMultiplier)
+                        .toLong().coerceIn(5_000L, 180_000L)
                     continue
                 }
                 skippedProbes = 0
@@ -1491,11 +1628,28 @@ object ConnectionManager {
                         // The same real RTT feeds the per-network memory
                         // EWMA (persist-throttled inside the store), so a
                         // remembered target carries a measured latency.
+                        val throughputBps = runCatching {
+                            stats.speeds.value.lastOrNull()?.let {
+                                (it.rxPerSec + it.txPerSec) * 8
+                            }
+                        }.getOrNull()
+                        val elapsedHours =
+                            (nowMs() - batteryStartAtMs) / 3_600_000.0
+                        val batteryNow = batteryPercent()
+                        val batteryRate = if (batteryStartPct != null &&
+                            batteryNow != null && elapsedHours >= 0.25 &&
+                            batteryNow < batteryStartPct
+                        ) {
+                            (batteryStartPct - batteryNow) / elapsedHours
+                        } else null
                         lastConnectedTargetKey?.let { target ->
-                            NetworkRouteMemory.recordLatency(
+                            NetworkRouteMemory.recordSample(
                                 lastConnectedNetworkHash, target, rtt,
+                                PerformanceEngine.jitter(previousRtt, rtt),
+                                throughputBps, batteryRate,
                             )
                         }
+                        previousRtt = rtt
                         // v1.1.0: ... and into the 5-minute buckets of the
                         // health journal the Stats card and the Pulse widget
                         // read from.
@@ -1523,6 +1677,26 @@ object ConnectionManager {
                         } else {
                             highStreakMs = 0
                         }
+                    }
+                    stableTicks++
+                    run {
+                        val plan = PerformanceEngine.healthPlan(
+                            trafficAdvanced = trafficAdvanced, misses = misses,
+                            rttMs = rtt,
+                            highPingMs = settings.settings.value.healthPingMs,
+                            stableTicks = stableTicks,
+                            batterySaver = BatteryGuard.active.value,
+                        )
+                        maxTrafficSkips = plan.maxTrafficSkips
+                        nextDelayMs = (interval * 1000L * plan.intervalMultiplier)
+                            .toLong().coerceIn(5_000L, 180_000L)
+                    }
+                    if (ticks % 10 == 0) {
+                        val fresh = planBestConnection()
+                        updateReadyBackup(
+                            fresh.candidates, lastConnectedTargetKey,
+                            lastConnectedProfileId,
+                        )
                     }
                     // Keep the exit card honest: handshake-via can move the
                     // exit mid-session and the trace tells where we ride now.
@@ -1572,6 +1746,9 @@ object ConnectionManager {
                         if (info.loc.isNotBlank() && settings.settings.value.ipLookup) _ip.value = info
                     } else {
                         misses++
+                        stableTicks = 0
+                        maxTrafficSkips = 0
+                        nextDelayMs = (interval * 500L).coerceAtLeast(5_000L)
                         _tunnelAlive.value = false
                         clearLatency()
                         AetherProcess.append("[-] health check missed ($misses/2): no answer through the tunnel")

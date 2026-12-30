@@ -87,6 +87,8 @@ object BestConnectionPlanner {
         /** Bounded wait for this attempt before failover moves on. */
         val attemptTimeoutMs: Long,
         val requiresProfileUpsert: Boolean = false,
+        /** Per-network composite score (lower better); null = no history. */
+        val performanceScore: Double? = null,
     )
 
     data class Plan(
@@ -112,6 +114,7 @@ object BestConnectionPlanner {
         val consecutiveFailures: Int,
         val lastSuccessAtMs: Long,
         val ewmaLatencyMs: Long = -1,
+        val sample: PerformanceEngine.RouteSample? = null,
     )
 
     data class Inputs(
@@ -120,6 +123,7 @@ object BestConnectionPlanner {
         val health: Map<String, ProfileTester.ProfileHealth>,
         val activeProfileId: String? = null,
         val remembered: RememberedEvidence? = null,
+        val rememberedRoutes: List<RememberedEvidence> = emptyList(),
         val nowMs: Long = System.currentTimeMillis(),
         /** Targets to leave out (e.g. the one that just failed). */
         val excludeTargetKeys: Set<String> = emptySet(),
@@ -162,7 +166,9 @@ object BestConnectionPlanner {
         var sawProvenRouteWithoutBase = false
 
         // -- Tier 1: remembered traffic proof on this network. -------
-        inputs.remembered?.let { memory ->
+        val memories = (listOfNotNull(inputs.remembered) + inputs.rememberedRoutes)
+            .distinctBy { it.targetKey }
+        for (memory in memories) {
             sawAnyEvidence = true
             val profile = byId[memory.profileId]
             val fresh = memory.lastSuccessAtMs > 0 &&
@@ -182,7 +188,21 @@ object BestConnectionPlanner {
                     measuredMs = memory.ewmaLatencyMs.takeIf { it > 0 },
                     measuredAtMs = memory.lastSuccessAtMs,
                     attemptTimeoutMs = attemptTimeoutMs(profile),
+                    performanceScore = memory.sample?.let {
+                        PerformanceEngine.routeScore(it, now)
+                    },
                 )
+            }
+        }
+
+        val scoreByTarget = memories.associate { memory ->
+            memory.targetKey to memory.sample?.let {
+                PerformanceEngine.routeScore(it, now)
+            }
+        }
+        val scoreByProfile = memories.associate { memory ->
+            memory.profileId to memory.sample?.let {
+                PerformanceEngine.routeScore(it, now)
             }
         }
 
@@ -215,6 +235,8 @@ object BestConnectionPlanner {
                 exitCountry = entry.exitCountry.trim().uppercase(Locale.US),
                 attemptTimeoutMs = attemptTimeoutMs(applied),
                 requiresProfileUpsert = applied != base,
+                performanceScore = scoreByTarget[routeTargetKey(method, entry.exit)]
+                    ?: scoreByProfile[applied.id],
             )
         }
 
@@ -239,6 +261,8 @@ object BestConnectionPlanner {
                 measuredMs = verdict.latencyMs,
                 measuredAtMs = verdict.testedAt,
                 attemptTimeoutMs = attemptTimeoutMs(profile),
+                performanceScore = scoreByTarget[profileTargetKey(profile.id)]
+                    ?: scoreByProfile[profile.id],
             )
         }
 
@@ -246,6 +270,7 @@ object BestConnectionPlanner {
             .filter { it.targetKey !in inputs.excludeTargetKeys }
             .sortedWith(
                 compareBy<Candidate> { it.evidence.ordinal }
+                    .thenBy { it.performanceScore ?: Double.MAX_VALUE }
                     .thenBy { it.measuredMs ?: Long.MAX_VALUE }
                     .thenByDescending { it.measuredAtMs }
                     .thenBy { it.targetKey },

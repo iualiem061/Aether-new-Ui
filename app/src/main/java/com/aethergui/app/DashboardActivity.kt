@@ -12,6 +12,7 @@ import android.webkit.WebViewClient
 import com.aethergui.app.core.Subscriptions
 import kotlinx.coroutines.runBlocking
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -19,19 +20,28 @@ import java.net.Socket
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.GZIPOutputStream
 import kotlin.concurrent.thread
 
 /**
  * Localhost dashboard: the approved dashboard design ships inside the
- * app (assets/dashboard, flags embedded inline as SVG data URIs) and
- * is served by a tiny loopback-only HTTP server on 127.0.0.1 — no
- * muse.ai domain, no GitHub Pages host.
+ * app (assets/dashboard) and is served by a tiny loopback-only HTTP
+ * server on 127.0.0.1 — no muse.ai domain, no GitHub Pages host.
+ *
+ * Flags load lazily: the initial HTML carries only the list of valid
+ * country codes, not all 250 flag SVGs (that was ~4.4 MB of JS data
+ * URIs parsed before first paint). A rendered card/dropdown row
+ * requests /flags/<cc>.svg, served on demand from the same
+ * assets/flags files the native UI uses, gzipped, with a private
+ * immutable HTTP cache header so repeats inside a visit are free.
+ * The page itself is cached in memory (raw + gzipped, prewarmed off
+ * the request path) instead of re-read from assets on every reload.
  *
  * Auth: loopback is not private on Android - any app can dial
  * 127.0.0.1. Every server start mints a random token; the WebView
  * opens /?t=<token>, the server answers with an HttpOnly cookie, and
- * every later request (page, /api) must carry the token or the
- * cookie. The Host header must be exactly 127.0.0.1:<port> so a
+ * every later request (page, /flags, /api) must carry the token or
+ * the cookie. The Host header must be exactly 127.0.0.1:<port> so a
  * DNS-rebinding page in another app cannot ride the server either.
  *
  * /api?path=… proxies the public source with timeouts and a short
@@ -47,6 +57,14 @@ object DashboardServer {
         private set
     @Volatile private var token: String = ""
     private val cache = ConcurrentHashMap<String, Pair<Long, String>>()
+    // Static-asset caches for one dashboard visit (cleared on stop):
+    // the page bytes, their gzip, and per-flag gzipped SVGs. Only
+    // flags actually rendered are ever read/normalized/compressed.
+    @Volatile private var indexRaw: ByteArray? = null
+    @Volatile private var indexGzip: ByteArray? = null
+    @Volatile private var generation: Int = 0
+    private val flagGzipCache = ConcurrentHashMap<String, ByteArray>()
+    private val flagPath = Regex("""^/flags/([a-z]{2})\.svg$""")
     private val allowed = Regex(
         """^(iran|fast|secure|verified)/configs\.txt$|^Countries/[A-Za-z_]+\.(txt|json)$|^index\.json$""",
     )
@@ -73,6 +91,23 @@ object DashboardServer {
                 thread(name = "aether-dashboard-client", isDaemon = true) { runCatching { handle(app, client) } }
             }
         }
+        // Prewarm the page cache off the request path: reading +
+        // gzipping ~0.5 MB must not delay first paint. If the first
+        // request beats this thread it is served the raw bytes (read
+        // synchronously, still no flag payload) and later reloads get
+        // the cached gzip.
+        val gen = ++generation
+        thread(name = "aether-dashboard-prewarm", isDaemon = true) {
+            runCatching {
+                val raw = app.assets.open("dashboard/index.html").use { it.readBytes() }
+                // A stop()/restart meanwhile must not resurrect the
+                // caches stop() just freed.
+                if (generation == gen) {
+                    indexRaw = raw
+                    indexGzip = gzip(raw)
+                }
+            }
+        }
         return port
     }
 
@@ -92,6 +127,10 @@ object DashboardServer {
         port = 0
         token = ""
         cache.clear()
+        generation++
+        indexRaw = null
+        indexGzip = null
+        flagGzipCache.clear()
     }
 
     /** Constant-time token check for the query token or the cookie. */
@@ -110,6 +149,53 @@ object DashboardServer {
         return eq(cookie)
     }
 
+    /**
+     * The country code of a /flags/<cc>.svg request, or null for
+     * anything else. Exact-shape match only: no traversal, no
+     * uppercase, no extra segments can reach the assets folder.
+     */
+    internal fun flagCode(path: String?): String? =
+        path?.let { flagPath.matchEntire(it)?.groupValues?.get(1) }
+
+    /** True when the client advertised gzip (and did not refuse it with q=0). */
+    internal fun acceptsGzip(acceptEncoding: String?): Boolean =
+        acceptEncoding?.split(',')?.any { part ->
+            val pieces = part.trim().split(';').map { it.trim() }
+            pieces.firstOrNull()?.equals("gzip", ignoreCase = true) == true &&
+                pieces.none { it.replace(" ", "").equals("q=0", ignoreCase = true) }
+        } == true
+
+    internal fun gzip(bytes: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream(bytes.size / 3 + 64)
+        GZIPOutputStream(out).use { it.write(bytes) }
+        return out.toByteArray()
+    }
+
+    /**
+     * Make an asset flag scale into the CSS box (40x28 card, 34x24
+     * dropdown) exactly like the old inline build: 124 source flags
+     * carry only width/height and no viewBox, so synthesize the
+     * viewBox from them first, then drop the root width/height that
+     * would fight the CSS box. Everything else is byte-preserved -
+     * no coordinate rounding, the approved artwork is untouched.
+     */
+    internal fun normalizeFlagSvg(svg: String): String {
+        var s = svg
+        if ("viewBox=" !in s) {
+            val w = Regex("""<svg[^>]*?\swidth="([\d.]+)"""").find(s)?.groupValues?.get(1)
+            val h = Regex("""<svg[^>]*?\sheight="([\d.]+)"""").find(s)?.groupValues?.get(1)
+            if (w != null && h != null) {
+                s = s.replaceFirst("<svg", """<svg viewBox="0 0 $w $h"""")
+            }
+        }
+        // Root width/height only (first <svg ...> tag), twice for both.
+        repeat(2) {
+            s = Regex("""(<svg[^>]*?)\s(?:width|height)="[^"]*"""")
+                .replaceFirst(s, "$1")
+        }
+        return s
+    }
+
     private fun handle(context: Context, client: Socket) {
         runCatching { client.use { s ->
             s.soTimeout = 40_000
@@ -117,6 +203,7 @@ object DashboardServer {
             val line = reader.readLine() ?: return
             var host: String? = null
             var cookie: String? = null
+            var acceptEncoding: String? = null
             while (true) {
                 val h = reader.readLine()
                 if (h.isNullOrEmpty()) break
@@ -125,6 +212,8 @@ object DashboardServer {
                         host = h.substringAfter(':').trim()
                     h.startsWith("Cookie:", ignoreCase = true) ->
                         cookie = h.substringAfter(':').trim()
+                    h.startsWith("Accept-Encoding:", ignoreCase = true) ->
+                        acceptEncoding = h.substringAfter(':').trim()
                 }
             }
             val target = line.split(' ').getOrNull(1) ?: "/"
@@ -138,17 +227,59 @@ object DashboardServer {
                 respond(s, 401, "text/plain", "unauthorized")
                 return
             }
+            val flag = flagCode(uri?.path)
             when {
                 uri?.path == "/" || uri?.path == "/index.html" -> {
-                    val html = runCatching {
+                    // Cached page bytes; gzip only when the prewarm
+                    // already produced it, so first paint never waits
+                    // on compression. no-store: the response sets the
+                    // auth cookie and must not be replayed from cache.
+                    val gz = if (acceptsGzip(acceptEncoding)) indexGzip else null
+                    val raw = indexRaw ?: runCatching {
                         context.assets.open("dashboard/index.html")
+                            .use { it.readBytes() }
+                    }.getOrNull()?.also { indexRaw = it }
+                    val body = gz ?: raw
+                    if (body == null) {
+                        respond(s, 404, "text/plain", "dashboard missing")
+                    } else {
+                        respond(
+                            s, 200, "text/html; charset=utf-8", body,
+                            extraHeaders = "Set-Cookie: aether_dash=$token; HttpOnly; " +
+                                "SameSite=Strict; Path=/\r\n" +
+                                "Vary: Accept-Encoding\r\n" +
+                                if (gz != null) "Content-Encoding: gzip\r\n" else "",
+                        )
+                    }
+                }
+                flag != null -> {
+                    // Lazy flag: only rendered rows ever ask. Same
+                    // auth + Host guards as the page (checked above),
+                    // so no other app / rebinding page can pull them.
+                    val wantGzip = acceptsGzip(acceptEncoding)
+                    val cachedGz = if (wantGzip) flagGzipCache[flag] else null
+                    val svg = if (cachedGz != null) null else runCatching {
+                        context.assets.open("flags/$flag.svg")
                             .bufferedReader().use { it.readText() }
-                    }.getOrDefault("dashboard missing")
-                    respond(
-                        s, 200, "text/html; charset=utf-8", html,
-                        extraHeaders = "Set-Cookie: aether_dash=$token; HttpOnly; " +
-                            "SameSite=Strict; Path=/\r\n",
-                    )
+                    }.getOrNull()
+                    when {
+                        cachedGz != null -> respondFlag(s, cachedGz, gzipped = true)
+                        svg == null -> respond(s, 404, "text/plain", "not found")
+                        wantGzip -> {
+                            val gz = gzip(normalizeFlagSvg(svg).toByteArray(Charsets.UTF_8))
+                            // Bounded: a full dropdown sweep must not
+                            // pin every flag in RAM for the visit; the
+                            // WebView HTTP cache still holds its copies.
+                            if (flagGzipCache.size >= 160) flagGzipCache.clear()
+                            flagGzipCache[flag] = gz
+                            respondFlag(s, gz, gzipped = true)
+                        }
+                        else -> respondFlag(
+                            s,
+                            normalizeFlagSvg(svg).toByteArray(Charsets.UTF_8),
+                            gzipped = false,
+                        )
+                    }
                 }
                 uri?.path == "/api" -> {
                     val path = uri.getQueryParameter("path").orEmpty().trimStart('/')
@@ -194,16 +325,51 @@ object DashboardServer {
         } }
     }
 
+    /**
+     * A flag response. Private + immutable caching is safe here: the
+     * content for a code never changes inside an APK, the cache is
+     * the app's own WebView cache, and a new visit uses a new port
+     * (new origin), so nothing stale or shared can be replayed. The
+     * sandbox CSP keeps a directly-navigated SVG inert.
+     */
+    private fun respondFlag(s: Socket, body: ByteArray, gzipped: Boolean) {
+        respond(
+            s, 200, "image/svg+xml; charset=utf-8", body,
+            cacheControl = "private, max-age=86400, immutable",
+            extraHeaders = "Vary: Accept-Encoding\r\n" +
+                "X-Content-Type-Options: nosniff\r\n" +
+                "Content-Security-Policy: default-src 'none'; sandbox\r\n" +
+                if (gzipped) "Content-Encoding: gzip\r\n" else "",
+        )
+    }
+
     private fun respond(
         s: Socket,
         code: Int,
         type: String,
         body: String,
         extraHeaders: String = "",
+    ) = respond(s, code, type, body.toByteArray(Charsets.UTF_8), extraHeaders = extraHeaders)
+
+    private fun respond(
+        s: Socket,
+        code: Int,
+        type: String,
+        bytes: ByteArray,
+        cacheControl: String = "no-store",
+        extraHeaders: String = "",
     ) {
-        val bytes = body.toByteArray(Charsets.UTF_8)
-        val head = "HTTP/1.1 $code OK\r\nContent-Type: $type\r\n" +
-            "Content-Length: ${bytes.size}\r\nCache-Control: no-store\r\n" +
+        val reason = when (code) {
+            200 -> "OK"
+            400 -> "Bad Request"
+            401 -> "Unauthorized"
+            403 -> "Forbidden"
+            404 -> "Not Found"
+            502 -> "Bad Gateway"
+            else -> "Error"
+        }
+        val head = "HTTP/1.1 $code $reason\r\nContent-Type: $type\r\n" +
+            "Content-Length: ${bytes.size}\r\nCache-Control: $cacheControl\r\n" +
             extraHeaders +
             "Connection: close\r\n\r\n"
         // Client may close early (WebView reload/navigation): a broken
@@ -229,8 +395,13 @@ class DashboardActivity : Activity() {
         webView = view
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
-        // The dashboard is self-contained (inline flags, system font,
-        // /api only): no file access, no mixed content, nothing else.
+        // Default HTTP cache: lazy flags are private+immutable and
+        // repeat rows/dropdown opens reuse them, while the page and
+        // /api stay no-store from the server side.
+        view.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        // The dashboard is self-contained (lazy localhost flags,
+        // system font, /api only): no file access, no mixed content,
+        // nothing else.
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
         view.webViewClient = object : WebViewClient() {

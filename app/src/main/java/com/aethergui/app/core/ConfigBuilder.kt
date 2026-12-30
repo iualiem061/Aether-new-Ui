@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -494,6 +496,49 @@ object ConfigBuilder {
         if (!isRunning) _state.value = BuilderState()
     }
 
+    /**
+     * Parallel connection race over EXISTING profiles: up to three
+     * isolated probe cores (own SOCKS port, own Xray file, own identity
+     * directory per profile) run at once; the first to carry two real
+     * HTTPS traces through its exit wins and the losers are cancelled
+     * and killed. Identities of existing profiles are preserved.
+     * Returns null when every racer failed - caller falls back to the
+     * ordinary sequential chain, never to a guessed winner.
+     */
+    suspend fun raceExisting(
+        context: Context,
+        candidates: List<Candidate>,
+    ): Attempt? {
+        if (isRunning || NetworkAdvisor.isRunning || candidates.isEmpty()) return null
+        val wave = candidates.distinctBy { it.profile.id }.take(3)
+        return supervisorScope {
+            val winner = kotlinx.coroutines.CompletableDeferred<Attempt?>()
+            val jobs = wave.mapIndexed { index, candidate ->
+                async {
+                    val attempt = runCatching {
+                        probe(
+                            context.applicationContext, candidate,
+                            portOffset = index, preserveIdentity = true,
+                        )
+                    }.getOrNull()
+                    if (attempt?.status == Status.PASSED) {
+                        winner.complete(attempt)
+                    }
+                    attempt
+                }
+            }
+            launch {
+                val attempts = jobs.map { runCatching { it.await() }.getOrNull() }
+                if (attempts.none { it?.status == Status.PASSED }) {
+                    winner.complete(null)
+                }
+            }
+            val result = winner.await()
+            jobs.forEach { it.cancel() }
+            result
+        }
+    }
+
     private fun launch(context: Context, candidates: List<Candidate>) {
         if (isRunning) return
         if (candidates.isEmpty()) {
@@ -691,10 +736,19 @@ object ConfigBuilder {
      * list or on disk. Cancellation kills the core and cleans up
      * the same way, then rethrows.
      */
-    private suspend fun probe(context: Context, candidate: Candidate): Attempt =
+    private suspend fun probe(
+        context: Context,
+        candidate: Candidate,
+        portOffset: Int = 0,
+        preserveIdentity: Boolean = false,
+    ): Attempt =
         withContext(Dispatchers.IO) {
             val profile = candidate.profile
-            val port = probePortFor(profile)
+            val socksPort = PROBE_PORT + portOffset
+            val port = when (profile.method) {
+                Method.TOR, Method.PSIPHON -> probePortFor(profile)
+                else -> socksPort
+            }
             val budget = budgetSecs(profile)
             val logs = ArrayDeque<String>()
             val fatal = java.util.concurrent.atomic.AtomicReference<String?>(null)
@@ -716,15 +770,15 @@ object ConfigBuilder {
                     }
                     // Own temp file, deleted in finally: it carries
                     // the server credentials.
-                    val file = File(context.cacheDir, "builder-xray.json")
-                    file.writeText(XrayConfig.configJson(profile, PROBE_PORT, false))
+                    val file = File(context.cacheDir, "builder-xray-$portOffset.json")
+                    file.writeText(XrayConfig.configJson(profile, socksPort, false))
                     xrayConfigFile = file
                     command = listOf(
                         XrayProcess.corePath(context), "run", "-c", file.absolutePath,
                     )
                 } else {
                     val settings = ConnectionManager.settings.settings.value.copy(
-                        socksPort = PROBE_PORT,
+                        socksPort = socksPort,
                         socksBindAll = false,
                         startupSecs = budget,
                         quickReconnect = false,
@@ -757,7 +811,7 @@ object ConfigBuilder {
                 val pb = ProcessBuilder(command).redirectErrorStream(true)
                 pb.environment().putAll(env)
                 proc = pb.start()
-                currentProcess = proc
+                if (portOffset == 0) currentProcess = proc
                 val startedAt = System.currentTimeMillis()
                 val drain = Thread({
                     try {
@@ -865,7 +919,7 @@ object ConfigBuilder {
                     }
                     if (currentProcess === proc) currentProcess = null
                     runCatching { xrayConfigFile?.delete() }
-                    if (!passed && !profile.method.xrayFamily) {
+                    if (!passed && !preserveIdentity && !profile.method.xrayFamily) {
                         // The candidate was never saved; its
                         // registration goes with it.
                         runCatching {

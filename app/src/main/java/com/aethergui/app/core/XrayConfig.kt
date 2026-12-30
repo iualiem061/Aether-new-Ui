@@ -293,10 +293,28 @@ object XrayConfig {
                     add(buildJsonObject { put("address", "udp://1.1.1.1") })
                 })
                 put("queryStrategy", "UseIPv4")
+                // Cache ON, explicitly: repeat lookups are answered
+                // from memory instead of paying a DoH round trip
+                // through the exit every time. (No clientIP/ECS is
+                // ever sent - the resolver learns the exit's address,
+                // never anything about this device or its network.)
+                put("disableCache", false)
+                // Fallback ON, explicitly: if the first DoH endpoint
+                // is filtered at the exit, the next server in the
+                // list is tried - all of them through the proxy
+                // outbound (routing below), never direct.
+                put("disableFallback", false)
                 // Serve a just-expired cached answer while the refresh
                 // runs in the background: repeat lookups through a slow
                 // free exit stop paying a full DNS round trip every TTL.
                 put("serveStale", true)
+                // Bound the stale window: the core's default (0) serves
+                // an expired answer FOREVER, which can pin a dead CDN
+                // address for the whole session. One hour past expiry
+                // is the resilience/correctness compromise - long
+                // enough to ride out a resolver outage at the exit,
+                // short enough that a moved service is re-resolved.
+                put("serveExpiredTTL", 3600)
             })
             // Long-lived app connections (Telegram MTProto, push
             // channels) must not be reaped by the stock 300 s idle
@@ -316,8 +334,13 @@ object XrayConfig {
                         // Per-connection buffer: Xray default is tiny
                         // (4 KB) and caps throughput on high-RTT public
                         // exits far below the config's real speed.
-                        // 1024 KB matches v2rayNG-class clients.
-                        put("bufferSize", 1024)
+                        // AutoTuning derives the tier from the measured
+                        // bandwidth-delay product (session peak x RTT,
+                        // RAM-capped, 512/1024/2048 KB) and hev gets
+                        // the same tier, so neither hop bottlenecks
+                        // the other; with no measured evidence yet it
+                        // is the old 1024 KB v2rayNG-class default.
+                        put("bufferSize", AutoTuning.xrayBufferKb())
                     })
                 })
             })

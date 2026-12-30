@@ -145,11 +145,16 @@ class EmulatorSmokeTest {
         )
         val html = java.net.URL(DashboardServer.url()).readText()
         assertTrue("dashboard html served locally", html.contains("داشبورد کانفیگ"))
+        // Lazy flags: the initial page embeds no flag SVGs at all
+        // (that was ~4.4 MB parsed before first paint); rendered
+        // rows fetch flags/<cc>.svg from this same guarded server.
         assertTrue(
-            "flags embedded inline, no external flag files",
-            html.contains("window.__AETHER_FLAGS") &&
-                html.contains("data:image/svg+xml") &&
-                !html.contains("/flags/") && !html.contains("127462"),
+            "flags lazy, none embedded in initial html",
+            !html.contains("__AETHER_FLAGS") &&
+                !html.contains("data:image/svg+xml") &&
+                html.contains("__AETHER_FLAG_CODES") &&
+                html.contains("flags/") && !html.contains("127462") &&
+                html.toByteArray().size < 1_000_000,
         )
         assertTrue(
             "flags normal size 40x28, dropdown proportional",
@@ -157,8 +162,9 @@ class EmulatorSmokeTest {
                 html.contains("[role=\"option\"] img") &&
                 html.contains("width:34px!important"),
         )
-        // Inline data-URI flags must not lazy-load: nothing to save,
-        // and lazy imgs in the WebView dropdown/cards can stay blank.
+        // Rendered flag rows must not lazy-load: only on-screen rows
+        // request a flag now, and lazy imgs in the WebView
+        // dropdown/cards can stay blank.
         assertTrue(
             "flag img loads eagerly",
             html.contains("loading:\"eager\"") && !html.contains("loading:\"lazy\""),
@@ -177,10 +183,41 @@ class EmulatorSmokeTest {
             "no external Google Fonts",
             !html.contains("fonts.googleapis.com"),
         )
-        // /api rides the cookie the page response set.
+        // /api and /flags ride the cookie the page response set.
         val cookie = java.net.URL(DashboardServer.url())
             .openConnection().getHeaderField("Set-Cookie")
         assertTrue("auth cookie set", cookie != null && cookie.contains("aether_dash="))
+        // Flags are behind the same auth: no cookie, no flag.
+        val unauthFlag = java.net.URL("http://127.0.0.1:$port/flags/nl.svg")
+            .openConnection() as java.net.HttpURLConnection
+        assertTrue(
+            "flag without token refused, was ${unauthFlag.responseCode}",
+            unauthFlag.responseCode == 401,
+        )
+        // With the cookie: gzipped SVG with a viewBox (fr.svg has
+        // none in assets - the server synthesizes it) and a private
+        // immutable cache header for repeat rows.
+        val flagConn = java.net.URL("http://127.0.0.1:$port/flags/fr.svg")
+            .openConnection() as java.net.HttpURLConnection
+        flagConn.setRequestProperty("Cookie", cookie!!.substringBefore(';'))
+        flagConn.setRequestProperty("Accept-Encoding", "gzip")
+        assertTrue("flag served, was ${flagConn.responseCode}", flagConn.responseCode == 200)
+        assertTrue(
+            "flag gzipped + cached",
+            flagConn.getHeaderField("Content-Encoding") == "gzip" &&
+                (flagConn.getHeaderField("Cache-Control") ?: "").contains("immutable"),
+        )
+        val flagSvg = java.util.zip.GZIPInputStream(flagConn.inputStream)
+            .bufferedReader().readText()
+        assertTrue(
+            "flag svg normalized with viewBox",
+            flagSvg.contains("viewBox=\"0 0 900 600\"") && flagSvg.contains("<path"),
+        )
+        // Unknown/traversal flag paths are a plain 404.
+        val badFlag = java.net.URL("http://127.0.0.1:$port/flags/zz.svg")
+            .openConnection() as java.net.HttpURLConnection
+        badFlag.setRequestProperty("Cookie", cookie.substringBefore(';'))
+        assertTrue("unknown flag 404, was ${badFlag.responseCode}", badFlag.responseCode == 404)
         val body = java.net.URL("http://127.0.0.1:$port/api?path=iran%2Fconfigs.txt")
             .openConnection().apply {
                 connectTimeout = 10_000; readTimeout = 40_000

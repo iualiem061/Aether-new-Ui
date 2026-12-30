@@ -209,6 +209,38 @@ object NetworkRouteMemoryLogic {
     const val RECORD_TTL_MS = 90L * 24 * 60 * 60 * 1000
     const val EWMA_ALPHA = 0.3
 
+
+    private fun routesWith(
+        existing: NetworkRouteMemory.Record?,
+        stats: NetworkRouteMemory.RouteStats,
+    ): Map<String, NetworkRouteMemory.RouteStats> {
+        val merged = LinkedHashMap(existing?.routes.orEmpty())
+        // Seed from the legacy single-target record on first upgrade.
+        if (merged.isEmpty() && existing != null && existing.targetKey.isNotBlank()) {
+            merged[existing.targetKey] = NetworkRouteMemory.RouteStats(
+                targetKey = existing.targetKey, profileId = existing.profileId,
+                method = existing.method, exit = existing.exit,
+                successes = existing.successes, failures = existing.failures,
+                consecutiveFailures = existing.consecutiveFailures,
+                lastSuccessAtMs = existing.lastSuccessAtMs,
+                lastFailureAtMs = existing.lastFailureAtMs,
+                ewmaLatencyMs = existing.ewmaLatencyMs,
+                updatedAtMs = existing.updatedAtMs,
+            )
+        }
+        merged[stats.targetKey] = stats
+        return merged.values.sortedByDescending { it.updatedAtMs }
+            .take(24).associateBy { it.targetKey }
+    }
+
+    private fun statsFor(
+        existing: NetworkRouteMemory.Record?,
+        targetKey: String, profileId: String, method: String, exit: String,
+    ): NetworkRouteMemory.RouteStats =
+        existing?.routes?.get(targetKey) ?: NetworkRouteMemory.RouteStats(
+            targetKey = targetKey, profileId = profileId, method = method, exit = exit,
+        )
+
     fun recordSuccess(
         records: Map<String, NetworkRouteMemory.Record>,
         networkHash: String,
@@ -243,6 +275,15 @@ object NetworkRouteMemoryLogic {
             lastSuccessAtMs = nowMs,
             ewmaLatencyMs = ewma(base.ewmaLatencyMs, latencyMs),
             updatedAtMs = nowMs,
+            routes = routesWith(existing, statsFor(existing, targetKey, profileId, method.name, exit).let { st ->
+                st.copy(
+                    profileId = profileId, method = method.name, exit = exit,
+                    successes = st.successes + 1, consecutiveFailures = 0,
+                    lastSuccessAtMs = nowMs,
+                    ewmaLatencyMs = ewma(st.ewmaLatencyMs, latencyMs),
+                    updatedAtMs = nowMs,
+                )
+            }),
         )
         return prune(records + (networkHash to updated), nowMs)
     }
@@ -254,35 +295,69 @@ object NetworkRouteMemoryLogic {
         nowMs: Long,
     ): Map<String, NetworkRouteMemory.Record> {
         val existing = records[networkHash] ?: return records
-        // A failure of some other target says nothing about the
-        // remembered one; only its own failure demotes it.
-        if (existing.targetKey != targetKey) return records
+        val known = existing.routes[targetKey]
+            ?: existing.takeIf { it.targetKey == targetKey }?.let {
+                statsFor(existing, targetKey, it.profileId, it.method, it.exit)
+            } ?: return records
+        val stats = known.copy(
+            failures = known.failures + 1,
+            consecutiveFailures = known.consecutiveFailures + 1,
+            lastFailureAtMs = nowMs, updatedAtMs = nowMs,
+        )
+        val legacy = existing.targetKey == targetKey
         val updated = existing.copy(
-            failures = existing.failures + 1,
-            consecutiveFailures = existing.consecutiveFailures + 1,
-            lastFailureAtMs = nowMs,
+            failures = if (legacy) existing.failures + 1 else existing.failures,
+            consecutiveFailures = if (legacy) existing.consecutiveFailures + 1 else existing.consecutiveFailures,
+            lastFailureAtMs = if (legacy) nowMs else existing.lastFailureAtMs,
             updatedAtMs = nowMs,
+            routes = routesWith(existing, stats),
         )
         return prune(records + (networkHash to updated), nowMs)
     }
 
-    /** Health-monitor RTT into the EWMA; unknown targets are ignored. */
+    /** Health-monitor sample: RTT/jitter/throughput/battery EWMA per route. */
+    fun recordSample(
+        records: Map<String, NetworkRouteMemory.Record>,
+        networkHash: String,
+        targetKey: String,
+        latencyMs: Long,
+        jitterMs: Long?,
+        throughputBps: Long?,
+        batteryPctPerHour: Double?,
+        nowMs: Long,
+    ): Map<String, NetworkRouteMemory.Record> {
+        if (latencyMs <= 0) return records
+        val existing = records[networkHash] ?: return records
+        val known = existing.routes[targetKey]
+            ?: existing.takeIf { it.targetKey == targetKey }?.let {
+                statsFor(existing, targetKey, it.profileId, it.method, it.exit)
+            } ?: return records
+        val stats = known.copy(
+            ewmaLatencyMs = ewma(known.ewmaLatencyMs, latencyMs),
+            ewmaJitterMs = PerformanceEngine.ewmaLong(known.ewmaJitterMs, jitterMs),
+            ewmaThroughputBps = PerformanceEngine.ewmaLong(
+                known.ewmaThroughputBps, throughputBps?.takeIf { it > 0 }),
+            ewmaBatteryPctPerHour = PerformanceEngine.ewmaDouble(
+                known.ewmaBatteryPctPerHour, batteryPctPerHour),
+            updatedAtMs = nowMs,
+        )
+        val legacy = existing.targetKey == targetKey
+        val updated = existing.copy(
+            ewmaLatencyMs = if (legacy) ewma(existing.ewmaLatencyMs, latencyMs) else existing.ewmaLatencyMs,
+            updatedAtMs = nowMs,
+            routes = routesWith(existing, stats),
+        )
+        return records + (networkHash to updated)
+    }
+
     fun recordLatency(
         records: Map<String, NetworkRouteMemory.Record>,
         networkHash: String,
         targetKey: String,
         latencyMs: Long,
         nowMs: Long,
-    ): Map<String, NetworkRouteMemory.Record> {
-        if (latencyMs <= 0) return records
-        val existing = records[networkHash] ?: return records
-        if (existing.targetKey != targetKey) return records
-        val updated = existing.copy(
-            ewmaLatencyMs = ewma(existing.ewmaLatencyMs, latencyMs),
-            updatedAtMs = nowMs,
-        )
-        return records + (networkHash to updated)
-    }
+    ): Map<String, NetworkRouteMemory.Record> =
+        recordSample(records, networkHash, targetKey, latencyMs, null, null, null, nowMs)
 
     fun ewma(previousMs: Long, sampleMs: Long?): Long = when {
         sampleMs == null || sampleMs <= 0 -> previousMs
@@ -324,7 +399,35 @@ object NetworkRouteMemory {
         val lastFailureAtMs: Long = 0,
         val ewmaLatencyMs: Long = -1,
         val updatedAtMs: Long = 0,
+        /** Every route measured on this network, keyed by targetKey.
+         *  The legacy fields above mirror the current best for older
+         *  readers; ranking reads this map. */
+        val routes: Map<String, RouteStats> = emptyMap(),
     )
+
+    @Serializable
+    data class RouteStats(
+        val targetKey: String,
+        val profileId: String,
+        val method: String,
+        val exit: String = "",
+        val successes: Int = 0,
+        val failures: Int = 0,
+        val consecutiveFailures: Int = 0,
+        val lastSuccessAtMs: Long = 0,
+        val lastFailureAtMs: Long = 0,
+        val ewmaLatencyMs: Long = -1,
+        val ewmaJitterMs: Long = -1,
+        val ewmaThroughputBps: Long = -1,
+        val ewmaBatteryPctPerHour: Double = -1.0,
+        val updatedAtMs: Long = 0,
+    ) {
+        fun sample() = PerformanceEngine.RouteSample(
+            successes, failures, consecutiveFailures, ewmaLatencyMs,
+            ewmaJitterMs, ewmaThroughputBps, ewmaBatteryPctPerHour,
+            lastSuccessAtMs, updatedAtMs,
+        )
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
     private const val FILE = "network_route_memory.json"
@@ -444,11 +547,23 @@ object NetworkRouteMemory {
         targetKey: String,
         latencyMs: Long,
         nowMs: Long = System.currentTimeMillis(),
+    ) = recordSample(networkHash, targetKey, latencyMs, null, null, null, nowMs)
+
+    @Synchronized
+    fun recordSample(
+        networkHash: String?,
+        targetKey: String,
+        latencyMs: Long,
+        jitterMs: Long?,
+        throughputBps: Long?,
+        batteryPctPerHour: Double?,
+        nowMs: Long = System.currentTimeMillis(),
     ) {
         val hash = networkHash ?: return
         val before = _records.value
-        _records.value = NetworkRouteMemoryLogic.recordLatency(
-            before, hash, targetKey, latencyMs, nowMs,
+        _records.value = NetworkRouteMemoryLogic.recordSample(
+            before, hash, targetKey, latencyMs, jitterMs,
+            throughputBps, batteryPctPerHour, nowMs,
         )
         // The health monitor ticks every ~30 s; the EWMA updates in
         // memory each tick but only reaches disk every few minutes.

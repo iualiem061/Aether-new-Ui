@@ -9,17 +9,23 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
+import com.aethergui.app.core.AutoTuning
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.DnsPrefetch
 import com.aethergui.app.core.Engines
+import com.aethergui.app.core.LatencyHistory
 import com.aethergui.app.core.LinkMonitor
 import com.aethergui.app.core.masqueCarrier
 import com.aethergui.app.core.Method
+import com.aethergui.app.core.NetworkAdvisor
+import com.aethergui.app.core.NetworkRouteMemory
 import com.aethergui.app.core.Settings
 import com.aethergui.app.core.SplitMode
 import com.aethergui.app.core.StatsBridge
 import com.aethergui.app.core.TunnelEngine
 import com.aethergui.app.core.TrafficMode
+import com.aethergui.app.core.xrayFamily
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +119,21 @@ class AetherVpnService : VpnService() {
         // the moment the tunnel answers.
         startLiveNotification()
         val settings = ConnectionManager.settings.settings.value
-        val fd = establishTunnel(settings)
+        // Auto MTU/buffer plan from measured evidence, computed
+        // BEFORE the TUN exists (underlay caps still describe the
+        // real network) and before the core launches (Xray renders
+        // its policy buffer from the published plan). An explicit
+        // user MTU is respected verbatim; see AutoTuning.
+        val plan = AutoTuning.plan(
+            settingsMtu = settings.tunMtu,
+            mtuExplicit = settings.tunMtuExplicit,
+            evidence = gatherTuningEvidence(),
+        )
+        AutoTuning.publishPlan(plan)
+        AetherProcess.append(
+            "[+] auto-tuning: mtu=${plan.mtu} buffer=${plan.hevTcpBufferBytes / 1024}KB (${plan.reason})",
+        )
+        val fd = establishTunnel(settings, plan.mtu)
         if (fd == null) {
             ConnectionManager.markError(localized().getString(R.string.error_vpn_permission))
             stopEverything()
@@ -133,7 +153,7 @@ class AetherVpnService : VpnService() {
         // the IO coroutine. TunnelEngine serializes every native call FIFO on
         // its own thread, so a fast connect -> disconnect -> connect cycle can
         // never interleave the three calls, and the main thread never blocks.
-        val config = writeTunnelConfig(socksPort, settings.tunMtu)
+        val config = writeTunnelConfig(socksPort, plan)
         serviceScope.launch(Dispatchers.IO) {
             if (stopping || !started) return@launch
             val engine = TunnelEngine.start(config.absolutePath, fd.fd)
@@ -289,6 +309,15 @@ class AetherVpnService : VpnService() {
                         ConnectionManager.markConnected(socksPort)
                         updateNotification(NotificationHelper.STATE_CONNECTED)
                         startLiveNotification()
+                        // Warm Xray's DNS cache + DoH connection for
+                        // the names apps ask for first. Xray family
+                        // only: the aether core has no internal
+                        // resolver cache to warm, so prefetching there
+                        // would be traffic for nothing. Starts only
+                        // after the real-traffic gate, so every query
+                        // provably rides the tunnel (DnsPrefetch is
+                        // loopback-SOCKS-only and fail-closed).
+                        if (profile.method.xrayFamily) startDnsPrefetch(socksPort)
                         return@launch
                     }
                     Engines.Gate.TIMED_OUT -> {
@@ -383,11 +412,13 @@ class AetherVpnService : VpnService() {
         }
     }
 
-    private fun establishTunnel(settings: Settings): ParcelFileDescriptor? {
+    private fun establishTunnel(settings: Settings, mtu: Int): ParcelFileDescriptor? {
         return runCatching {
             val builder = Builder()
                 .setSession(localized().getString(R.string.app_name))
-                .setMtu(settings.tunMtu.coerceIn(576, 9000))
+                // The AutoTuning plan's MTU (explicit user value or
+                // evidence-derived), identical to the hev yaml's.
+                .setMtu(mtu.coerceIn(576, 9000))
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
             // IPv6 inside the tunnel too, or v6 traffic leaks around it.
@@ -434,20 +465,119 @@ class AetherVpnService : VpnService() {
         }.getOrNull()
     }
 
-    private fun tcpBufferBytes(): Int {
-        val totalMem = runCatching {
-            val am = getSystemService(android.app.ActivityManager::class.java)
-            val info = android.app.ActivityManager.MemoryInfo()
-            am?.getMemoryInfo(info)
-            info.totalMem
-        }.getOrDefault(0L)
-        return tcpBufferBytesForRam(totalMem)
+    private fun totalRamBytes(): Long = runCatching {
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        val info = android.app.ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(info)
+        info.totalMem
+    }.getOrDefault(0L)
+
+    private fun writeTunnelConfig(socksPort: Int, plan: AutoTuning.Plan): File {
+        val file = File(cacheDir, "tunnel.yaml")
+        file.writeText(
+            buildHevTunnelYaml(socksPort, plan.mtu, plan.hevTcpBufferBytes),
+        )
+        return file
     }
 
-    private fun writeTunnelConfig(socksPort: Int, tunMtu: Int): File {
-        val file = File(cacheDir, "tunnel.yaml")
-        file.writeText(buildHevTunnelYaml(socksPort, tunMtu, tcpBufferBytes()))
-        return file
+    /**
+     * Measured evidence for [AutoTuning], gathered while the TUN does
+     * not exist yet so the underlay caps describe the real network.
+     * Every source is optional; absence degrades to the old defaults,
+     * never to a guess. RTT priority: this network's persisted EWMA
+     * (real tunnel samples) > last session's latency median > the
+     * advisor's direct-TCP median. The advisor's path MTU is used
+     * only when it measured the same transport the phone is on now.
+     */
+    private fun gatherTuningEvidence(): AutoTuning.Evidence {
+        val caps = underlayCaps()
+        val transport = when {
+            caps == null -> AutoTuning.Transport.UNKNOWN
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ->
+                AutoTuning.Transport.WIFI
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                AutoTuning.Transport.CELLULAR
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) ->
+                AutoTuning.Transport.ETHERNET
+            else -> AutoTuning.Transport.UNKNOWN
+        }
+        val advisor = NetworkAdvisor.state.value
+        val advisorSameTransport = advisor.fingerprint?.networkType
+            ?.equals(transport.name, ignoreCase = true) == true
+        val routeRtt = runCatching {
+            NetworkRouteMemory.recordFor(NetworkRouteMemory.currentNetworkHash(this))
+                ?.ewmaLatencyMs?.takeIf { it > 0 }
+        }.getOrNull()
+        val sessionPeak = ConnectionManager.stats.session.value
+            .let { maxOf(it.peakRx, it.peakTx) }
+            .takeIf { it > 0.0 }
+        return AutoTuning.Evidence(
+            transport = transport,
+            metered = caps?.let {
+                !it.hasCapability(
+                    android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
+                )
+            },
+            rttMs = routeRtt
+                ?: AutoTuning.medianRttMs(LatencyHistory.samples.value)
+                ?: advisor.fingerprint?.tcpMs?.takeIf { it > 0 },
+            peakBytesPerSec = listOfNotNull(sessionPeak, AutoTuning.peakBytesPerSec())
+                .maxOrNull(),
+            linkDownKbps = caps?.linkDownstreamBandwidthKbps?.takeIf { it > 0 },
+            advisorOptimalMtu = advisor.mtu?.optimal
+                ?.takeIf { it > 0 && advisorSameTransport },
+            totalRamBytes = totalRamBytes(),
+        )
+    }
+
+    /** Caps of the real underlay network (never our own VPN transport). */
+    private fun underlayCaps(): android.net.NetworkCapabilities? = runCatching {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            ?: return@runCatching null
+        cm.allNetworks
+            .mapNotNull { network ->
+                val caps = runCatching { cm.getNetworkCapabilities(network) }
+                    .getOrNull() ?: return@mapNotNull null
+                if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) {
+                    return@mapNotNull null
+                }
+                if (!caps.hasCapability(
+                        android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET,
+                    )
+                ) {
+                    return@mapNotNull null
+                }
+                caps to caps.hasCapability(
+                    android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED,
+                )
+            }
+            .sortedByDescending { it.second }
+            .firstOrNull()?.first
+    }.getOrNull()
+
+    // DNS cache/DoH warming (DnsPrefetch): once at connect, then a
+    // refresh well inside typical TTLs so the cache and the DoH
+    // connection stay warm for the whole session. Cancelled with
+    // everything else on stop; queries are loopback-SOCKS-only, so a
+    // refresh racing a teardown fails closed inside the dead proxy.
+    private var dnsPrefetchJob: kotlinx.coroutines.Job? = null
+
+    private fun startDnsPrefetch(socksPort: Int) {
+        dnsPrefetchJob?.cancel()
+        dnsPrefetchJob = serviceScope.launch(Dispatchers.IO) {
+            var first = true
+            while (isActive && started && !stopping) {
+                val warmed = DnsPrefetch.prefetch(socksPort)
+                if (first) {
+                    first = false
+                    AetherProcess.append(
+                        "[+] dns prefetch: $warmed/${DnsPrefetch.DOMAINS.size} " +
+                            "names warmed in-tunnel",
+                    )
+                }
+                delay(DNS_PREFETCH_REFRESH_MS)
+            }
+        }
     }
 
     private fun startForegroundCompat() {
@@ -520,6 +650,8 @@ class AetherVpnService : VpnService() {
         liveNotifJob = null
         settingsWatchJob?.cancel()
         settingsWatchJob = null
+        dnsPrefetchJob?.cancel()
+        dnsPrefetchJob = null
         // 1. Cut the stats source and stop the sampler first; the join is
         //    bounded inside StatsCollector so this returns almost at once.
         StatsBridge.tunnelStats = null
@@ -573,6 +705,9 @@ class AetherVpnService : VpnService() {
         // GUI window is wide; the loop still ends early on every core fatal
         // (startup timeout, no usable gateway, psiphon not installed).
         private const val READY_TIMEOUT_MS = 300_000L
+
+        /** DNS cache/DoH refresh cadence while connected. */
+        private const val DNS_PREFETCH_REFRESH_MS = 240_000L
     }
 }
 

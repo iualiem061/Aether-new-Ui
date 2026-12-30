@@ -1,37 +1,97 @@
-# v1.1.0: hand-authored baseline profile for the startup + connect hot path.
-# The rules list the app's own launch classes and the Compose window/UI glue
-# they touch on the way up, so the very first frame benefits from
-# profile-guided compilation after each install (androidx.profileinstaller
-# ships and compiles it on the device).
-# A full generated profile (from a Macrobenchmark run on real hardware) is
-# the next step - see the release report's performance section.
+# Hand-authored baseline profile for the startup + first-interaction
+# hot paths (androidx.profileinstaller compiles these on device after
+# install, so the first frames and first taps benefit).
+#
+# Coverage: process start (App/MainActivity), the stores and route
+# memory read before the first frame, the Compose shell + all four
+# tabs and their shared components/theme/motion, the connect path
+# entry points, and the localhost dashboard (activity + server +
+# lazy-flag serving). Class names are the real compiled names -
+# top-level Compose functions live in <File>Kt classes, so e.g.
+# HomeScreen is ui/screens/HomeScreenKt (the old profile named
+# non-existent classes like ui/screens/HomeScreen and silently
+# covered nothing there).
+#
+# A full generated profile (Macrobenchmark on real hardware) remains
+# the next step; keep this list to classes a cold start / first
+# minute actually touches - bloating it slows profile compilation
+# and dexopt for no gain.
+#
+# --- process start ---------------------------------------------------
 HSPLcom/aethergui/app/App;->onCreate()V
+HSPLcom/aethergui/app/App;->newImageLoader()Lcoil/ImageLoader;
 HSPLcom/aethergui/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/aethergui/app/MainActivity;->onStart()V
 HSPLcom/aethergui/app/MainActivity;->onResume()V
+HSPLcom/aethergui/app/MainActivity;->onNewIntent(Landroid/content/Intent;)V
+HSPLcom/aethergui/app/MainActivityKt;->**(**)**
+# --- state read before / during the first frame ----------------------
 HSPLcom/aethergui/app/core/ConnectionManager;-><clinit>()V
 HSPLcom/aethergui/app/core/ConnectionManager;->init(Landroid/content/Context;Lkotlinx/coroutines/CoroutineScope;)V
 HSPLcom/aethergui/app/core/SettingsStore;-><init>(Landroid/content/Context;)V
 HSPLcom/aethergui/app/core/SettingsStore;->read()Lcom/aethergui/app/core/Settings;
 HSPLcom/aethergui/app/core/ProfileStore;-><init>(Landroid/content/Context;)V
+HSPLcom/aethergui/app/core/ProfileStore;->**(**)**
+HSPLcom/aethergui/app/core/Availability;->init(Landroid/content/Context;)V
+HSPLcom/aethergui/app/core/CrashGuard;->install(Landroid/content/Context;)V
 HSPLcom/aethergui/app/core/ModelsKt;->**(**)**
-HSPLcom/aethergui/app/ui/AppRoot;->**(**)**
+HSPLcom/aethergui/app/core/Countries;->**(**)**
+HSPLcom/aethergui/app/util/FormatKt;->**(**)**
+# --- Compose shell, theme, motion ------------------------------------
 HSPLcom/aethergui/app/ui/AppRootKt;->**(**)**
-HSPLcom/aethergui/app/ui/screens/HomeScreen;->**(**)**
-HSPLcom/aethergui/app/ui/theme/AetherTheme;->**(**)**
 HSPLcom/aethergui/app/ui/theme/AetherThemeKt;->**(**)**
-HSPLcom/aethergui/app/ui/theme/GlassStyle;->**(**)**
-HSPLcom/aethergui/app/ui/theme/Aurora;->**(**)**
+HSPLcom/aethergui/app/ui/theme/AetherThemeHostKt;->**(**)**
+HSPLcom/aethergui/app/ui/theme/GlassStyleKt;->**(**)**
+HSPLcom/aethergui/app/ui/theme/AuroraKt;->**(**)**
 HSPLcom/aethergui/app/ui/motion/**->**(**)**
-HSPLcom/aethergui/app/ui/components/ConnectControl;->**(**)**
+# --- shared components (nav, cards, flags, dropdowns) ----------------
+HSPLcom/aethergui/app/ui/components/NavBarKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/NavTideKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/CommonKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/ConnectControlKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/FlagKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/DropdownsKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/PlainStatus;->**(**)**
+HSPLcom/aethergui/app/ui/components/PlainStatusKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/BrandIconsKt;->**(**)**
+HSPLcom/aethergui/app/ui/components/PremiumDetailsKt;->**(**)**
+# --- the four tabs + home cards --------------------------------------
+HSPLcom/aethergui/app/ui/screens/HomeScreenKt;->**(**)**
+HSPLcom/aethergui/app/ui/screens/HomeCheckpointKt;->**(**)**
+HSPLcom/aethergui/app/ui/screens/HomeUsageCardKt;->**(**)**
+HSPLcom/aethergui/app/ui/screens/ProfilesScreenKt;->**(**)**
+HSPLcom/aethergui/app/ui/screens/LogsScreenKt;->**(**)**
+HSPLcom/aethergui/app/ui/screens/SettingsScreenKt;->**(**)**
+HSPLcom/aethergui/app/ui/screens/StatsScreenKt;->**(**)**
+# --- connect path entry points ---------------------------------------
 HSPLcom/aethergui/app/service/AetherVpnService;->onCreate()V
 HSPLcom/aethergui/app/service/AetherVpnService;->onStartCommand(Landroid/content/Intent;II)I
 HSPLcom/aethergui/app/service/NotificationHelper;->**(**)**
 HSPLcom/aethergui/app/service/NotificationStats;->**(**)**
+# --- localhost dashboard (open + lazy flags) --------------------------
+HSPLcom/aethergui/app/DashboardActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/aethergui/app/DashboardActivity;->onResume()V
+HSPLcom/aethergui/app/DashboardServer;->start(Landroid/content/Context;)I
+HSPLcom/aethergui/app/DashboardServer;->stop()V
+HSPLcom/aethergui/app/DashboardServer;->url()Ljava/lang/String;
+HSPLcom/aethergui/app/DashboardServer;->**(**)**
+HSPLcom/aethergui/app/core/Subscriptions;->**(**)**
+# --- class-load (startup) set ----------------------------------------
 Lcom/aethergui/app/App;
 Lcom/aethergui/app/MainActivity;
+Lcom/aethergui/app/DashboardActivity;
+Lcom/aethergui/app/DashboardServer;
 Lcom/aethergui/app/core/ConnectionManager;
 Lcom/aethergui/app/core/SettingsStore;
 Lcom/aethergui/app/core/ProfileStore;
-Lcom/aethergui/app/ui/AppRoot;
-Lcom/aethergui/app/ui/screens/HomeScreen;
+Lcom/aethergui/app/core/Availability;
+Lcom/aethergui/app/core/CrashGuard;
+Lcom/aethergui/app/core/Subscriptions;
+Lcom/aethergui/app/ui/AppRootKt;
+Lcom/aethergui/app/ui/screens/HomeScreenKt;
+Lcom/aethergui/app/ui/screens/ProfilesScreenKt;
+Lcom/aethergui/app/ui/screens/LogsScreenKt;
+Lcom/aethergui/app/ui/screens/SettingsScreenKt;
+Lcom/aethergui/app/ui/components/NavBarKt;
+Lcom/aethergui/app/ui/components/FlagKt;
+Lcom/aethergui/app/ui/theme/AetherThemeHostKt;
