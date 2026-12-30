@@ -196,7 +196,7 @@ object Engines {
             XrayProcess.stop()
             active = Kind.AETHER
             val args = AetherArgs.build(profile, s, context.filesDir)
-            AetherProcess.start(context, args, AetherArgs.envFor(s))
+            AetherProcess.start(context, args, AetherArgs.envFor(s, profile))
         }
     }
 

@@ -11,8 +11,14 @@ enum class Method {
     @SerialName("gool_classic") GOOL_CLASSIC,
     @SerialName("mim") MIM,
     @SerialName("tor") TOR,
+    /** Plain Tor with no WARP/MASQUE tunnel underneath (--tor-only). */
+    @SerialName("tor_only") TOR_ONLY,
     @SerialName("psiphon") PSIPHON,
     @SerialName("psiphon_only") PSIPHON_ONLY,
+    @SerialName("tor_reverse") TOR_REVERSE,
+    @SerialName("psiphon_reverse") PSIPHON_REVERSE,
+    /** Cloudflare Zero Trust over MASQUE; team/auth ride the environment. */
+    @SerialName("zero_trust") ZERO_TRUST,
     // v1.0.20, injected from PattNG: the Xray engine (VLESS/Trojan/VMess)
     // runs as a second bundled core and speaks the protocols every Iranian
     // provider hands out as share links. Same SOCKS port, same tun2socks
@@ -216,7 +222,14 @@ val Method.routeFamily: Boolean
 /** v1.0.20: Xray servers sit abroad by design - no exit steering exists and
  *  none is needed; the picker hides the exit section for this family. */
 val Method.picksOwnExit: Boolean
-    get() = this == Method.TOR || this == Method.PSIPHON || this == Method.PSIPHON_ONLY || this.xrayFamily
+    get() = this == Method.TOR || this == Method.TOR_ONLY || this == Method.TOR_REVERSE ||
+        this == Method.PSIPHON || this == Method.PSIPHON_ONLY ||
+        this == Method.TOR_REVERSE || this == Method.PSIPHON_REVERSE ||
+        this == Method.ZERO_TRUST || this.xrayFamily
+
+/** True for both Tor shapes: Tor inside WARP and plain Tor alone. */
+val Method.torFamily: Boolean
+    get() = this == Method.TOR || this == Method.TOR_ONLY || this == Method.TOR_REVERSE
 
 /** True when the method carries a TLS-based MASQUE hop the SNI/opener/ECH
  *  flags apply to (everything in [masqueFamily] except psiphon-only, whose
@@ -299,6 +312,21 @@ data class Profile(
     val apiHost: String = "",
     /** Psiphon only: --psiphon-region, a preferred exit region (e.g. DE). */
     val psiphonRegion: String = "",
+    // -- Zero Trust only. Team and every auth value are handed to the core
+    // through its environment (AETHER_TEAM / AETHER_ACCESS_*), never argv,
+    // so they cannot surface in a process listing or an args log line.
+    /** Team name from <team>.cloudflareaccess.com; env AETHER_TEAM. */
+    val zeroTrustTeam: String = "",
+    /** One-time-code sign-in address; env AETHER_ACCESS_EMAIL. */
+    val zeroTrustAccessEmail: String = "",
+    /** Enrolment token already obtained by signing in; env AETHER_ACCESS_TOKEN. */
+    val zeroTrustAccessToken: String = "",
+    /** Service-token client id; env AETHER_ACCESS_CLIENT_ID. */
+    val zeroTrustClientId: String = "",
+    /** Service-token client secret; env AETHER_ACCESS_CLIENT_SECRET. */
+    val zeroTrustClientSecret: String = "",
+    /** Route HTTP/HTTPS through the organization gateway proxy (--gateway). */
+    val zeroTrustGateway: Boolean = false,
     // -- v1.0.17, the core's in-tunnel routing lists: block refuses the
     // connection outright, direct sends it out of the REAL interface
     // (banking apps, LAN, domestic sites that reject foreign IPs).
@@ -308,6 +336,33 @@ data class Profile(
     /** --route-direct: destinations that go out of the real interface, comma list. */
     val routeDirect: String = "",
     val extraArgs: String = "",
+    // Advanced core v2.5.0 options (clean grouped UI, empty = core default).
+    val torBridgeLines: String = "",
+    val torRelays: String = "",
+    val torRelayPorts: String = "",
+    val torHttpPort: Int = 0,
+    val psiphonMode: String = "",
+    val psiphonCdnIps: String = "",
+    val psiphonCdnSni: String = "",
+    val psiphonCdnSets: String = "",
+    val psiphonHttpPort: Int = 0,
+    val psiphonServerEntries: String = "",
+    val psiphonConfigJson: String = "",
+    val httpProxyPort: Int = 0,
+    val exitLocSecs: Int = 0,
+    val statsSecs: Int = 0,
+    val logLevel: String = "",
+    val perfProfile: String = "",
+    val tlsVerify: Boolean = false,
+    val insecure: Boolean = false,
+    val echDomain: String = "",
+    val h2Peer: String = "",
+    val goolPeer: String = "",
+    val wgPeer: String = "",
+    val noProfileRetry: Boolean = false,
+    val noQuicV2: Boolean = false,
+    val tlsAdvanced: String = "",
+
     // -- v1.0.20, the Xray engine (PattNG injection): VLESS/Trojan/VMess live
     // on a real server instead of the WARP family, so these fields describe
     // the outbound the core dials. Everything downstream (tun2socks, stats,
@@ -399,7 +454,10 @@ data class Profile(
         val material = listOf(
             method.name, peer, sni, exitLoc, nat64, handshakeVia,
             upstreamProxy, wiwOuter, wiwInner, mimOuter, mimInner,
-            psiphonRegion, xrayAddress, xrayPort.toString(), xrayId,
+            psiphonRegion, torBridges.name,
+            zeroTrustTeam, zeroTrustAccessEmail, zeroTrustAccessToken,
+            zeroTrustClientId, zeroTrustClientSecret, zeroTrustGateway.toString(),
+            xrayAddress, xrayPort.toString(), xrayId,
             xrayFlow, xrayCipher, xraySecurity.name, xrayTransport.name,
             xraySni, xrayHost, xrayPath, xrayPbk, xraySid, xrayXhttpMode, xrayXhttpExtra,
             xrayObfs, xrayObfsPassword, chainProfileId,
@@ -419,8 +477,12 @@ val Method.methodLabel: String
         Method.GOOL_CLASSIC -> "WiW"
         Method.MIM -> "MiM"
         Method.TOR -> "Tor"
+        Method.TOR_ONLY -> "Tor only"
         Method.PSIPHON -> "Psiphon"
         Method.PSIPHON_ONLY -> "Psiphon"
+        Method.ZERO_TRUST -> "Zero Trust"
+        Method.TOR_REVERSE -> "Tor reverse"
+        Method.PSIPHON_REVERSE -> "Psiphon reverse"
         Method.VLESS -> "VLESS"
         Method.TROJAN -> "Trojan"
         Method.VMESS -> "VMess"
@@ -463,7 +525,8 @@ val Method.chainableTcp: Boolean
  *  WireGuard, so it does not. */
 val Method.masqueFamily: Boolean
     get() = this == Method.MASQUE || this == Method.GOOL || this == Method.MIM ||
-        this == Method.TOR || this == Method.PSIPHON
+        this == Method.TOR || this == Method.PSIPHON || this == Method.ZERO_TRUST ||
+        this == Method.TOR_REVERSE || this == Method.PSIPHON_REVERSE
 
 @Serializable
 data class IpInfo(

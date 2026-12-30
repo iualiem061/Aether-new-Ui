@@ -399,6 +399,10 @@ object NetworkAdvisor {
             Method.GOOL_CLASSIC -> args += "--gool-classic"
             Method.MIM -> args += "--mim"
             Method.TOR -> { args += "--masque" }
+            Method.TOR_ONLY -> { args += "--tor-only" }
+            // No team/auth in a probe combo: this only measures the
+            // MASQUE carrier, never enrols into an organization.
+            Method.ZERO_TRUST -> { args += "--masque" }
             // The advisor never queues these itself, but hand them sane
             // probes if a saved profile ever feeds one in.
             Method.PSIPHON -> { args += "--psiphon-only" }
@@ -410,8 +414,11 @@ object NetworkAdvisor {
         }
         args += listOf("--bind", "127.0.0.1:$PROBE_PORT")
         // Fresh scan per combo so every candidate is measured from zero.
-        args += listOf("--scan", "balanced")
-        args += listOf("--no-quick-reconnect")
+        // Tor-only has no WARP endpoint to scan for.
+        if (combo.method != Method.TOR_ONLY) {
+            args += listOf("--scan", "balanced")
+            args += listOf("--no-quick-reconnect")
+        }
         if (combo.method == Method.MASQUE) {
             if (combo.snis.isNotBlank()) {
                 args += listOf(

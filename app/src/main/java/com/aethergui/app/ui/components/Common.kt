@@ -526,9 +526,10 @@ fun Method.shapeFor(): androidx.compose.ui.graphics.Shape = when (this) {
     Method.GOOL -> MaterialShapes.Cookie9Sided.toShape()
     Method.GOOL_CLASSIC -> MaterialShapes.Clover8Leaf.toShape()
     Method.MIM -> MaterialShapes.SoftBurst.toShape()
-    Method.TOR -> MaterialShapes.Puffy.toShape()
+    Method.TOR, Method.TOR_ONLY, Method.TOR_REVERSE -> MaterialShapes.Puffy.toShape()
     Method.PSIPHON -> MaterialShapes.Clover4Leaf.toShape()
     Method.PSIPHON_ONLY -> MaterialShapes.Sunny.toShape()
+    Method.ZERO_TRUST -> MaterialShapes.Pill.toShape()
     // v1.0.20: real servers get the classic shield seat.
     // v1.0.22: the two new Xray protocols keep it.
     Method.VLESS, Method.TROJAN, Method.VMESS, Method.SS, Method.HYSTERIA2 ->

@@ -70,6 +70,8 @@ object AetherArgs {
             Method.GOOL_CLASSIC -> args += "--gool-classic"
             Method.MIM -> args += "--mim"
             Method.TOR -> { args += "--masque"; args += "--tor" }
+            // Plain Tor, no WARP underneath: the main SOCKS port IS Tor.
+            Method.TOR_ONLY -> args += "--tor-only"
             // Psiphon rides inside the WARP tunnel: the usual proxy keeps the
             // warp exit and a second one (--psiphon-bind, 1821) comes out of
             // psiphon. Psiphon-only drops WARP entirely: the main SOCKS port
@@ -77,6 +79,15 @@ object AetherArgs {
             // exit that free WARP can never hand out from Iran.
             Method.PSIPHON -> { args += "--masque"; args += "--psiphon" }
             Method.PSIPHON_ONLY -> args += "--psiphon-only"
+            Method.TOR_REVERSE -> { args += "--masque"; args += "--tor-reverse" }
+            Method.PSIPHON_REVERSE -> { args += "--masque"; args += "--psiphon-reverse" }
+            // Zero Trust is MASQUE enrolment into an organization. The
+            // team and auth values deliberately do NOT ride argv (see
+            // envFor): only the non-secret gateway switch is a flag.
+            Method.ZERO_TRUST -> {
+                args += "--masque"
+                if (profile.zeroTrustGateway) args += "--gateway"
+            }
             // v1.0.20: the Xray family never reaches the aether binary -
             // Engines routes it to XrayProcess. Kept explicit so a routing
             // mistake can never silently build an aether argv for it.
@@ -89,7 +100,7 @@ object AetherArgs {
         // built-in enroll endpoint is blocked, and a preferred Psiphon exit
         // region. Only passed when the profile actually carries a value, so
         // the core defaults stay untouched otherwise.
-        if (profile.method != Method.PSIPHON_ONLY) {
+        if (profile.method != Method.PSIPHON_ONLY && profile.method != Method.TOR_ONLY) {
             profile.apiAddress.trim().takeIf { it.isNotEmpty() }?.let {
                 args += listOf("--api-address", it)
             }
@@ -100,7 +111,7 @@ object AetherArgs {
                 args += listOf("--api-host", it)
             }
         }
-        if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
+        if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY || profile.method == Method.PSIPHON_REVERSE) {
             profile.psiphonRegion.trim().takeIf { it.isNotEmpty() }?.let {
                 args += listOf("--psiphon-region", it)
             }
@@ -112,7 +123,7 @@ object AetherArgs {
         // Tor bridge policy (v1.0.12): the core fetches obfs4 bridges on its
         // own when plain Tor looks blocked; the profile only nudges that
         // judgment - straight to bridges, or never at all.
-        if (profile.method == Method.TOR) {
+        if (profile.method.torFamily) {
             when (profile.torBridges) {
                 TorBridges.BRIDGES_FIRST -> args += "--tor-bridges"
                 TorBridges.OFF -> args += "--no-tor-bridges"
@@ -159,9 +170,11 @@ object AetherArgs {
         if (profile.upstreamProxy.isNotBlank()) {
             args += listOf("--upstream", profile.upstreamProxy.trim())
         }
-        if (profile.peer.isNotBlank() && profile.method != Method.PSIPHON_ONLY) {
+        if (profile.peer.isNotBlank() && profile.method != Method.PSIPHON_ONLY &&
+            profile.method != Method.TOR_ONLY
+        ) {
             args += listOf("--peer", profile.peer)
-        } else if (profile.method != Method.PSIPHON_ONLY) {
+        } else if (profile.method != Method.PSIPHON_ONLY && profile.method != Method.TOR_ONLY) {
             // Core accepts: turbo | balanced | thorough | verified | ironclad.
             args += listOf("--scan", scanArg(profile.scanMode))
         }
@@ -184,16 +197,18 @@ object AetherArgs {
         }
         // Resolvers used INSIDE the tunnel ("--dns <list>"). Empty keeps the
         // core default (1.1.1.1,1.0.0.1); "off" would pass through verbatim.
-        if (profile.tunnelDns.isNotBlank()) {
+        if (profile.tunnelDns.isNotBlank() && profile.method != Method.TOR_ONLY) {
             val list = profile.tunnelDns.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",")
             if (list.isNotEmpty()) args += listOf("--dns", list)
         }
         // Core v2.5.0 defaults to "firewall" noise on MASQUE and "balanced" on
         // WireGuard/gool, so OFF must be passed explicitly: leaving the flag
         // out silently turned the user's "off" back into the core default.
-        args += listOf("--noize", noizeArg(profile.noize))
-        if (profile.h2) args += "--h2"
-        if (profile.fragment) {
+        if (profile.method != Method.TOR_ONLY) {
+            args += listOf("--noize", noizeArg(profile.noize))
+        }
+        if (profile.h2 && profile.method != Method.TOR_ONLY) args += "--h2"
+        if (profile.fragment && profile.method != Method.TOR_ONLY) {
             // Core v2.5.0: "--fragment ... the TLS ClientHello on the HTTP/2
             // transport AND on the calls to the WARP API, whatever the
             // transport". So it does NOT require --h2 (that is the 2.5.1
@@ -217,9 +232,11 @@ object AetherArgs {
         }
         // Ordered TLS key-share groups. The profile wins; otherwise the
         // global fingerprint preset from Settings applies (v1.0.11).
-        if (profile.tlsGroups.isNotBlank()) {
+        if (profile.tlsGroups.isNotBlank() && profile.method != Method.TOR_ONLY) {
             args += listOf("--tls-groups", profile.tlsGroups.trim())
-        } else if (settings.tlsFingerprint != TlsFingerprint.DEFAULT) {
+        } else if (settings.tlsFingerprint != TlsFingerprint.DEFAULT &&
+            profile.method != Method.TOR_ONLY
+        ) {
             args += listOf("--tls-groups", tlsGroupsFor(settings.tlsFingerprint))
         }
 
@@ -231,7 +248,7 @@ object AetherArgs {
             args += listOf("--keepalive", keepalive.toString())
         }
         // MASQUE data-plane validation window and auto-reconnect delay.
-        if (profile.method == Method.MASQUE) {
+        if (profile.method == Method.MASQUE || profile.method == Method.ZERO_TRUST) {
             if (profile.validateSecs > 0) args += listOf("--validate-secs", profile.validateSecs.toString())
             if (profile.reconnectSecs > 0) args += listOf("--reconnect-secs", profile.reconnectSecs.toString())
         }
@@ -239,7 +256,9 @@ object AetherArgs {
         // speed by the user (--no-data-check); on by default because a
         // gateway that answers the handshake and drops data is the classic
         // "connected but nothing loads" trap.
-        if (!settings.strictDataCheck) args += "--no-data-check"
+        if (!settings.strictDataCheck && profile.method != Method.TOR_ONLY) {
+            args += "--no-data-check"
+        }
         // Pre-pinned hops: hand the scanner answers somebody already found.
         if (profile.method == Method.GOOL_CLASSIC) {
             if (profile.wiwOuter.isNotBlank()) args += listOf("--wiw-outer", profile.wiwOuter.trim())
@@ -277,14 +296,18 @@ object AetherArgs {
         // 180s), so the Psiphon methods keep a wider floor.
         val startupSecs = if (settings.startupSecs > 0) {
             settings.startupSecs.coerceAtLeast(
-                if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
+                if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY || profile.method == Method.PSIPHON_REVERSE ||
+                    profile.method == Method.TOR_ONLY
+                ) {
                     PSIPHON_STARTUP_SECS
                 } else {
                     30
                 },
             )
         } else {
-            if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY) {
+            if (profile.method == Method.PSIPHON || profile.method == Method.PSIPHON_ONLY || profile.method == Method.PSIPHON_REVERSE ||
+                profile.method == Method.TOR_ONLY
+            ) {
                 PSIPHON_STARTUP_SECS
             } else {
                 STARTUP_SECS
@@ -298,7 +321,7 @@ object AetherArgs {
         // --peer the user's choice must always win. One of the two flags is
         // ALWAYS passed now - unset, the core prompts on stdin and a
         // GUI-spawned core would sit waiting on a console it does not have.
-        if (profile.peer.isBlank()) {
+        if (profile.peer.isBlank() && profile.method != Method.TOR_ONLY) {
             // v1.1.4: the static-IP option FORCES the cache reuse even when
             // the standalone quick-reconnect switch is off - one pinned
             // gateway is the whole point of "the IP must not change".
@@ -308,6 +331,38 @@ object AetherArgs {
                 "--no-quick-reconnect"
             }
         }
+
+
+        // Advanced core options; empty/0 keeps core defaults.
+        if (profile.method.torFamily) {
+            profile.torBridgeLines.lines().map{it.trim()}.filter{it.isNotEmpty()}.forEach{args+=listOf("--tor-bridge",it)}
+            if(profile.torRelays.isNotBlank())args+=listOf("--tor-relays",profile.torRelays.trim())
+            if(profile.torRelayPorts.isNotBlank())args+=listOf("--tor-relay-ports",profile.torRelayPorts.trim())
+            if(profile.torHttpPort>0)args+=listOf("--tor-http","127.0.0.1:${profile.torHttpPort}")
+        }
+        if (profile.method==Method.PSIPHON||profile.method==Method.PSIPHON_ONLY||profile.method==Method.PSIPHON_REVERSE) {
+            if(profile.psiphonMode.isNotBlank())args+=listOf("--psiphon-mode",profile.psiphonMode.trim())
+            if(profile.psiphonCdnIps.isNotBlank())args+=listOf("--psiphon-cdn-ips",profile.psiphonCdnIps.trim())
+            if(profile.psiphonCdnSni.isNotBlank())args+=listOf("--psiphon-cdn-sni",profile.psiphonCdnSni.trim())
+            if(profile.psiphonCdnSets.isNotBlank())args+=listOf("--psiphon-cdn-sets",profile.psiphonCdnSets.trim())
+            if(profile.psiphonHttpPort>0)args+=listOf("--psiphon-http","127.0.0.1:${profile.psiphonHttpPort}")
+            if(profile.psiphonServerEntries.isNotBlank())args+=listOf("--psiphon-server-entries",profile.psiphonServerEntries.trim())
+            if(profile.psiphonConfigJson.isNotBlank())args+=listOf("--psiphon-config",profile.psiphonConfigJson.trim())
+        }
+        if(profile.httpProxyPort>0)args+=listOf("--http-proxy","$bindAddr:${profile.httpProxyPort}")
+        if(profile.exitLocSecs>0)args+=listOf("--exit-loc-secs",profile.exitLocSecs.toString())
+        if(profile.statsSecs>0){args+="--stats";args+=listOf("--stats-secs",profile.statsSecs.toString())}
+        if(profile.logLevel.isNotBlank())args+=listOf("--log-level",profile.logLevel.trim())
+        if(profile.perfProfile.isNotBlank())args+=listOf("--perf",profile.perfProfile.trim())
+        if(profile.tlsVerify)args+="--tls-verify"
+        if(profile.insecure)args+="--insecure"
+        if(profile.echDomain.isNotBlank()&&profile.method.masqueCarrier)args+=listOf("--ech-domain",profile.echDomain.trim())
+        if(profile.h2Peer.isNotBlank())args+=listOf("--h2-peer",profile.h2Peer.trim())
+        if(profile.goolPeer.isNotBlank())args+=listOf("--gool-peer",profile.goolPeer.trim())
+        if(profile.wgPeer.isNotBlank())args+=listOf("--wg-peer",profile.wgPeer.trim())
+        if(profile.noProfileRetry)args+="--no-profile-retry"
+        if(profile.noQuicV2)args+="--no-quic-v2"
+        if(profile.tlsAdvanced.isNotBlank())args+=splitQuoted(profile.tlsAdvanced)
 
         args += splitQuoted(settings.argsExtra)
         args += splitQuoted(profile.extraArgs)
@@ -328,7 +383,7 @@ object AetherArgs {
      *  v1.1.8 adds the two through-tunnel patience dials (AETHER_TCP_CONNECT_SECS,
      *  AETHER_TCP_KEEPALIVE_SECS) - both are only sent when the person picked
      *  a value, so 0 keeps the core's own defaults untouched. */
-    fun envFor(settings: Settings): Map<String, String> = buildMap {
+    fun envFor(settings: Settings, profile: Profile? = null): Map<String, String> = buildMap {
         if (settings.endpointCooldownSecs > 0) {
             put("AETHER_WG_ENDPOINT_COOLDOWN_SECS", settings.endpointCooldownSecs.toString())
         }
@@ -337,6 +392,22 @@ object AetherArgs {
         }
         if (settings.tcpKeepaliveSecs > 0) {
             put("AETHER_TCP_KEEPALIVE_SECS", settings.tcpKeepaliveSecs.toString())
+        }
+        // Zero Trust team/auth: environment only, never argv (process
+        // listings and args logging would expose the secret/token).
+        // Blank values stay absent so the core's own prompts/defaults
+        // are untouched; non-Zero-Trust profiles never leak them either.
+        if (profile?.method == Method.ZERO_TRUST) {
+            profile.zeroTrustTeam.trim().takeIf { it.isNotEmpty() }
+                ?.let { put("AETHER_TEAM", it) }
+            profile.zeroTrustAccessEmail.trim().takeIf { it.isNotEmpty() }
+                ?.let { put("AETHER_ACCESS_EMAIL", it) }
+            profile.zeroTrustAccessToken.trim().takeIf { it.isNotEmpty() }
+                ?.let { put("AETHER_ACCESS_TOKEN", it) }
+            profile.zeroTrustClientId.trim().takeIf { it.isNotEmpty() }
+                ?.let { put("AETHER_ACCESS_CLIENT_ID", it) }
+            profile.zeroTrustClientSecret.trim().takeIf { it.isNotEmpty() }
+                ?.let { put("AETHER_ACCESS_CLIENT_SECRET", it) }
         }
     }
 

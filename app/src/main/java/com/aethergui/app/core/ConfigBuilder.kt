@@ -422,8 +422,8 @@ object ConfigBuilder {
 
     /** Per-candidate budget handed to the core / probe loop. */
     fun budgetSecs(profile: Profile): Int = when (profile.method) {
-        Method.PSIPHON, Method.PSIPHON_ONLY -> 150
-        Method.TOR -> 120
+        Method.PSIPHON, Method.PSIPHON_ONLY, Method.PSIPHON_REVERSE -> 150
+        Method.TOR, Method.TOR_ONLY, Method.TOR_REVERSE -> 120
         else -> if (profile.method.xrayFamily) 45 else 65
     }
 
@@ -747,7 +747,7 @@ object ConfigBuilder {
                             )
                         else -> {}
                     }
-                    env.putAll(AetherArgs.envFor(settings))
+                    env.putAll(AetherArgs.envFor(settings, profile))
                     command = listOf(
                         File(context.applicationInfo.nativeLibraryDir, "libaether.so")
                             .absolutePath,

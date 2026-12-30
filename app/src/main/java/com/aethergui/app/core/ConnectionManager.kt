@@ -769,6 +769,9 @@ object ConnectionManager {
         Method.MASQUE, Method.MIM -> profile.handshakeVia
         Method.GOOL -> profile.nat64
         Method.PSIPHON, Method.PSIPHON_ONLY -> profile.psiphonRegion
+        // Tor-only (circuit) and Zero Trust (organization gateway)
+        // decide their own exit; no pinned country to remember.
+        Method.TOR_ONLY, Method.ZERO_TRUST, Method.TOR_REVERSE, Method.PSIPHON_REVERSE -> ""
         else -> ""
     }.trim().uppercase(java.util.Locale.US)
 

@@ -170,8 +170,12 @@ private fun methodLabelRes(method: Method): Int = when (method) {
     Method.GOOL_CLASSIC -> R.string.method_gool_classic
     Method.MIM -> R.string.method_mim
     Method.TOR -> R.string.method_tor
+    Method.TOR_ONLY -> R.string.method_tor_only
+    Method.TOR_REVERSE -> R.string.method_tor_reverse
+    Method.PSIPHON_REVERSE -> R.string.method_psiphon_reverse
     Method.PSIPHON -> R.string.method_psiphon
     Method.PSIPHON_ONLY -> R.string.method_psiphon_only
+    Method.ZERO_TRUST -> R.string.method_zero_trust
     Method.VLESS -> R.string.method_vless
     Method.TROJAN -> R.string.method_trojan
     Method.VMESS -> R.string.method_vmess
@@ -186,8 +190,12 @@ private fun methodHintRes(method: Method): Int = when (method) {
     Method.GOOL_CLASSIC -> R.string.method_gool_classic_hint
     Method.MIM -> R.string.method_mim_hint
     Method.TOR -> R.string.method_tor_hint
+    Method.TOR_ONLY -> R.string.method_tor_only
+    Method.TOR_REVERSE -> R.string.method_tor_reverse
+    Method.PSIPHON_REVERSE -> R.string.method_psiphon_reverse_hint
     Method.PSIPHON -> R.string.method_psiphon_hint
     Method.PSIPHON_ONLY -> R.string.method_psiphon_only_hint
+    Method.ZERO_TRUST -> R.string.method_zero_trust_hint
     Method.VLESS -> R.string.method_vless_hint
     Method.TROJAN -> R.string.method_trojan_hint
     Method.VMESS -> R.string.method_vmess_hint
@@ -226,6 +234,12 @@ fun ConfigBuilderSheet(onDismiss: () -> Unit) {
     var echName by rememberSaveable { mutableStateOf(Ech.OFF.name) }
     var torBridgesName by rememberSaveable { mutableStateOf(TorBridges.AUTO.name) }
     var showInvalid by rememberSaveable { mutableStateOf(false) }
+    var ztTeam by rememberSaveable { mutableStateOf("") }
+    var ztEmail by rememberSaveable { mutableStateOf("") }
+    var ztToken by remember { mutableStateOf("") }
+    var ztId by rememberSaveable { mutableStateOf("") }
+    var ztSecret by remember { mutableStateOf("") }
+    var ztGateway by rememberSaveable { mutableStateOf(false) }
 
     // Xray server picks (the five server methods).
     var xrayAddress by rememberSaveable { mutableStateOf("") }
@@ -287,6 +301,12 @@ fun ConfigBuilderSheet(onDismiss: () -> Unit) {
         xrayPbk = xrayPbk.trim(),
         xraySid = xraySid.trim(),
         xrayInsecure = xrayInsecure,
+        zeroTrustTeam = if (method == Method.ZERO_TRUST) ztTeam.trim().lowercase() else "",
+        zeroTrustAccessEmail = if (method == Method.ZERO_TRUST) ztEmail.trim() else "",
+        zeroTrustAccessToken = if (method == Method.ZERO_TRUST) ztToken.trim() else "",
+        zeroTrustClientId = if (method == Method.ZERO_TRUST) ztId.trim() else "",
+        zeroTrustClientSecret = if (method == Method.ZERO_TRUST) ztSecret.trim() else "",
+        zeroTrustGateway = method == Method.ZERO_TRUST && ztGateway,
     )
 
     ModalBottomSheet(
@@ -748,11 +768,24 @@ fun ConfigBuilderSheet(onDismiss: () -> Unit) {
                         onSelect = { ipVersionName = it },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (method == Method.ZERO_TRUST) {
+                        OutlinedTextField(ztTeam,{ztTeam=it},label={Text(stringResource(R.string.zt_team))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztEmail,{ztEmail=it},label={Text(stringResource(R.string.zt_email))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztToken,{ztToken=it},label={Text(stringResource(R.string.zt_token))},singleLine=true,visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztId,{ztId=it},label={Text(stringResource(R.string.zt_client_id))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztSecret,{ztSecret=it},label={Text(stringResource(R.string.zt_client_secret))},singleLine=true,visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+                        BuilderSwitchRow(label=stringResource(R.string.zt_gateway),checked=ztGateway,onCheckedChange={ztGateway=it})
+                    }
                     if (method.masqueCarrier) {
-                        BuilderSwitchRow(
-                            label = stringResource(R.string.profile_h2),
-                            checked = h2,
-                            onCheckedChange = { h2 = it },
+                        SelectionField(
+                            label = stringResource(R.string.profile_carrier),
+                            selectedKey = if (h2) "H2" else "H3",
+                            options = listOf(
+                                DropdownOption("H3", stringResource(R.string.carrier_h3), stringResource(R.string.carrier_h3_hint)),
+                                DropdownOption("H2", stringResource(R.string.carrier_h2), stringResource(R.string.carrier_h2_hint)),
+                            ),
+                            onSelect = { h2 = it == "H2" },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         BuilderSwitchRow(
                             label = stringResource(R.string.profile_fragment),

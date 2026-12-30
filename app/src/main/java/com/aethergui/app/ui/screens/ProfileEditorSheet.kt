@@ -217,6 +217,37 @@ fun ProfileEditorSheet(
     // v1.0.22, the protocol-combination option: the profile id this config
     // tunnels through (standard Xray proxySettings chaining); "" = direct.
     var chainPick by remember { mutableStateOf(initial?.chainProfileId ?: "") }
+    var ztTeam by remember { mutableStateOf(initial?.zeroTrustTeam ?: "") }
+    var ztEmail by remember { mutableStateOf(initial?.zeroTrustAccessEmail ?: "") }
+    var ztToken by remember { mutableStateOf(initial?.zeroTrustAccessToken ?: "") }
+    var ztId by remember { mutableStateOf(initial?.zeroTrustClientId ?: "") }
+    var ztSecret by remember { mutableStateOf(initial?.zeroTrustClientSecret ?: "") }
+    var ztGateway by remember { mutableStateOf(initial?.zeroTrustGateway ?: false) }
+    var advancedCore by remember { mutableStateOf(initial?.tlsAdvanced ?: "") }
+    var adv_torBridgeLines by remember { mutableStateOf(initial?.torBridgeLines ?: "") }
+    var adv_torRelays by remember { mutableStateOf(initial?.torRelays ?: "") }
+    var adv_torRelayPorts by remember { mutableStateOf(initial?.torRelayPorts ?: "") }
+    var adv_psiphonMode by remember { mutableStateOf(initial?.psiphonMode ?: "") }
+    var adv_psiphonCdnIps by remember { mutableStateOf(initial?.psiphonCdnIps ?: "") }
+    var adv_psiphonCdnSni by remember { mutableStateOf(initial?.psiphonCdnSni ?: "") }
+    var adv_psiphonCdnSets by remember { mutableStateOf(initial?.psiphonCdnSets ?: "") }
+    var adv_psiphonServerEntries by remember { mutableStateOf(initial?.psiphonServerEntries ?: "") }
+    var adv_psiphonConfigJson by remember { mutableStateOf(initial?.psiphonConfigJson ?: "") }
+    var adv_logLevel by remember { mutableStateOf(initial?.logLevel ?: "") }
+    var adv_perfProfile by remember { mutableStateOf(initial?.perfProfile ?: "") }
+    var adv_echDomain by remember { mutableStateOf(initial?.echDomain ?: "") }
+    var adv_h2Peer by remember { mutableStateOf(initial?.h2Peer ?: "") }
+    var adv_goolPeer by remember { mutableStateOf(initial?.goolPeer ?: "") }
+    var adv_wgPeer by remember { mutableStateOf(initial?.wgPeer ?: "") }
+    var adv_torHttpPort by remember { mutableStateOf((initial?.torHttpPort ?: 0).toString()) }
+    var adv_psiphonHttpPort by remember { mutableStateOf((initial?.psiphonHttpPort ?: 0).toString()) }
+    var adv_httpProxyPort by remember { mutableStateOf((initial?.httpProxyPort ?: 0).toString()) }
+    var adv_exitLocSecs by remember { mutableStateOf((initial?.exitLocSecs ?: 0).toString()) }
+    var adv_statsSecs by remember { mutableStateOf((initial?.statsSecs ?: 0).toString()) }
+    var adv_tlsVerify by remember { mutableStateOf(initial?.tlsVerify ?: false) }
+    var adv_insecure by remember { mutableStateOf(initial?.insecure ?: false) }
+    var adv_noProfileRetry by remember { mutableStateOf(initial?.noProfileRetry ?: false) }
+    var adv_noQuicV2 by remember { mutableStateOf(initial?.noQuicV2 ?: false) }
 
     // ---------------------------------------------------------- compatibility --
     // v1.0.11: the editor never shows a flag the chosen method cannot carry.
@@ -261,7 +292,7 @@ fun ProfileEditorSheet(
             if (sanitized != exitLoc.trim().uppercase(Locale.US)) exitLoc = sanitized
         }
         // Tor's bridge policy rides along only with Tor.
-        if (method != Method.TOR && torBridges != TorBridges.AUTO) torBridges = TorBridges.AUTO
+        if (!method.torFamily && torBridges != TorBridges.AUTO) torBridges = TorBridges.AUTO
         if (method != Method.GOOL && nat64.isNotBlank()) nat64 = ""
         if (!wgFamily && keepaliveSecs != "0") keepaliveSecs = "0"
         if (method != Method.MASQUE) {
@@ -422,6 +453,8 @@ fun ProfileEditorSheet(
                                 stringResource(R.string.method_tor),
                                 stringResource(R.string.method_tor_hint),
                             ),
+                            DropdownOption(Method.TOR_ONLY.name, stringResource(R.string.method_tor_only), stringResource(R.string.method_tor_only_hint)),
+                            DropdownOption(Method.TOR_REVERSE.name, stringResource(R.string.method_tor_reverse), stringResource(R.string.method_tor_reverse_hint)),
                             DropdownOption(
                                 Method.PSIPHON.name,
                                 stringResource(R.string.method_psiphon),
@@ -432,6 +465,8 @@ fun ProfileEditorSheet(
                                 stringResource(R.string.method_psiphon_only),
                                 stringResource(R.string.method_psiphon_only_hint),
                             ),
+                            DropdownOption(Method.PSIPHON_REVERSE.name, stringResource(R.string.method_psiphon_reverse), stringResource(R.string.method_psiphon_reverse_hint)),
+                            DropdownOption(Method.ZERO_TRUST.name, stringResource(R.string.method_zero_trust), stringResource(R.string.method_zero_trust_hint)),
                             DropdownOption(
                                 Method.VLESS.name,
                                 stringResource(R.string.method_vless),
@@ -484,6 +519,19 @@ fun ProfileEditorSheet(
                         },
                     )
 
+
+                    if (method == Method.ZERO_TRUST) {
+                        SectionEyebrow(stringResource(R.string.method_zero_trust))
+                        OutlinedTextField(ztTeam,{ztTeam=it},label={Text(stringResource(R.string.zt_team))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztEmail,{ztEmail=it},label={Text(stringResource(R.string.zt_email))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztToken,{ztToken=it},label={Text(stringResource(R.string.zt_token))},singleLine=true,visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztId,{ztId=it},label={Text(stringResource(R.string.zt_client_id))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(ztSecret,{ztSecret=it},label={Text(stringResource(R.string.zt_client_secret))},singleLine=true,visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+                        SwitchRow(stringResource(R.string.zt_gateway), ztGateway) { ztGateway = it }
+                        if (ztTeam.isBlank() || (ztEmail.isBlank() && ztToken.isBlank() && (ztId.isBlank() || ztSecret.isBlank()))) {
+                            Text(stringResource(R.string.zt_invalid), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                     // -- v1.0.20, the Xray server section (PattNG injection) ------
                     if (xray) {
                         SectionEyebrow(stringResource(R.string.group_editor_xray))
@@ -978,7 +1026,7 @@ fun ProfileEditorSheet(
                     // editor never surfaced. The core judges on its own by
                     // default; on a strict line the person can go straight to
                     // bridges - or insist on plain Tor forever.
-                    if (method == Method.TOR) {
+                    if (method.torFamily) {
                         SelectionField(
                             label = stringResource(R.string.tor_bridges),
                             selectedKey = torBridges.name,
@@ -1194,7 +1242,16 @@ fun ProfileEditorSheet(
                     )
 
                     if (h2Allowed) {
-                        SwitchRow(stringResource(R.string.profile_h2), h2) { h2 = it }
+                        SelectionField(
+                            label = stringResource(R.string.profile_carrier),
+                            selectedKey = if (h2) "H2" else "H3",
+                            options = listOf(
+                                DropdownOption("H3", stringResource(R.string.carrier_h3), stringResource(R.string.carrier_h3_hint)),
+                                DropdownOption("H2", stringResource(R.string.carrier_h2), stringResource(R.string.carrier_h2_hint)),
+                            ),
+                            onSelect = { h2 = it == "H2" },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                     if (carrier) {
                         SwitchRow(stringResource(R.string.profile_fragment), fragment) { fragment = it }
@@ -1461,6 +1518,39 @@ fun ProfileEditorSheet(
                             )
                         }
                     }
+                    SectionEyebrow(stringResource(R.string.advanced_core))
+                    OutlinedTextField(adv_torBridgeLines,{adv_torBridgeLines=it},label={Text("torBridgeLines")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_torRelays,{adv_torRelays=it},label={Text("torRelays")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_torRelayPorts,{adv_torRelayPorts=it},label={Text("torRelayPorts")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_psiphonMode,{adv_psiphonMode=it},label={Text("psiphonMode")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_psiphonCdnIps,{adv_psiphonCdnIps=it},label={Text("psiphonCdnIps")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_psiphonCdnSni,{adv_psiphonCdnSni=it},label={Text("psiphonCdnSni")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_psiphonCdnSets,{adv_psiphonCdnSets=it},label={Text("psiphonCdnSets")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_psiphonServerEntries,{adv_psiphonServerEntries=it},label={Text("psiphonServerEntries")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_psiphonConfigJson,{adv_psiphonConfigJson=it},label={Text("psiphonConfigJson")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_logLevel,{adv_logLevel=it},label={Text("logLevel")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_perfProfile,{adv_perfProfile=it},label={Text("perfProfile")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_echDomain,{adv_echDomain=it},label={Text("echDomain")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_h2Peer,{adv_h2Peer=it},label={Text("h2Peer")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_goolPeer,{adv_goolPeer=it},label={Text("goolPeer")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_wgPeer,{adv_wgPeer=it},label={Text("wgPeer")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_torHttpPort,{adv_torHttpPort=it.filter(Char::isDigit)},label={Text("torHttpPort")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_psiphonHttpPort,{adv_psiphonHttpPort=it.filter(Char::isDigit)},label={Text("psiphonHttpPort")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_httpProxyPort,{adv_httpProxyPort=it.filter(Char::isDigit)},label={Text("httpProxyPort")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_exitLocSecs,{adv_exitLocSecs=it.filter(Char::isDigit)},label={Text("exitLocSecs")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(adv_statsSecs,{adv_statsSecs=it.filter(Char::isDigit)},label={Text("statsSecs")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    SwitchRow("tlsVerify", adv_tlsVerify) { adv_tlsVerify = it }
+                    SwitchRow("insecure", adv_insecure) { adv_insecure = it }
+                    SwitchRow("noProfileRetry", adv_noProfileRetry) { adv_noProfileRetry = it }
+                    SwitchRow("noQuicV2", adv_noQuicV2) { adv_noQuicV2 = it }
+                    OutlinedTextField(
+                        value = advancedCore,
+                        onValueChange = { advancedCore = it },
+                        label = { Text(stringResource(R.string.advanced_core)) },
+                        supportingText = { Text(stringResource(R.string.advanced_core_hint)) },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     OutlinedTextField(
                         value = extraArgs,
                         onValueChange = { extraArgs = it },
@@ -1538,6 +1628,37 @@ fun ProfileEditorSheet(
                                             routeDirect = routeDirect.trim(),
                                             torBridges = torBridges,
                                             extraArgs = extraArgs.trim(),
+                                            tlsAdvanced = advancedCore.trim(),
+                                            torBridgeLines = adv_torBridgeLines.trim(),
+                                            torRelays = adv_torRelays.trim(),
+                                            torRelayPorts = adv_torRelayPorts.trim(),
+                                            psiphonMode = adv_psiphonMode.trim(),
+                                            psiphonCdnIps = adv_psiphonCdnIps.trim(),
+                                            psiphonCdnSni = adv_psiphonCdnSni.trim(),
+                                            psiphonCdnSets = adv_psiphonCdnSets.trim(),
+                                            psiphonServerEntries = adv_psiphonServerEntries.trim(),
+                                            psiphonConfigJson = adv_psiphonConfigJson.trim(),
+                                            logLevel = adv_logLevel.trim(),
+                                            perfProfile = adv_perfProfile.trim(),
+                                            echDomain = adv_echDomain.trim(),
+                                            h2Peer = adv_h2Peer.trim(),
+                                            goolPeer = adv_goolPeer.trim(),
+                                            wgPeer = adv_wgPeer.trim(),
+                                            torHttpPort = adv_torHttpPort.toIntOrNull() ?: 0,
+                                            psiphonHttpPort = adv_psiphonHttpPort.toIntOrNull() ?: 0,
+                                            httpProxyPort = adv_httpProxyPort.toIntOrNull() ?: 0,
+                                            exitLocSecs = adv_exitLocSecs.toIntOrNull() ?: 0,
+                                            statsSecs = adv_statsSecs.toIntOrNull() ?: 0,
+                                            tlsVerify = adv_tlsVerify,
+                                            insecure = adv_insecure,
+                                            noProfileRetry = adv_noProfileRetry,
+                                            noQuicV2 = adv_noQuicV2,
+                                            zeroTrustTeam = if (method == Method.ZERO_TRUST) ztTeam.trim().lowercase() else "",
+                                            zeroTrustAccessEmail = if (method == Method.ZERO_TRUST) ztEmail.trim() else "",
+                                            zeroTrustAccessToken = if (method == Method.ZERO_TRUST) ztToken.trim() else "",
+                                            zeroTrustClientId = if (method == Method.ZERO_TRUST) ztId.trim() else "",
+                                            zeroTrustClientSecret = if (method == Method.ZERO_TRUST) ztSecret.trim() else "",
+                                            zeroTrustGateway = method == Method.ZERO_TRUST && ztGateway,
                                             // v1.0.20: the Xray engine fields. Cleared
                                             // for non-xray methods so a method switch
                                             // never drags a stale server along.

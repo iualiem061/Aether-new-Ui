@@ -17,6 +17,8 @@ object AetherProcess {
 
     private const val LOG_CAPACITY = 2000
 
+    private val EMAIL_REGEX = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+
     /**
      * Owner mark, PattNG's PATTNG_AETHER_OWNER pattern: the Rust core has no
      * parent-death handling, so a core whose app process died keeps running
@@ -40,6 +42,18 @@ object AetherProcess {
 
     private val _log = MutableStateFlow(0L)
     val logVersion: StateFlow<Long> = _log.asStateFlow()
+
+    /**
+     * True while the core is blocked on stdin waiting for the Zero Trust
+     * one-time login code it emailed ("Enter the code: "). The UI shows
+     * its code field off this and answers via [submitAccessCode]. The
+     * code itself is never logged anywhere.
+     */
+    private val _awaitingAccessCode = MutableStateFlow(false)
+    val awaitingAccessCode: StateFlow<Boolean> = _awaitingAccessCode.asStateFlow()
+
+    /** Serializes stdin writes so two submits can never interleave. */
+    private val stdinLock = Any()
 
     @Volatile
     private var process: Process? = null
@@ -81,6 +95,34 @@ object AetherProcess {
 
     /** Appends a line to the visible log buffer (used by ConnectionManager too). */
     fun append(line: String) = appendLog(line)
+
+    /**
+     * Answers the core's login-code prompt on its stdin. The code is
+     * written verbatim (trimmed) plus a newline and is NEVER logged.
+     * Clears [awaitingAccessCode] on a successful write; a wrong code
+     * makes the core prompt again, which sets it back. Returns false
+     * when no live core is there to receive it.
+     */
+    fun submitAccessCode(code: String): Boolean {
+        val p = process ?: return false
+        if (!p.isAlive) {
+            _awaitingAccessCode.value = false
+            return false
+        }
+        return synchronized(stdinLock) {
+            // The session may have been replaced while we waited.
+            if (process !== p || !p.isAlive) {
+                false
+            } else {
+                runCatching {
+                    p.outputStream.write((code.trim() + "\n").toByteArray(Charsets.UTF_8))
+                    p.outputStream.flush()
+                }.isSuccess.also { ok ->
+                    if (ok) _awaitingAccessCode.value = false
+                }
+            }
+        }
+    }
 
     /**
      * Kills aether cores left behind by a dead app process - PattNG's
@@ -179,6 +221,7 @@ object AetherProcess {
         runCatching { reapStale(context) }
         _phase.value = CorePhase.STARTING
         _fatal.value = CoreFatal.NONE
+        _awaitingAccessCode.value = false
         exitRejects = 0
         // The APK ships with extractNativeLibs so the installer unpacks the
         // bundled core here; nativeLibraryDir is the only exec-allowed path on
@@ -219,6 +262,7 @@ object AetherProcess {
 
     /** Stops the core, first politely then with SIGKILL. */
     fun stop() {
+        _awaitingAccessCode.value = false
         val p = process ?: return
         process = null
         try {
@@ -262,7 +306,31 @@ object AetherProcess {
 
     private fun drain(p: Process) {
         try {
-            p.inputStream.bufferedReader(Charsets.UTF_8).forEachLine { line ->
+            // Chunked reads, not readLine: the login-code prompt
+            // ("Enter the code: ") is flushed WITHOUT a newline while
+            // the core blocks on stdin, so a line reader would only
+            // surface it after the answer it is waiting for.
+            val reader = p.inputStream.bufferedReader(Charsets.UTF_8)
+            val chunk = CharArray(1024)
+            val partial = StringBuilder()
+            while (true) {
+                val n = reader.read(chunk)
+                if (n < 0) break
+                for (i in 0 until n) {
+                    val c = chunk[i]
+                    if (c == '\n') {
+                        val line = partial.toString().removeSuffix("\r")
+                        partial.clear()
+                        appendLog(line)
+                        detectPhase(line)
+                    } else {
+                        partial.append(c)
+                    }
+                }
+                if (partial.isNotEmpty()) detectAccessCodePrompt(partial.toString())
+            }
+            if (partial.isNotEmpty()) {
+                val line = partial.toString().removeSuffix("\r")
                 appendLog(line)
                 detectPhase(line)
             }
@@ -279,15 +347,48 @@ object AetherProcess {
             Int.MIN_VALUE
         }
         lastExitCode = code
+        // Only the CURRENT core owns the prompt state; a dying previous
+        // core must not clear a fresh session's awaiting flag.
+        if (process === p) _awaitingAccessCode.value = false
         appendLog(if (code == Int.MIN_VALUE) "[-] core stopped" else "[-] core exited with code $code")
     }
 
     private fun appendLog(line: String) {
+        detectAccessCodePrompt(line)
+        // The core's login-code lines name the mailbox it emailed;
+        // the address is an auth value and stays out of the log.
+        val stored = if (line.contains("login code", ignoreCase = true) ||
+            line.contains("enter the code", ignoreCase = true)
+        ) {
+            line.replace(EMAIL_REGEX, "***")
+        } else {
+            line
+        }
         synchronized(logLines) {
             if (logLines.size >= LOG_CAPACITY) logLines.removeFirst()
-            logLines.addLast(line)
+            logLines.addLast(stored)
         }
         _log.update { it + 1 }
+    }
+
+    /**
+     * Watches core output for the Zero Trust login-code prompt. Sets
+     * [awaitingAccessCode] when the core asks for the emailed code
+     * (including the retry prompt after a wrong code) and clears it
+     * once sign-in lands. Only the prompt text is matched - the code
+     * the user submits never passes through the log.
+     */
+    private fun detectAccessCodePrompt(text: String) {
+        val l = text.lowercase()
+        when {
+            l.contains("enter the code") ||
+                l.contains("login code was emailed") ||
+                l.contains("waiting for the login code") ->
+                _awaitingAccessCode.value = true
+            l.contains("signed in to team") ||
+                l.contains("zero trust: signed in") ->
+                _awaitingAccessCode.value = false
+        }
     }
 
     private fun detectPhase(line: String) {

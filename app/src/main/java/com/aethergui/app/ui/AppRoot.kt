@@ -628,6 +628,31 @@ fun AppRoot() {
     // background the way the home button does - the tunnel is a foreground
     // service, it keeps running either way, and the dialog says exactly
     // that so nobody leaves by accident OR kills anything by leaving.
+
+    val awaitingAccessCode by com.aethergui.app.core.AetherProcess.awaitingAccessCode.collectAsStateWithLifecycle()
+    var accessCode by remember { mutableStateOf("") }
+    if (awaitingAccessCode) {
+        com.aethergui.app.ui.components.AetherAlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.access_code_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.access_code_body))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = accessCode,
+                        onValueChange = { accessCode = it.trim() },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = accessCode.isNotBlank(), onClick = {
+                    com.aethergui.app.core.AetherProcess.submitAccessCode(accessCode)
+                    accessCode = ""
+                }) { Text(stringResource(R.string.access_code_submit)) }
+            },
+        )
+    }
     if (confirmExitOpen) {
         com.aethergui.app.ui.components.AetherAlertDialog(
             onDismissRequest = { confirmExitOpen = false },

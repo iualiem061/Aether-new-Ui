@@ -65,13 +65,15 @@ object Countries {
      *  - gool steers it through its public NAT64 list: NL, GB, FI, US;
      *  - psiphon / psiphon-only pick from Psiphon's own region list
      *    (--psiphon-region, dozens of countries);
-     *  - everything else (wg, gool-classic, tor, the Xray family) picks its
-     *    own exit and carries no exit country at all.
+     *  - everything else (wg, gool-classic, tor, tor-only, zero trust, the
+     *    Xray family) picks its own exit and carries no exit country at all:
+     *    Tor's circuit and the organization's gateway decide, not a picker.
      */
     fun exitChoices(method: Method): List<String> = when (method) {
         Method.MASQUE, Method.MIM -> listOf("DE")
         Method.GOOL -> NAT64_CHOICES
         Method.PSIPHON, Method.PSIPHON_ONLY -> PSIPHON_REGIONS
+        Method.TOR_ONLY, Method.ZERO_TRUST, Method.TOR_REVERSE, Method.PSIPHON_REVERSE -> emptyList()
         else -> emptyList()
     }
 

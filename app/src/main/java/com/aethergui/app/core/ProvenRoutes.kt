@@ -91,6 +91,12 @@ object ProvenRoutes {
                 base.copy(nat64 = exit, exitLoc = "")
             Method.PSIPHON, Method.PSIPHON_ONLY ->
                 base.copy(psiphonRegion = exit, exitLoc = "")
+            // Tor-only / Zero Trust pick their own exit (circuit /
+            // organization gateway): a proven verdict never pins a
+            // country onto them, and the profile's own team/auth
+            // fields ride along untouched in [base].
+            Method.TOR_ONLY, Method.ZERO_TRUST, Method.TOR_REVERSE, Method.PSIPHON_REVERSE ->
+                base.copy(psiphonRegion = "", exitLoc = "")
             else -> base
         }
     }
