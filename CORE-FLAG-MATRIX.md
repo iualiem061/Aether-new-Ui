@@ -1,127 +1,127 @@
-# Core v2.5.0 flag matrix
+# Core v2.5.0 flag matrix (123 flags)
 
-| Flag | App |
+| Flag | App status |
 |---|---|
-| --access-email | missing/extra-args only |
-| --access-id | missing/extra-args only |
-| --access-secret | missing/extra-args only |
-| --access-token | missing/extra-args only |
-| --api-address | wired |
-| --api-host | wired |
-| --api-sni | wired |
-| --balanced | missing/extra-args only |
-| --bind | wired |
-| --config | wired |
-| --disable-extension-permutation | missing/extra-args only |
-| --disable-grease | missing/extra-args only |
-| --disable-ocsp-stapling | missing/extra-args only |
-| --disable-sct | missing/extra-args only |
-| --disable-session-ticket | missing/extra-args only |
-| --dns | wired |
-| --dual | missing/extra-args only |
-| --ech | wired |
-| --ech-dns | wired |
-| --ech-domain | missing/extra-args only |
-| --enable-ech-grease | missing/extra-args only |
-| --enable-grease-sigalgs | missing/extra-args only |
-| --exit-loc | wired |
-| --exit-loc-secs | missing/extra-args only |
-| --fragment | wired |
-| --fragment-delay | wired |
-| --fragment-size | wired |
-| --gateway | missing/extra-args only |
-| --gool | wired |
-| --gool-classic | wired |
-| --gool-peer | missing/extra-args only |
-| --h2 | wired |
-| --h2-peer | missing/extra-args only |
-| --h3 | missing/extra-args only |
-| --handshake-via | wired |
-| --http-proxy | missing/extra-args only |
-| --insecure | missing/extra-args only |
-| --ip | wired |
-| --ironclad | missing/extra-args only |
-| --keepalive | wired |
-| --log-level | missing/extra-args only |
-| --mark | missing/extra-args only |
-| --masque | wired |
-| --masque-config | missing/extra-args only |
-| --masque-sni | wired |
-| --mim | wired |
-| --mim-inner | wired |
-| --mim-outer | wired |
-| --mim-peers | missing/extra-args only |
-| --mim-scan | missing/extra-args only |
-| --nat64 | wired |
-| --native-lib-dir | missing/extra-args only |
-| --no-data-check | wired |
-| --no-profile-retry | missing/extra-args only |
-| --no-quic-v2 | missing/extra-args only |
-| --no-quick-reconnect | wired |
-| --no-tor-bridges | wired |
-| --noize | wired |
-| --opener | wired |
-| --peer | wired |
-| --perf | missing/extra-args only |
-| --protocol | missing/extra-args only |
-| --psiphon | wired |
-| --psiphon-bin | missing/extra-args only |
-| --psiphon-bind | wired |
-| --psiphon-cdn-ips | missing/extra-args only |
-| --psiphon-cdn-sets | missing/extra-args only |
-| --psiphon-cdn-sni | missing/extra-args only |
-| --psiphon-config | missing/extra-args only |
-| --psiphon-dir | missing/extra-args only |
-| --psiphon-http | missing/extra-args only |
-| --psiphon-mode | missing/extra-args only |
-| --psiphon-only | wired |
-| --psiphon-region | wired |
-| --psiphon-reverse | missing/extra-args only |
-| --psiphon-server-entries | missing/extra-args only |
-| --quick-reconnect | wired |
-| --reconnect-secs | wired |
-| --register | missing/extra-args only |
-| --route-block | wired |
-| --route-direct | wired |
-| --routes | missing/extra-args only |
-| --scan | wired |
-| --startup-secs | wired |
-| --stats | missing/extra-args only |
-| --stats-secs | missing/extra-args only |
-| --team | missing/extra-args only |
-| --thorough | missing/extra-args only |
-| --tls-alps | missing/extra-args only |
-| --tls-cert-compression | missing/extra-args only |
-| --tls-ciphers | missing/extra-args only |
-| --tls-groups | wired |
-| --tls-key-shares | missing/extra-args only |
-| --tls-server-padding | missing/extra-args only |
-| --tls-sigalgs | missing/extra-args only |
-| --tls-trust-anchors | missing/extra-args only |
-| --tls-verify | missing/extra-args only |
-| --tls13-ciphers | missing/extra-args only |
-| --tor | wired |
-| --tor-bind | wired |
-| --tor-bridge | missing/extra-args only |
-| --tor-bridge-file | missing/extra-args only |
-| --tor-bridges | wired |
-| --tor-dir | missing/extra-args only |
-| --tor-http | missing/extra-args only |
-| --tor-only | missing/extra-args only |
-| --tor-pt | missing/extra-args only |
-| --tor-pt-dir | missing/extra-args only |
-| --tor-relay-ports | missing/extra-args only |
-| --tor-relays | missing/extra-args only |
-| --tor-reverse | missing/extra-args only |
-| --turbo | missing/extra-args only |
-| --upstream | wired |
-| --validate-secs | wired |
-| --verbose | missing/extra-args only |
-| --verified | missing/extra-args only |
-| --wg | wired |
-| --wg-config | missing/extra-args only |
-| --wg-peer | missing/extra-args only |
-| --wiw-inner | wired |
-| --wiw-outer | wired |
-| --wiw-peers | missing/extra-args only |
-| --wiw-scan | missing/extra-args only |
+| --access-email | env (secret-safe) |
+| --access-id | env (secret-safe) |
+| --access-secret | env (secret-safe) |
+| --access-token | env (secret-safe) |
+| --api-address | wired UI/args |
+| --api-host | wired UI/args |
+| --api-sni | wired UI/args |
+| --balanced | alias of wired option |
+| --bind | wired UI/args |
+| --config | wired UI/args |
+| --disable-extension-permutation | advanced TLS field |
+| --disable-grease | advanced TLS field |
+| --disable-ocsp-stapling | advanced TLS field |
+| --disable-sct | advanced TLS field |
+| --disable-session-ticket | advanced TLS field |
+| --dns | wired UI/args |
+| --dual | alias of wired option |
+| --ech | wired UI/args |
+| --ech-dns | wired UI/args |
+| --ech-domain | wired UI/args |
+| --enable-ech-grease | advanced TLS field |
+| --enable-grease-sigalgs | advanced TLS field |
+| --exit-loc | wired UI/args |
+| --exit-loc-secs | wired UI/args |
+| --fragment | wired UI/args |
+| --fragment-delay | wired UI/args |
+| --fragment-size | wired UI/args |
+| --gateway | wired UI/args |
+| --gool | wired UI/args |
+| --gool-classic | wired UI/args |
+| --gool-peer | wired UI/args |
+| --h2 | wired UI/args |
+| --h2-peer | wired UI/args |
+| --h3 | alias of wired option |
+| --handshake-via | wired UI/args |
+| --http-proxy | wired UI/args |
+| --insecure | wired UI/args |
+| --ip | wired UI/args |
+| --ironclad | alias of wired option |
+| --keepalive | wired UI/args |
+| --log-level | wired UI/args |
+| --mark | internal/app-managed |
+| --masque | wired UI/args |
+| --masque-config | internal/app-managed |
+| --masque-sni | wired UI/args |
+| --mim | wired UI/args |
+| --mim-inner | wired UI/args |
+| --mim-outer | wired UI/args |
+| --mim-peers | alias of wired option |
+| --mim-scan | alias of wired option |
+| --nat64 | wired UI/args |
+| --native-lib-dir | internal/app-managed |
+| --no-data-check | wired UI/args |
+| --no-profile-retry | wired UI/args |
+| --no-quic-v2 | wired UI/args |
+| --no-quick-reconnect | wired UI/args |
+| --no-tor-bridges | wired UI/args |
+| --noize | wired UI/args |
+| --opener | wired UI/args |
+| --peer | wired UI/args |
+| --perf | wired UI/args |
+| --protocol | alias of wired option |
+| --psiphon | wired UI/args |
+| --psiphon-bin | internal/app-managed |
+| --psiphon-bind | wired UI/args |
+| --psiphon-cdn-ips | wired UI/args |
+| --psiphon-cdn-sets | wired UI/args |
+| --psiphon-cdn-sni | wired UI/args |
+| --psiphon-config | wired UI/args |
+| --psiphon-dir | internal/app-managed |
+| --psiphon-http | wired UI/args |
+| --psiphon-mode | wired UI/args |
+| --psiphon-only | wired UI/args |
+| --psiphon-region | wired UI/args |
+| --psiphon-reverse | wired UI/args |
+| --psiphon-server-entries | wired UI/args |
+| --quick-reconnect | wired UI/args |
+| --reconnect-secs | wired UI/args |
+| --register | internal/app-managed |
+| --route-block | wired UI/args |
+| --route-direct | wired UI/args |
+| --routes | alias of wired option |
+| --scan | wired UI/args |
+| --startup-secs | wired UI/args |
+| --stats | wired UI/args |
+| --stats-secs | wired UI/args |
+| --team | env (secret-safe) |
+| --thorough | alias of wired option |
+| --tls-alps | advanced TLS field |
+| --tls-cert-compression | advanced TLS field |
+| --tls-ciphers | advanced TLS field |
+| --tls-groups | wired UI/args |
+| --tls-key-shares | advanced TLS field |
+| --tls-server-padding | advanced TLS field |
+| --tls-sigalgs | advanced TLS field |
+| --tls-trust-anchors | advanced TLS field |
+| --tls-verify | wired UI/args |
+| --tls13-ciphers | advanced TLS field |
+| --tor | wired UI/args |
+| --tor-bind | wired UI/args |
+| --tor-bridge | wired UI/args |
+| --tor-bridge-file | alias of wired option |
+| --tor-bridges | wired UI/args |
+| --tor-dir | internal/app-managed |
+| --tor-http | wired UI/args |
+| --tor-only | wired UI/args |
+| --tor-pt | internal/app-managed |
+| --tor-pt-dir | internal/app-managed |
+| --tor-relay-ports | wired UI/args |
+| --tor-relays | wired UI/args |
+| --tor-reverse | wired UI/args |
+| --turbo | alias of wired option |
+| --upstream | wired UI/args |
+| --validate-secs | wired UI/args |
+| --verbose | alias of wired option |
+| --verified | alias of wired option |
+| --wg | wired UI/args |
+| --wg-config | internal/app-managed |
+| --wg-peer | wired UI/args |
+| --wiw-inner | wired UI/args |
+| --wiw-outer | wired UI/args |
+| --wiw-peers | alias of wired option |
+| --wiw-scan | alias of wired option |
