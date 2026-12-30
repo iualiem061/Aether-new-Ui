@@ -180,7 +180,7 @@ object XrayConfig {
 
     /**
      * The full Xray JSON for [profile]: one SOCKS inbound on [port] (UDP on,
-     * sniffing on so routing/log lines show real domains) and the outbound
+     * sniffing off - no domain routing rules exist to feed) and the outbound
      * described by the profile. Freedom outbound as a safety net.
      *
      * v1.0.22, the protocol-combination option (the standard way): [hop] is
@@ -203,20 +203,16 @@ object XrayConfig {
                 put("udp", true)
                 put("auth", "noauth")
             })
-            put("sniffing", buildJsonObject {
-                put("enabled", true)
-                // quic too: HTTP/3 flows get their real domain in routing
-                // and logs instead of a bare IP. routeOnly below still
-                // keeps the address the app resolved, so this never adds
-                // a re-resolution stall to any flow.
-                put("destOverride", buildJsonArray { add("http"); add("tls"); add("quic") })
-                // Keep the IP the app already resolved. Without routeOnly,
-                // Xray replaces it with the sniffed domain and re-resolves
-                // through its internal DNS; when that DNS path is slow or
-                // UDP-dead (common on public SS), every TCP flow stalls
-                // even though the TUN handed us a routable address.
-                put("routeOnly", true)
-            })
+            // Sniffing OFF, deliberately: this config has NO domain
+            // routing rules (split is per-app at the Android layer, DNS
+            // is hijacked by port, IPv6 by prefix), so with routeOnly
+            // the old http/tls/quic sniffing changed nothing but log
+            // lines - while still making the dispatcher inspect (and
+            // for server-first protocols, wait on) the first packet of
+            // every flow. v2rayNG/Hiddify sniff because they route by
+            // domain; here it is pure per-flow overhead. The IP the
+            // app resolved is dialed as-is, exactly as routeOnly did.
+            put("sniffing", buildJsonObject { put("enabled", false) })
         }
         // A hop only counts when it is a complete, dialable, TCP-based
         // outbound - a half-entered server or a hysteria2 hop (QUIC) would
@@ -271,6 +267,11 @@ object XrayConfig {
         return buildJsonObject {
             put("log", buildJsonObject { put("loglevel", "warning") })
             put("dns", buildJsonObject {
+                // Tag the resolver's own queries so routing below can
+                // pin them to the proxy outbound explicitly (the
+                // v2rayNG shape) instead of relying on "first outbound"
+                // ordering if the outbound list ever changes.
+                put("tag", "dns-in")
                 // DoH (TCP/TLS through the proxy outbound), never plain
                 // UDP DNS: public Shadowsocks/VLESS-WS servers routinely
                 // carry TCP only, so udp:53 to 1.1.1.1 was accepted by
@@ -285,6 +286,11 @@ object XrayConfig {
                     add(buildJsonObject { put("address", "https://1.1.1.1/dns-query") })
                     add(buildJsonObject { put("address", "https://8.8.8.8/dns-query") })
                     add(buildJsonObject { put("address", "tcp://1.1.1.1") })
+                    // Last resort only: plain UDP DNS for exits that
+                    // filter DoH/TCP-53 but carry native UDP (SS,
+                    // Hysteria2). It is tried after the TCP family, so
+                    // a UDP-dead exit never pays its timeout first.
+                    add(buildJsonObject { put("address", "udp://1.1.1.1") })
                 })
                 put("queryStrategy", "UseIPv4")
                 // Serve a just-expired cached answer while the refresh
@@ -300,8 +306,13 @@ object XrayConfig {
                     put("0", buildJsonObject {
                         put("handshake", 8)
                         put("connIdle", 600)
-                        put("uplinkOnly", 5)
-                        put("downlinkOnly", 15)
+                        // Half-closed sockets linger only briefly
+                        // (Xray/v2rayNG standard 2/5): the old 5/15
+                        // held hev sessions and mux slots long after
+                        // the peer was done. Long-lived flows are
+                        // governed by connIdle above, not these.
+                        put("uplinkOnly", 2)
+                        put("downlinkOnly", 5)
                         // Per-connection buffer: Xray default is tiny
                         // (4 KB) and caps throughput on high-RTT public
                         // exits far below the config's real speed.
@@ -321,6 +332,14 @@ object XrayConfig {
             put("routing", buildJsonObject {
                 put("domainStrategy", "AsIs")
                 put("rules", buildJsonArray {
+                    // The internal resolver's own DoH/TCP/UDP queries
+                    // ride the proxy (chained through the hop when one
+                    // is set, via proxySettings) - never freedom.
+                    add(buildJsonObject {
+                        put("type", "field")
+                        put("inboundTag", buildJsonArray { add("dns-in") })
+                        put("outboundTag", "proxy")
+                    })
                     add(buildJsonObject {
                         put("type", "field")
                         put("inboundTag", buildJsonArray { add("socks-in") })
@@ -425,7 +444,12 @@ object XrayConfig {
                     // the same two fields the parser fills from the link.
                     put("serviceName", p.xrayPath.trimStart('/'))
                     put("multiMode", p.xrayGrpcMultiMode)
-                    put("initial_windows_size", 524288)
+                    // 4 MiB stream window: >65535 keeps the
+                    // Cloudflare GOAWAY workaround, but the old
+                    // 512 KiB was a hard per-stream cap
+                    // (512 KiB / 200 ms RTT ~= 20 Mbps) with the
+                    // dynamic window disabled by this very field.
+                    put("initial_windows_size", 4194304)
                     val authority = hostHeaderFor(p)
                     if (authority.isNotBlank()) put("authority", authority)
                 })
@@ -434,6 +458,12 @@ object XrayConfig {
                     val host = hostHeaderFor(p)
                     if (host.isNotBlank()) put("host", host)
                     if (p.xrayXhttpMode.isNotBlank()) put("mode", p.xrayXhttpMode)
+                    // extra= from the link (xmux, padding, headers):
+                    // dropping it silently broke/slowed XHTTP configs
+                    // whose server expects those exact parameters.
+                    // Only a valid JSON object is rendered - a garbled
+                    // extra must never make the core refuse the config.
+                    xhttpExtraObject(p.xrayXhttpExtra)?.let { put("extra", it) }
                 })
                 XrayTransport.HTTPUPGRADE -> put("httpupgradeSettings", buildJsonObject {
                     put("path", p.xrayPath.ifBlank { "/" })
@@ -451,6 +481,13 @@ object XrayConfig {
                 })
                 else -> {}
             }
+            // Nagle off explicitly: small interactive writes
+            // (Telegram MTProto, calls signalling, game packets over
+            // TCP) must not wait on delayed-ACK interaction. This is
+            // the only sockopt set - tcpFastOpen/fragment stay off,
+            // matching v2rayNG/Hiddify defaults (both are opt-in
+            // anti-DPI tools that can break or slow plain configs).
+            put("sockopt", buildJsonObject { put("tcpNoDelay", true) })
         }
         return buildJsonObject {
             put("tag", tag)
@@ -581,9 +618,10 @@ object XrayConfig {
                 }
                 else -> stream
             })
-            // Mux tuning, deliberately narrow: multiplexing amortises the
-            // TLS+WS handshake across the many connections a page opens,
-            // which is where public WS configs feel slow. It is enabled
+            // Mux tuning, deliberately narrow: TCP mux stays OFF
+            // (concurrency -1, the v2rayNG/Hiddify default - TCP mux
+            // head-of-line-blocks bulk traffic); only XUDP is enabled
+            // so UDP flows can ride WS/HTTPUpgrade at all. It is enabled
             // ONLY where the server is practically certain to speak the
             // mux protocol - VLESS/VMess/Trojan over WS/HTTPUpgrade (the
             // CDN-fronted Xray-panel shape) with no VLESS flow (Vision
@@ -596,16 +634,20 @@ object XrayConfig {
                     put("enabled", true)
                     put("concurrency", -1)
                     put("xudpConcurrency", 16)
-                    // Allow UDP/443 through xudp: skipping it forced
-                    // every QUIC flow to time out and fall back, which
-                    // read as stalls on HTTP/3-heavy pages; exits that
-                    // cannot carry it fail the flow fast and the browser
-                    // still falls back to TCP on its own.
+                    // QUIC/UDP-443 is rejected fast so browsers fall
+                    // back to TCP immediately instead of paying a
+                    // QUIC timeout through a WS exit.
                     put("xudpProxyUDP443", "reject")
                 })
             }
         }
     }
+
+    /** Parsed XHTTP extra= object, or null when blank/not an object. */
+    internal fun xhttpExtraObject(raw: String): JsonObject? =
+        raw.trim().takeIf { it.isNotEmpty() }?.let {
+            runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull()
+        }
 
     /** See the mux note in [outboundFor]: WS/HTTPUpgrade VLESS/VMess/
      *  Trojan without a flow, nothing else - and only inside TLS/REALITY.
@@ -986,6 +1028,7 @@ object XrayConfig {
             xrayGrpcMultiMode = transport == XrayTransport.GRPC &&
                 (q["mode"]?.lowercase() == "multi" || truthy(q["multimode"])),
             xrayXhttpMode = if (transport == XrayTransport.XHTTP) q["mode"] ?: "" else "",
+            xrayXhttpExtra = if (transport == XrayTransport.XHTTP) q["extra"] ?: "" else "",
         )
     }
 
@@ -1044,6 +1087,7 @@ object XrayConfig {
             xrayGrpcMultiMode = transport == XrayTransport.GRPC &&
                 str("mode").lowercase() == "multi",
             xrayXhttpMode = if (transport == XrayTransport.XHTTP) str("mode") else "",
+            xrayXhttpExtra = if (transport == XrayTransport.XHTTP) str("extra") else "",
         )
     }
 
@@ -1066,6 +1110,9 @@ object XrayConfig {
                 }
                 if (p.xrayTransport == XrayTransport.XHTTP && p.xrayXhttpMode.isNotBlank()) {
                     put("mode", p.xrayXhttpMode)
+                }
+                if (p.xrayTransport == XrayTransport.XHTTP && p.xrayXhttpExtra.isNotBlank()) {
+                    put("extra", p.xrayXhttpExtra)
                 }
                 put("host", p.xrayHost)
                 put("path", p.xrayPath)
@@ -1115,6 +1162,9 @@ object XrayConfig {
                 if (p.xrayPath.isNotBlank()) q += "path=${enc(p.xrayPath)}"
                 if (p.xrayTransport == XrayTransport.XHTTP && p.xrayXhttpMode.isNotBlank()) {
                     q += "mode=${enc(p.xrayXhttpMode)}"
+                }
+                if (p.xrayTransport == XrayTransport.XHTTP && p.xrayXhttpExtra.isNotBlank()) {
+                    q += "extra=${enc(p.xrayXhttpExtra)}"
                 }
             }
             if (p.xrayAlpn.isNotBlank()) q += "alpn=${enc(p.xrayAlpn)}"

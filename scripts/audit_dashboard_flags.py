@@ -11,7 +11,12 @@ Checks, for the single-file dashboard HTML:
     (bv/no/sj = Norway, fr/mf = France, um/us = USA);
   - the country extractor handles flag-emoji / [NL] / lowercase
     remarks and maps UK -> GB;
-  - no /flags/ references, no Google Fonts.
+  - no /flags/ references, no Google Fonts;
+  - the native flag assets still ship in app/src/main/assets/flags
+    (Flag.kt loads them via Coil; moving them to scripts/flags in
+    24a2d75 blanked every in-app flag) and cover every embedded code;
+  - the flag <img> loads eagerly (inline data URI; lazy loading in
+    the WebView dropdown/cards can leave flags blank on device).
 
 Exit 1 on any failure. Prints counts as evidence.
 """
@@ -62,7 +67,16 @@ def main() -> int:
 
     dupes = [sorted(v) for v in hashes.values() if len(v) > 1]
     unexpected = [d for d in dupes if frozenset(d) not in LEGIT_DUPES]
+    assets_dir = os.path.join(ROOT, "app/src/main/assets/flags")
+    asset_codes = (
+        {n[:-4] for n in os.listdir(assets_dir) if n.endswith(".svg")}
+        if os.path.isdir(assets_dir)
+        else set()
+    )
     checks = {
+        "native flag assets": len(asset_codes),
+        "native assets cover embedded": {c for c, _ in entries} <= asset_codes,
+        "flag img eager": 'loading:"eager",className:"inline-block h-[28px] w-[40px]' in html,
         "embedded flags": len(entries),
         "bad flags": len(bad),
         "duplicate groups": dupes,
@@ -81,6 +95,8 @@ def main() -> int:
         print("BAD:", bad[:20])
     ok = (
         len(entries) >= 250 and not bad and not unexpected
+        and checks["native assets cover embedded"]
+        and checks["flag img eager"]
         and checks["eu flag present"] and checks["emoji country extractor"]
         and checks["UK->GB mapping"] and checks["no /flags/ refs"]
         and checks["no Google Fonts"] and checks["card flag 40x28"]

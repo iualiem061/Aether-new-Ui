@@ -550,8 +550,67 @@ fun HomeScreen(
                 .softAppear(delayMillis = 90, rise = 10.dp),
         )
 
-        // No separate "measured suggestion" card: applying a proven
-        // route is exactly what the Best connection card does.
+        // Measured suggestion (original Home feature, restored): when
+        // diagnosis has already proven a route on THIS network, one tap
+        // applies it to the active profile. It was dropped as a duplicate
+        // of the Best Connection card, which was later removed on the
+        // user's order, so without this the proven route had no Home
+        // apply action at all. Only while disconnected, exactly as the
+        // original; no Best Connection card is revived.
+        if (state == ConnectionState.DISCONNECTED && activeProfile != null) {
+            val best = advisorRoutes.values.filter { it.ok && it.ms > 0 }
+                .minByOrNull { it.ms }
+            best?.let { entry ->
+                val m = runCatching { Method.valueOf(entry.method) }.getOrNull()
+                if (m != null) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .softAppear(delayMillis = 60, rise = 8.dp),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                text = stringResource(R.string.suggest_title),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.suggest_body_fmt,
+                                    m.methodLabel,
+                                    entry.exitCountry.ifBlank { entry.exit.ifBlank { "-" } },
+                                    String.format(java.util.Locale.US, "%.1fs", entry.ms / 1000.0),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            TextButton(onClick = {
+                                haptic(ExpressiveHaptic.Confirm)
+                                val p = activeProfile
+                                val exit = entry.exit
+                                if (p != null) {
+                                    val updated = when (m) {
+                                        Method.GOOL -> p.copy(method = m, nat64 = exit, exitLoc = exit)
+                                        Method.MIM -> p.copy(method = m, handshakeVia = exit, exitLoc = "")
+                                        Method.MASQUE -> p.copy(method = m, exitLoc = "")
+                                        Method.PSIPHON, Method.PSIPHON_ONLY ->
+                                            p.copy(method = m, psiphonRegion = exit, exitLoc = "")
+                                        else -> p.copy(method = m)
+                                    }
+                                    ConnectionManager.profiles.upsert(updated)
+                                }
+                            }) {
+                                Text(stringResource(R.string.suggest_apply))
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // Exit info card.
         if (state == ConnectionState.CONNECTED) {

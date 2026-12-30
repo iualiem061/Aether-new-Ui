@@ -13,10 +13,13 @@ CDN/raw request that would leak the real IP/DNS around the tunnel.
 Standalone (file:// or a web host) keeps the direct public sources.
 
 Re-runnable: the injected block is replaced in place. Source flags
-live in app/src/main/assets/flags until embedded; after embedding
-that directory moves to scripts/flags (not shipped in the APK) so
-regeneration stays possible; the data URIs in the HTML are what
-actually ships.
+live in app/src/main/assets/flags and MUST stay there: the native
+UI (ui/components/Flag.kt via Coil) loads
+file:///android_asset/flags/<cc>.svg, so moving them out of assets
+(the 24a2d75 audit round moved them to scripts/flags) blanked every
+in-app flag while the dashboard kept its inline copies. The APK
+therefore carries both copies on purpose: assets for the native UI,
+data URIs for the standalone single-file dashboard.
 """
 import os
 import re
@@ -25,9 +28,9 @@ import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HTML = os.path.join(ROOT, "app/src/main/assets/dashboard/index.html")
-FLAGS_DIR = os.path.join(ROOT, "scripts/flags")
+FLAGS_DIR = os.path.join(ROOT, "app/src/main/assets/flags")
 if not os.path.isdir(FLAGS_DIR):
-    FLAGS_DIR = os.path.join(ROOT, "app/src/main/assets/flags")
+    FLAGS_DIR = os.path.join(ROOT, "scripts/flags")
 
 BEGIN = "<!-- aether-flags-inline:begin -->"
 END = "<!-- aether-flags-inline:end -->"
@@ -122,6 +125,17 @@ def main() -> None:
         "!(window.__AETHER_FLAGS||{})[r.toLowerCase()])",
     )
     html = html.replace("h-[18px] w-[27px]", "h-[28px] w-[40px]")
+
+    # Flag <img> must load eagerly: the src is an inline data URI
+    # (already in memory, zero network to save), and loading="lazy"
+    # inside the WebView's scrollable dropdown / animated cards can
+    # leave flags blank indefinitely on device.
+    html = html.replace(
+        'loading:"lazy",className:"inline-block h-[28px] w-[40px]',
+        'loading:"eager",className:"inline-block h-[28px] w-[40px]',
+    )
+    if 'loading:"eager",className:"inline-block h-[28px] w-[40px]' not in html:
+        sys.exit("flag img eager-loading patch not found; bundle changed shape")
 
     # CSS: card size by default; dropdown options and the select button
     # get a proportional smaller flag so rows stay compact.

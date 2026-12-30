@@ -222,18 +222,26 @@ class XrayConfigFixesTest {
             it.jsonObject["address"]!!.jsonPrimitive.content
         }
         assertEquals(
-            listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query", "tcp://1.1.1.1"),
+            listOf(
+                "https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query",
+                "tcp://1.1.1.1", "udp://1.1.1.1",
+            ),
             servers,
         )
-        // Sniffing must not replace the resolved IP with the domain.
+        // No domain routing rules exist, so sniffing is off entirely:
+        // it could only add first-packet inspection overhead.
         val sniffing = doc["inbounds"]!!.jsonArray[0].jsonObject["sniffing"]!!.jsonObject
-        assertEquals("true", sniffing["routeOnly"]!!.jsonPrimitive.content)
+        assertEquals("false", sniffing["enabled"]!!.jsonPrimitive.content)
         val routing = doc["routing"]!!.jsonObject
         // UseIPv4 is NOT a valid routing domainStrategy - AsIs is.
         assertEquals("AsIs", routing["domainStrategy"]!!.jsonPrimitive.content)
-        val rule = routing["rules"]!!.jsonArray[0].jsonObject
-        assertEquals("53", rule["port"]!!.jsonPrimitive.content)
-        assertEquals("dns-out", rule["outboundTag"]!!.jsonPrimitive.content)
+        // Resolver's own queries pinned to the proxy first, then the
+        // port-53 hijack into dns-out.
+        val rules = routing["rules"]!!.jsonArray.map { it.jsonObject }
+        assertEquals("dns-in", rules[0]["inboundTag"]!!.jsonArray[0].jsonPrimitive.content)
+        assertEquals("proxy", rules[0]["outboundTag"]!!.jsonPrimitive.content)
+        assertEquals("53", rules[1]["port"]!!.jsonPrimitive.content)
+        assertEquals("dns-out", rules[1]["outboundTag"]!!.jsonPrimitive.content)
     }
 
     // ------------------------------------------- subscriptions honesty ----

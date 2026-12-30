@@ -90,9 +90,11 @@ class AuditFixesTest {
         val gb = 1024L * 1024 * 1024
         assertEquals(1_048_576, tcpBufferBytesForRam(8 * gb))
         assertEquals(1_048_576, tcpBufferBytesForRam(6 * gb))
-        assertEquals(524_288, tcpBufferBytesForRam(4 * gb))
-        assertEquals(393_216, tcpBufferBytesForRam(2 * gb))
-        assertEquals(524_288, tcpBufferBytesForRam(0))
+        // POCO-class 4 GB phones get the full 1 MB matching Xray's
+        // policy buffer; hev must not be the bottleneck below it.
+        assertEquals(1_048_576, tcpBufferBytesForRam(4 * gb))
+        assertEquals(524_288, tcpBufferBytesForRam(2 * gb))
+        assertEquals(1_048_576, tcpBufferBytesForRam(0))
         // Never the old 256 KB ceiling again.
         assertTrue(tcpBufferBytesForRam(2 * gb) > 262_144)
     }

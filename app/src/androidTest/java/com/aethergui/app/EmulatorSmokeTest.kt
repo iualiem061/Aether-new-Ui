@@ -157,6 +157,22 @@ class EmulatorSmokeTest {
                 html.contains("[role=\"option\"] img") &&
                 html.contains("width:34px!important"),
         )
+        // Inline data-URI flags must not lazy-load: nothing to save,
+        // and lazy imgs in the WebView dropdown/cards can stay blank.
+        assertTrue(
+            "flag img loads eagerly",
+            html.contains("loading:\"eager\"") && !html.contains("loading:\"lazy\""),
+        )
+        // Native flags: Flag.kt loads assets/flags/<cc>.svg via Coil.
+        // They must ship in the APK (moving them to scripts/flags
+        // blanked every in-app flag while the dashboard kept working).
+        val nativeFlags = compose.activity.assets.list("flags")?.toList().orEmpty()
+        assertTrue(
+            "native flag assets shipped, got ${nativeFlags.size}",
+            nativeFlags.size >= 250 &&
+                listOf("nl.svg", "de.svg", "us.svg", "gb.svg", "eu.svg")
+                    .all { it in nativeFlags },
+        )
         assertTrue(
             "no external Google Fonts",
             !html.contains("fonts.googleapis.com"),

@@ -16,7 +16,7 @@ data class Settings(
     /** MTU of the VPN's virtual interface; hev re-originates every flow, so
      * this only shapes the app-to-tun hop. Large = fewer syscalls (default
      * 8500); lossy paths may prefer ~1400 to shrink per-packet stakes. */
-    val tunMtu: Int = 1500,
+    val tunMtu: Int = 8500,
     val autoReconnect: Boolean = true,
     val autoConnectBoot: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -210,6 +210,21 @@ class SettingsStore(context: Context) {
             }
             prefs.edit().putInt("settings_version", 4).apply()
         }
+        // One-time: TUN MTU factory default moves 1500 -> 8500 (the
+        // hev-socks5-tunnel default; Hiddify uses 9000). The old code
+        // also clamped every value to <=1500 on read, so a stored
+        // 1280/1500 was the forced default, not a real choice - and
+        // the settings UI already offered up to 9000. A deliberately
+        // chosen other value stays; after this migration 1500 can be
+        // re-chosen and will stick. 1500 made lwIP/app traffic take
+        // ~5.7x more packets (syscalls, per-packet work) per byte.
+        if (settingsVersion < 5) {
+            val storedMtu = prefs.getInt("tun_mtu", 1500)
+            if (storedMtu == 1280 || storedMtu == 1500) {
+                prefs.edit().putInt("tun_mtu", 8500).apply()
+            }
+            prefs.edit().putInt("settings_version", 5).apply()
+        }
         // Runs before the first read(): folds the retired switches into their
         // v1.0.16 replacements so upgrades keep the person's choices.
         migrate()
@@ -249,7 +264,7 @@ class SettingsStore(context: Context) {
         socksPort = prefs.getInt("socks_port", 1819),
         socksBindAll = prefs.getBoolean("socks_bind_all", false),
         dnsServers = prefs.getString("dns_servers", "1.1.1.1,8.8.8.8") ?: "1.1.1.1,8.8.8.8",
-        tunMtu = prefs.getInt("tun_mtu", 1500).let { if (it == 1280) 1500 else it }.coerceIn(576, 1500),
+        tunMtu = prefs.getInt("tun_mtu", 8500).coerceIn(576, 9000),
         autoReconnect = prefs.getBoolean("auto_reconnect", true),
         autoConnectBoot = prefs.getBoolean("auto_connect_boot", false),
         themeMode = enumOr("theme_mode", ThemeMode.SYSTEM),

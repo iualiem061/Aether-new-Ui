@@ -340,6 +340,9 @@ data class Profile(
     val xrayGrpcMultiMode: Boolean = false,
     /** XHTTP mode (auto/stream-one/stream-up/packet-up); empty = core default. */
     val xrayXhttpMode: String = "",
+    /** XHTTP extra= JSON object from the link (xmux/padding/headers),
+     *  verbatim; empty = none. Defaulted, old profiles decode unchanged. */
+    val xrayXhttpExtra: String = "",
     /** VMess alterId (share-link aid). Legacy public servers still run
      *  aid>0; rendering 0 for them fails auth. Defaulted, so old
      *  profiles.json documents decode unchanged. */
@@ -379,7 +382,7 @@ data class Profile(
             upstreamProxy, wiwOuter, wiwInner, mimOuter, mimInner,
             psiphonRegion, xrayAddress, xrayPort.toString(), xrayId,
             xrayFlow, xrayCipher, xraySecurity.name, xrayTransport.name,
-            xraySni, xrayHost, xrayPath, xrayPbk, xraySid,
+            xraySni, xrayHost, xrayPath, xrayPbk, xraySid, xrayXhttpMode, xrayXhttpExtra,
             xrayObfs, xrayObfsPassword, chainProfileId,
         ).joinToString("\u0000")
         return java.security.MessageDigest.getInstance("SHA-256")

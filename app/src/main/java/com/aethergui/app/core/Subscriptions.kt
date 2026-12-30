@@ -260,6 +260,7 @@ object Subscriptions {
             "|${p.xrayPbk}|${p.xraySid}|${p.xrayFp}|${p.xrayAlpn.lowercase()}" +
             "|${p.xrayCipher}|${p.xrayAlterId}|${p.xrayObfs.lowercase()}" +
             "|${p.xrayObfsPassword}|${p.xrayGrpcMultiMode}|${p.xrayXhttpMode}" +
+            "|${p.xrayXhttpExtra}" +
             "|${p.xrayInsecure}"
 
     /**
@@ -838,6 +839,7 @@ object Subscriptions {
                     xrayObfsPassword = fresh.xrayObfsPassword,
                     xrayGrpcMultiMode = fresh.xrayGrpcMultiMode,
                     xrayXhttpMode = fresh.xrayXhttpMode,
+                    xrayXhttpExtra = fresh.xrayXhttpExtra,
                     xrayAlterId = fresh.xrayAlterId,
                 )
                 updated++

@@ -160,7 +160,7 @@ class PublicConfigSpeedTest {
     }
 
     @Test
-    fun dnsServeStaleAndSniffingQuicRouteOnly() {
+    fun dnsServeStaleAndSniffingOff() {
         val p = XrayConfig.parseLink(
             "vless://$uuid@cdn.example.com:443?security=tls&type=ws&path=%2Fws#a",
         )!!
@@ -168,13 +168,11 @@ class PublicConfigSpeedTest {
         val dns = doc["dns"]!!.jsonObject
         assertEquals("true", dns["serveStale"]!!.jsonPrimitive.content)
         assertEquals("UseIPv4", dns["queryStrategy"]!!.jsonPrimitive.content)
+        // Sniffing off: no domain rules to feed, no first-packet wait,
+        // and the resolved IP is dialed as-is (the old routeOnly point).
         val sniffing = doc["inbounds"]!!.jsonArray[0].jsonObject["sniffing"]!!.jsonObject
-        assertEquals(
-            listOf("http", "tls", "quic"),
-            sniffing["destOverride"]!!.jsonArray.map { it.jsonPrimitive.content },
-        )
-        // routeOnly stays: sniffing must never re-resolve a routable IP.
-        assertEquals("true", sniffing["routeOnly"]!!.jsonPrimitive.content)
+        assertEquals("false", sniffing["enabled"]!!.jsonPrimitive.content)
+        assertNull(sniffing["destOverride"])
         val freedom = doc["outbounds"]!!.jsonArray
             .map { it.jsonObject }
             .first { it["tag"]!!.jsonPrimitive.content == "direct" }

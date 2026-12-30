@@ -387,7 +387,7 @@ class AetherVpnService : VpnService() {
         return runCatching {
             val builder = Builder()
                 .setSession(localized().getString(R.string.app_name))
-                .setMtu(settings.tunMtu.coerceIn(576, 1500))
+                .setMtu(settings.tunMtu.coerceIn(576, 9000))
                 .addAddress("198.18.0.1", 32)
                 .addRoute("0.0.0.0", 0)
             // IPv6 inside the tunnel too, or v6 traffic leaks around it.
@@ -445,37 +445,8 @@ class AetherVpnService : VpnService() {
     }
 
     private fun writeTunnelConfig(socksPort: Int, tunMtu: Int): File {
-        val mtu = tunMtu.coerceIn(576, 1500)
         val file = File(cacheDir, "tunnel.yaml")
-        file.writeText(
-            """
-            tunnel:
-              name: tun0
-              mtu: $mtu
-              ipv4: 198.18.0.1
-              ipv6: 'fc00::1'
-            socks5:
-              address: 127.0.0.1
-              port: $socksPort
-              udp: 'udp'
-            misc:
-              log-level: warn
-              task-stack-size: 282624
-              # Per-flow TCP buffer is a throughput ceiling:
-              # buffer/RTT. 256 KB capped a 200 ms-RTT public exit
-              # near 10 Mbps no matter how fast the config was.
-              # Sized by device RAM (see tcpBufferBytes): 512 KB on
-              # low-RAM phones, 1 MB on 6 GB+ - matching the Xray
-              # policy bufferSize so neither engine is the bottleneck.
-              tcp-buffer-size: ${tcpBufferBytes()}
-              udp-recv-buffer-size: 2097152
-              # Long-lived app flows (Telegram MTProto, calls, push)
-              # must survive idle gaps: generous read/write timeouts
-              # instead of the engine defaults reaping them.
-              tcp-read-write-timeout: 300000
-              udp-read-write-timeout: 120000
-            """.trimIndent(),
-        )
+        file.writeText(buildHevTunnelYaml(socksPort, tunMtu, tcpBufferBytes()))
         return file
     }
 
@@ -606,16 +577,53 @@ class AetherVpnService : VpnService() {
 }
 
 /**
- * hev per-flow TCP buffer by device RAM. The buffer is a hard
- * throughput ceiling (buffer / RTT): the old flat 256 KB capped a
- * 200 ms public exit at ~10 Mbps. 512 KB doubles that on low-RAM
- * phones (POCO C75 class) without letting dozens of flows eat the
- * heap; 6 GB+ devices get 1 MB, matching Xray's policy bufferSize.
- * Pure so the tiers are unit-testable.
+ * hev per-flow TCP buffer by device RAM. The buffer is a throughput
+ * ceiling (buffer / RTT): the old 512 KB tier capped a 200 ms public
+ * exit near 20 Mbps per flow no matter how fast the config was, and
+ * it sat BELOW Xray's 1 MB policy buffer, so hev was the bottleneck
+ * on exactly the POCO-class phones this targets. 1 MB now matches
+ * Xray's bufferSize on every phone with >=3 GB RAM; only genuinely
+ * low-RAM devices keep 512 KB. Pure so the tiers are unit-testable.
+ * (hev may still cap this at its lwIP compile-time TCP_SND_BUF -
+ * that value is inside the bundled native library and cannot be
+ * raised from config; the yaml at least stops being the limit.)
  */
 internal fun tcpBufferBytesForRam(totalMemBytes: Long): Int = when {
-    totalMemBytes >= 6L * 1024 * 1024 * 1024 -> 1_048_576
-    totalMemBytes >= 3L * 1024 * 1024 * 1024 -> 524_288
-    totalMemBytes > 0 -> 393_216
-    else -> 524_288
+    totalMemBytes >= 3L * 1024 * 1024 * 1024 -> 1_048_576
+    totalMemBytes > 0 -> 524_288
+    else -> 1_048_576
+}
+
+/**
+ * hev task stack must hold the per-flow TCP buffer plus the task's
+ * own frame: upstream sizes it 20480 + tcp-buffer-size (their
+ * default 86016 = 20480 + 65536). The old fixed 282624 was sized
+ * for a 256 KB buffer while the yaml asked for 512 KB-1 MB.
+ */
+internal fun hevTaskStackBytes(tcpBufferBytes: Int): Int = 20_480 + tcpBufferBytes
+
+/** The hev-socks5-tunnel yaml. Pure so MTU/buffer/stack are testable. */
+internal fun buildHevTunnelYaml(socksPort: Int, tunMtu: Int, tcpBufferBytes: Int): String {
+    val mtu = tunMtu.coerceIn(576, 9000)
+    return """
+        tunnel:
+          name: tun0
+          mtu: $mtu
+          ipv4: 198.18.0.1
+          ipv6: 'fc00::1'
+        socks5:
+          address: 127.0.0.1
+          port: $socksPort
+          udp: 'udp'
+        misc:
+          log-level: warn
+          task-stack-size: ${hevTaskStackBytes(tcpBufferBytes)}
+          tcp-buffer-size: $tcpBufferBytes
+          udp-recv-buffer-size: 2097152
+          # Long-lived app flows (Telegram MTProto, calls, push)
+          # must survive idle gaps: generous read/write timeouts
+          # instead of the engine defaults reaping them.
+          tcp-read-write-timeout: 300000
+          udp-read-write-timeout: 120000
+        """.trimIndent()
 }
