@@ -42,7 +42,7 @@ class BestConnectionPlannerTest {
         ms: Long?,
         state: ProfileTester.HealthState = ProfileTester.HealthState.OK,
         at: Long = now - 60_000,
-    ) = ProfileTester.ProfileHealth(id, ms, state.name, at)
+    ) = ProfileTester.ProfileHealth(id, ms, state.name, at, ProfileTester.ProbeRoute.DIRECT.name)
 
     private fun plan(
         profiles: List<Profile>,

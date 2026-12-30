@@ -25,7 +25,7 @@ class OvernightRoundTest {
         ms: Long?,
         state: ProfileTester.HealthState,
         testedAt: Long,
-    ) = ProfileTester.ProfileHealth(id, ms, state.name, testedAt)
+    ) = ProfileTester.ProfileHealth(id, ms, state.name, testedAt, ProfileTester.ProbeRoute.DIRECT.name)
 
     // ------------------------------------------------------- ranking --
 

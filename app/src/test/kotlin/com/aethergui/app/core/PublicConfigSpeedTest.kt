@@ -20,7 +20,7 @@ class PublicConfigSpeedTest {
     private val uuid = "b831381d-6324-4d53-ad4f-8cda48b30811"
 
     private fun health(id: String, ms: Long?, state: ProfileTester.HealthState) =
-        ProfileTester.ProfileHealth(id, ms, state.name, testedAt = System.currentTimeMillis())
+        ProfileTester.ProfileHealth(id, ms, state.name, testedAt = System.currentTimeMillis(), route = ProfileTester.ProbeRoute.DIRECT.name)
 
     // ------------------------------------------------------- parallelism --
 
@@ -49,9 +49,10 @@ class PublicConfigSpeedTest {
         val hy2 = XrayConfig.parseLink("hysteria2://pw@hy.example.com:443/?sni=hy.example.com#h")!!
         assertNull(ProfileTester.endpointOf(hy2))
 
-        // Aether family: only a pinned peer is dialable.
+        // Aether family peers are UDP endpoints: a TCP dial proves
+        // nothing, pinned or not.
         val pinned = Profile(id = "w", name = "WG", method = Method.WG, peer = "162.159.192.1:2408")
-        assertEquals("162.159.192.1" to 2408, ProfileTester.endpointOf(pinned))
+        assertNull(ProfileTester.endpointOf(pinned))
         val scanning = Profile(id = "m", name = "MASQUE", method = Method.MASQUE)
         assertNull(ProfileTester.endpointOf(scanning))
     }
