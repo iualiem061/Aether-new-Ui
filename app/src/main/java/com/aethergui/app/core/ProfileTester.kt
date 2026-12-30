@@ -86,7 +86,7 @@ object ProfileTester {
 
     /** How a verdict's number was measured. Direct and via-tunnel
      *  delays are different quantities and are never ranked together. */
-    enum class ProbeRoute { DIRECT, VIA_TUNNEL }
+    enum class ProbeRoute { DIRECT, VIA_TUNNEL, LIVE_TUNNEL }
 
     @Serializable
     data class ProfileHealth(
@@ -162,11 +162,8 @@ object ProfileTester {
         profile.method == Method.HYSTERIA2 -> null
         profile.method.xrayFamily && profile.xrayPort > 0 && profile.xrayAddress.isNotBlank() ->
             profile.xrayAddress.trim() to profile.xrayPort
-        !profile.method.xrayFamily && profile.peer.contains(':') -> {
-            val host = profile.peer.substringBeforeLast(':').trim()
-            val port = profile.peer.substringAfterLast(':').toIntOrNull() ?: 0
-            if (host.isBlank() || port <= 0) null else host to port
-        }
+        // Aether-family peers are UDP tunnel endpoints; TCP-dialling
+        // them would invent a verdict. No fixed TCP endpoint = UNKNOWN.
         else -> null
     }
 
@@ -184,7 +181,7 @@ object ProfileTester {
         health: Collection<ProfileHealth>,
         nowMs: Long = System.currentTimeMillis(),
     ): String? {
-        val fresh = health.filter { it.reachable && it.isFresh(nowMs) }
+        val fresh = health.filter { it.reachable && it.isFresh(nowMs) && it.probeRoute in setOf(ProbeRoute.DIRECT, ProbeRoute.VIA_TUNNEL) }
         if (fresh.isEmpty()) return null
         return fresh.groupBy { it.route }
             .entries
@@ -371,7 +368,7 @@ object ProfileTester {
                 latencyMs = liveLatencyMs,
                 state = liveLatencyMs?.let { bucket(it).name } ?: HealthState.UNKNOWN.name,
                 testedAt = System.currentTimeMillis(),
-                route = ProbeRoute.VIA_TUNNEL.name,
+                route = ProbeRoute.LIVE_TUNNEL.name,
             )
         }
         val endpoint = endpointOf(profile)
@@ -420,7 +417,7 @@ object ProfileTester {
             latencyMs = liveLatencyMs,
             state = liveLatencyMs?.let { bucket(it).name } ?: HealthState.UNKNOWN.name,
             testedAt = System.currentTimeMillis(),
-            route = ProbeRoute.VIA_TUNNEL.name,
+            route = ProbeRoute.LIVE_TUNNEL.name,
         )
         endpointOf(profile) == null -> ProfileHealth(
             profileId = profile.id,
@@ -459,11 +456,12 @@ object ProfileTester {
             ProbeRoute.VIA_TUNNEL -> DelayMeasure.sampleMedianMs {
                 SocksProbe.connectRttToNs(host, port, socksPort)
             }
+            ProbeRoute.LIVE_TUNNEL -> null
             ProbeRoute.DIRECT -> {
                 // DNS outside the timing: resolve once, up front. A
                 // name that does not resolve is a no-answer.
                 val addresses = runCatching {
-                    java.net.InetAddress.getAllByName(host.trim()).toList()
+                    java.net.InetAddress.getAllByName(host.trim().removeSurrounding("[", "]")).toList()
                 }.getOrDefault(emptyList())
                 if (addresses.isEmpty()) return@withContext null
                 // Pin the first address that answers (a name can carry

@@ -60,6 +60,12 @@ class DelayMeasureTest {
     }
 
     @Test
+    fun oneOfThreeAnsweringIsLossNotCleanMedian() {
+        val attempts = ArrayDeque<Long?>(listOf(null, ms(40), null, null))
+        assertNull(DelayMeasure.sampleMedianMs { attempts.removeFirst() })
+    }
+
+    @Test
     fun cancellationPropagates() {
         assertFailsWith<kotlinx.coroutines.CancellationException> {
             DelayMeasure.sampleMedianMs {
@@ -202,6 +208,24 @@ class DelayMeasureTest {
         assertNull(SocksProbe.ipLiteralBytes("cdn.example.com"))
         assertNull(SocksProbe.ipLiteralBytes("999.1.1.1"))
         assertNull(SocksProbe.ipLiteralBytes("01.2.3.4"))
+    }
+
+    @Test
+    fun liveTunnelLatencyNeverRanksAsTcp() {
+        val now = 10_000_000_000L
+        val profiles = listOf(profile("live"), profile("tcp"))
+        val health = mapOf(
+            "live" to verdict("live", 30, ProfileTester.HealthState.OK, ProfileTester.ProbeRoute.LIVE_TUNNEL, now),
+            "tcp" to verdict("tcp", 120, ProfileTester.HealthState.OK, ProfileTester.ProbeRoute.DIRECT, now),
+        )
+        assertEquals(listOf("tcp"), ProfileTester.rankCandidates(profiles, health, nowMs = now).map { it.id })
+    }
+
+    @Test
+    fun speedFormatIsDecimalAndPromotes() {
+        assertEquals("1.0 MB/s", com.aethergui.app.util.Format.speed(1_000_000.0))
+        assertEquals("1.0 MB/s", com.aethergui.app.util.Format.speed(999_600.0))
+        assertEquals("0 B/s", com.aethergui.app.util.Format.speed(0.0))
     }
 
     @Test

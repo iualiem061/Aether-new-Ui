@@ -1481,14 +1481,16 @@ private fun QuickProfileSwitcher(
                         stringResource(R.string.batch_route_direct) + " "
                     ProfileTester.ProbeRoute.VIA_TUNNEL ->
                         stringResource(R.string.batch_route_via_tunnel) + " "
-                    null -> ""
+                    ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
                 }
                 val liveBadge = when {
                     active == null -> null
-                    connected && active.id == activeId -> liveLatencyMs?.let { "${it}ms" }
+                    connected && active.id == activeId -> liveLatencyMs?.let {
+                        stringResource(R.string.tunnel_latency) + " ${it}ms"
+                    }
                     activeVerdict?.healthState == ProfileTester.HealthState.DEAD ->
                         activeRoute + stringResource(R.string.batch_dead)
-                    else -> activeVerdict?.latencyMs?.let { "$activeRoute${it}ms" }
+                    else -> activeVerdict?.latencyMs?.let { "TCP $activeRoute${it}ms" }
                 }
                 if (liveBadge != null) {
                     Text(
@@ -1545,15 +1547,17 @@ private fun QuickProfileSwitcher(
                                 stringResource(R.string.batch_route_direct) + " "
                             ProfileTester.ProbeRoute.VIA_TUNNEL ->
                                 stringResource(R.string.batch_route_via_tunnel) + " "
-                            null -> ""
+                            ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
                         }
                         val badgeText = when {
-                            selected && connected -> liveLatencyMs?.let { "${it}ms" }
+                            selected && connected -> liveLatencyMs?.let {
+                                stringResource(R.string.tunnel_latency) + " ${it}ms"
+                            }
                             health == null -> null
                             health.healthState == ProfileTester.HealthState.DEAD ->
                                 routeLabel + stringResource(R.string.batch_dead)
                             health.healthState == ProfileTester.HealthState.UNKNOWN -> "-"
-                            else -> health.latencyMs?.let { "$routeLabel${it}ms" }
+                            else -> health.latencyMs?.let { "TCP $routeLabel${it}ms" }
                         }
                         val badgeColor = when {
                             selected && connected && liveLatencyMs != null ->

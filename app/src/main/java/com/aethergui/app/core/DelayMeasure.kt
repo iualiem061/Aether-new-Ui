@@ -79,6 +79,9 @@ object DelayMeasure {
         repeat(samples.coerceAtLeast(0)) {
             attempt(probe)?.let { measured += it }
         }
+        // Loss matters: 1-of-3 answering is not a clean median and
+        // must not outrank a reliable 3-of-3. Require a majority.
+        if (measured.size * 2 <= samples.coerceAtLeast(0)) return null
         return medianMsFromNanos(measured)
     }
 

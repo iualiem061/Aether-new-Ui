@@ -74,6 +74,8 @@ class StatsCollector(private val context: Context) {
     private var lastTx: Long = -1
     private var lastDevRx: Long = -1
     private var lastDevTx: Long = -1
+    private var lastSampleAtMs: Long = -1
+    private var lastSource: String? = null
     private var job: Job? = null
     private var pendingSave = false
 
@@ -89,16 +91,18 @@ class StatsCollector(private val context: Context) {
         lastTx = -1
         lastDevRx = -1
         lastDevTx = -1
+        lastSampleAtMs = -1
+        lastSource = null
+        history.value = emptyList()
         _direct.value = null
         today = todayKey()
         _session.value = SessionUsage(startedAt = SystemClock.elapsedRealtime())
         loadDays()
         job = scope.launch {
             var sinceSaveMs = 0L
-            var lastTickAt = SystemClock.elapsedRealtime()
             // Prime the counters immediately so the first real speed
             // lands one cadence in, not two.
-            sample(vpnActive, statsPort, 1.0)
+            sample(vpnActive, statsPort)
             while (isActive) {
                 // Adaptive cadence (battery): 1 s while the screen is on
                 // (the gauge/notification are being watched), 10 s with
@@ -110,10 +114,7 @@ class StatsCollector(private val context: Context) {
                 // the daily-usage warning lags by at most one cadence.
                 val cadenceMs = if (screenInteractive()) 1_000L else 10_000L
                 delay(cadenceMs)
-                val now = SystemClock.elapsedRealtime()
-                val elapsedSec = ((now - lastTickAt).coerceAtLeast(1L)) / 1000.0
-                lastTickAt = now
-                sample(vpnActive, statsPort, elapsedSec)
+                sample(vpnActive, statsPort)
                 sinceSaveMs += cadenceMs
                 // Usage file rewrite every ~30 s instead of ~15 s: the
                 // in-memory totals are authoritative while connected and
@@ -139,6 +140,9 @@ class StatsCollector(private val context: Context) {
         j?.cancel()
         saveDays()
         history.update { emptyList() }
+        _direct.value = null
+        lastSampleAtMs = -1
+        lastSource = null
         _apps.update { emptyList() }
     }
 
@@ -155,14 +159,35 @@ class StatsCollector(private val context: Context) {
         pm?.isInteractive ?: true
     }.getOrDefault(true)
 
-    private fun sample(vpnActive: Boolean, statsPort: Int, elapsedSec: Double = 1.0) {
-        val pair = tunnelPair(vpnActive, statsPort) ?: return
+    private fun sample(vpnActive: Boolean, statsPort: Int) {
+        val sourced = tunnelPair(vpnActive, statsPort)
+        if (sourced == null) {
+            // Counters unavailable: never keep presenting the last
+            // sample as live speed.
+            history.value = emptyList()
+            _direct.value = null
+            lastRx = -1; lastTx = -1; lastDevRx = -1; lastDevTx = -1
+            lastSampleAtMs = -1; lastSource = null
+            return
+        }
+        val (source, pair) = sourced
         val (rx, tx) = pair
+        val nowMs = SystemClock.elapsedRealtime()
         val prevRx = lastRx
         val prevTx = lastTx
+        val prevAtMs = lastSampleAtMs
+        val sameSource = source == lastSource
         lastRx = rx
         lastTx = tx
-        if (prevRx < 0 || rx < prevRx) return // counter reset (reconnect)
+        lastSampleAtMs = nowMs
+        lastSource = source
+        // First read, counter reset, or a switch of counter source
+        // (hev <-> tun interface <-> UID): re-baseline only. Deltas
+        // across different counter bases are arbitrary numbers.
+        if (!sameSource || prevRx < 0 || prevTx < 0 || rx < prevRx || tx < prevTx || prevAtMs < 0) return
+        // Divide by the real time since the previous successful read,
+        // so a skipped/null tick cannot inflate the speed.
+        val elapsedSec = ((nowMs - prevAtMs).coerceAtLeast(1L)) / 1000.0
 
         val drx = rx - prevRx
         val dtx = tx - prevTx
@@ -208,7 +233,7 @@ class StatsCollector(private val context: Context) {
         val prevTx = lastDevTx
         lastDevRx = devRx
         lastDevTx = devTx
-        if (prevRx < 0 || devRx < prevRx) {
+        if (prevRx < 0 || prevTx < 0 || devRx < prevRx || devTx < prevTx) {
             // First tick of a session or a counter reset: no honest delta yet.
             _direct.value = null
             return
@@ -219,16 +244,16 @@ class StatsCollector(private val context: Context) {
         )
     }
 
-    private fun tunnelPair(vpnActive: Boolean, statsPort: Int): Pair<Long, Long>? {
+    private fun tunnelPair(vpnActive: Boolean, statsPort: Int): Pair<String, Pair<Long, Long>>? {
         StatsBridge.tunnelStats?.invoke()?.let { arr ->
             // hev-socks5-tunnel returns [tx_packets, tx_bytes, rx_packets,
             // rx_bytes]. The old code read [0]/[1], mixing packet counts into
             // the byte totals - every speed and total on the Speed page was
             // wrong. Bytes live at [3] (rx) and [1] (tx).
-            if (arr.size >= 4) return arr[3] to arr[1]
+            if (arr.size >= 4) return "hev" to (arr[3] to arr[1])
         }
         return when {
-            vpnActive -> interfaceStats()
+            vpnActive -> interfaceStats()?.let { "tun" to it }
             // SOCKS/proxy mode: count only this app's UID (the cores run
             // in-process), never whole-device traffic - otherwise today's
             // usage, the daily limit and the gauge would charge the user
@@ -237,6 +262,7 @@ class StatsCollector(private val context: Context) {
                 val uid = Process.myUid()
                 (TrafficStats.getUidRxBytes(uid) to TrafficStats.getUidTxBytes(uid))
                     .takeIf { it.first >= 0 && it.second >= 0 }
+                    ?.let { "uid" to it }
             }
         }
     }

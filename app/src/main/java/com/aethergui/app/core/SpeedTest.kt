@@ -91,6 +91,8 @@ object SpeedTest {
             },
     )
     private var job: Job? = null
+    @Volatile private var activeConn: HttpsURLConnection? = null
+    @Volatile private var generation: Long = 0
 
     /** True while a run is in flight. */
     val running: Boolean get() = _state.value.phase == Phase.PING ||
@@ -110,6 +112,7 @@ object SpeedTest {
             _state.value = State(phase = Phase.FAILED, error = ERROR_TUNNEL_REQUIRED)
             return
         }
+        val gen = ++generation
         _state.value = State(phase = Phase.PING)
         job = scope.launch {
             runCatching {
@@ -163,6 +166,11 @@ object SpeedTest {
 
     /** Drops an in-flight run instantly; finished results stay on screen. */
     fun cancel() {
+        generation++
+        // Blocking socket I/O ignores coroutine cancellation; closing
+        // the connection is what actually stops the transfer.
+        runCatching { activeConn?.disconnect() }
+        activeConn = null
         job?.cancel()
         job = null
         _state.update {
@@ -188,13 +196,14 @@ object SpeedTest {
         val url = URL("https://$HOST/$path")
         val conn = url.openConnection(proxy)
             as HttpsURLConnection
+        activeConn = conn
         conn.requestMethod = method
         conn.connectTimeout = 8_000
         conn.readTimeout = 15_000
         if (bodyBytes > 0) {
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "text/plain;charset=UTF-8")
-            conn.setFixedLengthStreamingMode(bodyBytes)
+            conn.setChunkedStreamingMode(64 * 1024)
         }
         return conn
     }
@@ -239,19 +248,23 @@ object SpeedTest {
     private suspend fun download(proxy: Proxy, bytes: Long, measure: Boolean): Double {
         val conn = open(proxy, "__down?bytes=$bytes", "GET")
         try {
-            val start = System.nanoTime()
+            var start = System.nanoTime()
             var read = 0L
             var windowStartBytes = 0L
             var windowStartAt = start
             val buffer = ByteArray(64 * 1024)
+            if (conn.responseCode !in 200..299) return 0.0
             conn.inputStream.use { raw ->
                 val stream = BufferedInputStream(raw, 64 * 1024)
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val now = System.nanoTime()
-                    if (measure && (now - start) / 1_000_000 > PHASE_BUDGET_MS) break
+                    if ((now - start) / 1_000_000 > PHASE_BUDGET_MS) break
                     val n = stream.read(buffer)
                     if (n < 0) break
+                    if (read == 0L) { // throughput clock starts at first byte, not handshake
+                        start = System.nanoTime(); windowStartAt = start
+                    }
                     read += n
                     if (measure) {
                         val elapsedWindow = (now - windowStartAt) / 1_000_000
@@ -274,7 +287,7 @@ object SpeedTest {
             }
             if (!measure) return 0.0
             val elapsedS = (System.nanoTime() - start) / 1_000_000_000.0
-            return if (read > 0 && elapsedS > 0.2) read / elapsedS else 0.0
+            return if (read > 0 && elapsedS > 0.01) read / elapsedS else 0.0
         } finally {
             conn.disconnect()
         }
@@ -316,11 +329,12 @@ object SpeedTest {
                     }
                 }
             }
-            // Cloudflare answers with the received byte count - read it so
-            // the request completes cleanly.
-            runCatching { conn.inputStream.use { it.read() } }
             val elapsedS = (System.nanoTime() - start) / 1_000_000_000.0
-            return if (sent > 0 && elapsedS > 0.2) sent / elapsedS else 0.0
+            // Only a fully-sent body gets its response read; waiting for
+            // a reply to a budget-truncated body blocked until the read
+            // timeout and collapsed the reported upload speed.
+            if (sent >= UP_BYTES) runCatching { conn.inputStream.use { it.read() } }
+            return if (sent > 0 && elapsedS > 0.01) sent / elapsedS else 0.0
         } finally {
             conn.disconnect()
         }

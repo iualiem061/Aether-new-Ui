@@ -471,7 +471,7 @@
     <string name="advisor_phase_dns">قياس DNS</string>
     <string name="advisor_net_type">الاتصال</string>
     <string name="advisor_real_ip">IP الحقيقي</string>
-    <string name="advisor_tcp_latency">زمن الاتصال المباشر</string>
+    <string name="advisor_tcp_latency">تأخير TCP المباشر</string>
     <string name="advisor_ms_fmt">%1$d ms</string>
     <string name="advisor_ipv6_on">IPv6 يعمل</string>
     <string name="advisor_ipv6_off">IPv6 محجوب</string>
@@ -666,7 +666,7 @@
     <string name="conn_reconnect_cap_hint">سلّم إعادة الاتصال التلقائي لا ينتظر أطول من هذا بين المحاولات</string>
     <string name="conn_secs_fmt">%1$d ثانية</string>
     <string name="conn_health_ping">حد تنبيه الجودة</string>
-    <string name="conn_health_ping_hint">بينغ أعلى من هذه القيمة لثلاث دقائق متواصلة يرفع تنبيه الجودة الهادئ</string>
+    <string name="conn_health_ping_hint">زمن النفق أعلى من هذه القيمة لثلاث دقائق متواصلة يرفع تنبيه الجودة الهادئ</string>
     <string name="conn_ms_fmt">%1$d ميلي ثانية</string>
     <!-- v1.1.8: مفتاحا الصبر داخل النفق (AETHER_TCP_CONNECT_SECS / AETHER_TCP_KEEPALIVE_SECS). -->
     <string name="conn_tcp_connect">صبر فتح الاتصال عبر النفق</string>
@@ -689,7 +689,7 @@
     <string name="speed_test_hint">قياس حقيقي للتنزيل والرفع عبر النفق الحالي</string>
     <string name="speed_test_start">بدء الاختبار</string>
     <string name="speed_test_stop">إيقاف الاختبار</string>
-    <string name="speed_test_phase_ping">بينغ اختبار السرعة</string>
+    <string name="speed_test_phase_ping">زمن استجابة اختبار السرعة</string>
     <string name="speed_test_phase_down">التنزيل</string>
     <string name="speed_test_phase_up">الرفع</string>
     <string name="speed_test_done">اكتمل الاختبار</string>
@@ -882,18 +882,18 @@
     <string name="batch_title">اختبار دفعة · TCP</string>
     <string name="batch_run">اختبار الكل</string>
     <string name="batch_cancel">إيقاف</string>
-    <string name="batch_progress_fmt">%1$d من %2$d · %3$d سليم</string>
+    <string name="batch_progress_fmt">%1$d من %2$d · %3$d أجاب</string>
     <string name="batch_idle_hint">%1$d إعداد · العتبة 150/300 ms</string>
     <string name="batch_dead">لا يستجيب</string>
     <string name="batch_route_direct">مباشر</string>
     <string name="batch_route_via_tunnel">عبر النفق</string>
     <string name="batch_unknown">تُوجد نقطة النهاية عند الاتصال</string>
     <string name="batch_unsupported">غير مدعوم: بلا TLS/تشفير</string>
-    <string name="batch_pick_fastest">اختيار الأسرع</string>
-    <string name="batch_fastest_fmt">الأسرع المقاس: %1$s \u00b7 TCP %2$d مللي ثانية</string>
+    <string name="batch_pick_fastest">اختيار أقل تأخير TCP</string>
+    <string name="batch_fastest_fmt">أقل تأخير TCP: %1$s \u00b7 TCP %2$d مللي ثانية</string>
     <string name="batch_fastest_picked">تم اختيار %1$s \u00b7 TCP %2$d مللي ثانية \u00b7 اتصل للتحقق</string>
     <!-- v1.0.21: الترتيب حسب الاستجابة -->
-    <string name="profile_sort_latency">حسب الاستجابة</string>
+    <string name="profile_sort_latency">حسب تأخير الإعداد</string>
 
     <!-- ===== v1.0.23 ===== -->
     <string name="home_advisor_title">فحص الاتصال</string>
@@ -985,7 +985,7 @@
     <string name="health_window_7d">٧ أيام</string>
     <string name="health_uptime">مدة التشغيل</string>
     <string name="health_drops">الانقطاعات</string>
-    <string name="health_avg_ping">متوسط البينغ</string>
+    <string name="health_avg_ping">متوسط زمن النفق</string>
     <string name="health_no_data">لا شيء مسجل بعد — يكفي اتصال واحد لتبدأ السجل</string>
     <string name="health_timeline_desc">خط زمني لسلامة الاتصال بالساعة</string>
     <string name="health_channel_name">تنبيهات سلامة الاتصال</string>
@@ -1147,8 +1147,8 @@
     <string name="config_health_evidence_tunnel_failed">النفق لم يثبت أبداً</string>
     <string name="config_health_evidence_unsupported">النواة ترفض هذا الإعداد</string>
     <string name="config_health_evidence_none">لم يُقَس بعد</string>
-    <string name="config_health_latency">زمن الاستجابة</string>
-    <string name="config_health_latency_fmt">زمن الاستجابة · %1$d مللي ثانية</string>
+    <string name="config_health_latency">تأخير الإعداد</string>
+    <string name="config_health_latency_fmt">تأخير الإعداد · %1$d مللي ثانية</string>
     <string name="config_health_stability_fmt">استقرار السجل · %1$d/%2$d</string>
     <string name="config_health_tunnel_fmt">إثبات النفق · %1$d/%2$d</string>
     <string name="config_health_empty_hint">بضعة اختبارات TCP أو اتصال حقيقي واحد سيبني النتيجة من أدلة حقيقية.</string>

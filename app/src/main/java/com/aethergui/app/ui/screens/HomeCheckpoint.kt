@@ -611,8 +611,8 @@ private fun SpeedGauge(
     val targetLevel = when {
         connecting -> 0.5f
         !connected -> 0f
-        total <= 0.0 -> 0.06f
-        else -> ((log10(total) - 3.0) / 5.0).toFloat().coerceIn(0.06f, 1f)
+        total <= 0.0 -> 0f
+        else -> ((log10(total) - 3.0) / 5.0).toFloat().coerceIn(0f, 1f)
     }
     val level = rememberAnimatedFloatState(
         target = targetLevel,
@@ -996,24 +996,26 @@ private fun CircleStat(
     // The sweep (draw-phase read) and the numeral glide to each new sample
     // and snap under reduce-motion, instead of jumping once a second.
     val targetFrac = if (bytesPerSec <= 0.0) {
-        0.05f
+        0f
     } else {
-        ((log10(bytesPerSec) - 3.0) / 5.0).toFloat().coerceIn(0.05f, 1f)
+        ((log10(bytesPerSec) - 3.0) / 5.0).toFloat().coerceIn(0f, 1f)
     }
     val fracState = rememberAnimatedFloatState(
         target = targetFrac,
         label = "statArc",
         stiffness = 320f,
     )
-    val number = value.substringBefore(' ')
-    val unit = value.substringAfter(' ', "")
-    val numberValue = number.toFloatOrNull() ?: 0f
-    val animatedNumber = rememberAnimatedFloatState(
-        target = numberValue,
+    // Animate the raw bytes/sec and format number+unit together each
+    // frame: animating the formatted numeral while the unit switched
+    // instantly briefly read e.g. "900 MB/s" crossing KB -> MB.
+    val animatedBps = rememberAnimatedFloatState(
+        target = bytesPerSec.toFloat().coerceAtLeast(0f),
         label = "statNumber",
         stiffness = 320f,
     )
-    val decimals = if (number.contains('.')) 1 else 0
+    val formatted = Format.speed(animatedBps.value.toDouble())
+    val number = formatted.substringBefore(' ')
+    val unit = formatted.substringAfter(' ', "")
     val accent = homeAccent()
     Box(
         modifier.aspectRatio(1f)
@@ -1057,11 +1059,7 @@ private fun CircleStat(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = String.format(
-                            java.util.Locale.US,
-                            "%.${decimals}f",
-                            animatedNumber.value,
-                        ),
+                        text = number,
                         color = ink(dark),
                         fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold,
                         softWrap = true,

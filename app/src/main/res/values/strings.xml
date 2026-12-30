@@ -278,7 +278,7 @@
     <string name="conn_reconnect_cap_hint">The auto-reconnect ladder never waits longer than this between attempts</string>
     <string name="conn_secs_fmt">%1$d s</string>
     <string name="conn_health_ping">Quality alert level</string>
-    <string name="conn_health_ping_hint">A ping above this for three straight minutes raises the quiet quality alert</string>
+    <string name="conn_health_ping_hint">Tunnel latency above this for three straight minutes raises the quiet quality alert</string>
     <string name="conn_ms_fmt">%1$d ms</string>
     <!-- v1.1.8: the two through-tunnel patience dials (AETHER_TCP_CONNECT_SECS / AETHER_TCP_KEEPALIVE_SECS). -->
     <string name="conn_tcp_connect">Through-tunnel connect patience</string>
@@ -301,7 +301,7 @@
     <string name="speed_test_hint">A live download/upload measurement through the current tunnel</string>
     <string name="speed_test_start">Start test</string>
     <string name="speed_test_stop">Stop test</string>
-    <string name="speed_test_phase_ping">Speed-test ping</string>
+    <string name="speed_test_phase_ping">Speed-test response time</string>
     <string name="speed_test_phase_down">Download</string>
     <string name="speed_test_phase_up">Upload</string>
     <string name="speed_test_done">Test finished</string>
@@ -568,7 +568,7 @@
     <string name="advisor_phase_dns">DNS benchmark</string>
     <string name="advisor_net_type">Connection</string>
     <string name="advisor_real_ip">Real IP</string>
-    <string name="advisor_tcp_latency">Direct latency</string>
+    <string name="advisor_tcp_latency">Direct TCP delay</string>
     <string name="advisor_ms_fmt">%1$d ms</string>
     <string name="advisor_ipv6_on">IPv6 works</string>
     <string name="advisor_ipv6_off">IPv6 blocked</string>
@@ -856,7 +856,7 @@
     <string name="details_row_tls">TLS fingerprint</string>
     <string name="details_row_exit_ip">Exit IP</string>
     <string name="details_tls_pq">PQ</string>
-    <string name="details_latency_min_fmt">min %1$dms</string>
+    <string name="details_latency_min_fmt">min tunnel latency %1$d ms</string>
     <string name="details_latency_empty">Not enough real measurements yet - the health monitor fills this in.</string>
     <string name="details_routing_title">Routing summary</string>
     <string name="details_routing_direct_apps">Direct apps</string>
@@ -895,18 +895,18 @@
     <string name="batch_title">Batch test \u00b7 TCP</string>
     <string name="batch_run">Test all</string>
     <string name="batch_cancel">Stop</string>
-    <string name="batch_progress_fmt">%1$d of %2$d \u00b7 %3$d healthy</string>
+    <string name="batch_progress_fmt">%1$d of %2$d \u00b7 %3$d answered</string>
     <string name="batch_idle_hint">%1$d configs \u00b7 thresholds 150/300 ms</string>
     <string name="batch_dead">Unreachable</string>
     <string name="batch_route_direct">direct</string>
     <string name="batch_route_via_tunnel">via tunnel</string>
     <string name="batch_unknown">Endpoint found at connect</string>
     <string name="batch_unsupported">Unsupported: no TLS/encryption</string>
-    <string name="batch_pick_fastest">Pick fastest</string>
-    <string name="batch_fastest_fmt">Fastest measured: %1$s \u00b7 TCP %2$d ms</string>
+    <string name="batch_pick_fastest">Pick lowest TCP delay</string>
+    <string name="batch_fastest_fmt">Lowest TCP delay: %1$s \u00b7 TCP %2$d ms</string>
     <string name="batch_fastest_picked">%1$s selected \u00b7 TCP %2$d ms \u00b7 connect to verify</string>
     <!-- v1.0.21: latency sort -->
-    <string name="profile_sort_latency">Latency</string>
+    <string name="profile_sort_latency">Config delay</string>
 
     <!-- ===== v1.0.23 ===== -->
     <!-- Advisor moved from the bottom bar to a Home dropdown (the user's ask) -->
@@ -1004,15 +1004,15 @@
     <string name="health_window_7d">7 days</string>
     <string name="health_uptime">Uptime</string>
     <string name="health_drops">Drops</string>
-    <string name="health_avg_ping">Average ping</string>
+    <string name="health_avg_ping">Average tunnel latency</string>
     <string name="health_no_data">Nothing recorded yet - one connect is enough to start the journal</string>
     <string name="health_timeline_desc">Hourly connection health timeline</string>
     <string name="health_channel_name">Connection health alerts</string>
     <string name="health_channel_desc">A quiet heads-up when the connection quality drops</string>
     <string name="health_alert_title">Connection quality dropped</string>
-    <string name="health_alert_text">The ping is %1$d ms right now</string>
+    <string name="health_alert_text">Tunnel latency is %1$d ms right now</string>
     <string name="settings_health_alerts">Connection quality alerts</string>
-    <string name="settings_health_alerts_hint">A silent one-time notice when the ping stays above 400 ms for three straight minutes</string>
+    <string name="settings_health_alerts_hint">A silent one-time notice when tunnel latency stays above 400 ms for three straight minutes</string>
     <!-- v1.1.0: the five-second Instagram support reminder -->
     <string name="support_channel_name">Support</string>
     <string name="support_channel_desc">The occasional gentle reminder about our page</string>
@@ -1042,7 +1042,7 @@
     <string name="free_source_germany_fmt">%1$s Germany</string>
     <string name="details_share_profile_fmt">Profile: %1$s (%2$s)</string>
     <string name="details_share_core_fmt">Core: %1$s</string>
-    <string name="details_share_latency_fmt">Latency now/min/avg: %1$s/%2$s/%3$s ms</string>
+    <string name="details_share_latency_fmt">Tunnel latency now/min/avg: %1$s/%2$s/%3$s ms</string>
     <string name="details_share_exit_country_fmt">Exit country: %1$s</string>
 
     <!-- Daily data usage/limit -->
@@ -1156,8 +1156,8 @@
     <string name="config_health_evidence_tunnel_failed">Tunnel never proven</string>
     <string name="config_health_evidence_unsupported">Core refuses this config</string>
     <string name="config_health_evidence_none">Not measured yet</string>
-    <string name="config_health_latency">Latency</string>
-    <string name="config_health_latency_fmt">Latency · %1$d ms</string>
+    <string name="config_health_latency">Config delay</string>
+    <string name="config_health_latency_fmt">Config delay · %1$d ms</string>
     <string name="config_health_stability_fmt">History stability · %1$d/%2$d</string>
     <string name="config_health_tunnel_fmt">Tunnel proof · %1$d/%2$d</string>
     <string name="config_health_empty_hint">A few TCP tests or one real connection will build the score from real evidence.</string>

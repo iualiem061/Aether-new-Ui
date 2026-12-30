@@ -277,7 +277,7 @@
     <string name="conn_reconnect_cap_hint">نردبان اتصال دوباره‌ی خودکار بیشتر از این بین تلاش‌ها صبر نمی‌کند</string>
     <string name="conn_secs_fmt">%1$d ثانیه</string>
     <string name="conn_health_ping">آستانه هشدار کیفیت</string>
-    <string name="conn_health_ping_hint">پینگ بالای این مقدار برای سه دقیقه‌ی پیوسته، هشدار آرام کیفیت را فعال می‌کند</string>
+    <string name="conn_health_ping_hint">تأخیر تونل بالای این مقدار برای سه دقیقه‌ی پیوسته، هشدار آرام کیفیت را فعال می‌کند</string>
     <string name="conn_ms_fmt">%1$d میلی‌ثانیه</string>
     <!-- v1.1.8: دو تنظیم صبر درون‌تونلی هسته (AETHER_TCP_CONNECT_SECS / AETHER_TCP_KEEPALIVE_SECS). -->
     <string name="conn_tcp_connect">صبر برای برقراری اتصال</string>
@@ -300,7 +300,7 @@
     <string name="speed_test_hint">اندازه‌گیری واقعی دانلود و آپلود از طریق تونل فعلی</string>
     <string name="speed_test_start">شروع تست</string>
     <string name="speed_test_stop">توقف تست</string>
-    <string name="speed_test_phase_ping">پینگ تست سرعت</string>
+    <string name="speed_test_phase_ping">زمان پاسخ تست سرعت</string>
     <string name="speed_test_phase_down">دانلود</string>
     <string name="speed_test_phase_up">آپلود</string>
     <string name="speed_test_done">تست تکمیل شد</string>
@@ -567,7 +567,7 @@
     <string name="advisor_phase_dns">بنچمارک DNS</string>
     <string name="advisor_net_type">اتصال</string>
     <string name="advisor_real_ip">IP واقعی</string>
-    <string name="advisor_tcp_latency">تاخیر مستقیم</string>
+    <string name="advisor_tcp_latency">تأخیر TCP مستقیم</string>
     <string name="advisor_ms_fmt">%1$d میلی‌ثانیه</string>
     <string name="advisor_ipv6_on">IPv6 کار می‌کند</string>
     <string name="advisor_ipv6_off">IPv6 مسدود است</string>
@@ -821,7 +821,7 @@
     <string name="notif_down_label">دانلود</string>
     <string name="notif_up_label">آپلود</string>
     <!-- v1.0.21: نوار آمار خانه -->
-    <string name="telemetry_min_fmt">کمینه %1$dms</string>
+    <string name="telemetry_min_fmt">کمینه %1$d میلی‌ثانیه</string>
     <!-- v1.0.21: تعویض سریع -->
     <string name="quick_switcher_title">تعویض سریع</string>
     <string name="quick_switch_hold_hint">نگه‌داری = تست</string>
@@ -853,16 +853,16 @@
     <string name="details_row_tls">اثرانگشت TLS</string>
     <string name="details_row_exit_ip">IP خروجی</string>
     <string name="details_tls_pq">کوانتومی</string>
-    <string name="details_latency_min_fmt">کمینه %1$dms</string>
+    <string name="details_latency_min_fmt">کمینه تأخیر تونل %1$d میلی‌ثانیه</string>
     <string name="details_latency_empty">هنوز اندازه‌گیری واقعی کافی نیست — مانیتور سلامت آن را پر می‌کند.</string>
     <string name="details_routing_title">خلاصه مسیریابی</string>
     <string name="details_routing_direct_apps">اپ‌های مستقیم</string>
-    <string name="details_routing_all_through">قاعده‌ای تعریف نشده — همهٔ ترافیک از تانل می‌گذرد</string>
-    <string name="details_routing_blacklist_note">اپ‌های لیست‌شده بیرون از تانل می‌مانند؛ بقیه از تانل می‌گذرند</string>
-    <string name="details_routing_whitelist_note">فقط اپ‌های لیست‌شده از تانل استفاده می‌کنند</string>
+    <string name="details_routing_all_through">قاعده‌ای تعریف نشده — همهٔ ترافیک از تونل می‌گذرد</string>
+    <string name="details_routing_blacklist_note">اپ‌های لیست‌شده بیرون از تونل می‌مانند؛ بقیه از تونل می‌گذرند</string>
+    <string name="details_routing_whitelist_note">فقط اپ‌های لیست‌شده از تونل استفاده می‌کنند</string>
     <string name="details_routing_mode_blacklist">لیست سیاه</string>
     <string name="details_routing_mode_whitelist">لیست سفید</string>
-    <string name="details_routing_apps_in_tunnel">اپ‌های داخل تانل</string>
+    <string name="details_routing_apps_in_tunnel">اپ‌های داخل تونل</string>
     <string name="details_routing_direct_domains">دامنه‌های مستقیم</string>
     <string name="details_routing_block_rules">قوانین مسدودی</string>
     <string name="details_action_copy_all">کپی همه جزئیات</string>
@@ -892,18 +892,18 @@
     <string name="batch_title">تست دسته‌ای · TCP</string>
     <string name="batch_run">تست همه</string>
     <string name="batch_cancel">توقف</string>
-    <string name="batch_progress_fmt">%1$d از %2$d · %3$d سالم</string>
+    <string name="batch_progress_fmt">%1$d از %2$d · %3$d پاسخ داد</string>
     <string name="batch_idle_hint">%1$d کانفیگ · آستانه ۱۵۰/۳۰۰ میلی‌ثانیه</string>
     <string name="batch_dead">دستنیافتنی</string>
     <string name="batch_route_direct">مستقیم</string>
     <string name="batch_route_via_tunnel">از داخل تونل</string>
     <string name="batch_unknown">نقطه پایانی هنگام اتصال پیدا می‌شود</string>
     <string name="batch_unsupported">پشتیبانی نمی‌شود: بدون TLS/رمزنگاری</string>
-    <string name="batch_pick_fastest">انتخاب سریع‌ترین</string>
-    <string name="batch_fastest_fmt">سریع‌ترین اندازه‌گیری‌شده: %1$s · TCP %2$d میلی‌ثانیه</string>
+    <string name="batch_pick_fastest">انتخاب کمترین تأخیر TCP</string>
+    <string name="batch_fastest_fmt">کمترین تأخیر TCP: %1$s · TCP %2$d میلی‌ثانیه</string>
     <string name="batch_fastest_picked">%1$s انتخاب شد · TCP %2$d میلی‌ثانیه · برای اطمینان وصل شو</string>
     <!-- v1.0.21: مرتب‌سازی با تأخیر -->
-    <string name="profile_sort_latency">ترتیب با تأخیر</string>
+    <string name="profile_sort_latency">ترتیب با تأخیر کانفیگ</string>
 
     <!-- ===== v1.0.23 ===== -->
     <!-- تشخیص اتصال از نوار پایین به یک دراپ‌داون کشویی روی صفحه‌ی خانه منتقل شد -->
@@ -935,7 +935,7 @@
     <!-- جعبه‌ی توضیح ساده (لاگ‌ها) -->
     <string name="plain_title">به زبان ساده</string>
     <string name="plain_empty">هنوز چیز قابل توجهی نیست — وصل شوید تا این جعبه با زبان ساده روایت کند چه اتفاقی می‌افتد.</string>
-    <string name="plain_state_connected">وصل شد — ترافیک از داخل تانل می‌گذرد.</string>
+    <string name="plain_state_connected">وصل شد — ترافیک از داخل تونل می‌گذرد.</string>
     <string name="plain_state_connecting">در حال اتصال — مراحل پایین می‌گویند کجاست.</string>
     <string name="plain_state_disconnecting">در حال قطع…</string>
     <string name="plain_state_error">تلاش آخر شکست خورد — دلیلش پایین آمده.</string>
@@ -944,7 +944,7 @@
     <string name="plain_phase_scanning">در جستجوی یک نقطه‌ی سالم روی شبکه‌ی شما…</string>
     <string name="plain_phase_registering">ثبت‌نام دستگاه شما نزد گیت‌وی…</string>
     <string name="plain_phase_handshake">دست‌دادن با نقطه‌ی اتصال…</string>
-    <string name="plain_phase_ready">تانل آماده است.</string>
+    <string name="plain_phase_ready">تونل آماده است.</string>
     <string name="plain_no_gateway">روی این شبکه نقطه‌ی سالم پیدا نشد؛ خودش دوباره جستجو می‌کند.</string>
     <string name="plain_port_busy">موتور قبلی هنوز پورتش را می‌بست؛ چند لحظه صبر حلش کرد.</string>
     <string name="plain_force_stop">یک موتور جامانده از جلسه‌ی قبلی اول بسته شد.</string>
@@ -952,8 +952,8 @@
     <string name="plain_peer_fallback">نقطه‌ی دستی هیچ‌وقت جواب نداد؛ یک‌بار با جستجوی خودکار امتحان شد.</string>
     <string name="plain_exit_ir">خروجی به کشور خودتان رسید؛ اتر برای خروج خارجی دوباره جستجو می‌کند.</string>
     <string name="plain_no_foreign">روی این خط خروج خارجی پیدا نشد — معمولاً Psiphon یا gool آن را خارج می‌برد.</string>
-    <string name="plain_health_miss">یک بررسی سلامت از داخل تانل جواب نگرفت.</string>
-    <string name="plain_tunnel_dead">تانل ترافیک را پاس نمی‌داد؛ موتور از نو راه‌اندازی می‌شود.</string>
+    <string name="plain_health_miss">یک بررسی سلامت از داخل تونل جواب نگرفت.</string>
+    <string name="plain_tunnel_dead">تونل ترافیک را پاس نمی‌داد؛ موتور از نو راه‌اندازی می‌شود.</string>
     <string name="plain_watchdog">پایشگر اتصال مجدد، موتور را دوباره راه انداخت.</string>
     <string name="plain_net_switch">شبکه عوض شد (وای‌فای ↔ دیتای موبایل) و جلسه در حال بازیابی است.</string>
     <string name="plain_core_exit">پروسه‌ی موتور بسته شد؛ اتر آن را برمی‌گرداند.</string>
@@ -963,9 +963,9 @@
     <string name="hotspot_guide_ios_title">آیفون / آیپد — قدم به قدم</string>
     <string name="hotspot_guide_pc_title">ویندوز / مک — قدم به قدم</string>
     <string name="hotspot_guide_steps_fmt">%1$d گام</string>
-    <string name="hotspot_steps_android">۱. در گوشی دوم Settings را باز کنید و به Wi-Fi بروید\n۲. هات‌اسپات این گوشی را روشن کنید و گوشی دوم را به آن وصل کنید\n۳. روی نام همین شبکه در گوشی دوم یک بار ضربه بزنید تا جزئیاتش باز شود\n۴. بخش Advanced / موارد بیشتر را باز کنید و Proxy را روی Manual بگذارید\n۵. در Host نشانی بالا و در Port عدد %1$d را بنویسید و ذخیره کنید — ترافیک گوشی دوم از تانل این گوشی می‌گذرد</string>
-    <string name="hotspot_steps_ios">۱. در آیفون یا آیپد Settings را باز کنید و Wi-Fi را بزنید\n۲. به شبکه‌ی هات‌اسپات این گوشی وصل شوید و دکمه‌ی (i) کنار نامش را بزنید\n۳. به انتهای صفحه بروید و Configure Proxy را روی Manual بگذارید\n۴. در Server نشانی بالا و در Port عدد %1$d را بنویسید و Save کنید\n۵. سافاری و مرورگرها از تانل می‌گذرند؛ توجه کنید بعضی اپ‌ها تنظیم پراکسی سیستم را نادیده می‌گیرند</string>
-    <string name="hotspot_steps_pc">۱. رایانه را به هات‌اسپات این گوشی وصل کنید\n۲. در فایرفاکس: Settings → Network Settings → Manual proxy configuration\n۳. در SOCKS Host نشانی بالا و در Port عدد %1$d را بنویسید و SOCKS v5 را انتخاب کنید\n۴. تیک «Proxy DNS when using SOCKS v5» را بزنید و OK کنید — کل مرورگر از تانل می‌گذرد\n۵. بقیه‌ی برنامه‌ها به ابزاری مثل Proxifier نیاز دارند که به همین نشانی و پورت اشاره شود\n۶. در سطح سیستم: تنظیمات شبکه‌ی ویندوز/مک → Proxies → روشن کردن SOCKS proxy با همین نشانی و پورت</string>
+    <string name="hotspot_steps_android">۱. در گوشی دوم Settings را باز کنید و به Wi-Fi بروید\n۲. هات‌اسپات این گوشی را روشن کنید و گوشی دوم را به آن وصل کنید\n۳. روی نام همین شبکه در گوشی دوم یک بار ضربه بزنید تا جزئیاتش باز شود\n۴. بخش Advanced / موارد بیشتر را باز کنید و Proxy را روی Manual بگذارید\n۵. در Host نشانی بالا و در Port عدد %1$d را بنویسید و ذخیره کنید — ترافیک گوشی دوم از تونل این گوشی می‌گذرد</string>
+    <string name="hotspot_steps_ios">۱. در آیفون یا آیپد Settings را باز کنید و Wi-Fi را بزنید\n۲. به شبکه‌ی هات‌اسپات این گوشی وصل شوید و دکمه‌ی (i) کنار نامش را بزنید\n۳. به انتهای صفحه بروید و Configure Proxy را روی Manual بگذارید\n۴. در Server نشانی بالا و در Port عدد %1$d را بنویسید و Save کنید\n۵. سافاری و مرورگرها از تونل می‌گذرند؛ توجه کنید بعضی اپ‌ها تنظیم پراکسی سیستم را نادیده می‌گیرند</string>
+    <string name="hotspot_steps_pc">۱. رایانه را به هات‌اسپات این گوشی وصل کنید\n۲. در فایرفاکس: Settings → Network Settings → Manual proxy configuration\n۳. در SOCKS Host نشانی بالا و در Port عدد %1$d را بنویسید و SOCKS v5 را انتخاب کنید\n۴. تیک «Proxy DNS when using SOCKS v5» را بزنید و OK کنید — کل مرورگر از تونل می‌گذرد\n۵. بقیه‌ی برنامه‌ها به ابزاری مثل Proxifier نیاز دارند که به همین نشانی و پورت اشاره شود\n۶. در سطح سیستم: تنظیمات شبکه‌ی ویندوز/مک → Proxies → روشن کردن SOCKS proxy با همین نشانی و پورت</string>
 
     <!-- v1.0.25: the built-in trio dropdown (manual combination included). -->
     <string name="builtin_picker_label">Psiphon / Tor / WARP</string>
@@ -1001,15 +1001,15 @@
     <string name="health_window_7d">۷ روز</string>
     <string name="health_uptime">آپ‌تایم</string>
     <string name="health_drops">قطعی‌ها</string>
-    <string name="health_avg_ping">میانگین پینگ</string>
+    <string name="health_avg_ping">میانگین تأخیر تونل</string>
     <string name="health_no_data">هنوز چیزی ثبت نشده — یک اتصال کافی است تا دفتر سلامت پر شود</string>
     <string name="health_timeline_desc">خط زمانی ساعتی سلامت اتصال</string>
     <string name="health_channel_name">هشدار سلامت اتصال</string>
     <string name="health_channel_desc">خبر بی‌صدا از افت کیفیت اتصال</string>
     <string name="health_alert_title">کیفیت اتصال افت کرده</string>
-    <string name="health_alert_text">پینگ همین حالا %1$d میلی‌ثانیه است</string>
+    <string name="health_alert_text">تأخیر تونل همین حالا %1$d میلی‌ثانیه است</string>
     <string name="settings_health_alerts">هشدار افت کیفیت اتصال</string>
-    <string name="settings_health_alerts_hint">وقتی پینگ بیش از ۴۰۰ میلی‌ثانیه و برای سه دقیقه پیوسته بالا بماند، یک‌بار بی‌صدا خبر می‌دهد</string>
+    <string name="settings_health_alerts_hint">وقتی تأخیر تونل بیش از ۴۰۰ میلی‌ثانیه و برای سه دقیقه پیوسته بالا بماند، یک‌بار بی‌صدا خبر می‌دهد</string>
     <!-- v1.1.0: یادآور ۵ ثانیه‌ای حمایت اینستاگرام -->
     <string name="support_channel_name">حمایت</string>
     <string name="support_channel_desc">یادآور گاه‌به‌گاه درباره صفحه ما</string>
@@ -1040,7 +1040,7 @@
     <string name="free_source_germany_fmt">%1$s آلمان</string>
     <string name="details_share_profile_fmt">کانفیگ: %1$s (%2$s)</string>
     <string name="details_share_core_fmt">هسته: %1$s</string>
-    <string name="details_share_latency_fmt">تأخیر فعلی/کمینه/میانگین: %1$s/%2$s/%3$s میلی‌ثانیه</string>
+    <string name="details_share_latency_fmt">تأخیر تونل فعلی/کمینه/میانگین: %1$s/%2$s/%3$s میلی‌ثانیه</string>
     <string name="details_share_exit_country_fmt">کشور خروج: %1$s</string>
 
     <!-- Daily data usage/limit -->
@@ -1080,7 +1080,7 @@
     <string name="best_connect">اتصال به بهترین</string>
     <string name="best_evidence_memory">روی همین شبکه اثبات شده</string>
     <string name="best_evidence_route">مسیر با ترافیک واقعی اثبات شده</string>
-    <string name="best_evidence_tcp">فقط تست TCP — تانل هنوز اثبات نشده</string>
+    <string name="best_evidence_tcp">فقط تست TCP — تونل هنوز اثبات نشده</string>
     <string name="best_measured_fmt">%1$s · %2$d میلی‌ثانیه اندازه‌گیری‌شده</string>
     <string name="best_candidate_fmt">%1$s · %2$s</string>
     <string name="best_chain_fmt">%1$d گزینه اندازه‌گیری‌شده برای جابه‌جایی خودکار آماده است</string>
@@ -1095,7 +1095,7 @@
     <string name="best_already">همین حالا روی بهترین اتصال اندازه‌گیری‌شده هستید</string>
     <string name="best_failover_trying_fmt">جابه‌جایی خودکار: در حال تلاش با گزینه %1$d از %2$d</string>
     <string name="best_failover_cooling_fmt">جابه‌جایی خودکار: گزینه بعدی %1$d از %2$d پس از مکثی کوتاه</string>
-    <string name="best_failover_armed">جابه‌جایی خودکار آماده است: اگر این تانل سلامتش را از دست بدهد، گزینه اندازه‌گیری‌شده بعدی ادامه می‌دهد.</string>
+    <string name="best_failover_armed">جابه‌جایی خودکار آماده است: اگر این تونل سلامتش را از دست بدهد، گزینه اندازه‌گیری‌شده بعدی ادامه می‌دهد.</string>
     <string name="best_failover_exhausted">جابه‌جایی خودکار همه گزینه‌های اندازه‌گیری‌شده را امتحان کرد و هیچ‌کدام ترافیک عبور نداد. برای زنجیره تازه دوباره اندازه بگیرید.</string>
     <string name="best_started_fmt">در حال اتصال به %1$s</string>
     <string name="leak_shield_title">سپر نشتی</string>
@@ -1148,16 +1148,16 @@
     <string name="config_health_grade_fair">متوسط</string>
     <string name="config_health_grade_poor">ضعیف</string>
     <string name="config_health_grade_insufficient">شواهد کافی نیست</string>
-    <string name="config_health_evidence_tunnel_proven">تانل اثبات‌شده</string>
-    <string name="config_health_evidence_tcp_only">فقط تست TCP — تانل اثبات نشده</string>
+    <string name="config_health_evidence_tunnel_proven">تونل اثبات‌شده</string>
+    <string name="config_health_evidence_tcp_only">فقط تست TCP — تونل اثبات نشده</string>
     <string name="config_health_evidence_tunnel_mixed">قبلاً اثبات شده، بعدش خطا داشته</string>
-    <string name="config_health_evidence_tunnel_failed">تانل هیچ‌وقت اثبات نشده</string>
+    <string name="config_health_evidence_tunnel_failed">تونل هیچ‌وقت اثبات نشده</string>
     <string name="config_health_evidence_unsupported">هسته این کانفیگ را قبول نمی‌کند</string>
     <string name="config_health_evidence_none">هنوز اندازه‌گیری نشده</string>
-    <string name="config_health_latency">تأخیر</string>
-    <string name="config_health_latency_fmt">تأخیر · %1$d میلی‌ثانیه</string>
+    <string name="config_health_latency">تأخیر کانفیگ</string>
+    <string name="config_health_latency_fmt">تأخیر کانفیگ · %1$d میلی‌ثانیه</string>
     <string name="config_health_stability_fmt">پایداری سابقه · %1$d/%2$d</string>
-    <string name="config_health_tunnel_fmt">اثبات تانل · %1$d/%2$d</string>
+    <string name="config_health_tunnel_fmt">اثبات تونل · %1$d/%2$d</string>
     <string name="config_health_empty_hint">با چند تست TCP یا یک اتصال واقعی، نمره از روی شواهد واقعی ساخته می‌شود.</string>
     <string name="screenshot_sample_data">داده نمونه</string>
     <string name="dashboard_open">داشبورد کانفیگ</string>
@@ -1188,7 +1188,7 @@
     <string name="preset_low_power">کم‌مصرف</string>
     <string name="preset_applied">پیش‌تنظیم اعمال شد</string>
     <string name="sub_auto_label">به‌روزرسانی خودکار اشتراک‌ها</string>
-    <string name="sub_auto_hint">فقط هنگام اتصال و از داخل تانل؛ هرگز روی خط واقعی شما</string>
+    <string name="sub_auto_hint">فقط هنگام اتصال و از داخل تونل؛ هرگز روی خط واقعی شما</string>
     <string name="sub_auto_6h">هر ۶ ساعت</string>
     <string name="sub_auto_12h">هر ۱۲ ساعت</string>
     <string name="sub_auto_daily">روزانه</string>

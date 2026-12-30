@@ -889,7 +889,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                     " · " + context.getString(R.string.batch_route_direct)
                                 ProfileTester.ProbeRoute.VIA_TUNNEL ->
                                     " · " + context.getString(R.string.batch_route_via_tunnel)
-                                null -> ""
+                                ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
                             }
                             snackbar.showSnackbar(
                                 context.getString(
@@ -1755,7 +1755,7 @@ private fun HealthBadge(
     val routeLabel = when (verdict?.probeRoute) {
         ProfileTester.ProbeRoute.DIRECT -> " · " + stringResource(R.string.batch_route_direct)
         ProfileTester.ProbeRoute.VIA_TUNNEL -> " · " + stringResource(R.string.batch_route_via_tunnel)
-        null -> ""
+        ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
     }
     val text = when (state) {
         null -> null
@@ -2382,7 +2382,7 @@ private fun BatchTestCard(
                                 " · " + stringResource(R.string.batch_route_direct)
                             ProfileTester.ProbeRoute.VIA_TUNNEL ->
                                 " · " + stringResource(R.string.batch_route_via_tunnel)
-                            null -> ""
+                            ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
