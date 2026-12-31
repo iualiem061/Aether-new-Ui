@@ -115,7 +115,9 @@ class DashboardServerTest {
         )
         val file = candidates.firstOrNull { it.isFile } ?: return
         val html = file.readText()
-        assertFalse(html.contains("__AETHER_FLAGS"), "inline flag map is back")
+        // The standalone build injects window.__AETHER_FLAGS__; the
+        // in-app page must only reference the hook, never embed the map.
+        assertFalse(html.contains("__AETHER_FLAGS__={"), "inline flag map is back")
         assertFalse(html.contains("data:image/svg+xml"), "inline flag data URI is back")
         assertTrue(
             html.contains("flags/\${code.toLowerCase()}.svg"),
