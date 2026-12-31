@@ -995,7 +995,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             } else {
                     if (favourites.isNotEmpty()) {
                         item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 8.dp), count = favourites.size) }
-                        items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
+                        items(favourites.size, key = { "fav" + favourites[it].id }, contentType = { "profile" }) { i ->
                             Box(
                                 Modifier
                                     .animateItem(
@@ -1063,7 +1063,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 )
                             }
                         }
-                        items(group.size, key = { "sub" + group[it].id }) { i ->
+                        items(group.size, key = { "sub" + group[it].id }, contentType = { "profile" }) { i ->
                             Box(
                                 Modifier.animateItem(
                                     fadeInSpec = motionSpec(reducedMotion, stiffness = 460f),
@@ -1106,7 +1106,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                                 count = others.size,
                             )
                         }
-                        items(others.size, key = { "all" + others[it].id }) { i ->
+                        items(others.size, key = { "all" + others[it].id }, contentType = { "profile" }) { i ->
                             Box(
                                 Modifier
                                     .animateItem(

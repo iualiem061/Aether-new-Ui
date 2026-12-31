@@ -477,6 +477,7 @@ fun LogsScreen(
                     // Index identity is stable for append/clear/filter; placement
                     // springs instead of rows teleporting when lines arrive.
                     key = { it },
+                    contentType = { "log" },
                 ) { index ->
                     // Raw core lines are LTR: keep "[+]" at the left edge.
                     androidx.compose.runtime.CompositionLocalProvider(
@@ -485,7 +486,6 @@ fun LogsScreen(
                     ) {
                     Row(
                         Modifier
-                            .animateItem()
                             .fillMaxWidth()
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.Top,
