@@ -35,6 +35,8 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.PortUnreachableException
+import java.net.SocketTimeoutException
 import java.net.Socket
 import java.net.URI
 import java.security.KeyFactory
@@ -744,6 +746,48 @@ object EmergencyConnection {
         val detail: String = "",
     )
 
+    /** Destination network a UDP measurement was aimed at. This is
+     *  provider-level evidence, not a claim that every ASN prefix or
+     *  every host of that provider behaves the same. */
+    enum class UdpProvider { CLOUDFLARE, GOOGLE, HETZNER, OTHER, UNKNOWN }
+
+    enum class UdpProbeState {
+        /** A valid DNS/STUN response came back from the target. */
+        ANSWERED,
+
+        /** ICMP port-unreachable came back: the packet reached a
+         *  host/network that refused that port. That is evidence the
+         *  path was not silently dropped, not proof a service is
+         *  listening there. */
+        REACHED,
+
+        /** Nothing came back before the deadline. */
+        NO_ANSWER,
+
+        /** The probe itself could not run (for example the STUN
+         *  hostname did not resolve), so it proves nothing. */
+        INCONCLUSIVE,
+    }
+
+    data class UdpProbeResult(
+        val provider: UdpProvider,
+        val host: String,
+        val port: Int,
+        val protocol: String,
+        val state: UdpProbeState,
+        val latencyMs: Long = -1,
+    ) {
+        val usable: Boolean
+            get() = state == UdpProbeState.ANSWERED ||
+                state == UdpProbeState.REACHED
+    }
+
+    data class UdpProbeTarget(
+        val provider: UdpProvider,
+        val host: String,
+        val port: Int,
+    )
+
     data class Diagnosis(
         val outage: Outage = Outage.UNKNOWN,
         val networkValidated: Boolean = false,
@@ -753,9 +797,37 @@ object EmergencyConnection {
         val udpOk: Boolean = false,
         val measured: Boolean = false,
         val probes: List<ProbeResult> = emptyList(),
+        val udpProbes: List<UdpProbeResult> = emptyList(),
     ) {
         fun probeOk(kind: ProbeKind): Boolean? =
             probes.firstOrNull { it.kind == kind }?.ok
+
+        /** Best measured state for one provider/port. An answered
+         *  hostname probe beats a reached literal-IP probe. */
+        fun udpState(provider: UdpProvider, port: Int): UdpProbeState? =
+            udpProbes.filter { it.provider == provider && it.port == port }
+                .minByOrNull { it.state.ordinal }?.state
+
+        fun udpUsablePorts(provider: UdpProvider): Set<Int> =
+            udpProbes.filter { it.provider == provider && it.usable }
+                .map { it.port }.toSet()
+
+        fun udpProviderAnswered(provider: UdpProvider): Boolean =
+            udpProbes.any {
+                it.provider == provider &&
+                    it.state == UdpProbeState.ANSWERED
+            }
+
+        fun udpProviderUsable(provider: UdpProvider): Boolean =
+            udpProbes.any { it.provider == provider && it.usable }
+
+        fun udpProviderMeasuredDead(provider: UdpProvider): Boolean {
+            val rows = udpProbes.filter {
+                it.provider == provider &&
+                    it.state != UdpProbeState.INCONCLUSIVE
+            }
+            return rows.isNotEmpty() && rows.none { it.usable }
+        }
     }
 
     /** Pure classification, unit-tested. TCP dead but UDP answering
@@ -784,10 +856,17 @@ object EmergencyConnection {
      * scan: system DNS, UDP DNS/53, TCP 80/443/53/853 to literal
      * public resolvers, a verified TLS handshake on 443, a real DoH
      * query by IP, a real DoT query on 853, and TCP/443 over IPv6.
-     * Each result names exactly what answered; QUIC/UDP-443 is not
-     * claimed from any of these - only a real MASQUE/Hysteria2
-     * candidate carrying traffic proves that path. No identifier
-     * is sent.
+     * In parallel, a UDP matrix measures Cloudflare, Google,
+     * Hetzner and another public network separately on 53, 443,
+     * 3478, 19302 and sampled Steam-range ports 27000, 27015,
+     * 27100 and 27200, plus the real Cloudflare/Google/Mozilla
+     * STUN hostnames. Filtering in Iran is destination- and
+     * port-selective, so one UDP DNS result must not speak for
+     * every provider or range. Each result names exactly what
+     * answered; an ICMP refusal is only "reached", and
+     * QUIC/UDP-443 is not claimed from any of these - only a real
+     * MASQUE/Hysteria2 candidate carrying traffic proves that
+     * path. No identifier is sent.
      */
     private suspend fun diagnose(context: Context): Diagnosis =
         withContext(Dispatchers.IO) {
@@ -832,12 +911,10 @@ object EmergencyConnection {
                                 }
                         }
                     },
-                    async {
-                        probe(ProbeKind.UDP_DNS_53, "1.1.1.1:53") {
-                            udpDnsWorks("1.1.1.1") || udpDnsWorks("9.9.9.9") ||
-                                udpDnsWorks("8.8.8.8")
-                        }
-                    },
+                    // Filled from the provider/port UDP matrix below,
+                    // so the summary chip and the detailed rows are
+                    // the same measurement, never two different ones.
+                    async { ProbeResult(ProbeKind.UDP_DNS_53, false, "matrix") },
                     async {
                         probe(ProbeKind.TCP_80, "1.1.1.1:80") {
                             tcpConnects("1.1.1.1", 80) || tcpConnects("8.8.8.8", 80)
@@ -884,11 +961,30 @@ object EmergencyConnection {
                         }
                     },
                 )
-                val probes = jobs.awaitAll()
+                val udpJobs = udpProbeTargets().map { target ->
+                    async { udpProbe(target) }
+                }
+                val measuredProbes = jobs.awaitAll()
+                val udpProbes = udpJobs.awaitAll()
+                // UDP summary = any valid DNS answer on UDP/53 in
+                // the matrix. STUN answers count for udpOk below
+                // (UDP is alive) but are not relabelled as DNS.
+                val udpDnsOk = udpProbes.any {
+                    it.port == 53 && it.state == UdpProbeState.ANSWERED
+                }
+                val probes = measuredProbes.map {
+                    if (it.kind == ProbeKind.UDP_DNS_53) {
+                        it.copy(ok = udpDnsOk, detail = "53")
+                    } else {
+                        it
+                    }
+                }
                 fun ok(kind: ProbeKind) =
                     probes.firstOrNull { it.kind == kind }?.ok == true
                 val dnsOk = ok(ProbeKind.SYSTEM_DNS)
-                val udpOk = ok(ProbeKind.UDP_DNS_53)
+                val udpOk = udpProbes.any {
+                    it.state == UdpProbeState.ANSWERED
+                }
                 val tcpOk = ok(ProbeKind.TCP_443) || ok(ProbeKind.TCP_80) ||
                     ok(ProbeKind.TCP_53) || ok(ProbeKind.TCP_853) ||
                     ok(ProbeKind.TLS_443) || ok(ProbeKind.DOH_443) ||
@@ -904,11 +1000,27 @@ object EmergencyConnection {
                     udpOk = udpOk,
                     measured = true,
                     probes = probes,
+                    udpProbes = udpProbes,
                 )
                 AetherProcess.append(
                     "[*] emergency diagnosis: " + probes.joinToString(" ") {
                         "${it.kind.name}=${if (it.ok) "ok" else "no"}"
                     },
+                )
+                AetherProcess.append(
+                    "[*] emergency UDP matrix: " +
+                        UdpProvider.entries
+                            .filter { it != UdpProvider.UNKNOWN }
+                            .joinToString(" ") { provider ->
+                                provider.name + "[" + udpProbes
+                                    .filter { it.provider == provider }
+                                    .groupBy { it.port }
+                                    .entries.sortedBy { it.key }
+                                    .joinToString(",") { (port, rows) ->
+                                        val best = rows.minBy { it.state.ordinal }
+                                        "$port=${best.state.name.lowercase(Locale.US)}"
+                                    } + "]"
+                            },
                 )
                 diagnosis
             }
@@ -979,6 +1091,148 @@ object EmergencyConnection {
                 isValidDnsResponse(buffer, packet.length, txid)
         }
     }.getOrDefault(false)
+
+    /**
+     * Curated UDP matrix: four destination networks x the ports
+     * that change a routing decision. 27000/27100/27200 sample the
+     * Steam range the channel report named and 27015 is its
+     * well-known port; sampling three points is not a scan of all
+     * 201 ports and the UI says so. Literal IPs keep the matrix
+     * working when DNS is dead; the three real STUN hostnames are
+     * added because their anycast addresses are not the resolver
+     * IPs and only they can return a valid STUN answer.
+     * Pure for unit tests.
+     */
+    internal fun udpProbeTargets(): List<UdpProbeTarget> {
+        val hosts = listOf(
+            UdpProvider.CLOUDFLARE to "1.1.1.1",
+            UdpProvider.GOOGLE to "8.8.8.8",
+            // ns1.your-server.de, a Hetzner-operated nameserver.
+            UdpProvider.HETZNER to "213.133.98.98",
+            UdpProvider.OTHER to "9.9.9.9",
+        )
+        val ports = listOf(53, 443, 3478, 19302, 27000, 27015, 27100, 27200)
+        return hosts.flatMap { (provider, host) ->
+            ports.map { port -> UdpProbeTarget(provider, host, port) }
+        } + listOf(
+            UdpProbeTarget(UdpProvider.CLOUDFLARE, "stun.cloudflare.com", 3478),
+            UdpProbeTarget(UdpProvider.CLOUDFLARE, "turn.cloudflare.com", 443),
+            UdpProbeTarget(UdpProvider.GOOGLE, "stun.l.google.com", 19302),
+            UdpProbeTarget(UdpProvider.OTHER, "stun.services.mozilla.com", 3478),
+        )
+    }
+
+    /**
+     * One UDP measurement. Port 53 carries a real DNS query, every
+     * other port a real STUN Binding request, so a service that
+     * actually listens there can answer in protocol. A connected
+     * socket surfaces ICMP port-unreachable as
+     * [PortUnreachableException]: that is recorded as REACHED,
+     * never as "open". Silence is NO_ANSWER - filtered, dropped by
+     * the host, or no service; UDP cannot distinguish those.
+     */
+    private fun udpProbe(target: UdpProbeTarget): UdpProbeResult {
+        val protocol = if (target.port == 53) "DNS" else "STUN"
+        val started = System.nanoTime()
+        fun result(state: UdpProbeState) = UdpProbeResult(
+            provider = target.provider,
+            host = target.host,
+            port = target.port,
+            protocol = protocol,
+            state = state,
+            latencyMs = (System.nanoTime() - started) / 1_000_000,
+        )
+        val address = runCatching {
+            InetAddress.getByName(target.host)
+        }.getOrNull() ?: return result(UdpProbeState.INCONCLUSIVE)
+        val txid = (System.nanoTime() and 0xFFFF).toInt()
+        val stunTx = ByteArray(12).also { bytes ->
+            var seed = System.nanoTime() xor
+                (target.host.hashCode().toLong() shl 17) xor
+                target.port.toLong()
+            for (i in bytes.indices) {
+                seed = seed * 6364136223846793005L + 1442695040888963407L
+                bytes[i] = (seed ushr 33).toByte()
+            }
+        }
+        val payload = if (target.port == 53) {
+            buildDnsQuery("cloudflare.com", txid)
+        } else {
+            buildStunBindingRequest(stunTx)
+        }
+        return runCatching {
+            DatagramSocket().use { socket ->
+                socket.connect(InetSocketAddress(address, target.port))
+                val deadline = System.currentTimeMillis() + 1_600
+                var sends = 0
+                while (true) {
+                    if (sends < 2) {
+                        socket.send(DatagramPacket(payload, payload.size))
+                        sends++
+                    }
+                    val remaining = deadline - System.currentTimeMillis()
+                    if (remaining <= 0) return@use result(UdpProbeState.NO_ANSWER)
+                    socket.soTimeout = minOf(remaining, 700L).toInt()
+                        .coerceAtLeast(50)
+                    val buffer = ByteArray(1024)
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    try {
+                        socket.receive(packet)
+                    } catch (e: SocketTimeoutException) {
+                        continue
+                    }
+                    val fromTarget = packet.address == address &&
+                        packet.port == target.port
+                    val valid = fromTarget && if (target.port == 53) {
+                        isValidDnsResponse(buffer, packet.length, txid)
+                    } else {
+                        isValidStunResponse(buffer, packet.length, stunTx)
+                    }
+                    if (valid) return@use result(UdpProbeState.ANSWERED)
+                    // A stray or spoofed datagram proves nothing;
+                    // keep waiting for the real answer or deadline.
+                }
+                @Suppress("UNREACHABLE_CODE")
+                result(UdpProbeState.NO_ANSWER)
+            }
+        }.getOrElse { error ->
+            if (error is PortUnreachableException) {
+                result(UdpProbeState.REACHED)
+            } else {
+                result(UdpProbeState.NO_ANSWER)
+            }
+        }
+    }
+
+    /** RFC 8489 Binding request: type, length 0, magic cookie,
+     *  96-bit transaction id. Pure for unit tests. */
+    internal fun buildStunBindingRequest(tx: ByteArray): ByteArray {
+        require(tx.size == 12)
+        val out = ByteArray(20)
+        out[0] = 0x00; out[1] = 0x01 // Binding request
+        out[2] = 0x00; out[3] = 0x00 // no attributes
+        out[4] = 0x21; out[5] = 0x12; out[6] = 0xA4.toByte(); out[7] = 0x42
+        tx.copyInto(out, destinationOffset = 8)
+        return out
+    }
+
+    /** Binding success response (0x0101) with our cookie and
+     *  transaction id. Pure for unit tests. */
+    internal fun isValidStunResponse(
+        buffer: ByteArray,
+        length: Int,
+        tx: ByteArray,
+    ): Boolean {
+        if (length < 20 || tx.size != 12) return false
+        if (buffer[0] != 0x01.toByte() || buffer[1] != 0x01.toByte()) {
+            return false
+        }
+        val cookie = listOf(0x21, 0x12, 0xA4, 0x42)
+        if (cookie.indices.any { buffer[4 + it] != cookie[it].toByte() }) {
+            return false
+        }
+        return tx.indices.all { buffer[8 + it] == tx[it] }
+    }
 
     /** Pure DNS-response shape check, unit-tested. */
     internal fun isValidDnsResponse(
@@ -1307,6 +1561,257 @@ object EmergencyConnection {
         else -> 0
     }
 
+    /**
+     * Which destination network a profile dials, as far as can be
+     * known offline. Aether-family methods ride Cloudflare WARP.
+     * Xray destinations are classified by hostname and by the
+     * providers' well-known published prefixes; Hetzner has no
+     * official range feed, so its list is the large announced
+     * blocks and a miss stays UNKNOWN rather than guessing. This
+     * only orders candidates - the race still decides by real
+     * traffic. Pure for unit tests.
+     */
+    internal fun providerForProfile(profile: Profile): UdpProvider =
+        when (profile.method) {
+            Method.MASQUE, Method.MIM, Method.GOOL, Method.GOOL_CLASSIC,
+            Method.WG, Method.ZERO_TRUST -> UdpProvider.CLOUDFLARE
+            Method.TOR, Method.TOR_ONLY, Method.TOR_REVERSE,
+            Method.PSIPHON, Method.PSIPHON_ONLY,
+            Method.PSIPHON_REVERSE -> UdpProvider.UNKNOWN
+            else -> classifyDestination(
+                listOf(profile.xrayAddress, profile.xraySni, profile.xrayHost)
+                    .joinToString(" "),
+            )
+        }
+
+    private fun ipv4ToLong(host: String): Long? {
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        var value = 0L
+        for (part in parts) {
+            val n = part.toIntOrNull() ?: return null
+            if (n !in 0..255) return null
+            value = (value shl 8) or n.toLong()
+        }
+        return value
+    }
+
+    internal fun classifyDestination(raw: String): UdpProvider {
+        val text = raw.trim().lowercase(Locale.US)
+        if (text.isEmpty()) return UdpProvider.UNKNOWN
+        if ("cloudflare" in text || "warp" in text) {
+            return UdpProvider.CLOUDFLARE
+        }
+        if ("google" in text || "gstatic" in text || "youtube" in text) {
+            return UdpProvider.GOOGLE
+        }
+        if ("hetzner" in text || "your-server.de" in text ||
+            "clients.your-server" in text
+        ) {
+            return UdpProvider.HETZNER
+        }
+        val ip = text.split(' ', ',', ';')
+            .firstNotNullOfOrNull { ipv4ToLong(it.trim().trim('[', ']')) }
+            ?: return UdpProvider.UNKNOWN
+        fun inCidr(base: String, bits: Int): Boolean {
+            val network = ipv4ToLong(base) ?: return false
+            val mask = if (bits == 0) 0L else
+                (0xFFFFFFFFL shl (32 - bits)) and 0xFFFFFFFFL
+            return (ip and mask) == (network and mask)
+        }
+        // Cloudflare's published edge ranges (cloudflare.com/ips).
+        val cloudflare = listOf(
+            "173.245.48.0" to 20, "103.21.244.0" to 22,
+            "103.22.200.0" to 22, "103.31.4.0" to 22,
+            "141.101.64.0" to 18, "108.162.192.0" to 18,
+            "190.93.240.0" to 20, "188.114.96.0" to 20,
+            "197.234.240.0" to 22, "198.41.128.0" to 17,
+            "162.158.0.0" to 15, "104.16.0.0" to 13,
+            "104.24.0.0" to 14, "172.64.0.0" to 13,
+            "131.0.72.0" to 22, "1.1.1.0" to 24, "1.0.0.0" to 24,
+        )
+        if (cloudflare.any { (base, bits) -> inCidr(base, bits) }) {
+            return UdpProvider.CLOUDFLARE
+        }
+        val google = listOf(
+            "8.8.8.0" to 24, "8.8.4.0" to 24, "74.125.0.0" to 16,
+            "142.250.0.0" to 15, "172.217.0.0" to 16,
+            "216.58.192.0" to 19, "173.194.0.0" to 16,
+        )
+        if (google.any { (base, bits) -> inCidr(base, bits) }) {
+            return UdpProvider.GOOGLE
+        }
+        // Large Hetzner AS24940 blocks. Deliberately conservative:
+        // a wrong "Hetzner" label would rank by the wrong matrix
+        // row, while UNKNOWN simply gets no provider adjustment.
+        val hetzner = listOf(
+            "5.9.0.0" to 16, "88.99.0.0" to 16, "95.216.0.0" to 15,
+            "116.202.0.0" to 16, "128.140.0.0" to 17,
+            "135.181.0.0" to 16, "142.132.0.0" to 15,
+            "157.90.0.0" to 16, "159.69.0.0" to 16,
+            "162.55.0.0" to 16, "167.235.0.0" to 16,
+            "168.119.0.0" to 16, "176.9.0.0" to 16,
+            "178.63.0.0" to 16, "188.40.0.0" to 16,
+            "195.201.0.0" to 16, "213.133.96.0" to 19,
+            "49.12.0.0" to 16, "65.108.0.0" to 16,
+            "65.109.0.0" to 16, "78.46.0.0" to 15,
+            "138.201.0.0" to 16, "144.76.0.0" to 16,
+            "148.251.0.0" to 16, "157.180.0.0" to 16,
+            "159.195.0.0" to 16, "167.233.0.0" to 16,
+            "176.28.0.0" to 15, "180.235.0.0" to 16,
+            "185.12.0.0" to 16, "188.34.0.0" to 15,
+            "213.239.192.0" to 18,
+        )
+        if (hetzner.any { (base, bits) -> inCidr(base, bits) }) {
+            return UdpProvider.HETZNER
+        }
+        return UdpProvider.OTHER
+    }
+
+    /** Port ranges inside a Hysteria2 hopping spec. Pure. */
+    internal fun portSpecRanges(spec: String): List<IntRange> =
+        XrayConfig.normalizePortSpec(spec)
+            .split(',')
+            .filter { it.isNotEmpty() }
+            .mapNotNull { part ->
+                if ('-' in part) {
+                    val lo = part.substringBefore('-').toIntOrNull()
+                    val hi = part.substringAfter('-').toIntOrNull()
+                    if (lo != null && hi != null && lo <= hi) lo..hi else null
+                } else {
+                    part.toIntOrNull()?.let { it..it }
+                }
+            }
+
+    /**
+     * Use the measured matrix where the protocol/server allows:
+     * a Hysteria2 server that already hops over a range may be
+     * narrowed to the part of ITS OWN range that measured usable
+     * (27015 first, then the sampled Steam range, then any usable
+     * sampled port). A fixed-port config is never moved to a port
+     * its server does not listen on, and MASQUE/WireGuard endpoint
+     * ports belong to the core scan, not to us. Pure for tests.
+     */
+    internal fun adaptCandidateForUdp(
+        candidate: EmergencyCandidate,
+        diagnosis: Diagnosis,
+    ): EmergencyCandidate {
+        val profile = candidate.profile
+        if (profile.method != Method.HYSTERIA2 ||
+            diagnosis.udpProbes.isEmpty()
+        ) {
+            return candidate
+        }
+        val ranges = portSpecRanges(profile.xrayPorts)
+        if (ranges.isEmpty()) return candidate
+        val provider = providerForProfile(profile)
+        val usable = diagnosis.udpUsablePorts(provider)
+            .ifEmpty {
+                if (provider == UdpProvider.UNKNOWN ||
+                    provider == UdpProvider.OTHER
+                ) {
+                    diagnosis.udpProbes.filter { it.usable }
+                        .map { it.port }.toSet()
+                } else {
+                    emptySet()
+                }
+            }
+        if (usable.isEmpty()) return candidate
+        fun inHop(port: Int) = ranges.any { port in it }
+        val adapted = when {
+            27015 in usable && inHop(27015) ->
+                profile.copy(xrayPort = 27015, xrayPorts = "")
+            usable.any { it in 27000..27200 } &&
+                ranges.any { it.first <= 27200 && it.last >= 27000 } -> {
+                val lo = maxOf(27000, ranges.minOf { it.first })
+                val hi = minOf(27200, ranges.maxOf { it.last })
+                // Only narrow when the whole Steam window lies
+                // inside one server range; a hop set that merely
+                // touches the window keeps its original shape.
+                if (ranges.any { lo >= it.first && hi <= it.last } && lo < hi) {
+                    profile.copy(xrayPort = lo, xrayPorts = "$lo-$hi")
+                } else {
+                    profile
+                }
+            }
+            else -> {
+                val inside = usable.filter { inHop(it) }.sorted()
+                when {
+                    inside.size == 1 ->
+                        profile.copy(xrayPort = inside.first(), xrayPorts = "")
+                    inside.size > 1 -> profile.copy(
+                        xrayPort = inside.first(),
+                        xrayPorts = inside.joinToString(","),
+                    )
+                    else -> profile
+                }
+            }
+        }
+        return if (adapted == profile) candidate
+        else candidate.copy(profile = adapted)
+    }
+
+    /** UDP matrix contribution to a candidate's rank. Negative is
+     *  better. Pure for unit tests. */
+    internal fun udpRankAdjustment(
+        profile: Profile,
+        diagnosis: Diagnosis,
+    ): Int {
+        if (!needsUdp(profile) || diagnosis.udpProbes.isEmpty()) return 0
+        val provider = providerForProfile(profile)
+        val anyUsable = diagnosis.udpProbes.any { it.usable }
+        var value = 0
+        // Exact destination port, where the profile has one.
+        val exactPort = when (profile.method) {
+            Method.HYSTERIA2 -> profile.xrayPort
+            Method.MASQUE, Method.MIM, Method.ZERO_TRUST ->
+                if (profile.h2) null else 443
+            else -> null
+        }
+        if (exactPort != null && provider != UdpProvider.UNKNOWN) {
+            when (diagnosis.udpState(provider, exactPort)) {
+                UdpProbeState.ANSWERED -> value -= 35
+                UdpProbeState.REACHED -> value -= 18
+                UdpProbeState.NO_ANSWER -> if (anyUsable) value += 30
+                else -> Unit
+            }
+        }
+        // Hopping range evidence beats a single-port guess.
+        if (profile.method == Method.HYSTERIA2) {
+            val ranges = portSpecRanges(profile.xrayPorts)
+            val usable = diagnosis.udpUsablePorts(provider)
+            val steamUsable = usable.any { it in 27000..27200 }
+            val hopSteam = ranges.any {
+                it.first <= 27200 && it.last >= 27000
+            }
+            when {
+                steamUsable && hopSteam -> value -= 34
+                usable.any { port -> ranges.any { port in it } } ->
+                    value -= 26
+                profile.xrayPort in 27000..27200 && steamUsable ->
+                    value -= 30
+                ranges.isNotEmpty() && anyUsable &&
+                    usable.none { port -> ranges.any { port in it } } ->
+                    value += 16
+            }
+        }
+        // Provider-level evidence: a provider that answered
+        // somewhere is a better UDP bet than one silent everywhere
+        // while others answered - the exact pattern in the report
+        // (Cloudflare/Google/Hetzner cut, other destinations open).
+        if (provider != UdpProvider.UNKNOWN) {
+            when {
+                diagnosis.udpProviderAnswered(provider) -> value -= 12
+                diagnosis.udpProviderUsable(provider) -> value -= 6
+                diagnosis.udpProviderMeasuredDead(provider) &&
+                    diagnosis.udpProbes.any {
+                        it.provider != provider && it.usable
+                    } -> value += 22
+            }
+        }
+        return value
+    }
+
     internal fun candidateRank(
         candidate: EmergencyCandidate,
         outage: Outage,
@@ -1397,6 +1902,7 @@ object EmergencyConnection {
             ) {
                 value -= 4
             }
+            value += udpRankAdjustment(profile, diagnosis)
         }
         return value
     }
@@ -1422,6 +1928,7 @@ object EmergencyConnection {
         // Dedupe after ranking, so the best-ranked copy of the same
         // route (fresh vault over mirror twin) is the one kept.
         val pool = candidates
+            .map { adaptCandidateForUdp(it, diagnosis) }
             .sortedBy { candidateRank(it, outage, diagnosis) }
             .distinctBy { candidateKey(it.profile) }
             .toMutableList()

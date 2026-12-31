@@ -660,6 +660,203 @@ class EmergencyConnectionTest {
     }
 
     @Test
+    fun udpMatrixCoversProvidersAndSteamRange() {
+        val targets = EmergencyConnection.udpProbeTargets()
+        val providers = targets.map { it.provider }.toSet()
+        assertTrue(
+            providers.containsAll(
+                listOf(
+                    EmergencyConnection.UdpProvider.CLOUDFLARE,
+                    EmergencyConnection.UdpProvider.GOOGLE,
+                    EmergencyConnection.UdpProvider.HETZNER,
+                    EmergencyConnection.UdpProvider.OTHER,
+                ),
+            ),
+        )
+        for (provider in providers) {
+            val ports = targets.filter { it.provider == provider }
+                .map { it.port }.toSet()
+            assertTrue(
+                ports.containsAll(
+                    listOf(53, 443, 27000, 27015, 27100, 27200),
+                ),
+            )
+        }
+        assertTrue(targets.any { it.host == "stun.cloudflare.com" })
+        assertTrue(targets.any { it.host == "stun.l.google.com" })
+    }
+
+    @Test
+    fun stunProbePacketsValidate() {
+        val tx = ByteArray(12) { it.toByte() }
+        val request = EmergencyConnection.buildStunBindingRequest(tx)
+        assertEquals(20, request.size)
+        val response = request.copyOf()
+        response[0] = 0x01; response[1] = 0x01
+        assertTrue(
+            EmergencyConnection.isValidStunResponse(response, 20, tx),
+        )
+        val wrongTx = ByteArray(12) { (it + 1).toByte() }
+        assertTrue(
+            !EmergencyConnection.isValidStunResponse(response, 20, wrongTx),
+        )
+        assertTrue(
+            !EmergencyConnection.isValidStunResponse(request, 20, tx),
+        )
+    }
+
+    @Test
+    fun destinationClassificationByProvider() {
+        assertEquals(
+            EmergencyConnection.UdpProvider.CLOUDFLARE,
+            EmergencyConnection.classifyDestination("104.16.1.2"),
+        )
+        assertEquals(
+            EmergencyConnection.UdpProvider.GOOGLE,
+            EmergencyConnection.classifyDestination("8.8.8.8"),
+        )
+        assertEquals(
+            EmergencyConnection.UdpProvider.HETZNER,
+            EmergencyConnection.classifyDestination("95.216.10.20"),
+        )
+        assertEquals(
+            EmergencyConnection.UdpProvider.HETZNER,
+            EmergencyConnection.classifyDestination("server.your-server.de"),
+        )
+        assertEquals(
+            EmergencyConnection.UdpProvider.OTHER,
+            EmergencyConnection.classifyDestination("9.9.9.9"),
+        )
+        assertEquals(
+            EmergencyConnection.UdpProvider.UNKNOWN,
+            EmergencyConnection.classifyDestination("host.example.com"),
+        )
+        assertEquals(
+            EmergencyConnection.UdpProvider.CLOUDFLARE,
+            EmergencyConnection.providerForProfile(
+                Profile(id = "m", name = "m", method = Method.MASQUE),
+            ),
+        )
+    }
+
+    private fun udpDiagnosis(
+        vararg rows: EmergencyConnection.UdpProbeResult,
+    ) = EmergencyConnection.Diagnosis(
+        outage = EmergencyConnection.Outage.FILTERED,
+        measured = true,
+        udpProbes = rows.toList(),
+    )
+
+    private fun udpRow(
+        provider: EmergencyConnection.UdpProvider,
+        port: Int,
+        state: EmergencyConnection.UdpProbeState,
+    ) = EmergencyConnection.UdpProbeResult(
+        provider, "host", port, "STUN", state,
+    )
+
+    @Test
+    fun udpMatrixRanksOpenProviderAndSteamRangeFirst() {
+        // Report pattern: Cloudflare/Google/Hetzner silent, another
+        // destination answers, Steam range reached.
+        val diagnosis = udpDiagnosis(
+            udpRow(
+                EmergencyConnection.UdpProvider.CLOUDFLARE, 443,
+                EmergencyConnection.UdpProbeState.NO_ANSWER,
+            ),
+            udpRow(
+                EmergencyConnection.UdpProvider.HETZNER, 443,
+                EmergencyConnection.UdpProbeState.NO_ANSWER,
+            ),
+            udpRow(
+                EmergencyConnection.UdpProvider.HETZNER, 27015,
+                EmergencyConnection.UdpProbeState.REACHED,
+            ),
+            udpRow(
+                EmergencyConnection.UdpProvider.OTHER, 53,
+                EmergencyConnection.UdpProbeState.ANSWERED,
+            ),
+            udpRow(
+                EmergencyConnection.UdpProvider.OTHER, 27015,
+                EmergencyConnection.UdpProbeState.REACHED,
+            ),
+        )
+        fun candidate(profile: Profile) =
+            EmergencyConnection.EmergencyCandidate(
+                profile, EmergencyConnection.Origin.MIRROR,
+            )
+        val masque = EmergencyConnection.candidateRank(
+            candidate(
+                Profile(id = "m", name = "m", method = Method.MASQUE),
+            ),
+            diagnosis.outage, diagnosis,
+        )
+        val masqueH2 = EmergencyConnection.candidateRank(
+            candidate(
+                Profile(
+                    id = "m2", name = "m2", method = Method.MASQUE,
+                    h2 = true,
+                ),
+            ),
+            diagnosis.outage, diagnosis,
+        )
+        assertTrue(masqueH2 < masque)
+        val hySteam = xray("hy", address = "95.216.10.20").copy(
+            method = Method.HYSTERIA2, xrayPort = 20000,
+            xrayPorts = "20000-30000",
+        )
+        val hy443 = xray("hy2", address = "95.216.10.20").copy(
+            method = Method.HYSTERIA2, xrayPort = 443, xrayPorts = "",
+        )
+        assertTrue(
+            EmergencyConnection.candidateRank(
+                candidate(hySteam), diagnosis.outage, diagnosis,
+            ) < EmergencyConnection.candidateRank(
+                candidate(hy443), diagnosis.outage, diagnosis,
+            ),
+        )
+    }
+
+    @Test
+    fun hysteriaHopNarrowsOnlyInsideItsOwnRange() {
+        val diagnosis = udpDiagnosis(
+            udpRow(
+                EmergencyConnection.UdpProvider.HETZNER, 27015,
+                EmergencyConnection.UdpProbeState.REACHED,
+            ),
+        )
+        fun candidate(profile: Profile) =
+            EmergencyConnection.EmergencyCandidate(
+                profile, EmergencyConnection.Origin.MIRROR,
+            )
+        val wide = xray("hy", address = "95.216.10.20").copy(
+            method = Method.HYSTERIA2, xrayPort = 20000,
+            xrayPorts = "20000-30000",
+        )
+        val adapted = EmergencyConnection.adaptCandidateForUdp(
+            candidate(wide), diagnosis,
+        ).profile
+        assertEquals(27015, adapted.xrayPort)
+        assertEquals("", adapted.xrayPorts)
+        // A hop range that does not include 27015 is untouched:
+        // the server does not listen there.
+        val narrow = wide.copy(xrayPort = 443, xrayPorts = "443,8443")
+        val untouched = EmergencyConnection.adaptCandidateForUdp(
+            candidate(narrow), diagnosis,
+        ).profile
+        assertEquals("443,8443", untouched.xrayPorts)
+        assertEquals(443, untouched.xrayPort)
+        // Fixed-port Hysteria2 is never moved.
+        val fixed = wide.copy(xrayPort = 443, xrayPorts = "")
+        assertEquals(
+            443,
+            EmergencyConnection.adaptCandidateForUdp(
+                candidate(fixed), diagnosis,
+            ).profile.xrayPort,
+        )
+    }
+
+    @Test
     fun hysteriaPortHoppingIsPreservedAndRendered() {
         val parsed = XrayConfig.parseLink(
             "hysteria2://secret@hy.example.com:20000-30000/?sni=hy.example.com#hy",

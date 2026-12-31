@@ -1299,7 +1299,9 @@
     <string name="emergency_outage_no_route">لم يرد أي مسار خارجي</string>
     <string name="emergency_outage_unknown">لم يقس الانقطاع بعد</string>
     <string name="emergency_probe_title">قيس على هذا الخط</string>
-    <string name="emergency_probe_note">لا يثبت QUIC/UDP 443 إلا عندما يحمل مسار حقيقي الحركة؛ لا يخمن من هذه القياسات.</string>
+    <string name="emergency_probe_note">صفوف UDP: أجاب يعني رد DNS/STUN حقيقياً، وصل يعني عودة رفض ICMP (وصلت الحزمة دون إثبات خدمة)، لا رد يعني الصمت. يُقاس نطاق Steam من 27000 إلى 27200 عند المنافذ 27000 و27015 و27100 و27200 لا كل منفذ. لا يُنقل خادم ثابت المنفذ إلى منفذ لا يستمع عليه؛ يُضيَّق فقط قفز Hysteria2 داخل نطاقه. لا يثبت QUIC/UDP 443 إلا عندما يحمل مسار حقيقي الحركة.</string>
+    <string name="emergency_udp_matrix_title">UDP حسب الوجهة والمنفذ</string>
+    <string name="emergency_udp_other">أخرى</string>
     <string name="emergency_attempt_pending">بالانتظار</string>
     <string name="emergency_attempt_running">اختبار حركة حقيقية…</string>
     <string name="emergency_attempt_passed_fmt">أثبت · المخرج %1$s</string>

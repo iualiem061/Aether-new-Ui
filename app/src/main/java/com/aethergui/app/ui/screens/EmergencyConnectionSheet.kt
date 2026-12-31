@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -385,6 +386,16 @@ fun EmergencyConnectionSheetContent(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         ProbeMatrix(state.diagnosis.probes)
+                        if (state.diagnosis.udpProbes.isNotEmpty()) {
+                            Text(
+                                stringResource(
+                                    R.string.emergency_udp_matrix_title,
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            UdpProbeMatrix(state.diagnosis.udpProbes)
+                        }
                         Text(
                             stringResource(R.string.emergency_probe_note),
                             style = MaterialTheme.typography.bodySmall,
@@ -486,6 +497,119 @@ private fun ProbeMatrix(probes: List<EmergencyConnection.ProbeResult>) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Provider x port UDP evidence. One row per destination network,
+ * one chip per sampled port, best state when a literal-IP probe
+ * and a hostname probe measured the same port. Answered, reached
+ * (ICMP refusal) and no-answer are different states and look
+ * different; nothing here is labelled simply "open".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UdpProbeMatrix(
+    probes: List<EmergencyConnection.UdpProbeResult>,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        EmergencyConnection.UdpProvider.entries
+            .filter { it != EmergencyConnection.UdpProvider.UNKNOWN }
+            .forEach { provider ->
+                val rows = probes.filter { it.provider == provider }
+                if (rows.isEmpty()) return@forEach
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        when (provider) {
+                            EmergencyConnection.UdpProvider.CLOUDFLARE ->
+                                "Cloudflare"
+                            EmergencyConnection.UdpProvider.GOOGLE -> "Google"
+                            EmergencyConnection.UdpProvider.HETZNER ->
+                                "Hetzner"
+                            else -> stringResource(
+                                R.string.emergency_udp_other,
+                            )
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(76.dp),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        rows.groupBy { it.port }
+                            .entries.sortedBy { it.key }
+                            .forEach { (port, portRows) ->
+                                val state = portRows
+                                    .minBy { it.state.ordinal }.state
+                                val (bg, fg, icon) = when (state) {
+                                    EmergencyConnection.UdpProbeState
+                                        .ANSWERED -> Triple(
+                                        MaterialTheme.colorScheme
+                                            .primaryContainer,
+                                        MaterialTheme.colorScheme
+                                            .onPrimaryContainer,
+                                        Icons.Filled.Check,
+                                    )
+                                    EmergencyConnection.UdpProbeState
+                                        .REACHED -> Triple(
+                                        MaterialTheme.colorScheme
+                                            .tertiaryContainer,
+                                        MaterialTheme.colorScheme
+                                            .onTertiaryContainer,
+                                        Icons.Filled.Check,
+                                    )
+                                    EmergencyConnection.UdpProbeState
+                                        .INCONCLUSIVE -> Triple(
+                                        MaterialTheme.colorScheme
+                                            .surfaceVariant,
+                                        MaterialTheme.colorScheme
+                                            .onSurfaceVariant,
+                                        Icons.Filled.Close,
+                                    )
+                                    EmergencyConnection.UdpProbeState
+                                        .NO_ANSWER -> Triple(
+                                        MaterialTheme.colorScheme
+                                            .errorContainer,
+                                        MaterialTheme.colorScheme
+                                            .onErrorContainer,
+                                        Icons.Filled.Close,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(bg)
+                                        .padding(
+                                            horizontal = 8.dp,
+                                            vertical = 4.dp,
+                                        ),
+                                    verticalAlignment =
+                                        Alignment.CenterVertically,
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp),
+                                        tint = fg,
+                                    )
+                                    Text(
+                                        port.toString(),
+                                        style = MaterialTheme.typography
+                                            .labelMedium,
+                                        color = fg,
+                                    )
+                                }
+                            }
+                    }
+                }
+            }
     }
 }
 

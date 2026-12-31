@@ -1308,7 +1308,9 @@
     <string name="emergency_outage_no_route">No foreign route answered</string>
     <string name="emergency_outage_unknown">Outage not measured yet</string>
     <string name="emergency_probe_title">Measured on this line</string>
-    <string name="emergency_probe_note">QUIC/UDP 443 is only proven when a real route carries traffic; it is not guessed from these probes.</string>
+    <string name="emergency_probe_note">UDP rows: answered = a real DNS/STUN reply, reached = an ICMP refusal came back (the packet got there, no service proven), no answer = silence. Steam range 27000–27200 is sampled at 27000, 27015, 27100 and 27200, not every port. A fixed-port server is never moved to a port it does not listen on; only Hysteria2 hopping inside its own range is narrowed. QUIC/UDP 443 is only proven when a real route carries traffic.</string>
+    <string name="emergency_udp_matrix_title">UDP by destination and port</string>
+    <string name="emergency_udp_other">Other</string>
     <string name="emergency_attempt_pending">Waiting</string>
     <string name="emergency_attempt_running">Testing real traffic…</string>
     <string name="emergency_attempt_passed_fmt">Proven · exit %1$s</string>

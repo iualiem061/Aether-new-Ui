@@ -296,6 +296,48 @@ class ScreensScreenshotTest {
                     EmergencyConnection.ProbeKind.TCP_IPV6_443, false,
                 ),
             ),
+            udpProbes = listOf(
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.CLOUDFLARE,
+                    "1.1.1.1", 53, "DNS",
+                    EmergencyConnection.UdpProbeState.NO_ANSWER,
+                ),
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.CLOUDFLARE,
+                    "1.1.1.1", 443, "STUN",
+                    EmergencyConnection.UdpProbeState.NO_ANSWER,
+                ),
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.CLOUDFLARE,
+                    "1.1.1.1", 27015, "STUN",
+                    EmergencyConnection.UdpProbeState.REACHED,
+                ),
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.GOOGLE,
+                    "8.8.8.8", 53, "DNS",
+                    EmergencyConnection.UdpProbeState.NO_ANSWER,
+                ),
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.GOOGLE,
+                    "stun.l.google.com", 19302, "STUN",
+                    EmergencyConnection.UdpProbeState.NO_ANSWER,
+                ),
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.HETZNER,
+                    "213.133.98.98", 27015, "STUN",
+                    EmergencyConnection.UdpProbeState.REACHED,
+                ),
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.OTHER,
+                    "9.9.9.9", 53, "DNS",
+                    EmergencyConnection.UdpProbeState.ANSWERED,
+                ),
+                EmergencyConnection.UdpProbeResult(
+                    EmergencyConnection.UdpProvider.OTHER,
+                    "9.9.9.9", 27015, "STUN",
+                    EmergencyConnection.UdpProbeState.REACHED,
+                ),
+            ),
         ),
         manifestVerified = true,
         mirrorCandidateCount = 12,
