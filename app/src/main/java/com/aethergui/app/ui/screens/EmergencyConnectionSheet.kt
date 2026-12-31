@@ -105,20 +105,20 @@ fun EmergencyConnectionEntryCardContent(
                 .softPopOnChange(running, scale = 1.12f)
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.errorContainer),
+                .background(MaterialTheme.colorScheme.error),
             contentAlignment = Alignment.Center,
         ) {
             if (running) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.5.dp,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = MaterialTheme.colorScheme.onError,
                 )
             } else {
                 Icon(
                     Icons.Rounded.Emergency,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = MaterialTheme.colorScheme.onError,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -222,13 +222,13 @@ fun EmergencyConnectionSheetContent(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.errorContainer),
+                    .background(MaterialTheme.colorScheme.error),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Rounded.Emergency,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = MaterialTheme.colorScheme.onError,
                     modifier = Modifier.size(26.dp),
                 )
             }
@@ -236,6 +236,7 @@ fun EmergencyConnectionSheetContent(
                 Text(
                     stringResource(R.string.emergency_title),
                     style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     stringResource(R.string.emergency_hint),
@@ -248,6 +249,7 @@ fun EmergencyConnectionSheetContent(
         Text(
             stringResource(R.string.emergency_body),
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             stringResource(R.string.emergency_limit_note),
@@ -282,6 +284,7 @@ fun EmergencyConnectionSheetContent(
                     )
                 },
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -333,6 +336,7 @@ fun EmergencyConnectionSheetContent(
                 Text(
                     phaseText(state),
                     style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (state.manifestVerified) {
                     Text(
@@ -490,7 +494,7 @@ private fun AttemptRow(attempt: EmergencyConnection.Attempt) {
                     Icons.Filled.Close,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = MaterialTheme.colorScheme.onError,
                 )
                 else -> Text(
                     "·",
@@ -503,6 +507,7 @@ private fun AttemptRow(attempt: EmergencyConnection.Attempt) {
             Text(
                 attempt.label,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
             )
             Text(
