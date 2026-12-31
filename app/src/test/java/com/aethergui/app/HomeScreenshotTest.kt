@@ -39,6 +39,7 @@ import com.aethergui.app.ui.screens.HomeDataUsageCard
 import com.aethergui.app.ui.screens.HomeExitTicket
 import com.aethergui.app.ui.screens.HomeHeroCard
 import com.aethergui.app.ui.screens.HomeModeSegmented
+import com.aethergui.app.ui.screens.EmergencyConnectionEntryCardContent
 import com.aethergui.app.ui.screens.HomeSpeedPill
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -109,6 +110,15 @@ state = state,
                             downloadBytesPerSec = if (connected) 12_400_000.0 else 0.0,
                             uploadBytesPerSec = if (connected) 3_800_000.0 else 0.0,
                         )
+                        if (state == ConnectionState.DISCONNECTED ||
+                            state == ConnectionState.ERROR
+                        ) {
+                            EmergencyConnectionEntryCardContent(
+                                running = false,
+                                onClick = {},
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
                         HomeModeSegmented(
                             mode = TrafficMode.VPN,
                             socksPort = 1819,

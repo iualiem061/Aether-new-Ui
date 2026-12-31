@@ -83,6 +83,7 @@ import com.aethergui.app.core.AetherArgs
 import com.aethergui.app.core.AetherProcess
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.EmergencyConnection
 import com.aethergui.app.core.Countries
 import com.aethergui.app.core.CorePhase
 import com.aethergui.app.core.Method
@@ -157,6 +158,8 @@ fun HomeScreen(
     val allProfiles by ConnectionManager.profiles.profiles.collectAsStateWithLifecycle()
     val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
     var showDetails by remember { mutableStateOf(false) }
+    var showEmergency by remember { mutableStateOf(false) }
+    val emergencyState by EmergencyConnection.state.collectAsStateWithLifecycle()
 
     val activeProfile = ConnectionManager.activeProfile()
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
@@ -401,6 +404,19 @@ fun HomeScreen(
             HomeEmptyProfilesGuide(
                 dark = homeDark,
                 onOpenProfiles = { haptic(ExpressiveHaptic.Tap); onOpenProfiles() },
+            )
+        }
+        // Separate emergency recovery path: visible while disconnected
+        // or in error (and while its own run needs reopening), never
+        // mixed into the ordinary connected/connecting Home flow.
+        if (state == ConnectionState.DISCONNECTED ||
+            state == ConnectionState.ERROR ||
+            emergencyState.running ||
+            emergencyState.phase == EmergencyConnection.Phase.FAILED ||
+            emergencyState.phase == EmergencyConnection.Phase.CANCELLED
+        ) {
+            EmergencyConnectionEntryCard(
+                onClick = { haptic(ExpressiveHaptic.Tap); showEmergency = true },
             )
         }
         HomeModeSegmented(
@@ -679,6 +695,10 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showEmergency) {
+        EmergencyConnectionSheet(onDismiss = { showEmergency = false })
     }
 
     // v1.0.21, Feature D: the connection details sheet.

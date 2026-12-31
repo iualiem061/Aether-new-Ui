@@ -46,6 +46,26 @@ object AtomicFile {
         true
     }.getOrDefault(false)
 
+    /** Binary twin of [write] for encrypted blobs (emergency vault). */
+    @Synchronized
+    fun writeBytes(file: File, bytes: ByteArray): Boolean = runCatching {
+        file.parentFile?.mkdirs()
+        val tmp = tempOf(file)
+        FileOutputStream(tmp).use { out ->
+            out.write(bytes)
+            out.flush()
+            runCatching { out.channel.force(true) }
+        }
+        if (file.exists() && file.length() > 0) {
+            runCatching { file.copyTo(backupOf(file), overwrite = true) }
+        }
+        if (!tmp.renameTo(file)) {
+            tmp.copyTo(file, overwrite = true)
+            tmp.delete()
+        }
+        true
+    }.getOrDefault(false)
+
     /** Candidate documents for reading: main file first, then the backup.
      *  Blank/missing entries are skipped. */
     fun readCandidates(file: File): List<String> =

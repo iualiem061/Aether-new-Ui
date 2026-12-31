@@ -52,6 +52,8 @@ import com.aethergui.app.ui.screens.QrScanScreen
 import com.aethergui.app.ui.Tab
 import com.aethergui.app.ui.components.AetherNavBar
 import com.aethergui.app.ui.screens.AdvisorScreen
+import com.aethergui.app.core.EmergencyConnection
+import com.aethergui.app.ui.screens.EmergencyConnectionSheetContent
 import com.aethergui.app.ui.screens.LogsScreen
 import com.aethergui.app.ui.screens.ProfileEditorSheet
 import com.aethergui.app.ui.screens.ProfilesScreen
@@ -251,6 +253,72 @@ class ScreensScreenshotTest {
             Screen(dark = true, tab = 0, noir = true) { AdvisorScreen(snackbar, onBack = {}) }
         }
         capture("diagnosis-noir")
+    }
+
+    private fun emergencySampleState() = EmergencyConnection.EmergencyState(
+        phase = EmergencyConnection.Phase.RACING,
+        vault = EmergencyConnection.VaultInfo(
+            exists = true, fresh = true, profileCount = 18,
+        ),
+        diagnosis = EmergencyConnection.Diagnosis(
+            outage = EmergencyConnection.Outage.UDP_DOWN,
+            networkValidated = true, dnsOk = true, tcpOk = true,
+            udpOk = false, measured = true,
+        ),
+        manifestVerified = true,
+        mirrorCandidateCount = 12,
+        waveIndex = 1,
+        waveCount = 4,
+        attempts = listOf(
+            EmergencyConnection.Attempt(
+                "MASQUE · H2 · chatgpt.com",
+                EmergencyConnection.Origin.AETHER_LADDER,
+                EmergencyConnection.AttemptStatus.RUNNING,
+            ),
+            EmergencyConnection.Attempt(
+                "VLESS · cdn.example.net:443",
+                EmergencyConnection.Origin.MIRROR,
+                EmergencyConnection.AttemptStatus.RUNNING,
+            ),
+            EmergencyConnection.Attempt(
+                "Psiphon · NL",
+                EmergencyConnection.Origin.AETHER_LADDER,
+                EmergencyConnection.AttemptStatus.PENDING,
+            ),
+        ),
+    )
+
+    @Test
+    fun emergencySheetDark() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            Screen(dark = true, tab = 0, sample = true) {
+                EmergencyConnectionSheetContent(state = emergencySampleState())
+            }
+        }
+        capture("emergency-sheet-dark")
+    }
+
+    @Test
+    fun emergencySheetLight() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            Screen(dark = false, tab = 0, sample = true) {
+                EmergencyConnectionSheetContent(state = emergencySampleState())
+            }
+        }
+        capture("emergency-sheet-light")
+    }
+
+    @Test
+    fun emergencySheetNoir() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            Screen(dark = true, tab = 0, noir = true, sample = true) {
+                EmergencyConnectionSheetContent(state = emergencySampleState())
+            }
+        }
+        capture("emergency-sheet-noir")
     }
 
     /** FAB geometry: the pill hugs the nav island - its bottom edge sits

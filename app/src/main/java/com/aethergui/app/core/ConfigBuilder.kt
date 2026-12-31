@@ -118,6 +118,9 @@ object ConfigBuilder {
         val profile: Profile,
         val expectedCountry: String = "",
         val requireForeign: Boolean = false,
+        /** Existing profiles keep their core identity on failure;
+         *  generated emergency candidates do not. */
+        val preserveIdentity: Boolean = true,
     )
 
     data class Attempt(
@@ -518,7 +521,8 @@ object ConfigBuilder {
                     val attempt = runCatching {
                         probe(
                             context.applicationContext, candidate,
-                            portOffset = index, preserveIdentity = true,
+                            portOffset = index,
+                            preserveIdentity = candidate.preserveIdentity,
                         )
                     }.getOrNull()
                     if (attempt?.status == Status.PASSED) {
@@ -548,7 +552,7 @@ object ConfigBuilder {
         // The advisor's probe cores share the scratch-port /
         // identity-file world; two probe families at once would
         // measure each other, not the network.
-        if (NetworkAdvisor.isRunning) {
+        if (NetworkAdvisor.isRunning || EmergencyConnection.isRunning) {
             _state.value = BuilderState(finished = true, refusal = FailReason.BUSY)
             return
         }
