@@ -4,11 +4,28 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import com.aethergui.app.core.Subscriptions
 import kotlinx.coroutines.runBlocking
 import java.io.BufferedReader
@@ -479,13 +496,48 @@ object DashboardServer {
     }
 }
 
+/**
+ * The localhost dashboard in a clean internal-browser shell: a slim
+ * native top bar (back / forward / reload, a local-address pill,
+ * close) over the WebView, with a thin loading-progress line under
+ * the bar. The pill only ever shows 127.0.0.1:<port> — the auth
+ * token in the opened URL is never displayed. Navigation stays
+ * loopback-only (see shouldOverrideUrlLoading) and aether://import
+ * still hands off to MainActivity for confirmation.
+ */
 class DashboardActivity : Activity() {
     private var webView: WebView? = null
+    private lateinit var root: LinearLayout
+    private lateinit var topBar: LinearLayout
+    private lateinit var divider: View
+    private lateinit var pill: LinearLayout
+    private lateinit var pillIcon: ChromeIconView
+    private lateinit var addressText: TextView
+    private lateinit var backButton: ChromeIconView
+    private lateinit var forwardButton: ChromeIconView
+    private lateinit var reloadButton: ChromeIconView
+    private lateinit var closeButton: ChromeIconView
+    private lateinit var progress: ProgressLineView
+
+    private fun dp(value: Float): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private val dark: Boolean
+        get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    /** Visible/accessible labels follow the app language (FA/AR/EN). */
+    private fun label(en: String, fa: String, ar: String): String =
+        when (resources.configuration.locales[0].language) {
+            "fa" -> fa
+            "ar" -> ar
+            else -> en
+        }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DashboardServer.start(this)
+
         val view = WebView(this)
         webView = view
         view.settings.javaScriptEnabled = true
@@ -526,9 +578,269 @@ class DashboardActivity : Activity() {
                     url.port == DashboardServer.port
                 return !local
             }
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                showProgress(0)
+                updateChrome(url)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                showProgress(100)
+                updateChrome(url)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                updateChrome(url)
+            }
         }
-        setContentView(view)
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                showProgress(newProgress)
+                updateChrome(view.url)
+            }
+        }
+
+        setContentView(buildChrome(view))
+        applyPalette()
+        updateChrome(null)
         view.loadUrl(DashboardServer.url())
+    }
+
+    /** Top bar + progress line + WebView, padded clear of system bars. */
+    private fun buildChrome(view: WebView): View {
+        backButton = chromeButton(ChromeIconView.Kind.BACK, label("Back", "بازگشت", "رجوع")) {
+            if (view.canGoBack()) view.goBack()
+        }
+        forwardButton = chromeButton(ChromeIconView.Kind.FORWARD, label("Forward", "جلو", "تقدم")) {
+            if (view.canGoForward()) view.goForward()
+        }
+        reloadButton = chromeButton(ChromeIconView.Kind.RELOAD, label("Reload", "بارگذاری دوباره", "إعادة التحميل")) {
+            view.reload()
+        }
+        closeButton = chromeButton(ChromeIconView.Kind.CLOSE, label("Close", "بستن", "إغلاق")) {
+            finish()
+        }
+
+        pillIcon = ChromeIconView(this, ChromeIconView.Kind.LOCAL).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(16f), dp(16f))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addressText = TextView(this).apply {
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            // An IP address is LTR even inside an RTL chrome.
+            textDirection = View.TEXT_DIRECTION_LTR
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = dp(6f) }
+        }
+        pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12f), 0, dp(12f), 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38f), 1f).apply {
+                marginStart = dp(4f)
+                marginEnd = dp(4f)
+            }
+            addView(pillIcon)
+            addView(addressText)
+        }
+
+        topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(54f),
+            )
+            addView(backButton)
+            addView(forwardButton)
+            addView(reloadButton)
+            addView(pill)
+            addView(closeButton)
+        }
+        divider = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1f),
+            )
+        }
+        progress = ProgressLineView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3f), Gravity.TOP,
+            )
+            visibility = View.INVISIBLE
+        }
+        val content = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+            )
+            addView(
+                view,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            addView(progress)
+        }
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            addView(topBar)
+            addView(divider)
+            addView(content)
+            // Edge-to-edge window: the chrome surface paints behind
+            // the system bars, but no control or page content sits
+            // under the status bar, nav bar, cutout or keyboard.
+            setOnApplyWindowInsetsListener { v, insets ->
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() or
+                            WindowInsets.Type.displayCutout() or
+                            WindowInsets.Type.ime(),
+                    )
+                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                } else {
+                    @Suppress("DEPRECATION")
+                    v.setPadding(
+                        insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                        insets.systemWindowInsetRight, insets.systemWindowInsetBottom,
+                    )
+                }
+                WindowInsets.CONSUMED
+            }
+        }
+        return root
+    }
+
+    private fun chromeButton(
+        kind: ChromeIconView.Kind,
+        description: String,
+        onClick: () -> Unit,
+    ): ChromeIconView = ChromeIconView(this, kind).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(42f), dp(42f))
+        contentDescription = description
+        isClickable = true
+        isFocusable = true
+        // Borderless ripple from the theme; no extra dependency.
+        val attrs = theme.obtainStyledAttributes(
+            intArrayOf(android.R.attr.selectableItemBackgroundBorderless),
+        )
+        background = attrs.getDrawable(0)
+        attrs.recycle()
+        setOnClickListener { onClick() }
+    }
+
+    /** Colours track the dashboard page surfaces in light and dark. */
+    private fun applyPalette() {
+        val dark = dark
+        val chrome = if (dark) 0xFF171719.toInt() else Color.WHITE
+        val page = if (dark) 0xFF1B1B1D.toInt() else 0xFFF4F4F5.toInt()
+        val icon = if (dark) 0xFFE8E8EA.toInt() else 0xFF3A3A3E.toInt()
+        root.setBackgroundColor(chrome)
+        topBar.setBackgroundColor(chrome)
+        webView?.setBackgroundColor(page)
+        divider.setBackgroundColor(if (dark) 0xFF2A2A2E.toInt() else 0xFFE6E6EA.toInt())
+        pill.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(19f).toFloat()
+            setColor(if (dark) 0xFF26262A.toInt() else 0xFFF0F0F3.toInt())
+            setStroke(dp(1f), if (dark) 0xFF333338.toInt() else 0xFFE2E2E7.toInt())
+        }
+        addressText.setTextColor(if (dark) 0xFFF2F2F4.toInt() else 0xFF1B1B1D.toInt())
+        pillIcon.iconColor = if (dark) 0xFF8FB4D9.toInt() else 0xFF38679E.toInt()
+        listOf(backButton, forwardButton, reloadButton, closeButton).forEach {
+            it.iconColor = icon
+            it.invalidate()
+        }
+        pillIcon.invalidate()
+        progress.lineColor = if (dark) 0xFF5B8CC0.toInt() else 0xFF38679E.toInt()
+        progress.invalidate()
+        // Transparent bars over the chrome surface, icons readable.
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        @Suppress("DEPRECATION")
+        var flags = window.decorView.systemUiVisibility
+        flags = if (dark) {
+            flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        } else {
+            flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            @Suppress("DEPRECATION")
+            flags = if (dark) {
+                flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+            } else {
+                flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+        }
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = flags
+    }
+
+    /**
+     * Nav-button state + the address pill. Only host:port is shown;
+     * path and query (which carries the auth token on first load)
+     * never reach the pill.
+     */
+    private fun updateChrome(url: String?) {
+        val view = webView ?: return
+        backButton.isEnabled = view.canGoBack()
+        forwardButton.isEnabled = view.canGoForward()
+        backButton.invalidate()
+        forwardButton.invalidate()
+        val parsed = url?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        val port = parsed?.port?.takeIf { it > 0 } ?: DashboardServer.port
+        addressText.text = "127.0.0.1:$port"
+        pill.contentDescription = addressText.text
+    }
+
+    private fun showProgress(value: Int) {
+        progress.animate().cancel()
+        if (value >= 100) {
+            progress.fraction = 1f
+            progress.invalidate()
+            progress.animate().alpha(0f).setDuration(220).withEndAction {
+                progress.visibility = View.INVISIBLE
+                progress.alpha = 1f
+                progress.fraction = 0f
+            }.start()
+        } else {
+            progress.visibility = View.VISIBLE
+            progress.alpha = 1f
+            // Never move backwards inside one load; 0 (page started)
+            // is the one reset point between loads.
+            progress.fraction = if (value == 0) 0f
+                else maxOf(progress.fraction, value / 100f)
+            progress.invalidate()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // uiMode is a handled config change: recolour the chrome to
+        // match the page, which follows the same media query.
+        if (::root.isInitialized) applyPalette()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val view = webView
+        if (view != null && view.canGoBack()) {
+            view.goBack()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
     }
 
     override fun onPause() {
@@ -544,12 +856,97 @@ class DashboardActivity : Activity() {
     }
 
     override fun onDestroy() {
-        webView?.destroy()
+        webView?.let { view ->
+            view.stopLoading()
+            (view.parent as? ViewGroup)?.removeView(view)
+            view.destroy()
+        }
         webView = null
         // Only a real exit stops the server: a rotation recreates this
         // activity and must keep its port/token/cache, or the reload
         // would refetch every config list for a tilt of the phone.
         if (isFinishing) DashboardServer.stop()
         super.onDestroy()
+    }
+
+    /** Thin determinate loading line pinned under the top bar. */
+    private class ProgressLineView(context: Context) : View(context) {
+        var fraction: Float = 0f
+        var lineColor: Int = Color.BLUE
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        override fun onDraw(canvas: Canvas) {
+            if (fraction <= 0f) return
+            paint.color = lineColor
+            canvas.drawRect(0f, 0f, width * fraction.coerceIn(0f, 1f), height.toFloat(), paint)
+        }
+    }
+
+    /**
+     * Stroke-drawn chrome icons (no drawable resources, no emoji):
+     * chevrons mirror in RTL, reload is an arc with an arrowhead,
+     * and the pill mark is a small "local/home" glyph — honest for
+     * an http loopback page, where a padlock would overclaim.
+     */
+    private class ChromeIconView(context: Context, val kind: Kind) : View(context) {
+        enum class Kind { BACK, FORWARD, RELOAD, CLOSE, LOCAL }
+
+        var iconColor: Int = Color.BLACK
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val path = Path()
+
+        override fun onDraw(canvas: Canvas) {
+            val d = resources.displayMetrics.density
+            val cx = width / 2f
+            val cy = height / 2f
+            val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+            paint.color = iconColor
+            paint.alpha = if (isEnabled) 255 else 84
+            paint.strokeWidth = (if (kind == Kind.LOCAL) 1.7f else 2f) * d
+            path.reset()
+            when (kind) {
+                Kind.BACK, Kind.FORWARD -> {
+                    val dir = if ((kind == Kind.BACK) xor rtl) -1f else 1f
+                    path.moveTo(cx - dir * 4f * d, cy - 7.5f * d)
+                    path.lineTo(cx + dir * 4.5f * d, cy)
+                    path.lineTo(cx - dir * 4f * d, cy + 7.5f * d)
+                    canvas.drawPath(path, paint)
+                }
+                Kind.RELOAD -> {
+                    val r = 7.5f * d
+                    canvas.drawArc(
+                        RectF(cx - r, cy - r, cx + r, cy + r),
+                        -35f, 305f, false, paint,
+                    )
+                    // Arrowhead at the arc's open (top-right) end.
+                    val tipX = cx + r * 0.82f
+                    val tipY = cy - r * 0.57f
+                    path.moveTo(tipX - 6f * d, tipY - 0.5f * d)
+                    path.lineTo(tipX, tipY)
+                    path.lineTo(tipX - 0.5f * d, tipY + 6f * d)
+                    canvas.drawPath(path, paint)
+                }
+                Kind.CLOSE -> {
+                    val r = 5.5f * d
+                    canvas.drawLine(cx - r, cy - r, cx + r, cy + r, paint)
+                    canvas.drawLine(cx + r, cy - r, cx - r, cy + r, paint)
+                }
+                Kind.LOCAL -> {
+                    val w = 6.5f * d
+                    path.moveTo(cx - w, cy - 1f * d)
+                    path.lineTo(cx, cy - 6.5f * d)
+                    path.lineTo(cx + w, cy - 1f * d)
+                    path.moveTo(cx - 4.5f * d, cy - 3.5f * d)
+                    path.lineTo(cx - 4.5f * d, cy + 5.5f * d)
+                    path.lineTo(cx + 4.5f * d, cy + 5.5f * d)
+                    path.lineTo(cx + 4.5f * d, cy - 3.5f * d)
+                    canvas.drawPath(path, paint)
+                }
+            }
+        }
     }
 }
