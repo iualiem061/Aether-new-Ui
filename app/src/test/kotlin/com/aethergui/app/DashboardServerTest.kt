@@ -37,6 +37,19 @@ class DashboardServerTest {
     }
 
     @Test
+    fun logoAssetAcceptsOnlyExactLogoPaths() {
+        assertEquals("dashboard/logo.png", DashboardServer.logoAsset("/logo.png"))
+        assertEquals(
+            "dashboard/logo-dark.png",
+            DashboardServer.logoAsset("/logo-dark.png"),
+        )
+        assertNull(DashboardServer.logoAsset("/dashboard/logo.png"))
+        assertNull(DashboardServer.logoAsset("/logo.png/extra"))
+        assertNull(DashboardServer.logoAsset("/../logo.png"))
+        assertNull(DashboardServer.logoAsset(null))
+    }
+
+    @Test
     fun acceptsGzipHonoursAdvertisementAndRefusal() {
         assertTrue(DashboardServer.acceptsGzip("gzip"))
         assertTrue(DashboardServer.acceptsGzip("gzip, deflate, br"))

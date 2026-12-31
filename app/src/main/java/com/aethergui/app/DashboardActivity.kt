@@ -158,6 +158,22 @@ object DashboardServer {
     internal fun flagCode(path: String?): String? =
         path?.let { flagPath.matchEntire(it)?.groupValues?.get(1) }
 
+    /**
+     * The PasarGuard lion-and-sun logo asset for an exact logo path,
+     * or null for anything else. The PNGs are copied verbatim from
+     * PasarGuard/panel (dashboard/public/statics/favicon/), Copyright
+     * (C) 2025 PasarGuard organization, AGPL-3.0; the licence text
+     * ships beside them as dashboard/PASARGUARD-LICENSE.txt and the
+     * dashboard footer carries the attribution. logo.png is the
+     * white mark for the dark theme, logo-dark.png the black mark
+     * for the light theme.
+     */
+    internal fun logoAsset(path: String?): String? = when (path) {
+        "/logo.png" -> "dashboard/logo.png"
+        "/logo-dark.png" -> "dashboard/logo-dark.png"
+        else -> null
+    }
+
     /** True when the client advertised gzip (and did not refuse it with q=0). */
     internal fun acceptsGzip(acceptEncoding: String?): Boolean =
         acceptEncoding?.split(',')?.any { part ->
@@ -284,6 +300,7 @@ object DashboardServer {
                 return
             }
             val flag = flagCode(uri?.path)
+            val logo = logoAsset(uri?.path)
             when {
                 uri?.path == "/" || uri?.path == "/index.html" -> {
                     // Cached page bytes; gzip only when the prewarm
@@ -305,6 +322,23 @@ object DashboardServer {
                                 "SameSite=Strict; Path=/\r\n" +
                                 "Vary: Accept-Encoding\r\n" +
                                 if (gz != null) "Content-Encoding: gzip\r\n" else "",
+                        )
+                    }
+                }
+                logo != null -> {
+                    // Exact PasarGuard PNG, same auth + Host guards
+                    // as the page (checked above).
+                    val png = runCatching {
+                        context.assets.open(logo).use { it.readBytes() }
+                    }.getOrNull()
+                    if (png == null) {
+                        respond(s, 404, "text/plain", "not found")
+                    } else {
+                        respond(
+                            s, 200, "image/png", png,
+                            cacheControl = "private, max-age=86400, immutable",
+                            extraHeaders = "X-Content-Type-Options: nosniff\r\n" +
+                                "Content-Security-Policy: default-src 'none'; sandbox\r\n",
                         )
                     }
                 }
