@@ -19,55 +19,71 @@ import tempfile
 import time
 
 MIRRORS = [
-    "https://raw.githubusercontent.com/iualiem061/Aether-new-ui/ui/map-aurora/emergency-manifest.json",
+    "https://cdn.jsdelivr.net/gh/iualiem061/Aether-new-ui@ui%2Fmap-aurora/emergency-manifest.json",
     "https://cdn.statically.io/gh/iualiem061/Aether-new-ui/ui/map-aurora/emergency-manifest.json",
     "https://raw.githack.com/iualiem061/Aether-new-ui/ui/map-aurora/emergency-manifest.json",
-    "https://cdn.jsdelivr.net/gh/iualiem061/Aether-new-ui@ui%2Fmap-aurora/emergency-manifest.json",
+    "https://raw.githubusercontent.com/iualiem061/Aether-new-ui/ui/map-aurora/emergency-manifest.json",
 ]
 
+
+def github_source(name, repo, branch, path):
+    """One public list through four independent CDN/raw hosts, so a
+    single filtered hostname does not block bootstrap."""
+    return {
+        "name": name,
+        "urls": [
+            f"https://cdn.jsdelivr.net/gh/{repo}@{branch}/{path}",
+            f"https://cdn.statically.io/gh/{repo}/{branch}/{path}",
+            f"https://raw.githack.com/{repo}/{branch}/{path}",
+            f"https://raw.githubusercontent.com/{repo}/{branch}/{path}",
+        ],
+    }
+
+
 SOURCES = [
-    {
-        "name": "Free-v2ray-Configs iran",
-        "urls": [
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/iran/configs.txt",
-            "https://cdn.jsdelivr.net/gh/0xRadikal/Free-v2ray-Configs@main/iran/configs.txt",
-        ],
-    },
-    {
-        "name": "Free-v2ray-Configs fast",
-        "urls": [
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/fast/configs.txt",
-            "https://cdn.jsdelivr.net/gh/0xRadikal/Free-v2ray-Configs@main/fast/configs.txt",
-        ],
-    },
-    {
-        "name": "Free-v2ray-Configs secure",
-        "urls": [
-            "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/secure/configs.txt",
-            "https://cdn.jsdelivr.net/gh/0xRadikal/Free-v2ray-Configs@main/secure/configs.txt",
-        ],
-    },
-    {
-        "name": "barry-far Sub1",
-        "urls": [
-            "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Sub1.txt",
-            "https://cdn.jsdelivr.net/gh/barry-far/V2ray-config@main/Sub1.txt",
-        ],
-    },
-    {
-        "name": "10ium Iran",
-        "urls": [
-            "https://raw.githubusercontent.com/10ium/base64-encoder/main/encoded/10ium_mixed_iran.txt",
-            "https://cdn.jsdelivr.net/gh/10ium/base64-encoder@main/encoded/10ium_mixed_iran.txt",
-        ],
-    },
-    {
-        "name": "kobabi",
-        "urls": [
-            "https://raw.githubusercontent.com/liketolivefree/kobabi/main/sub.txt",
-            "https://cdn.jsdelivr.net/gh/liketolivefree/kobabi@main/sub.txt",
-        ],
-    },
+    github_source(
+        "Free-v2ray-Configs iran",
+        "0xRadikal/Free-v2ray-Configs", "main", "iran/configs.txt",
+    ),
+    github_source(
+        "Free-v2ray-Configs fast",
+        "0xRadikal/Free-v2ray-Configs", "main", "fast/configs.txt",
+    ),
+    github_source(
+        "Free-v2ray-Configs secure",
+        "0xRadikal/Free-v2ray-Configs", "main", "secure/configs.txt",
+    ),
+    github_source("barry-far Sub1", "barry-far/V2ray-config", "main", "Sub1.txt"),
+    github_source("Pawdroid", "Pawdroid/Free-servers", "main", "sub"),
+    github_source(
+        "Surfboardv2ray VLESS",
+        "Surfboardv2ray/TGParse", "main", "splitted/vless",
+    ),
+    github_source(
+        "Surfboardv2ray SS",
+        "Surfboardv2ray/TGParse", "main", "splitted/ss",
+    ),
+    github_source(
+        "10ium Iran",
+        "10ium/base64-encoder", "main", "encoded/10ium_mixed_iran.txt",
+    ),
+    github_source(
+        "Argh94 Hysteria2",
+        "Argh94/V2RayAutoConfig", "main", "configs/Hysteria2.txt",
+    ),
+    github_source(
+        "Argh94 Germany",
+        "Argh94/V2RayAutoConfig", "main", "configs/Germany.txt",
+    ),
+    github_source("kobabi", "liketolivefree/kobabi", "main", "sub.txt"),
+    github_source(
+        "roosterkid",
+        "roosterkid/openproxylist", "main", "V2RAY_BASE64.txt",
+    ),
+    github_source(
+        "MhdiTaheri",
+        "MhdiTaheri/V2rayCollector_Py", "main", "sub/Mix/mix.txt",
+    ),
 ]
 
 

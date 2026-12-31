@@ -273,6 +273,8 @@ object Subscriptions {
                 add("sni", sni); if (insecure) add("insecure", "1")
                 add("obfs", clashField(flat, "obfs") ?: "")
                 add("obfs-password", clashField(flat, "obfs-password") ?: "")
+                // Clash/Mihomo spells Hysteria2 hopping as ports:.
+                add("mport", clashField(flat, "ports", "mport") ?: "")
                 return "hysteria2://${enc(pass)}@$server:$port?${q.joinToString("&")}#${enc(name)}"
             }
             else -> return null
@@ -307,7 +309,7 @@ object Subscriptions {
             "|${p.xrayCipher}|${p.xrayAlterId}|${p.xrayObfs.lowercase()}" +
             "|${p.xrayObfsPassword}|${p.xrayGrpcMultiMode}|${p.xrayXhttpMode}" +
             "|${p.xrayXhttpExtra}" +
-            "|${p.xrayInsecure}"
+            "|${p.xrayInsecure}|${p.xrayPorts}"
 
     /**
      * Base64 is only tried when the text does not ALREADY look like a link

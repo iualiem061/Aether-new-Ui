@@ -1295,7 +1295,7 @@
     <string name="emergency_close">Close</string>
     <string name="emergency_phase_fetching">Fetching signed manifest from mirrors…</string>
     <string name="emergency_phase_diagnosing">Diagnosing the outage…</string>
-    <string name="emergency_phase_racing_fmt">Racing routes · wave %1$d of %2$d</string>
+    <string name="emergency_phase_racing_fmt">Racing routes · %1$d of %2$d</string>
     <string name="emergency_phase_connecting">Proven route found. Connecting…</string>
     <string name="emergency_manifest_verified">Signed manifest verified</string>
     <string name="emergency_manifest_cached">Signed manifest verified from offline cache</string>
@@ -1303,10 +1303,12 @@
     <string name="emergency_mirror_count_fmt">%1$d mirror configs collected</string>
     <string name="emergency_outage_filtered">Network is up; filtering is likely</string>
     <string name="emergency_outage_dns">DNS is not answering</string>
-    <string name="emergency_outage_udp">UDP is blocked; TCP routes first</string>
+    <string name="emergency_outage_udp">UDP DNS did not answer; TCP routes first, UDP routes still race</string>
     <string name="emergency_outage_no_network">No validated network or captive portal</string>
     <string name="emergency_outage_no_route">No foreign route answered</string>
     <string name="emergency_outage_unknown">Outage not measured yet</string>
+    <string name="emergency_probe_title">Measured on this line</string>
+    <string name="emergency_probe_note">QUIC/UDP 443 is only proven when a real route carries traffic; it is not guessed from these probes.</string>
     <string name="emergency_attempt_pending">Waiting</string>
     <string name="emergency_attempt_running">Testing real traffic…</string>
     <string name="emergency_attempt_passed_fmt">Proven · exit %1$s</string>

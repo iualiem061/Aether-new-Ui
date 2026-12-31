@@ -1,5 +1,6 @@
 package com.aethergui.app.core
 
+import java.io.File
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
@@ -472,7 +473,7 @@ class EmergencyConnectionTest {
         val picked = EmergencyConnection.selectMirrorCandidates(
             listOf(oneHost, other), limit = 24,
         )
-        assertTrue(picked.count { it.xrayAddress == "cdn.example.com" } <= 4)
+        assertTrue(picked.count { it.xrayAddress == "cdn.example.com" } <= 6)
         assertTrue(picked.any { it.id == "o1" })
     }
 
@@ -523,5 +524,153 @@ class EmergencyConnectionTest {
         assertTrue(order.contains("https://mirror.example.com/manifest.json"))
         assertTrue(order.none { it.contains("192.168") })
         assertEquals(order.size, order.distinct().size)
+    }
+
+    @Test
+    fun shippedManifestVerifiesAgainstPinnedKey() {
+        val file = listOf(
+            File("../emergency-manifest.json"),
+            File("emergency-manifest.json"),
+        ).firstOrNull { it.isFile }
+        assertNotNull(file)
+        val manifest = EmergencyConnection.verifyManifest(file.readText())
+        assertNotNull(manifest)
+        assertTrue(manifest.sources.size >= 13)
+        assertTrue(manifest.sources.all { it.urls.size >= 4 })
+        assertTrue(manifest.expiresAt > System.currentTimeMillis())
+    }
+
+    @Test
+    fun dnsAAnswersAreParsedAndPrivateAnswersRefused() {
+        val txid = 0x2222
+        val response = mutableListOf<Byte>()
+        fun u16(v: Int) {
+            response += (v shr 8).toByte(); response += v.toByte()
+        }
+        u16(txid); u16(0x8180); u16(1); u16(2); u16(0); u16(0)
+        // Question: example.com A IN
+        response += 7; "example".forEach { response += it.code.toByte() }
+        response += 3; "com".forEach { response += it.code.toByte() }
+        response += 0; u16(1); u16(1)
+        // Answer 1: pointer to question, A 8.8.8.8
+        response += 0xC0.toByte(); response += 12
+        u16(1); u16(1); u16(0); u16(60); u16(4)
+        listOf(8, 8, 8, 8).forEach { response += it.toByte() }
+        // Answer 2: pointer, A 192.168.1.1 (must be refused)
+        response += 0xC0.toByte(); response += 12
+        u16(1); u16(1); u16(0); u16(60); u16(4)
+        listOf(192, 168, 1, 1).forEach { response += it.toByte() }
+        val bytes = response.toByteArray()
+        assertEquals(
+            listOf("8.8.8.8"),
+            EmergencyConnection.parseDnsAAnswers(bytes, bytes.size, txid),
+        )
+        assertEquals(
+            listOf("8.8.8.8", "1.1.1.1"),
+            EmergencyConnection.publicIpList("8.8.8.8,192.168.1.1,1.1.1.1,8.8.8.8"),
+        )
+    }
+
+    @Test
+    fun measuredPortsAndTlsShapeRanking() {
+        val diagnosis = EmergencyConnection.Diagnosis(
+            outage = EmergencyConnection.Outage.FILTERED,
+            dnsOk = true, tcpOk = true, udpOk = true, measured = true,
+            probes = listOf(
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_443, false,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_80, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_853, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TLS_443, false,
+                ),
+            ),
+        )
+        fun candidate(profile: Profile) = EmergencyConnection.EmergencyCandidate(
+            profile, EmergencyConnection.Origin.MIRROR,
+        )
+        val on443 = EmergencyConnection.candidateRank(
+            candidate(xray("a")), diagnosis.outage, diagnosis,
+        )
+        val on80 = EmergencyConnection.candidateRank(
+            candidate(xray("b").copy(xrayPort = 80)), diagnosis.outage, diagnosis,
+        )
+        val on853 = EmergencyConnection.candidateRank(
+            candidate(xray("c").copy(xrayPort = 853)), diagnosis.outage, diagnosis,
+        )
+        assertTrue(on80 < on443)
+        assertTrue(on853 < on443)
+
+        val tlsDiagnosis = diagnosis.copy(
+            probes = listOf(
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_443, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TLS_443, false,
+                ),
+            ),
+        )
+        val reality = EmergencyConnection.candidateRank(
+            candidate(
+                xray("r").copy(xraySecurity = XraySecurity.REALITY),
+            ),
+            tlsDiagnosis.outage, tlsDiagnosis,
+        )
+        val wsTls = EmergencyConnection.candidateRank(
+            candidate(xray("w", transport = XrayTransport.WS)),
+            tlsDiagnosis.outage, tlsDiagnosis,
+        )
+        assertTrue(reality < wsTls)
+    }
+
+    @Test
+    fun rollingRaceOrderReachesThirtyDiverseCandidates() {
+        val candidates = (1..40).map { i ->
+            EmergencyConnection.EmergencyCandidate(
+                xray("v$i", address = "host$i.example.com")
+                    .copy(xrayId = "00000000-0000-0000-0000-%012d".format(i)),
+                EmergencyConnection.Origin.MIRROR,
+            )
+        } + EmergencyConnection.EmergencyCandidate(
+            Profile(id = "tor", name = "Tor", method = Method.TOR_ONLY),
+            EmergencyConnection.Origin.AETHER_LADDER,
+        )
+        val order = EmergencyConnection.buildRaceOrder(
+            candidates,
+            EmergencyConnection.Diagnosis(
+                outage = EmergencyConnection.Outage.FILTERED, measured = true,
+            ),
+            maxCandidates = 30,
+        )
+        assertEquals(30, order.size)
+        assertTrue(order.take(3).any { it.profile.method == Method.TOR_ONLY })
+    }
+
+    @Test
+    fun hysteriaPortHoppingIsPreservedAndRendered() {
+        val parsed = XrayConfig.parseLink(
+            "hysteria2://secret@hy.example.com:20000-30000/?sni=hy.example.com#hy",
+        )
+        assertNotNull(parsed)
+        assertEquals(20000, parsed.xrayPort)
+        assertEquals("20000-30000", parsed.xrayPorts)
+        val rendered = XrayConfig.configJson(parsed, 1819, false)
+        assertTrue(rendered.contains("udpHop"))
+        assertTrue(rendered.contains("20000-30000"))
+        assertTrue(XrayConfig.shareLink(parsed).contains("mport=20000-30000"))
+
+        val mport = XrayConfig.parseLink(
+            "hysteria2://secret@hy.example.com:443/?mport=443,8443&sni=hy.example.com#hy",
+        )
+        assertNotNull(mport)
+        assertEquals("443,8443", mport.xrayPorts)
+        assertEquals("", XrayConfig.normalizePortSpec("443,99999"))
+        assertEquals("", XrayConfig.normalizePortSpec("443"))
     }
 }

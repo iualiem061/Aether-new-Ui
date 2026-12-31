@@ -264,26 +264,61 @@ class ScreensScreenshotTest {
             outage = EmergencyConnection.Outage.UDP_DOWN,
             networkValidated = true, dnsOk = true, tcpOk = true,
             udpOk = false, measured = true,
+            probes = listOf(
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.SYSTEM_DNS, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.UDP_DNS_53, false,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_80, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_443, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_53, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_853, false,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TLS_443, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.DOH_443, true,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.DOT_853, false,
+                ),
+                EmergencyConnection.ProbeResult(
+                    EmergencyConnection.ProbeKind.TCP_IPV6_443, false,
+                ),
+            ),
         ),
         manifestVerified = true,
         mirrorCandidateCount = 12,
-        waveIndex = 1,
-        waveCount = 4,
+        waveIndex = 2,
+        waveCount = 30,
         attempts = listOf(
             EmergencyConnection.Attempt(
                 "MASQUE · H2 · chatgpt.com",
                 EmergencyConnection.Origin.AETHER_LADDER,
                 EmergencyConnection.AttemptStatus.RUNNING,
+                detail = "MASQUE · H2 · chatgpt.com",
             ),
             EmergencyConnection.Attempt(
                 "VLESS · cdn.example.net:443",
                 EmergencyConnection.Origin.MIRROR,
                 EmergencyConnection.AttemptStatus.RUNNING,
+                detail = "VLESS · WS · TLS · 443",
             ),
             EmergencyConnection.Attempt(
                 "Psiphon · NL",
                 EmergencyConnection.Origin.AETHER_LADDER,
-                EmergencyConnection.AttemptStatus.PENDING,
+                EmergencyConnection.AttemptStatus.RUNNING,
+                detail = "Psiphon",
             ),
         ),
     )

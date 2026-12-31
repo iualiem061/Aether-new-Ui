@@ -1293,7 +1293,7 @@
     <string name="emergency_close">بستن</string>
     <string name="emergency_phase_fetching">دریافت مانیفست امضاشده از Mirrorها…</string>
     <string name="emergency_phase_diagnosing">تشخیص نوع قطعی…</string>
-    <string name="emergency_phase_racing_fmt">مسابقه مسیرها · موج %1$d از %2$d</string>
+    <string name="emergency_phase_racing_fmt">مسابقه مسیرها · %1$d از %2$d</string>
     <string name="emergency_phase_connecting">مسیر اثبات‌شده پیدا شد. در حال اتصال…</string>
     <string name="emergency_manifest_verified">مانیفست امضاشده تأیید شد</string>
     <string name="emergency_manifest_cached">مانیفست امضاشده از کش آفلاین تأیید شد</string>
@@ -1301,10 +1301,12 @@
     <string name="emergency_mirror_count_fmt">%1$d کانفیگ از Mirror جمع شد</string>
     <string name="emergency_outage_filtered">شبکه برقرار است؛ احتمالاً فیلترینگ است</string>
     <string name="emergency_outage_dns">DNS پاسخ نمی‌دهد</string>
-    <string name="emergency_outage_udp">UDP بسته است؛ مسیرهای TCP اول</string>
+    <string name="emergency_outage_udp">DNS روی UDP پاسخ نداد؛ مسیرهای TCP اول‌اند و مسیرهای UDP هم مسابقه می‌دهند</string>
     <string name="emergency_outage_no_network">شبکه تأییدشده نیست یا پورتال اسیر است</string>
     <string name="emergency_outage_no_route">هیچ مسیر خارجی پاسخ نداد</string>
     <string name="emergency_outage_unknown">قطعی هنوز سنجیده نشده</string>
+    <string name="emergency_probe_title">سنجیده‌شده روی همین خط</string>
+    <string name="emergency_probe_note">QUIC/UDP 443 فقط وقتی ثابت می‌شود که یک مسیر واقعی ترافیک رد کند؛ از این سنجش‌ها حدس زده نمی‌شود.</string>
     <string name="emergency_attempt_pending">در انتظار</string>
     <string name="emergency_attempt_running">تست ترافیک واقعی…</string>
     <string name="emergency_attempt_passed_fmt">اثبات شد · خروجی %1$s</string>

@@ -79,6 +79,41 @@ object XrayConfig {
      *  a future core forbids a shape again. */
     fun unsupportedReason(p: Profile): UnsupportedReason? = null
 
+    /**
+     * Validates a Hysteria2 UDP port-hopping spec ("443,8443",
+     * "20000-30000", or a mix). Returns the normalized spec, or ""
+     * when it is not a real hopping set. The bundled Xray v26.6.27
+     * consumes this as finalmask.quicParams.udpHop.ports.
+     */
+    internal fun normalizePortSpec(raw: String): String {
+        val text = raw.trim().replace(" ", "")
+        if (text.isEmpty() || text.length > 128) return ""
+        val parts = text.split(',').filter { it.isNotEmpty() }
+        if (parts.isEmpty() || parts.size > 32) return ""
+        var count = 0
+        for (part in parts) {
+            if ('-' in part) {
+                val bounds = part.split('-')
+                if (bounds.size != 2) return ""
+                val lo = bounds[0].toIntOrNull() ?: return ""
+                val hi = bounds[1].toIntOrNull() ?: return ""
+                if (lo !in 1..65535 || hi !in lo..65535) return ""
+                count += hi - lo + 1
+            } else {
+                val port = part.toIntOrNull() ?: return ""
+                if (port !in 1..65535) return ""
+                count++
+            }
+            if (count > 65535) return ""
+        }
+        return if (count > 1) parts.joinToString(",") else ""
+    }
+
+    /** First concrete port in a hopping spec, for display/screening. */
+    internal fun firstPortInSpec(raw: String): Int? =
+        normalizePortSpec(raw).substringBefore(',').substringBefore('-')
+            .toIntOrNull()
+
     private fun hasVlessEncryption(p: Profile): Boolean {
         val cipher = p.xrayCipher.trim()
         return cipher.isNotEmpty() &&
@@ -624,18 +659,35 @@ object XrayConfig {
                     // finalmask UDP mask (transport/internet/finalmask/
                     // salamander in libxray), NOT inside hysteriaSettings.
                     // Any other obfs name stays parsed-only, honestly.
-                    if (p.xrayObfs.equals("salamander", ignoreCase = true) &&
+                    // Port hopping rides the same finalmask in the
+                    // bundled v26.6.27 shape: quicParams.udpHop.ports.
+                    // A server that advertised mport/a range listens
+                    // across that set; dialling only the first port
+                    // throws away the path when that one port is
+                    // filtered or throttled.
+                    val hopPorts = normalizePortSpec(p.xrayPorts)
+                    val salamander = p.xrayObfs.equals("salamander", ignoreCase = true) &&
                         p.xrayObfsPassword.isNotBlank()
-                    ) {
+                    if (salamander || hopPorts.isNotEmpty()) {
                         put("finalmask", buildJsonObject {
-                            put("udp", buildJsonArray {
-                                add(buildJsonObject {
-                                    put("type", "salamander")
-                                    put("settings", buildJsonObject {
-                                        put("password", p.xrayObfsPassword)
+                            if (salamander) {
+                                put("udp", buildJsonArray {
+                                    add(buildJsonObject {
+                                        put("type", "salamander")
+                                        put("settings", buildJsonObject {
+                                            put("password", p.xrayObfsPassword)
+                                        })
                                     })
                                 })
-                            })
+                            }
+                            if (hopPorts.isNotEmpty()) {
+                                put("quicParams", buildJsonObject {
+                                    put("udpHop", buildJsonObject {
+                                        put("ports", hopPorts)
+                                        put("interval", "5-10")
+                                    })
+                                })
+                            }
                         })
                     }
                 }
@@ -960,17 +1012,31 @@ object XrayConfig {
         val (host, port) = parseHostPort(hostport) ?: return null
         if (host.isBlank()) return null
         val q = parseQuery(query)
+        // Port hopping arrives as mport=, as host:443,8443, or as
+        // host:20000-30000. Preserve the whole advertised set; the
+        // first port remains xrayPort for display and screening.
+        val authoritySpec = hostport.substringBefore('/')
+            .let { authority ->
+                if (authority.startsWith("[")) {
+                    authority.substringAfter("]:", "")
+                } else {
+                    authority.substringAfterLast(':', "")
+                }
+            }
+        val hopPorts = normalizePortSpec(q["mport"] ?: "")
+            .ifEmpty { normalizePortSpec(authoritySpec) }
         return Profile(
             id = java.util.UUID.randomUUID().toString(),
             name = remark.ifBlank { fallbackName("Hysteria2", host, port) },
             method = Method.HYSTERIA2,
             xrayAddress = host,
-            xrayPort = port,
+            xrayPort = firstPortInSpec(hopPorts) ?: port,
             xrayId = userinfo,
             xraySni = q["sni"] ?: q["peer"] ?: "",
             xrayInsecure = insecureFlag(q),
             xrayObfs = q["obfs"] ?: "",
             xrayObfsPassword = q["obfs-password"] ?: "",
+            xrayPorts = hopPorts,
         )
     }
 
@@ -1221,6 +1287,8 @@ object XrayConfig {
             if (p.xrayInsecure) q += "insecure=1"
             if (p.xrayObfs.isNotBlank()) q += "obfs=${enc(p.xrayObfs)}"
             if (p.xrayObfsPassword.isNotBlank()) q += "obfs-password=${enc(p.xrayObfsPassword)}"
+            val hopPorts = normalizePortSpec(p.xrayPorts)
+            if (hopPorts.isNotEmpty()) q += "mport=${enc(hopPorts)}"
             val tail = if (q.isEmpty()) "" else "?${q.joinToString("&")}"
             "hysteria2://${enc(p.xrayId)}@${p.xrayAddress}:${p.xrayPort}$tail#${enc(p.name)}"
         }

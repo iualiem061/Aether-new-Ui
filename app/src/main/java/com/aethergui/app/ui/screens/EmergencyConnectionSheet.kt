@@ -6,6 +6,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -376,6 +378,19 @@ fun EmergencyConnectionSheetContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (state.diagnosis.probes.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.emergency_probe_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        ProbeMatrix(state.diagnosis.probes)
+                        Text(
+                            stringResource(R.string.emergency_probe_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 state.attempts.forEach { attempt ->
                     AttemptRow(attempt)
@@ -411,6 +426,64 @@ fun EmergencyConnectionSheetContent(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.emergency_close))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProbeMatrix(probes: List<EmergencyConnection.ProbeResult>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        probes.forEach { probe ->
+            val label = when (probe.kind) {
+                EmergencyConnection.ProbeKind.SYSTEM_DNS -> "DNS"
+                EmergencyConnection.ProbeKind.UDP_DNS_53 -> "UDP 53"
+                EmergencyConnection.ProbeKind.TCP_80 -> "TCP 80"
+                EmergencyConnection.ProbeKind.TCP_443 -> "TCP 443"
+                EmergencyConnection.ProbeKind.TCP_53 -> "TCP 53"
+                EmergencyConnection.ProbeKind.TCP_853 -> "TCP 853"
+                EmergencyConnection.ProbeKind.TLS_443 -> "TLS 443"
+                EmergencyConnection.ProbeKind.DOH_443 -> "DoH 443"
+                EmergencyConnection.ProbeKind.DOT_853 -> "DoT 853"
+                EmergencyConnection.ProbeKind.TCP_IPV6_443 -> "IPv6 443"
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (probe.ok) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer
+                        },
+                    )
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    if (probe.ok) Icons.Filled.Check else Icons.Filled.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = if (probe.ok) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    },
+                )
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (probe.ok) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    },
+                )
             }
         }
     }
@@ -514,9 +587,12 @@ private fun AttemptRow(attempt: EmergencyConnection.Attempt) {
                 maxLines = 2,
             )
             Text(
-                originText(attempt.origin),
+                listOf(originText(attempt.origin), attempt.detail)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
             )
         }
         Text(

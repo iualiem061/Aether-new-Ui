@@ -13,8 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -591,6 +593,165 @@ object ConfigBuilder {
                 }
                 throw e
             }
+        }
+    }
+
+    /** Result of a rolling race: the proven winner (if any), the
+     *  candidates that genuinely failed their probe, and the ones
+     *  cancelled only because a winner/deadline stopped the race.
+     *  Cancelled is not failed - the caller may race those again. */
+    data class RaceOutcome(
+        val winner: Attempt? = null,
+        val failedIds: Set<String> = emptySet(),
+        val cancelledIds: Set<String> = emptySet(),
+    )
+
+    private fun auxPortOf(profile: Profile): Int = when (profile.method) {
+        Method.TOR -> AetherArgs.TOR_PROXY_PORT
+        Method.PSIPHON -> AetherArgs.PSIPHON_PROXY_PORT
+        else -> 0
+    }
+
+    private fun slowStarter(profile: Profile): Boolean =
+        profile.method in setOf(
+            Method.TOR, Method.TOR_ONLY, Method.TOR_REVERSE,
+            Method.PSIPHON, Method.PSIPHON_ONLY, Method.PSIPHON_REVERSE,
+        )
+
+    /**
+     * Rolling race for the emergency path: at most [maxConcurrent]
+     * isolated probe cores at once, but a finished candidate's slot
+     * is refilled immediately instead of waiting for a whole wave.
+     * The old wave shape let one Tor/Psiphon bootstrap (120-150s
+     * budget) block every later candidate even when the fast racers
+     * beside it failed in seconds; here the slow families keep one
+     * lane from the start and fast candidates keep flowing through
+     * the other lanes. Tor/Psiphon auxiliary-port clashes are a hard
+     * rule. The winner gate is unchanged: [probe]'s two real HTTPS
+     * traces to the required exit.
+     */
+    suspend fun raceRolling(
+        context: Context,
+        candidates: List<Candidate>,
+        maxConcurrent: Int = 3,
+        deadlineMs: Long = 8L * 60_000L,
+        onAttempt: (Candidate, Status, String) -> Unit = { _, _, _ -> },
+    ): RaceOutcome {
+        if (isRunning || NetworkAdvisor.isRunning || candidates.isEmpty()) {
+            return RaceOutcome()
+        }
+        val pool = candidates.distinctBy { it.profile.id }.toMutableList()
+        val failed = mutableSetOf<String>()
+        val deadline = System.currentTimeMillis() + deadlineMs.coerceAtLeast(1_000L)
+        return supervisorScope {
+            data class Running(
+                val candidate: Candidate,
+                val slot: Int,
+                val job: Deferred<Attempt?>,
+            )
+
+            val running = mutableListOf<Running>()
+            var slowLaunched = false
+            var winner: Attempt? = null
+
+            fun launchNext(): Boolean {
+                if (running.size >= maxConcurrent.coerceIn(1, 4) || pool.isEmpty()) {
+                    return false
+                }
+                val busyAux = running.map { auxPortOf(it.candidate.profile) }
+                    .filter { it != 0 }.toSet()
+                val eligible = pool.filter { candidate ->
+                    val aux = auxPortOf(candidate.profile)
+                    aux == 0 || aux !in busyAux
+                }
+                if (eligible.isEmpty()) return false
+                // One lane belongs to a slow starter from the very
+                // beginning; after that, queue order decides.
+                val pick = if (!slowLaunched) {
+                    eligible.firstOrNull { slowStarter(it.profile) }
+                        ?: eligible.first()
+                } else {
+                    eligible.first()
+                }
+                pool.remove(pick)
+                if (slowStarter(pick.profile)) slowLaunched = true
+                val usedSlots = running.map { it.slot }.toSet()
+                val slot = (0 until maxConcurrent.coerceIn(1, 4))
+                    .first { it !in usedSlots }
+                onAttempt(pick, Status.RUNNING, "")
+                val job = async {
+                    try {
+                        probe(
+                            context.applicationContext, pick,
+                            portOffset = slot,
+                            preserveIdentity = pick.preserveIdentity,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                running += Running(pick, slot, job)
+                return true
+            }
+
+            try {
+                while (winner == null && (running.isNotEmpty() || pool.isNotEmpty())) {
+                    while (launchNext()) {
+                        // Fill every free lane.
+                    }
+                    if (running.isEmpty()) break
+                    val remaining = deadline - System.currentTimeMillis()
+                    if (remaining <= 0) break
+                    val finished = kotlinx.coroutines.withTimeoutOrNull(remaining) {
+                        select<Running> {
+                            running.forEach { entry ->
+                                entry.job.onAwait { entry }
+                            }
+                        }
+                    } ?: break
+                    running.remove(finished)
+                    val attempt = runCatching { finished.job.await() }.getOrNull()
+                    if (attempt?.status == Status.PASSED) {
+                        winner = attempt
+                        onAttempt(
+                            finished.candidate, Status.PASSED, attempt.exitCountry,
+                        )
+                    } else {
+                        failed += finished.candidate.profile.id
+                        onAttempt(finished.candidate, Status.FAILED, "")
+                    }
+                }
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) {
+                    running.forEach { it.job.cancel() }
+                    cancelProbeProcesses()
+                    kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                        running.forEach { runCatching { it.job.join() } }
+                    }
+                }
+                throw e
+            }
+            val cancelled = running.map { it.candidate.profile.id }.toSet()
+            running.forEach { it.job.cancel() }
+            withContext(NonCancellable) {
+                val joined = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                    running.forEach { runCatching { it.job.join() } }
+                    true
+                }
+                if (joined == null) {
+                    cancelProbeProcesses()
+                    kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                        running.forEach { runCatching { it.job.join() } }
+                    }
+                }
+            }
+            RaceOutcome(
+                winner = winner,
+                failedIds = failed,
+                cancelledIds = cancelled,
+            )
         }
     }
 

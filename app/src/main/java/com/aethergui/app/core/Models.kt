@@ -410,6 +410,10 @@ data class Profile(
     val xrayObfs: String = "",
     /** Hysteria2 obfs password from the share link, if any. */
     val xrayObfsPassword: String = "",
+    /** Hysteria2 UDP port-hopping spec from mport=/host:443,8443/
+     *  host:20000-30000, kept verbatim after validation. Empty = the
+     *  single [xrayPort] only. Defaulted for old profile JSON. */
+    val xrayPorts: String = "",
     /** gRPC multiMode (share-link mode=multi); false = the classic gun mode. */
     val xrayGrpcMultiMode: Boolean = false,
     /** XHTTP mode (auto/stream-one/stream-up/packet-up); empty = core default. */
@@ -460,7 +464,7 @@ data class Profile(
             xrayAddress, xrayPort.toString(), xrayId,
             xrayFlow, xrayCipher, xraySecurity.name, xrayTransport.name,
             xraySni, xrayHost, xrayPath, xrayPbk, xraySid, xrayXhttpMode, xrayXhttpExtra,
-            xrayObfs, xrayObfsPassword, chainProfileId,
+            xrayObfs, xrayObfsPassword, xrayPorts, chainProfileId,
         ).joinToString("\u0000")
         return java.security.MessageDigest.getInstance("SHA-256")
             .digest(material.toByteArray(Charsets.UTF_8))

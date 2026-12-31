@@ -1286,7 +1286,7 @@
     <string name="emergency_close">إغلاق</string>
     <string name="emergency_phase_fetching">جلب البيان الموقع من المرايا…</string>
     <string name="emergency_phase_diagnosing">تشخيص الانقطاع…</string>
-    <string name="emergency_phase_racing_fmt">سباق المسارات · الموجة %1$d من %2$d</string>
+    <string name="emergency_phase_racing_fmt">سباق المسارات · %1$d من %2$d</string>
     <string name="emergency_phase_connecting">وجد مسار مثبت. جارٍ الاتصال…</string>
     <string name="emergency_manifest_verified">تم التحقق من البيان الموقع</string>
     <string name="emergency_manifest_cached">تم التحقق من البيان الموقع من الذاكرة دون اتصال</string>
@@ -1294,10 +1294,12 @@
     <string name="emergency_mirror_count_fmt">تم جمع %1$d إعداداً من المرايا</string>
     <string name="emergency_outage_filtered">الشبكة تعمل؛ الحظر مرجح</string>
     <string name="emergency_outage_dns">DNS لا يرد</string>
-    <string name="emergency_outage_udp">UDP محظور؛ مسارات TCP أولاً</string>
+    <string name="emergency_outage_udp">لم يرد DNS عبر UDP؛ مسارات TCP أولاً ومسارات UDP تتسابق أيضاً</string>
     <string name="emergency_outage_no_network">لا شبكة موثقة أو بوابة أسيرة</string>
     <string name="emergency_outage_no_route">لم يرد أي مسار خارجي</string>
     <string name="emergency_outage_unknown">لم يقس الانقطاع بعد</string>
+    <string name="emergency_probe_title">قيس على هذا الخط</string>
+    <string name="emergency_probe_note">لا يثبت QUIC/UDP 443 إلا عندما يحمل مسار حقيقي الحركة؛ لا يخمن من هذه القياسات.</string>
     <string name="emergency_attempt_pending">بالانتظار</string>
     <string name="emergency_attempt_running">اختبار حركة حقيقية…</string>
     <string name="emergency_attempt_passed_fmt">أثبت · المخرج %1$s</string>

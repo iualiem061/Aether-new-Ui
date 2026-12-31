@@ -27,7 +27,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -45,6 +48,11 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLParameters
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Separate emergency-connection path. It is deliberately not part of the
@@ -171,6 +179,13 @@ object EmergencyConnection {
         return true
     }
 
+    /** Comma-separated public IPv4s, validated and deduped (max 4). */
+    internal fun publicIpList(raw: String): List<String> =
+        raw.split(',').map { it.trim() }
+            .filter { isPublicIpv4(it) }
+            .distinct()
+            .take(4)
+
     private fun parseIpv4(host: String): Pair<Int, Int>? {
         val parts = host.split('.')
         if (parts.size != 4) return null
@@ -236,6 +251,10 @@ object EmergencyConnection {
         val ipFallbacks: Map<String, String> = emptyMap(),
         /** Last verified signed manifest envelope, for offline reuse. */
         val manifestEnvelope: String = "",
+        /** Bootstrap hostname -> comma-separated public IPv4s captured
+         *  while resolution worked, so a later DNS outage can still
+         *  dial a mirror by IP with its real SNI/Host. */
+        val bootstrapIps: Map<String, String> = emptyMap(),
     ) {
         fun isFresh(nowMs: Long = System.currentTimeMillis()): Boolean =
             createdAt > 0 && nowMs in createdAt..expiresAt
@@ -321,8 +340,11 @@ object EmergencyConnection {
     internal fun candidateKey(profile: Profile): String = listOf(
         profile.identityKey(),
         profile.h2.toString(), profile.opener.name, profile.scanMode.name,
-        profile.fragment.toString(), profile.ech.name, profile.ipVersion.name,
-        profile.xrayFp.name, profile.xrayAlpn,
+        profile.fragment.toString(), profile.fragmentSize.toString(),
+        profile.fragmentDelay.toString(), profile.ech.name, profile.ipVersion.name,
+        profile.noize.name, profile.scanMode.name,
+        profile.torBridges.name, profile.psiphonMode, profile.psiphonCdnSni,
+        profile.xrayFp.name, profile.xrayAlpn, profile.xrayPorts,
         profile.xrayInsecure.toString(), profile.xrayAlterId.toString(),
         profile.xrayGrpcMultiMode.toString(),
     ).joinToString("|")
@@ -448,12 +470,14 @@ object EmergencyConnection {
         for ((profile, clean) in picked.zip(cleanPicked)) {
             val resolved = resolvedFallbacks[profile.id]
             val kept = when {
-                !resolved.isNullOrBlank() && isPublicIpv4(resolved) -> resolved
+                !resolved.isNullOrBlank() &&
+                    publicIpList(resolved).isNotEmpty() ->
+                    publicIpList(resolved).joinToString(",")
                 else -> previous?.ipFallbacks?.get(profile.id)?.takeIf { ip ->
-                    isPublicIpv4(ip) &&
+                    publicIpList(ip).isNotEmpty() &&
                         previousById[profile.id]?.xrayAddress?.trim() ==
                         profile.xrayAddress.trim()
-                }
+                }?.let { publicIpList(it).joinToString(",") }
             }
             if (!kept.isNullOrBlank()) fallbacks[clean.id] = kept
         }
@@ -463,6 +487,7 @@ object EmergencyConnection {
             profiles = cleanPicked,
             ipFallbacks = fallbacks,
             manifestEnvelope = previous?.manifestEnvelope ?: "",
+            bootstrapIps = previous?.bootstrapIps ?: emptyMap(),
         )
     }
 
@@ -504,22 +529,70 @@ object EmergencyConnection {
                         val host = profile.xrayAddress.trim()
                         if (host.isBlank() || parseIpv4(host) != null) return@async
                         gate.withPermit {
-                            val ip = withTimeoutOrNull(2_500) {
+                            val ips = withTimeoutOrNull(2_500) {
                                 runCatching {
                                     InetAddress.getAllByName(host)
-                                        .firstOrNull { it.address.size == 4 }
-                                        ?.hostAddress
-                                }.getOrNull()
-                            }
-                            if (!ip.isNullOrBlank() && isPublicIpv4(ip)) {
-                                synchronized(resolved) { resolved[profile.id] = ip }
+                                        .filter { it.address.size == 4 }
+                                        .mapNotNull { it.hostAddress }
+                                        .filter { isPublicIpv4(it) }
+                                        .distinct()
+                                        .take(4)
+                                }.getOrDefault(emptyList())
+                            } ?: emptyList()
+                            if (ips.isNotEmpty()) {
+                                synchronized(resolved) {
+                                    resolved[profile.id] = ips.joinToString(",")
+                                }
                             }
                         }
                     }
                 }.awaitAll()
             }
         }
-        val vault = mergeVault(previous, picked, resolved, System.currentTimeMillis())
+        var vault = mergeVault(previous, picked, resolved, System.currentTimeMillis())
+        if (vault != null && !tunnelExpected) {
+            // Capture bootstrap mirror addresses while DNS works.
+            // Disconnected only: resolving these names directly
+            // while a tunnel is expected would leak them locally.
+            val cachedManifest = previous?.manifestEnvelope
+                ?.takeIf { it.isNotBlank() }?.let { verifyManifest(it) }
+            val hosts = (
+                MANIFEST_MIRRORS +
+                    (cachedManifest?.manifestMirrors ?: emptyList()) +
+                    (cachedManifest?.sources?.flatMap { it.urls } ?: emptyList())
+                ).mapNotNull { runCatching { URI(it).host }.getOrNull() }
+                .map { it.lowercase(Locale.US) }
+                .distinct()
+                .take(24)
+            val captured = vault.bootstrapIps.toMutableMap()
+            val gate = Semaphore(8)
+            coroutineScope {
+                hosts.map { host ->
+                    async {
+                        gate.withPermit {
+                            val ips = withTimeoutOrNull(2_500) {
+                                runCatching {
+                                    InetAddress.getAllByName(host)
+                                        .filter { it.address.size == 4 }
+                                        .mapNotNull { it.hostAddress }
+                                        .filter { isPublicIpv4(it) }
+                                        .distinct()
+                                        .take(4)
+                                }.getOrDefault(emptyList())
+                            } ?: emptyList()
+                            if (ips.isNotEmpty()) {
+                                synchronized(captured) {
+                                    captured[host] = ips.joinToString(",")
+                                }
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            if (captured != vault.bootstrapIps) {
+                vault = vault.copy(bootstrapIps = captured)
+            }
+        }
         if (vault != null && vault !== previous) {
             val written = runCatching {
                 AtomicFile.writeBytes(
@@ -582,6 +655,13 @@ object EmergencyConnection {
         val manifest = verifyManifest(envelopeText) ?: return
         val existing = loadVault(app)
         if (existing?.manifestEnvelope == envelopeText) return
+        // Anti-rollback: a mirror replaying an older signed manifest
+        // must not replace a newer verified one already cached.
+        val cachedManifest = existing?.manifestEnvelope
+            ?.takeIf { it.isNotBlank() }?.let { verifyManifest(it) }
+        if (cachedManifest != null && manifest.issuedAt < cachedManifest.issuedAt) {
+            return
+        }
         // Cache the verified manifest even before any vault is
         // prepared, so a later offline run still has bootstrap
         // sources. An existing vault keeps its own profile expiry:
@@ -623,6 +703,28 @@ object EmergencyConnection {
         NO_FOREIGN_ROUTE,
     }
 
+    /** One measured underlay path. A probe is only "ok" when the
+     *  far end answered in the protocol named - a bare UDP send or
+     *  a TCP connect to a different port never proves QUIC/443. */
+    enum class ProbeKind {
+        SYSTEM_DNS,
+        UDP_DNS_53,
+        TCP_80,
+        TCP_443,
+        TCP_53,
+        TCP_853,
+        TLS_443,
+        DOH_443,
+        DOT_853,
+        TCP_IPV6_443,
+    }
+
+    data class ProbeResult(
+        val kind: ProbeKind,
+        val ok: Boolean,
+        val detail: String = "",
+    )
+
     data class Diagnosis(
         val outage: Outage = Outage.UNKNOWN,
         val networkValidated: Boolean = false,
@@ -631,7 +733,11 @@ object EmergencyConnection {
         val tcpOk: Boolean = false,
         val udpOk: Boolean = false,
         val measured: Boolean = false,
-    )
+        val probes: List<ProbeResult> = emptyList(),
+    ) {
+        fun probeOk(kind: ProbeKind): Boolean? =
+            probes.firstOrNull { it.kind == kind }?.ok
+    }
 
     /** Pure classification, unit-tested. TCP dead but UDP answering
      *  is a filtered line with a UDP path open (gool/WG country), not
@@ -653,20 +759,21 @@ object EmergencyConnection {
     }
 
     /**
-     * Lightweight underlay diagnosis. Runs only inside an explicit
+     * Measured underlay diagnosis. Runs only inside an explicit
      * emergency run, after any live session is paused, so the probes
-     * measure the real line. Probes run in parallel and no single
-     * host decides: DNS is asked for two mirror names, TCP is dialled
-     * to literal public addresses (so a DNS outage cannot masquerade
-     * as a TCP outage, and one filtered mirror host cannot either),
-     * and UDP gets two resolvers. No identifier is sent.
+     * measure the real line. This is a curated matrix, not a port
+     * scan: system DNS, UDP DNS/53, TCP 80/443/53/853 to literal
+     * public resolvers, a verified TLS handshake on 443, a real DoH
+     * query by IP, a real DoT query on 853, and TCP/443 over IPv6.
+     * Each result names exactly what answered; QUIC/UDP-443 is not
+     * claimed from any of these - only a real MASQUE/Hysteria2
+     * candidate carrying traffic proves that path. No identifier
+     * is sent.
      */
     private suspend fun diagnose(context: Context): Diagnosis =
         withContext(Dispatchers.IO) {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
                 as? ConnectivityManager
-            // Judge the underlay, not whichever network is "active":
-            // a lingering VPN transport must not read as no-network.
             val underlays = cm?.allNetworks?.mapNotNull { network ->
                 cm.getNetworkCapabilities(network)?.takeIf { caps ->
                     caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
@@ -681,39 +788,94 @@ object EmergencyConnection {
                 it.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
             }
             coroutineScope {
-                val dnsJob = async {
-                    listOf("cdn.jsdelivr.net", "raw.githubusercontent.com")
-                        .any { host ->
-                            withTimeoutOrNull(3_000) {
-                                runCatching {
-                                    InetAddress.getAllByName(host)
-                                        .any { it.address.size == 4 }
-                                }.getOrDefault(false)
-                            } == true
+                suspend fun probe(
+                    kind: ProbeKind,
+                    detail: String,
+                    block: suspend () -> Boolean,
+                ): ProbeResult {
+                    val ok = withTimeoutOrNull(4_500) {
+                        runCatching { block() }.getOrDefault(false)
+                    } == true
+                    return ProbeResult(kind, ok, detail)
+                }
+
+                val jobs = listOf(
+                    async {
+                        probe(ProbeKind.SYSTEM_DNS, "cdn.jsdelivr.net") {
+                            listOf("cdn.jsdelivr.net", "raw.githubusercontent.com")
+                                .any { host ->
+                                    withTimeoutOrNull(3_000) {
+                                        runCatching {
+                                            InetAddress.getAllByName(host)
+                                                .any { it.address.size == 4 }
+                                        }.getOrDefault(false)
+                                    } == true
+                                }
                         }
-                }
-                val tcpJob = async {
-                    listOf("1.1.1.1", "9.9.9.9").any { ip ->
-                        runCatching {
-                            Socket().use { socket ->
-                                socket.connect(
-                                    InetSocketAddress(
-                                        InetAddress.getByName(ip), 443,
-                                    ),
-                                    3_000,
-                                )
-                                true
-                            }
-                        }.getOrDefault(false)
-                    }
-                }
-                val udpJob = async {
-                    udpDnsWorks("1.1.1.1") || udpDnsWorks("9.9.9.9")
-                }
-                val dnsOk = dnsJob.await()
-                val tcpOk = tcpJob.await()
-                val udpOk = udpJob.await()
-                Diagnosis(
+                    },
+                    async {
+                        probe(ProbeKind.UDP_DNS_53, "1.1.1.1:53") {
+                            udpDnsWorks("1.1.1.1") || udpDnsWorks("9.9.9.9") ||
+                                udpDnsWorks("8.8.8.8")
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.TCP_80, "1.1.1.1:80") {
+                            tcpConnects("1.1.1.1", 80) || tcpConnects("8.8.8.8", 80)
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.TCP_443, "1.1.1.1:443") {
+                            tcpConnects("1.1.1.1", 443) || tcpConnects("9.9.9.9", 443) ||
+                                tcpConnects("8.8.8.8", 443)
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.TCP_53, "1.1.1.1:53") {
+                            tcpConnects("1.1.1.1", 53) || tcpConnects("8.8.8.8", 53)
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.TCP_853, "1.1.1.1:853") {
+                            tcpConnects("1.1.1.1", 853) || tcpConnects("9.9.9.9", 853) ||
+                                tcpConnects("8.8.8.8", 853)
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.TLS_443, "cloudflare-dns.com") {
+                            tlsHandshakeWorks("1.1.1.1", "cloudflare-dns.com") ||
+                                tlsHandshakeWorks("8.8.8.8", "dns.google") ||
+                                tlsHandshakeWorks("9.9.9.9", "dns.quad9.net")
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.DOH_443, "1.1.1.1/dns-query") {
+                            dohQueryWorks("cloudflare.com") != null
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.DOT_853, "1.1.1.1:853") {
+                            dotQueryWorks()
+                        }
+                    },
+                    async {
+                        probe(ProbeKind.TCP_IPV6_443, "[2606:4700:4700::1111]:443") {
+                            tcpConnects("2606:4700:4700::1111", 443) ||
+                                tcpConnects("2001:4860:4860::8888", 443) ||
+                                tcpConnects("2620:fe::fe", 443)
+                        }
+                    },
+                )
+                val probes = jobs.awaitAll()
+                fun ok(kind: ProbeKind) =
+                    probes.firstOrNull { it.kind == kind }?.ok == true
+                val dnsOk = ok(ProbeKind.SYSTEM_DNS)
+                val udpOk = ok(ProbeKind.UDP_DNS_53)
+                val tcpOk = ok(ProbeKind.TCP_443) || ok(ProbeKind.TCP_80) ||
+                    ok(ProbeKind.TCP_53) || ok(ProbeKind.TCP_853) ||
+                    ok(ProbeKind.TLS_443) || ok(ProbeKind.DOH_443) ||
+                    ok(ProbeKind.DOT_853) || ok(ProbeKind.TCP_IPV6_443)
+                val diagnosis = Diagnosis(
                     outage = classify(
                         hasNetwork, validated, captive, dnsOk, tcpOk, udpOk,
                     ),
@@ -723,9 +885,63 @@ object EmergencyConnection {
                     tcpOk = tcpOk,
                     udpOk = udpOk,
                     measured = true,
+                    probes = probes,
                 )
+                AetherProcess.append(
+                    "[*] emergency diagnosis: " + probes.joinToString(" ") {
+                        "${it.kind.name}=${if (it.ok) "ok" else "no"}"
+                    },
+                )
+                diagnosis
             }
         }
+
+    private fun tcpConnects(ip: String, port: Int): Boolean = runCatching {
+        Socket().use { socket ->
+            socket.connect(
+                InetSocketAddress(InetAddress.getByName(ip), port),
+                2_500,
+            )
+            true
+        }
+    }.getOrDefault(false)
+
+    /** Verified TLS handshake to a literal IP with the resolver's
+     *  real SNI/hostname - distinguishes "TCP open" from "TLS/SNI
+     *  filtered", which a bare connect cannot. */
+    private fun tlsHandshakeWorks(ip: String, sni: String): Boolean = runCatching {
+        openTlsSocket(ip, 443, sni, 2_500, 2_500).use { true }
+    }.getOrDefault(false)
+
+    private fun openTlsSocket(
+        ip: String,
+        port: Int,
+        sni: String,
+        connectMs: Int,
+        readMs: Int,
+    ): SSLSocket {
+        val raw = Socket()
+        try {
+            raw.tcpNoDelay = true
+            raw.connect(InetSocketAddress(InetAddress.getByName(ip), port), connectMs)
+            raw.soTimeout = readMs
+            val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                .createSocket(raw, sni, port, true) as SSLSocket
+            ssl.soTimeout = readMs
+            ssl.sslParameters = SSLParameters().apply {
+                serverNames = listOf(SNIHostName(sni))
+                applicationProtocols = arrayOf("http/1.1")
+            }
+            ssl.startHandshake()
+            val verified = HttpsURLConnection.getDefaultHostnameVerifier()
+                .verify(sni, ssl.session)
+            if (!verified) throw IllegalStateException("TLS hostname mismatch")
+            return ssl
+        } catch (t: Throwable) {
+            runCatching { raw.close() }
+            throw t
+        }
+    }
 
     /** One real DNS query over UDP to a public resolver. The answer
      *  must come from that resolver and be a real response (QR set,
@@ -775,6 +991,236 @@ object EmergencyConnection {
         out += 0
         out += 0; out += 1 // A
         out += 0; out += 1 // IN
+        return out.toByteArray()
+    }
+
+    /**
+     * Parses A answers from a DNS response, following compression
+     * pointers. Pure for unit tests. Only public IPv4 answers are
+     * returned - a poisoned answer must never aim bootstrap or a
+     * config at the LAN.
+     */
+    internal fun parseDnsAAnswers(
+        buffer: ByteArray,
+        length: Int,
+        txid: Int,
+    ): List<String> {
+        if (!isValidDnsResponse(buffer, length, txid)) return emptyList()
+        fun u16(offset: Int): Int? =
+            if (offset + 1 < length) {
+                ((buffer[offset].toInt() and 0xFF) shl 8) or
+                    (buffer[offset + 1].toInt() and 0xFF)
+            } else {
+                null
+            }
+        fun skipName(start: Int): Int? {
+            var offset = start
+            var jumps = 0
+            while (offset < length) {
+                val len = buffer[offset].toInt() and 0xFF
+                when {
+                    len == 0 -> return offset + 1
+                    len and 0xC0 == 0xC0 -> {
+                        if (offset + 1 >= length || jumps > 8) return null
+                        // A pointer ends the name at this position.
+                        return offset + 2
+                    }
+                    len and 0xC0 != 0 -> return null
+                    else -> offset += 1 + len
+                }
+                jumps++
+                if (jumps > 64) return null
+            }
+            return null
+        }
+        val questions = u16(4) ?: return emptyList()
+        val answers = u16(6) ?: return emptyList()
+        var offset = 12
+        repeat(questions) {
+            offset = skipName(offset) ?: return emptyList()
+            offset += 4
+            if (offset > length) return emptyList()
+        }
+        val out = mutableListOf<String>()
+        repeat(answers) {
+            offset = skipName(offset) ?: return out
+            val type = u16(offset) ?: return out
+            val rdLength = u16(offset + 8) ?: return out
+            val rdata = offset + 10
+            if (rdata + rdLength > length) return out
+            if (type == 1 && rdLength == 4) {
+                val ip = (0 until 4).joinToString(".") {
+                    (buffer[rdata + it].toInt() and 0xFF).toString()
+                }
+                if (isPublicIpv4(ip)) out += ip
+            }
+            offset = rdata + rdLength
+        }
+        return out.distinct().take(4)
+    }
+
+    private data class DohEndpoint(val ip: String, val sni: String)
+
+    private val DOH_ENDPOINTS = listOf(
+        DohEndpoint("1.1.1.1", "cloudflare-dns.com"),
+        DohEndpoint("8.8.8.8", "dns.google"),
+        DohEndpoint("9.9.9.9", "dns.quad9.net"),
+    )
+
+    /**
+     * Real DoH query dialled by literal IP with the resolver's SNI,
+     * so it works when system DNS is dead or poisoned. Returns the
+     * public A answers, or null when no endpoint answered validly.
+     */
+    private fun dohQueryWorks(host: String): List<String>? {
+        if (!ConfigBuilder.isHostname(host)) return null
+        for (endpoint in DOH_ENDPOINTS) {
+            val answers = runCatching {
+                val txid = (System.nanoTime() and 0xFFFF).toInt()
+                val query = buildDnsQuery(host, txid)
+                openTlsSocket(endpoint.ip, 443, endpoint.sni, 2_500, 3_500).use { ssl ->
+                    val request = "POST /dns-query HTTP/1.1\r\n" +
+                        "Host: ${endpoint.sni}\r\n" +
+                        "Content-Type: application/dns-message\r\n" +
+                        "Accept: application/dns-message\r\n" +
+                        "Content-Length: ${query.size}\r\n" +
+                        "Connection: close\r\n\r\n"
+                    ssl.outputStream.apply {
+                        write(request.toByteArray(Charsets.US_ASCII))
+                        write(query)
+                        flush()
+                    }
+                    val input = BufferedInputStream(ssl.inputStream)
+                    val status = readAsciiLine(input) ?: return@use null
+                    val code = status.split(' ').getOrNull(1)?.toIntOrNull()
+                    if (code !in 200..299) return@use null
+                    val headers = readHttpHeaders(input)
+                    val body = when {
+                        headers["transfer-encoding"]?.contains("chunked", true) == true ->
+                            readChunkedBody(input)
+                        headers["content-length"]?.toLongOrNull() != null ->
+                            readExactlyBody(
+                                input,
+                                headers.getValue("content-length").toLong(),
+                            )
+                        else -> readCappedBody(input, 65_536)
+                    }
+                    parseDnsAAnswers(body, body.size, txid)
+                        .takeIf { it.isNotEmpty() }
+                }
+            }.getOrNull()
+            if (!answers.isNullOrEmpty()) return answers
+        }
+        return null
+    }
+
+    /** Real DoT query on TCP/853 with verified TLS. */
+    private fun dotQueryWorks(): Boolean {
+        for (endpoint in DOH_ENDPOINTS) {
+            val ok = runCatching {
+                val txid = (System.nanoTime() and 0xFFFF).toInt()
+                val query = buildDnsQuery("cloudflare.com", txid)
+                openTlsSocket(endpoint.ip, 853, endpoint.sni, 2_500, 3_500).use { ssl ->
+                    ssl.outputStream.apply {
+                        write((query.size shr 8) and 0xFF)
+                        write(query.size and 0xFF)
+                        write(query)
+                        flush()
+                    }
+                    val input = ssl.inputStream
+                    val hi = input.read()
+                    val lo = input.read()
+                    if (hi < 0 || lo < 0) return@use false
+                    val size = (hi shl 8) or lo
+                    if (size !in 12..4096) return@use false
+                    val body = readExactlyBody(input, size.toLong())
+                    parseDnsAAnswers(body, body.size, txid).isNotEmpty()
+                }
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+        return false
+    }
+
+    private fun readAsciiLine(input: InputStream): String? {
+        val buf = ByteArrayOutputStream()
+        while (buf.size() < 8192) {
+            val b = input.read()
+            if (b < 0) {
+                return if (buf.size() == 0) null
+                else buf.toString("US-ASCII").trimEnd('\r')
+            }
+            if (b == '\n'.code) return buf.toString("US-ASCII").trimEnd('\r')
+            buf.write(b)
+        }
+        throw IllegalStateException("response line too long")
+    }
+
+    private fun readHttpHeaders(input: InputStream): Map<String, String> {
+        val headers = mutableMapOf<String, String>()
+        while (true) {
+            val line = readAsciiLine(input) ?: break
+            if (line.isEmpty()) break
+            val colon = line.indexOf(':')
+            if (colon > 0) {
+                headers[line.substring(0, colon).trim().lowercase(Locale.US)] =
+                    line.substring(colon + 1).trim()
+            }
+            if (headers.size > 100) break
+        }
+        return headers
+    }
+
+    private fun readExactlyBody(input: InputStream, count: Long): ByteArray {
+        if (count < 0 || count > 8L * 1024 * 1024) {
+            throw IllegalStateException("body too large")
+        }
+        val out = ByteArrayOutputStream(count.toInt().coerceAtLeast(0))
+        val buffer = ByteArray(16 * 1024)
+        var remaining = count
+        while (remaining > 0) {
+            val n = input.read(
+                buffer, 0, minOf(buffer.size.toLong(), remaining).toInt(),
+            )
+            if (n < 0) throw IllegalStateException("truncated body")
+            out.write(buffer, 0, n)
+            remaining -= n
+        }
+        return out.toByteArray()
+    }
+
+    private fun readCappedBody(input: InputStream, cap: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (out.size() > cap) throw IllegalStateException("body too large")
+        }
+        return out.toByteArray()
+    }
+
+    private fun readChunkedBody(input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        while (true) {
+            val sizeLine = readAsciiLine(input)
+                ?: throw IllegalStateException("truncated chunk")
+            val size = sizeLine.substringBefore(';').trim().toIntOrNull(16)
+                ?: throw IllegalStateException("bad chunk size")
+            if (size == 0) {
+                while (true) {
+                    val trailer = readAsciiLine(input)
+                    if (trailer.isNullOrEmpty()) break
+                }
+                break
+            }
+            out.write(readExactlyBody(input, size.toLong()))
+            if (out.size() > 8 * 1024 * 1024) {
+                throw IllegalStateException("body too large")
+            }
+            readAsciiLine(input)
+        }
         return out.toByteArray()
     }
 
@@ -838,7 +1284,11 @@ object EmergencyConnection {
         else -> 0
     }
 
-    internal fun candidateRank(candidate: EmergencyCandidate, outage: Outage): Int {
+    internal fun candidateRank(
+        candidate: EmergencyCandidate,
+        outage: Outage,
+        diagnosis: Diagnosis = Diagnosis(outage = outage),
+    ): Int {
         var value = when (candidate.origin) {
             Origin.VAULT -> 0
             Origin.IP_FALLBACK -> 2
@@ -846,30 +1296,82 @@ object EmergencyConnection {
             Origin.AETHER_LADDER -> 10
             Origin.MIRROR -> 14
         } + candidate.score
+        val profile = candidate.profile
         when (outage) {
             Outage.UDP_DOWN -> {
-                if (needsUdp(candidate.profile)) value += 60
-                if (candidate.profile.h2) value -= 8
+                // Only UDP DNS/53 measured dead. QUIC/443 and other
+                // UDP ports may still answer, so UDP routes are
+                // deprioritised, not buried: TCP first, Hysteria2
+                // and MASQUE-H3 still race in the rolling pool.
+                if (needsUdp(profile)) {
+                    value += if (profile.method == Method.HYSTERIA2) 28 else 38
+                }
+                if (profile.h2) value -= 10
             }
             Outage.DNS_DOWN -> {
                 if (candidate.origin == Origin.IP_FALLBACK) value -= 30
-                if (candidate.profile.method.xrayFamily &&
-                    parseIpv4(candidate.profile.xrayAddress.trim()) == null
+                if (profile.method.xrayFamily &&
+                    parseIpv4(profile.xrayAddress.trim()) == null
                 ) {
-                    // The core must resolve this name on a line whose
-                    // DNS just measured dead.
-                    value += 35
+                    value += if (diagnosis.probeOk(ProbeKind.DOH_443) == true) 18 else 35
                 }
-                if (!candidate.profile.method.xrayFamily) value -= 5
+                if (!profile.method.xrayFamily) value -= 5
             }
             Outage.NO_NETWORK, Outage.NO_FOREIGN_ROUTE -> {
-                // Nothing measured reachable: the self-bootstrapping
-                // families are the remaining hope, stale public
-                // configs the least.
-                if (isSlowStarter(candidate.profile)) value -= 10
+                if (isSlowStarter(profile)) value -= 10
                 if (candidate.origin == Origin.MIRROR) value += 10
             }
-            else -> if (candidate.profile.h2) value -= 5
+            else -> if (profile.h2) value -= 5
+        }
+        if (diagnosis.measured) {
+            // Port evidence: a config on a port that measured open
+            // beats one on a port that measured shut. The server
+            // port is the config's own - ports are never invented.
+            if (profile.method.xrayFamily) {
+                val port = profile.xrayPort
+                val tcp443 = diagnosis.probeOk(ProbeKind.TCP_443)
+                when {
+                    port == 80 && diagnosis.probeOk(ProbeKind.TCP_80) == true &&
+                        tcp443 == false -> value -= 28
+                    port == 853 && diagnosis.probeOk(ProbeKind.TCP_853) == true &&
+                        tcp443 == false -> value -= 28
+                    port == 53 && diagnosis.probeOk(ProbeKind.TCP_53) == true &&
+                        tcp443 == false -> value -= 18
+                    port == 443 && tcp443 == false -> value += 28
+                    port in setOf(8443, 2053, 2083, 2087, 2096) &&
+                        tcp443 == false -> value -= 8
+                }
+                if (profile.method == Method.HYSTERIA2 &&
+                    XrayConfig.normalizePortSpec(profile.xrayPorts).isNotEmpty()
+                ) {
+                    value -= 10
+                }
+                // TLS/SNI evidence: bare TCP open but verified TLS
+                // shut suggests SNI filtering. REALITY camouflage
+                // and plain transports get a relative lift; ordinary
+                // TLS transports are deprioritised, not dropped.
+                if (diagnosis.probeOk(ProbeKind.TCP_443) == true &&
+                    diagnosis.probeOk(ProbeKind.TLS_443) == false
+                ) {
+                    when {
+                        profile.xraySecurity == XraySecurity.REALITY -> value -= 8
+                        profile.xraySecurity == XraySecurity.NONE -> value -= 4
+                        profile.xrayTransport in setOf(
+                            XrayTransport.WS, XrayTransport.XHTTP,
+                            XrayTransport.HTTPUPGRADE, XrayTransport.GRPC,
+                        ) -> value += 12
+                        else -> value += 8
+                    }
+                }
+            }
+            val ipv6 = diagnosis.probeOk(ProbeKind.TCP_IPV6_443)
+            if (ipv6 == false && profile.ipVersion == IpVersion.V6) value += 35
+            if (ipv6 == true && profile.ipVersion != IpVersion.V4) value -= 5
+            if (diagnosis.probeOk(ProbeKind.DOH_443) == true &&
+                candidate.origin == Origin.MIRROR
+            ) {
+                value -= 4
+            }
         }
         return value
     }
@@ -890,11 +1392,12 @@ object EmergencyConnection {
         candidates: List<EmergencyCandidate>,
         outage: Outage,
         maxWaves: Int = 6,
+        diagnosis: Diagnosis = Diagnosis(outage = outage),
     ): List<List<EmergencyCandidate>> {
         // Dedupe after ranking, so the best-ranked copy of the same
         // route (fresh vault over mirror twin) is the one kept.
         val pool = candidates
-            .sortedBy { candidateRank(it, outage) }
+            .sortedBy { candidateRank(it, outage, diagnosis) }
             .distinctBy { candidateKey(it.profile) }
             .toMutableList()
         val waves = mutableListOf<List<EmergencyCandidate>>()
@@ -911,7 +1414,7 @@ object EmergencyConnection {
                     }
                     .filter { !reserveSlow || isSlowStarter(it.profile) }
                     .minByOrNull { candidate ->
-                        var cost = candidateRank(candidate, outage)
+                        var cost = candidateRank(candidate, outage, diagnosis)
                         for (other in wave) {
                             if (familyKey(other.profile) == familyKey(candidate.profile)) cost += 35
                             if (other.profile.method == candidate.profile.method) cost += 18
@@ -933,6 +1436,24 @@ object EmergencyConnection {
         }
         return waves
     }
+
+    /**
+     * Diverse rolling-race order: the wave packing flattened, so
+     * the first three already span origins/families/hosts and hold
+     * a slow starter, and every refill keeps that diversity instead
+     * of draining one family. Pure for unit tests.
+     */
+    internal fun buildRaceOrder(
+        candidates: List<EmergencyCandidate>,
+        diagnosis: Diagnosis,
+        maxCandidates: Int = 30,
+    ): List<EmergencyCandidate> =
+        buildWaves(
+            candidates,
+            diagnosis.outage,
+            maxWaves = (maxCandidates + 2) / 3,
+            diagnosis = diagnosis,
+        ).flatten().take(maxCandidates)
 
     /**
      * How long one wave may run: the slowest candidate's own probe
@@ -979,12 +1500,13 @@ object EmergencyConnection {
     private suspend fun tcpScreen(
         candidates: List<EmergencyCandidate>,
         outage: Outage,
+        diagnosis: Diagnosis = Diagnosis(outage = outage),
     ): List<EmergencyCandidate> {
         if (outage == Outage.NO_NETWORK || outage == Outage.NO_FOREIGN_ROUTE) {
             return candidates
         }
         val targets = candidates
-            .sortedBy { candidateRank(it, outage) }
+            .sortedBy { candidateRank(it, outage, diagnosis) }
             .filter { candidate ->
                 val profile = candidate.profile
                 profile.method.xrayFamily &&
@@ -995,10 +1517,10 @@ object EmergencyConnection {
                         parseIpv4(profile.xrayAddress.trim()) != null)
             }
             .distinctBy { it.profile.id }
-            .take(40)
+            .take(80)
         if (targets.isEmpty()) return candidates
         val results = mutableMapOf<String, Long?>()
-        val gate = Semaphore(12)
+        val gate = Semaphore(16)
         coroutineScope {
             targets.map { candidate ->
                 async(Dispatchers.IO) {
@@ -1043,6 +1565,8 @@ object EmergencyConnection {
         val origin: Origin,
         val status: AttemptStatus = AttemptStatus.PENDING,
         val exitCountry: String = "",
+        /** Method/transport/port evidence, e.g. "VLESS · WS · TLS · 443". */
+        val detail: String = "",
     )
 
     data class EmergencyState(
@@ -1200,82 +1724,109 @@ object EmergencyConnection {
             _state.update { it.copy(diagnosis = diagnosis) }
 
             val assembled = assembleCandidates(app, manifest, mirrorProfiles, diagnosis)
-            val candidates = tcpScreen(assembled, diagnosis.outage)
-            // A line with nothing measured reachable gets a shorter,
-            // honest attempt instead of six waves against a wall.
-            val maxWaves = when (diagnosis.outage) {
-                Outage.NO_NETWORK, Outage.NO_FOREIGN_ROUTE -> 3
-                else -> 6
+            val candidates = tcpScreen(assembled, diagnosis.outage, diagnosis)
+            // Rolling race over a diverse ordered pool. A line with
+            // nothing measured reachable gets a shorter honest pool;
+            // otherwise up to thirty routes actually race, refilling
+            // each lane as soon as a candidate fails.
+            val maxCandidates = when (diagnosis.outage) {
+                Outage.NO_NETWORK, Outage.NO_FOREIGN_ROUTE -> 12
+                else -> 30
             }
-            val waves = buildWaves(candidates, diagnosis.outage, maxWaves)
-            if (waves.isEmpty()) {
+            val raceOrder = buildRaceOrder(candidates, diagnosis, maxCandidates)
+            if (raceOrder.isEmpty()) {
                 settleFailure(app, priorLive, priorMode, priorProfileId, paused)
                 return
             }
+            val attemptIndexById = raceOrder.mapIndexed { index, candidate ->
+                candidate.profile.id to index
+            }.toMap()
             _state.update {
                 it.copy(
                     phase = Phase.RACING,
-                    waveCount = waves.size,
-                    attempts = waves.flatten().map { candidate ->
+                    waveIndex = 0,
+                    waveCount = raceOrder.size,
+                    attempts = raceOrder.map { candidate ->
                         Attempt(
                             label = candidate.profile.name
                                 .ifBlank { candidate.profile.method.methodLabel },
                             origin = candidate.origin,
+                            detail = attemptDetail(candidate.profile),
                         )
                     },
                 )
             }
 
-            // 4) Race wave by wave. A winner must carry real traffic
-            // twice to a foreign exit (ConfigBuilder's gate); there is
-            // no guessed winner and no home-exit pass. A winner whose
-            // real session then fails to connect - or connects to a
-            // home/wrong exit - is cleaned up and the next wave races:
-            // one proven probe dying in the service must not end the
-            // whole emergency attempt.
-            var attemptOffset = 0
-            for ((waveIndex, wave) in waves.withIndex()) {
+            // 4) Rolling race. A winner must carry real traffic
+            // twice to a foreign exit (ConfigBuilder's gate); there
+            // is no guessed winner and no home-exit pass. A winner
+            // whose real session then fails is cleaned up and the
+            // remaining pool races again - candidates cancelled only
+            // because that winner stopped the race are not failures.
+            var remaining = raceOrder
+            while (remaining.isNotEmpty()) {
                 if (ConnectionManager.state.value != ConnectionState.DISCONNECTED) {
                     superseded = true
                     break
                 }
-                if (System.currentTimeMillis() - runStartedAt > RACE_DEADLINE_MS) {
+                val elapsed = System.currentTimeMillis() - runStartedAt
+                if (elapsed > RACE_DEADLINE_MS) {
                     AetherProcess.append(
                         "[-] emergency: overall deadline reached; stopping honestly",
                     )
-                    markAttempts(
-                        attemptOffset,
-                        waves.flatten().size - attemptOffset,
-                        AttemptStatus.SKIPPED,
-                    )
+                    markPendingSkipped()
                     break
                 }
-                _state.update { it.copy(waveIndex = waveIndex + 1) }
-                markAttempts(attemptOffset, wave.size, AttemptStatus.RUNNING)
-                val winnerAttempt = withTimeoutOrNull(waveBudgetMs(wave)) {
-                    ConfigBuilder.raceExisting(
-                        app,
-                        wave.map { candidate ->
-                            ConfigBuilder.Candidate(
-                                profile = candidate.profile,
-                                expectedCountry = candidate.expectedCountry,
-                                requireForeign = true,
-                                preserveIdentity = candidate.preserveIdentity,
+                val outcome = ConfigBuilder.raceRolling(
+                    app,
+                    remaining.map { candidate ->
+                        ConfigBuilder.Candidate(
+                            profile = candidate.profile,
+                            expectedCountry = candidate.expectedCountry,
+                            requireForeign = true,
+                            preserveIdentity = candidate.preserveIdentity,
+                        )
+                    },
+                    maxConcurrent = 3,
+                    deadlineMs = RACE_DEADLINE_MS - elapsed,
+                ) { candidate, status, exitCountry ->
+                    val index = attemptIndexById[candidate.profile.id]
+                    if (index != null) {
+                        markOne(
+                            index,
+                            when (status) {
+                                ConfigBuilder.Status.RUNNING -> AttemptStatus.RUNNING
+                                ConfigBuilder.Status.PASSED -> AttemptStatus.PASSED
+                                ConfigBuilder.Status.FAILED -> AttemptStatus.FAILED
+                                ConfigBuilder.Status.PENDING -> AttemptStatus.PENDING
+                            },
+                            exitCountry,
+                        )
+                        _state.update { state ->
+                            state.copy(
+                                waveIndex = state.attempts.count {
+                                    it.status == AttemptStatus.FAILED ||
+                                        it.status == AttemptStatus.PASSED ||
+                                        it.status == AttemptStatus.RUNNING
+                                },
                             )
-                        },
-                    )
+                        }
+                    }
                 }
+                val winnerAttempt = outcome.winner
                 if (winnerAttempt == null) {
-                    markAttempts(attemptOffset, wave.size, AttemptStatus.FAILED)
-                    attemptOffset += wave.size
-                    continue
+                    markPendingSkipped()
+                    break
                 }
-                val winner = wave.first {
+                val winner = remaining.first {
                     it.profile.id == winnerAttempt.candidate.profile.id
                 }
-                val winnerIndex = attemptOffset + wave.indexOf(winner)
-                markAttempts(attemptOffset, wave.size, AttemptStatus.SKIPPED)
-                markOne(winnerIndex, AttemptStatus.PASSED, winnerAttempt.exitCountry)
+                val winnerIndex = attemptIndexById.getValue(winner.profile.id)
+                // Cancelled racers return to waiting: they were not
+                // proven dead, only stopped by the winner.
+                outcome.cancelledIds.forEach { id ->
+                    attemptIndexById[id]?.let { markOne(it, AttemptStatus.PENDING, "") }
+                }
                 _state.update { it.copy(phase = Phase.CONNECTING) }
                 val (stored, newlyAdded) = storeWinner(winner.profile)
                 pendingWinnerId = stored.id
@@ -1286,9 +1837,6 @@ object EmergencyConnection {
                         "(exit ${winnerAttempt.exitCountry}) - connecting",
                 )
                 val started = ConnectionManager.connect(app, priorMode)
-                // Success means the real service reached CONNECTED
-                // and its own exit re-verifies foreign - not merely
-                // that a proven probe existed.
                 val sessionExit = if (started && waitConnected()) {
                     verifySessionExit(winner.expectedCountry)
                 } else {
@@ -1297,8 +1845,6 @@ object EmergencyConnection {
                 if (sessionExit != null) {
                     pendingWinnerId = null
                     pendingWinnerNew = false
-                    // The proven route belongs in the vault for the
-                    // next emergency, snapshot while it is healthy.
                     try {
                         prepareVault(app)
                     } catch (e: CancellationException) {
@@ -1316,7 +1862,7 @@ object EmergencyConnection {
                 }
                 AetherProcess.append(
                     "[-] emergency: ${stored.name} did not hold as a real " +
-                        "foreign-exit session; trying the next wave",
+                        "foreign-exit session; racing the remaining routes",
                 )
                 if (ConnectionManager.state.value != ConnectionState.DISCONNECTED) {
                     ConnectionManager.disconnect(app)
@@ -1327,19 +1873,16 @@ object EmergencyConnection {
                 }
                 pendingWinnerId = null
                 pendingWinnerNew = false
-                // Selection returns to what it was, live or not: a
-                // failed winner must not stay the active config.
                 ConnectionManager.setActiveProfile(priorProfileId)
                 markOne(winnerIndex, AttemptStatus.FAILED, "")
-                attemptOffset += wave.size
+                remaining = remaining.filter { candidate ->
+                    candidate.profile.id != winner.profile.id &&
+                        candidate.profile.id !in outcome.failedIds
+                }
                 _state.update { it.copy(phase = Phase.RACING) }
             }
             if (superseded) {
-                markAttempts(
-                    attemptOffset,
-                    _state.value.attempts.size - attemptOffset,
-                    AttemptStatus.SKIPPED,
-                )
+                markPendingSkipped()
                 _state.update { it.copy(phase = Phase.FAILED, busy = true) }
             } else {
                 settleFailure(app, priorLive, priorMode, priorProfileId, paused)
@@ -1519,6 +2062,43 @@ object EmergencyConnection {
             !Engines.running()
     }
 
+    /** Method/transport/port evidence for one attempt row. Proper
+     *  names and numbers only, identical in every language. */
+    internal fun attemptDetail(profile: Profile): String {
+        val parts = mutableListOf(profile.method.methodLabel)
+        if (profile.method.xrayFamily) {
+            parts += profile.xrayTransport.name
+            parts += profile.xraySecurity.name
+            val hop = XrayConfig.normalizePortSpec(profile.xrayPorts)
+            parts += if (hop.isNotEmpty()) "UDP $hop" else profile.xrayPort.toString()
+        } else {
+            if (profile.method.masqueCarrier) {
+                parts += if (profile.h2) "H2" else "H3"
+            }
+            if (profile.fragment) parts += "fragment"
+            if (profile.ech == Ech.AUTO) parts += "ECH"
+            if (profile.opener != Opener.AUTO) parts += profile.opener.name
+            if (profile.sni.isNotBlank()) parts += profile.sni
+        }
+        return parts.joinToString(" · ")
+    }
+
+    private fun markPendingSkipped() {
+        _state.update { state ->
+            state.copy(
+                attempts = state.attempts.map { attempt ->
+                    if (attempt.status == AttemptStatus.PENDING ||
+                        attempt.status == AttemptStatus.RUNNING
+                    ) {
+                        attempt.copy(status = AttemptStatus.SKIPPED)
+                    } else {
+                        attempt
+                    }
+                },
+            )
+        }
+    }
+
     private fun markAttempts(from: Int, count: Int, status: AttemptStatus) {
         _state.update { state ->
             state.copy(
@@ -1554,18 +2134,185 @@ object EmergencyConnection {
     /** Bootstrap fetch that never swallows cancellation: a cancelled
      *  run must stop fetching, not walk the remaining mirrors and
      *  then pause the person's session anyway. HTTPS-only, including
-     *  redirects, so a mirror cannot downgrade the bootstrap. */
+     *  redirects, so a mirror cannot downgrade the bootstrap.
+     *
+     *  When the ordinary fetch fails while disconnected - the DNS
+     *  outage shape - it falls back to resolving the mirror host
+     *  through DoH-by-IP (or the vault's captured addresses) and
+     *  dialling that IP with the host's real SNI/Host and verified
+     *  certificate. While a tunnel is expected there is NO direct
+     *  fallback: the fetch rides the tunnel or fails closed. */
     private suspend fun fetchBootstrap(
         app: Context,
         url: String,
         connectMs: Int,
         readMs: Int,
-    ): String? = try {
-        Subscriptions.fetchBody(app, url, connectMs, readMs, requireHttps = true)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Throwable) {
-        null
+    ): String? {
+        val direct = try {
+            Subscriptions.fetchBody(app, url, connectMs, readMs, requireHttps = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+        if (!direct.isNullOrBlank()) {
+            rememberBootstrapIps(app, url)
+            return direct
+        }
+        val tunnelExpected = ConnectionManager.state.value in setOf(
+            ConnectionState.CONNECTING, ConnectionState.CONNECTED,
+            ConnectionState.DISCONNECTING,
+        )
+        if (tunnelExpected || !isSafeManifestUrl(url)) return null
+        return try {
+            withContext(Dispatchers.IO) {
+                fetchHttpsByIp(app, url, connectMs, readMs)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Captures a bootstrap host's current public addresses into
+     *  the encrypted vault after a successful disconnected fetch. */
+    private fun rememberBootstrapIps(app: Context, url: String) {
+        if (ConnectionManager.state.value in setOf(
+                ConnectionState.CONNECTING, ConnectionState.CONNECTED,
+                ConnectionState.DISCONNECTING,
+            )
+        ) {
+            return
+        }
+        val host = runCatching { URI(url).host }.getOrNull()
+            ?.lowercase(Locale.US) ?: return
+        if (parseIpv4(host) != null) return
+        val ips = runCatching {
+            InetAddress.getAllByName(host)
+                .filter { it.address.size == 4 }
+                .mapNotNull { it.hostAddress }
+                .filter { isPublicIpv4(it) }
+                .distinct()
+                .take(4)
+        }.getOrDefault(emptyList())
+        if (ips.isEmpty()) return
+        storeBootstrapIps(app, host, ips)
+    }
+
+    private fun storeBootstrapIps(app: Context, host: String, ips: List<String>) {
+        val clean = ips.filter { isPublicIpv4(it) }.distinct().take(4)
+        if (clean.isEmpty()) return
+        val existing = loadVault(app)
+        val merged = (existing?.bootstrapIps ?: emptyMap()).toMutableMap()
+        val value = clean.joinToString(",")
+        if (merged[host] == value) return
+        merged[host] = value
+        val vault = existing?.copy(bootstrapIps = merged) ?: Vault(
+            createdAt = System.currentTimeMillis(),
+            expiresAt = System.currentTimeMillis() + VAULT_TTL_MS,
+            bootstrapIps = merged,
+        )
+        runCatching {
+            AtomicFile.writeBytes(
+                File(app.filesDir, VAULT_FILE),
+                encryptVault(json.encodeToString(vault).toByteArray(Charsets.UTF_8)),
+            )
+        }
+    }
+
+    /**
+     * HTTPS GET dialled to a resolved IP with the original host as
+     * SNI/Host and full certificate hostname verification.
+     * Redirects are followed only to safe HTTPS URLs, resolving
+     * each new host the same DNS-independent way.
+     */
+    private fun fetchHttpsByIp(
+        app: Context,
+        startUrl: String,
+        connectMs: Int,
+        readMs: Int,
+    ): String? {
+        var current = startUrl
+        repeat(5) {
+            if (!isSafeManifestUrl(current)) return null
+            val uri = URI(current)
+            val host = uri.host?.lowercase(Locale.US) ?: return null
+            val port = if (uri.port == -1) 443 else uri.port
+            val cached = loadVault(app)?.bootstrapIps?.get(host)
+                ?.let { publicIpList(it) } ?: emptyList()
+            val resolved = if (parseIpv4(host) != null) {
+                listOf(host).filter { isPublicIpv4(it) }
+            } else {
+                (cached + (dohQueryWorks(host) ?: emptyList()))
+                    .distinct().take(4)
+            }
+            if (resolved.isEmpty()) return null
+            var redirect: String? = null
+            var body: String? = null
+            for (ip in resolved) {
+                val result = runCatching {
+                    openTlsSocket(ip, port, host, connectMs, readMs).use { ssl ->
+                        val path = buildString {
+                            append(uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/")
+                            uri.rawQuery?.let { append('?').append(it) }
+                        }
+                        val hostHeader = if (uri.port == -1) host else "$host:${uri.port}"
+                        val request = "GET $path HTTP/1.1\r\n" +
+                            "Host: $hostHeader\r\n" +
+                            "User-Agent: AetherGUI emergency bootstrap\r\n" +
+                            "Accept: text/plain, */*\r\n" +
+                            "Accept-Encoding: identity\r\n" +
+                            "Cache-Control: no-cache\r\n" +
+                            "Connection: close\r\n\r\n"
+                        ssl.outputStream.apply {
+                            write(request.toByteArray(Charsets.US_ASCII))
+                            flush()
+                        }
+                        val input = BufferedInputStream(ssl.inputStream)
+                        val status = readAsciiLine(input)
+                            ?: throw IllegalStateException("empty response")
+                        val code = status.split(' ').getOrNull(1)?.toIntOrNull()
+                            ?: throw IllegalStateException("bad response")
+                        val headers = readHttpHeaders(input)
+                        when {
+                            code in 301..308 -> {
+                                val location = headers["location"]
+                                    ?: throw IllegalStateException("redirect without location")
+                                "REDIRECT:" + uri.resolve(location.trim()).toString()
+                            }
+                            code in 200..299 -> {
+                                val bytes = when {
+                                    headers["transfer-encoding"]
+                                        ?.contains("chunked", true) == true ->
+                                        readChunkedBody(input)
+                                    headers["content-length"]?.toLongOrNull() != null ->
+                                        readExactlyBody(
+                                            input,
+                                            headers.getValue("content-length").toLong(),
+                                        )
+                                    else -> readCappedBody(input, 8 * 1024 * 1024)
+                                }
+                                String(bytes, Charsets.UTF_8)
+                            }
+                            else -> throw IllegalStateException("HTTP $code")
+                        }
+                    }
+                }.getOrNull()
+                if (result != null) {
+                    storeBootstrapIps(app, host, resolved)
+                    if (result.startsWith("REDIRECT:")) {
+                        redirect = result.removePrefix("REDIRECT:")
+                    } else {
+                        body = result
+                    }
+                    break
+                }
+            }
+            if (body != null) return body
+            current = redirect ?: return null
+        }
+        return null
     }
 
     /** Mirror order for one run: built-ins first, then any mirrors a
@@ -1589,6 +2336,7 @@ object EmergencyConnection {
             if (System.currentTimeMillis() > deadline) break
             val body = fetchBootstrap(app, url, 4_000, 6_000) ?: continue
             val manifest = verifyManifest(body) ?: continue
+            if (cached != null && manifest.issuedAt < cached.issuedAt) continue
             storeManifestInVault(app, body.trim())
             AetherProcess.append("[+] emergency: signed manifest verified via mirror")
             return manifest to false
@@ -1629,7 +2377,7 @@ object EmergencyConnection {
      */
     internal fun selectMirrorCandidates(
         perSource: List<List<Profile>>,
-        limit: Int = 24,
+        limit: Int = 48,
     ): List<Profile> {
         val out = mutableListOf<Profile>()
         val seen = mutableSetOf<String>()
@@ -1644,7 +2392,7 @@ object EmergencyConnection {
                 val host = profile.xrayAddress.trim().lowercase(Locale.US)
                 val endpoint = "$host:${profile.xrayPort}"
                 if (!seen.add(candidateKey(profile))) continue
-                if ((perHost[host] ?: 0) >= 4) continue
+                if ((perHost[host] ?: 0) >= 6) continue
                 if ((perEndpoint[endpoint] ?: 0) >= 2) continue
                 perHost[host] = (perHost[host] ?: 0) + 1
                 perEndpoint[endpoint] = (perEndpoint[endpoint] ?: 0) + 1
@@ -1688,7 +2436,7 @@ object EmergencyConnection {
                         }
                     if (parsed.isEmpty()) continue
                     picked = selectVaultProfiles(
-                        parsed, emptyMap(), null, limit = 8, nowMs = 0,
+                        parsed, emptyMap(), null, limit = 16, nowMs = 0,
                     )
                     break
                 }
@@ -1720,15 +2468,20 @@ object EmergencyConnection {
                 preserveIdentity = true,
                 score = if (vaultStale) 25 else 0,
             )
-            val ip = vault.ipFallbacks[raw.id] ?: vault.ipFallbacks[profile.id]
-            if (!ip.isNullOrBlank() && isPublicIpv4(ip) &&
-                diagnosis.outage == Outage.DNS_DOWN
-            ) {
+            val ips = publicIpList(
+                vault.ipFallbacks[raw.id] ?: vault.ipFallbacks[profile.id] ?: "",
+            )
+            // IP clones race even when system DNS answered: an
+            // answer can be poisoned. They lead on DNS-down and
+            // sit behind the hostname route otherwise.
+            ips.take(3).forEachIndexed { index, ip ->
                 out += EmergencyCandidate(
                     profile = ipFallbackClone(profile, ip),
                     origin = Origin.IP_FALLBACK,
                     preserveIdentity = false,
-                    score = if (vaultStale) 15 else 0,
+                    score = (if (vaultStale) 15 else 0) +
+                        (if (diagnosis.outage == Outage.DNS_DOWN) 0 else 18) +
+                        index * 3,
                 )
             }
         }
@@ -1873,6 +2626,134 @@ object EmergencyConnection {
                 torBridges = TorBridges.BRIDGES_FIRST,
             ),
             score = 12,
+        )
+
+        // Broader diagnosis-shaped variants from capabilities the
+        // core already has. Nothing here invents a server, bridge,
+        // relay domain or credential: MASQUE/MiM opener, fragment
+        // and ECH shapes; classic gool; Tor/Psiphon chained and
+        // reverse shapes; more Psiphon regions. The rolling race
+        // decides by real traffic, so a variant that does not fit
+        // this line simply fails its probe.
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MASQUE · H3 · ${snis.first()}",
+                method = Method.MASQUE,
+                sni = snis.first(),
+                exitLoc = "!IR",
+            ),
+            score = 5,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MASQUE · QUIC v2 · ${snis.first()}",
+                method = Method.MASQUE,
+                sni = snis.first(),
+                opener = Opener.QUIC_V2,
+                exitLoc = "!IR",
+            ),
+            score = 9,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MASQUE · H2 fragment · ${snis.first()}",
+                method = Method.MASQUE,
+                sni = snis.first(),
+                h2 = true,
+                fragment = true,
+                exitLoc = "!IR",
+            ),
+            score = 7,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MASQUE · H2 ECH · ${snis.first()}",
+                method = Method.MASQUE,
+                sni = snis.first(),
+                h2 = true,
+                ech = Ech.AUTO,
+                exitLoc = "!IR",
+            ),
+            score = 11,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MiM · H3 · ${snis.first()}",
+                method = Method.MIM,
+                sni = snis.first(),
+                exitLoc = "!IR",
+            ),
+            score = 10,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "gool classic",
+                method = Method.GOOL_CLASSIC,
+            ),
+            score = 13,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon · FR",
+                method = Method.PSIPHON_ONLY,
+                psiphonRegion = "FR",
+            ),
+            score = 14,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon · GB",
+                method = Method.PSIPHON_ONLY,
+                psiphonRegion = "GB",
+            ),
+            score = 18,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Tor in tunnel",
+                method = Method.TOR,
+                h2 = true,
+                torBridges = TorBridges.AUTO,
+            ),
+            score = 16,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon in tunnel · NL",
+                method = Method.PSIPHON,
+                h2 = true,
+                psiphonRegion = "NL",
+            ),
+            score = 17,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Tor reverse",
+                method = Method.TOR_REVERSE,
+                h2 = true,
+                torBridges = TorBridges.AUTO,
+            ),
+            score = 22,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon reverse",
+                method = Method.PSIPHON_REVERSE,
+                h2 = true,
+            ),
+            score = 23,
         )
 
         mirrorProfiles.forEachIndexed { index, profile ->
