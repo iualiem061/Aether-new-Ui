@@ -85,32 +85,34 @@ fun EmergencyConnectionEntryCardContent(
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // Compact entry row: inset by the caller's page padding (never
+    // edge-to-edge), shorter than the main Home cards, same texts.
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .premiumEdge(RoundedCornerShape(28.dp))
+            .premiumEdge(RoundedCornerShape(24.dp))
             .softSheenOnce(running)
             .softPressed(interaction, pressedScale = 0.98f)
             .clickable(interactionSource = interaction, indication = null) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("emergency-open"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Box(
             modifier = Modifier
                 .softPopOnChange(running, scale = 1.12f)
-                .size(40.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.error),
             contentAlignment = Alignment.Center,
         ) {
             if (running) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(17.dp),
                     strokeWidth = 2.5.dp,
                     color = MaterialTheme.colorScheme.onError,
                 )
@@ -119,7 +121,7 @@ fun EmergencyConnectionEntryCardContent(
                     Icons.Rounded.Emergency,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onError,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
         }
@@ -144,6 +146,7 @@ fun EmergencyConnectionEntryCardContent(
             Icons.Rounded.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
     }
 }

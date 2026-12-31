@@ -88,6 +88,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -188,7 +189,17 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
     val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
     val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
+    // FAB shrink-on-scroll: expanded with its label at the top,
+    // icon-only once the list is moving, so it never covers config
+    // rows while browsing. derivedStateOf so scrolling only
+    // recomposes when the expanded flag actually flips.
     val listState = rememberLazyListState()
+    val fabExpanded by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 &&
+                listState.firstVisibleItemScrollOffset < 24
+        }
+    }
 
     fun norm(v: String) = v.trim().lowercase()
         .replace('ي', 'ی').replace('ك', 'ک').replace("\u200c", " ")
@@ -1175,7 +1186,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         ExtendedFloatingActionButton(
             text = { Text(stringResource(R.string.add_profile)) },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            expanded = false,
+            expanded = fabExpanded || profiles.isEmpty(),
             onClick = { editorFor = null; showEditor = true },
             shape = RoundedCornerShape(50),
             // ONE clean layer in every theme and state: a solid pill in

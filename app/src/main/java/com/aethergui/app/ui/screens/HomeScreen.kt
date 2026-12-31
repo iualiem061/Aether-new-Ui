@@ -417,6 +417,10 @@ fun HomeScreen(
         ) {
             EmergencyConnectionEntryCard(
                 onClick = { haptic(ExpressiveHaptic.Tap); showEmergency = true },
+                // Same 16dp page inset as every other Home card - the
+                // Home column itself has no horizontal padding, so
+                // without this the card ran edge-to-edge.
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
         HomeModeSegmented(
