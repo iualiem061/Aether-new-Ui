@@ -119,6 +119,7 @@ import com.aethergui.app.core.Profile
 import com.aethergui.app.core.ProfileSort
 import com.aethergui.app.core.chainLabel
 import com.aethergui.app.core.xrayFamily
+import com.aethergui.app.util.Format
 import com.aethergui.app.ui.theme.AetherTextStyles
 import com.aethergui.app.ui.components.EmptyState
 import com.aethergui.app.ui.components.FloatingTitleBar
@@ -303,20 +304,23 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             val outcome = runCatching {
                 withContext(Dispatchers.IO) {
                     var body = ""
+                    var userInfo: Subscriptions.UserInfo? = null
                     var lastError: Exception? = null
                     for (cand in Subscriptions.candidateSubscriptionUrls(sub.url)) {
                         try {
-                            val b = Subscriptions.fetchBody(context.applicationContext, cand)
-                            if (Subscriptions.parseSubscriptionBody(b).isNotEmpty()) { body = b; break }
-                            if (body.isEmpty()) body = b
+                            val fetched = Subscriptions.fetchWithInfo(context.applicationContext, cand)
+                            if (Subscriptions.parseSubscriptionBody(fetched.body).isNotEmpty()) {
+                                body = fetched.body; userInfo = fetched.userInfo; break
+                            }
+                            if (body.isEmpty()) { body = fetched.body; userInfo = fetched.userInfo }
                         } catch (e: Exception) { lastError = e }
                     }
                     if (body.isEmpty() && lastError != null) throw lastError
-                    Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body)
+                    Subscriptions.applySubscriptionBody(ConnectionManager.profiles, sub.id, body) to userInfo
                 }
             }
             outcome.fold(
-                onSuccess = { res ->
+                onSuccess = { (res, userInfo) ->
                     if (res.error != null) {
                         if (!quiet) {
                             snackbar.showSnackbar(
@@ -325,7 +329,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         }
                     } else {
                         landed = true
-                        ConnectionManager.subscriptions.markRefreshed(sub.id)
+                        ConnectionManager.subscriptions.markRefreshed(sub.id, userInfo)
                         if (!quiet) {
                             haptic(ExpressiveHaptic.Confirm)
                             snackbar.showSnackbar(
@@ -411,12 +415,15 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     // parses (GitHub blob -> raw, Clash/plain/base64 auto).
                     var canonical = candidates.first()
                     var body = ""
+                    var userInfo: Subscriptions.UserInfo? = null
                     var lastError: Exception? = null
                     for (cand in candidates) {
                         try {
-                            val b = Subscriptions.fetchBody(context.applicationContext, cand)
-                            if (Subscriptions.parseSubscriptionBody(b).isNotEmpty()) { canonical = cand; body = b; break }
-                            if (body.isEmpty()) body = b
+                            val fetched = Subscriptions.fetchWithInfo(context.applicationContext, cand)
+                            if (Subscriptions.parseSubscriptionBody(fetched.body).isNotEmpty()) {
+                                canonical = cand; body = fetched.body; userInfo = fetched.userInfo; break
+                            }
+                            if (body.isEmpty()) { body = fetched.body; userInfo = fetched.userInfo }
                         } catch (e: Exception) { lastError = e }
                     }
                     if (body.isEmpty() && lastError != null) throw lastError
@@ -436,7 +443,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         val res = Subscriptions.applySubscriptionBody(
                             ConnectionManager.profiles, sub.id, body,
                         )
-                        ConnectionManager.subscriptions.markRefreshed(sub.id)
+                        ConnectionManager.subscriptions.markRefreshed(sub.id, userInfo)
                         res
                     }
                 }
@@ -673,7 +680,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp).premiumEdge(RoundedCornerShape(50)),
                 )
                 Box {
                     SoftIconButton(
@@ -2248,11 +2255,35 @@ private fun SubscriptionGroupHeader(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SectionEyebrow(
-            subscriptionDisplayName(subscription.name),
-            Modifier.weight(1f).padding(bottom = 0.dp),
-            count = count,
-        )
+        Column(Modifier.weight(1f)) {
+            SectionEyebrow(
+                subscriptionDisplayName(subscription.name),
+                Modifier.padding(bottom = 0.dp),
+                count = count,
+            )
+            val infoParts = buildList {
+                subscription.remainingBytes?.let {
+                    add(stringResource(R.string.sub_remaining_fmt, Format.bytes(it)))
+                }
+                if (subscription.expireAtSec > 0) {
+                    val days = ((subscription.expireAtSec * 1000 - System.currentTimeMillis()) /
+                        86_400_000L).toInt()
+                    add(
+                        if (days < 0) stringResource(R.string.sub_expired)
+                        else stringResource(R.string.sub_expires_days_fmt, days),
+                    )
+                }
+            }
+            if (infoParts.isNotEmpty()) {
+                Text(
+                    infoParts.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+            }
+        }
         Box {
             IconButton(onClick = onMenuToggle) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.sub_group_refresh))

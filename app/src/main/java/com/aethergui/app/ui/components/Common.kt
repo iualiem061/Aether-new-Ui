@@ -730,8 +730,9 @@ fun AetherSwitch(
         targetValue = when {
             checked && enabled && dark -> Color.White
             checked && enabled -> scheme.primary
-            checked -> scheme.onSurface.copy(alpha = 0.12f)
-            else -> scheme.surfaceContainerHighest
+            checked -> scheme.onSurface.copy(alpha = 0.28f)
+            enabled -> scheme.surfaceContainerHighest
+            else -> scheme.onSurface.copy(alpha = 0.08f)
         },
         animationSpec = motionSpec(reduced, stiffness = 520f),
         label = "switchTrack",
@@ -740,7 +741,7 @@ fun AetherSwitch(
         targetValue = when {
             checked && enabled && dark -> Color.Black
             checked && enabled -> scheme.onPrimary
-            checked -> scheme.surface
+            checked -> scheme.onSurface.copy(alpha = 0.55f)
             enabled -> scheme.outline
             else -> scheme.onSurface.copy(alpha = 0.38f)
         },
@@ -748,7 +749,11 @@ fun AetherSwitch(
         label = "switchThumb",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) Color.Transparent else scheme.outline,
+        targetValue = when {
+            checked -> Color.Transparent
+            enabled -> scheme.outline
+            else -> scheme.onSurface.copy(alpha = 0.22f)
+        },
         animationSpec = motionSpec(reduced, stiffness = 520f),
         label = "switchBorder",
     )

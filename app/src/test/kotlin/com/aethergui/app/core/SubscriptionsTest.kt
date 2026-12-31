@@ -171,4 +171,24 @@ class ManualRepositoryTest {
         val parsed = Subscriptions.parseSubscriptionBody(yaml)
         assertEquals(2, parsed.size)
     }
+
+    @Test
+    fun parsesSubscriptionUserInfoHeader() {
+        val info = Subscriptions.parseUserInfo(
+            "upload=100; download=200; total=1000; expire=1893456000",
+        )
+        assertEquals(100L, info?.uploadBytes)
+        assertEquals(200L, info?.downloadBytes)
+        assertEquals(1000L, info?.totalBytes)
+        assertEquals(1893456000L, info?.expireAtSec)
+        assertEquals(
+            700L,
+            Subscriptions.Subscription(
+                id = "s", name = "n", url = "https://example.com",
+                uploadBytes = 100, downloadBytes = 200, totalBytes = 1000,
+            ).remainingBytes,
+        )
+        assertEquals(null, Subscriptions.parseUserInfo(null))
+        assertEquals(null, Subscriptions.parseUserInfo("garbage"))
+    }
 }

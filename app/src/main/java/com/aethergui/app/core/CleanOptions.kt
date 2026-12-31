@@ -523,15 +523,20 @@ object CleanOptionsEngine {
             val landed = runCatching {
                 withContext(Dispatchers.IO) {
                     var body = ""
+                    var userInfo: Subscriptions.UserInfo? = null
                     var lastError: Exception? = null
                     for (candidate in Subscriptions.candidateSubscriptionUrls(sub.url)) {
                         try {
-                            val fetched = Subscriptions.fetchBody(appContext, candidate)
-                            if (Subscriptions.parseSubscriptionBody(fetched).isNotEmpty()) {
-                                body = fetched
+                            val fetched = Subscriptions.fetchWithInfo(appContext, candidate)
+                            if (Subscriptions.parseSubscriptionBody(fetched.body).isNotEmpty()) {
+                                body = fetched.body
+                                userInfo = fetched.userInfo
                                 break
                             }
-                            if (body.isEmpty()) body = fetched
+                            if (body.isEmpty()) {
+                                body = fetched.body
+                                userInfo = fetched.userInfo
+                            }
                         } catch (e: Exception) {
                             lastError = e
                         }
@@ -539,15 +544,15 @@ object CleanOptionsEngine {
                     if (body.isEmpty() && lastError != null) throw lastError
                     Subscriptions.applySubscriptionBody(
                         ConnectionManager.profiles, sub.id, body,
-                    )
+                    ) to userInfo
                 }
             }.getOrNull()
-            if (landed != null && landed.error == null) {
-                ConnectionManager.subscriptions.markRefreshed(sub.id)
+            if (landed != null && landed.first.error == null) {
+                ConnectionManager.subscriptions.markRefreshed(sub.id, landed.second)
                 runCatching {
                     AetherProcess.append(
                         "[+] scheduled subscription update landed " +
-                            "(+${landed.added} ~${landed.updated} -${landed.removed})",
+                            "(+${landed.first.added} ~${landed.first.updated} -${landed.first.removed})",
                     )
                 }
             } else {

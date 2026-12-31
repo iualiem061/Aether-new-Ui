@@ -880,6 +880,9 @@
     <string name="sub_import_failed">تعذر الجلب؛ فعّل الاتصال ثم أعد المحاولة</string>
     <string name="sub_group_title">الاشتراكات</string>
     <string name="sub_group_refresh">تحديث</string>
+    <string name="sub_remaining_fmt">تبقّى %1$s</string>
+    <string name="sub_expires_days_fmt">تبقّى %1$d يوم</string>
+    <string name="sub_expired">منتهي</string>
     <string name="sub_group_remove">إزالة الاشتراك</string>
     <string name="sub_removed">أُزيل الاشتراك</string>
     <!-- v1.0.21: الاختبار الدفعي -->

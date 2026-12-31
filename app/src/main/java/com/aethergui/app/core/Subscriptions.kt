@@ -66,7 +66,49 @@ object Subscriptions {
          *  with the subscription so the retry floor survives process
          *  restarts; defaults to 0 for stores/backups from before it. */
         val lastAttemptAt: Long = 0,
+        /** Provider-reported usage from Subscription-Userinfo; 0 = unknown. */
+        val uploadBytes: Long = 0,
+        val downloadBytes: Long = 0,
+        val totalBytes: Long = 0,
+        /** Provider expiry, epoch seconds; 0 = unknown / never. */
+        val expireAtSec: Long = 0,
+    ) {
+        val remainingBytes: Long?
+            get() = if (totalBytes > 0) {
+                (totalBytes - uploadBytes - downloadBytes).coerceAtLeast(0)
+            } else {
+                null
+            }
+    }
+
+    data class UserInfo(
+        val uploadBytes: Long = 0,
+        val downloadBytes: Long = 0,
+        val totalBytes: Long = 0,
+        val expireAtSec: Long = 0,
     )
+
+    data class FetchResult(val body: String, val userInfo: UserInfo? = null)
+
+    /** Parse `upload=..; download=..; total=..; expire=..`; null if empty. */
+    internal fun parseUserInfo(header: String?): UserInfo? {
+        if (header.isNullOrBlank()) return null
+        val values = header.split(';').mapNotNull { part ->
+            val kv = part.split('=', limit = 2)
+            if (kv.size != 2) null else kv[0].trim().lowercase() to
+                kv[1].trim().toLongOrNull()?.coerceAtLeast(0)
+        }.toMap()
+        val info = UserInfo(
+            uploadBytes = values["upload"] ?: 0,
+            downloadBytes = values["download"] ?: 0,
+            totalBytes = values["total"] ?: 0,
+            expireAtSec = values["expire"] ?: 0,
+        )
+        return info.takeIf {
+            it.uploadBytes > 0 || it.downloadBytes > 0 ||
+                it.totalBytes > 0 || it.expireAtSec > 0
+        }
+    }
 
     /** What one refresh actually did, for the snackbar. */
     data class RefreshResult(
@@ -319,9 +361,19 @@ object Subscriptions {
             return sub
         }
 
-        fun markRefreshed(id: String) {
+        fun markRefreshed(id: String, userInfo: UserInfo? = null) {
             write(_subscriptions.value.map {
-                if (it.id == id) it.copy(lastRefreshAt = System.currentTimeMillis()) else it
+                if (it.id == id) {
+                    it.copy(
+                        lastRefreshAt = System.currentTimeMillis(),
+                        uploadBytes = userInfo?.uploadBytes ?: it.uploadBytes,
+                        downloadBytes = userInfo?.downloadBytes ?: it.downloadBytes,
+                        totalBytes = userInfo?.totalBytes ?: it.totalBytes,
+                        expireAtSec = userInfo?.expireAtSec ?: it.expireAtSec,
+                    )
+                } else {
+                    it
+                }
             })
         }
 
@@ -398,7 +450,14 @@ object Subscriptions {
         url: String,
         timeoutConnectMs: Int = 8_000,
         timeoutReadMs: Int = 20_000,
-    ): String = withContext(Dispatchers.IO) {
+    ): String = fetchWithInfo(context, url, timeoutConnectMs, timeoutReadMs).body
+
+    suspend fun fetchWithInfo(
+        context: Context?,
+        url: String,
+        timeoutConnectMs: Int = 8_000,
+        timeoutReadMs: Int = 20_000,
+    ): FetchResult = withContext(Dispatchers.IO) {
         val uri = runCatching { URI(url.trim()) }.getOrNull()
         val scheme = uri?.scheme?.lowercase()
         if (uri == null || (scheme != "http" && scheme != "https") || uri.host.isNullOrBlank()) {
@@ -420,7 +479,7 @@ object Subscriptions {
             )
         }
 
-        val attempts = mutableListOf<Pair<String, () -> String>>()
+        val attempts = mutableListOf<Pair<String, () -> FetchResult>>()
         if (socksUp) {
             attempts += "tunnel" to {
                 fetchViaSocks(uri, socksPort, timeoutConnectMs, timeoutReadMs)
@@ -448,11 +507,11 @@ object Subscriptions {
 
     private fun runAttempts(
         host: String,
-        attempts: List<Pair<String, () -> String>>,
-    ): String {
+        attempts: List<Pair<String, () -> FetchResult>>,
+    ): FetchResult {
         val errors = mutableListOf<String>()
         for ((route, attempt) in attempts) {
-            val body = runCatching { attemptWithRetry(attempt) }
+            val fetched = runCatching { attemptWithRetry(attempt) }
                 .onFailure { e ->
                     val reason = describe(e)
                     errors += "$route: $reason"
@@ -462,21 +521,21 @@ object Subscriptions {
                     }
                 }
                 .getOrNull()
-            if (!body.isNullOrBlank()) {
-                Log.i("AetherSubs", "fetch $host via $route ok (${body.length} chars)")
+            if (fetched != null && fetched.body.isNotBlank()) {
+                Log.i("AetherSubs", "fetch $host via $route ok (${fetched.body.length} chars)")
                 runCatching {
-                    AetherProcess.append("[+] subscription fetch $host via $route ok (${body.length} chars)")
+                    AetherProcess.append("[+] subscription fetch $host via $route ok (${fetched.body.length} chars)")
                 }
-                return body
+                return fetched
             }
-            if (body != null) errors += "$route: empty body"
+            if (fetched != null) errors += "$route: empty body"
         }
         throw FetchException(errors.joinToString(" · ").ifBlank { "no route" })
     }
 
     /** One retry for the transient statuses raw.githubusercontent.com
      *  really returns under load (503 Backend.max_conn, 429). */
-    private fun attemptWithRetry(attempt: () -> String): String =
+    private fun attemptWithRetry(attempt: () -> FetchResult): FetchResult =
         try {
             attempt()
         } catch (e: HttpStatusException) {
@@ -525,7 +584,7 @@ object Subscriptions {
         network: Network?,
         timeoutConnectMs: Int,
         timeoutReadMs: Int,
-    ): String {
+    ): FetchResult {
         var current = start
         repeat(6) {
             val conn = (
@@ -557,7 +616,10 @@ object Subscriptions {
                 } else {
                     raw
                 }
-                return String(bytes, Charsets.UTF_8)
+                return FetchResult(
+                    String(bytes, Charsets.UTF_8),
+                    parseUserInfo(conn.getHeaderField("Subscription-Userinfo")),
+                )
             } finally {
                 conn.disconnect()
             }
@@ -585,7 +647,7 @@ object Subscriptions {
         socksPort: Int,
         timeoutConnectMs: Int,
         timeoutReadMs: Int,
-    ): String {
+    ): FetchResult {
         var current = start
         repeat(6) {
             val host = current.host ?: throw FetchException("bad-url")
@@ -665,7 +727,10 @@ object Subscriptions {
                     } else {
                         body
                     }
-                    return String(bytes, Charsets.UTF_8)
+                    return FetchResult(
+                        String(bytes, Charsets.UTF_8),
+                        parseUserInfo(headers["subscription-userinfo"]),
+                    )
                 } finally {
                     runCatching { socket.close() }
                 }

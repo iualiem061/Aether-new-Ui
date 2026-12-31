@@ -881,6 +881,9 @@
     <string name="sub_import_failed">دریافت نشد — اتصال را وصل کنید و دوباره تلاش کنید</string>
     <string name="sub_group_title">اشتراک‌ها</string>
     <string name="sub_group_refresh">به‌روزرسانی</string>
+    <string name="sub_remaining_fmt">%1$s باقی مانده</string>
+    <string name="sub_expires_days_fmt">%1$d روز باقی مانده</string>
+    <string name="sub_expired">منقضی شده</string>
     <string name="sub_group_remove">حذف اشتراک</string>
     <string name="sub_removed">اشتراک حذف شد</string>
     <string name="sub_free_title">منابع رایگان</string>

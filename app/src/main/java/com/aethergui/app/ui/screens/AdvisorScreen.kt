@@ -142,7 +142,7 @@ fun AdvisorScreen(
         // ---------------------------------------------------------------- hero
         val heroDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val heroInk = if (heroDark) Color.White else Color(0xFF07182B)
-        val heroMuted = if (heroDark) Color(0xFF9A9A9A) else Color(0xFF173A5E)
+        val heroMuted = if (heroDark) Color(0xFFB8B8B8) else Color(0xFF102A46)
         Card(
             shape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp, bottomEnd = 48.dp, bottomStart = 24.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -154,9 +154,9 @@ fun AdvisorScreen(
                 .background(
                     Brush.linearGradient(
                         if (heroDark) {
-                            listOf(Color(0xFF0E3260), Color(0xFF0A2444), Color(0xFF050F1F))
+                            listOf(Color(0xFF1C1C1C), Color(0xFF111111), Color(0xFF050505))
                         } else {
-                            listOf(Color(0xFFE3F1FF), Color(0xFF9CCBFF), Color(0xFF2F7FFF))
+                            listOf(Color(0xFFF2F7FF), Color(0xFFD6E9FF), Color(0xFFA9CEFF))
                         },
                     ),
                 )
@@ -249,6 +249,16 @@ fun AdvisorScreen(
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                             containerColor = if (heroDark) Color.White else Color(0xFF0B0D10),
                             contentColor = if (heroDark) Color(0xFF0B0D10) else Color.White,
+                            disabledContainerColor = if (heroDark) {
+                                Color.White.copy(alpha = 0.28f)
+                            } else {
+                                Color(0xFF0B0D10).copy(alpha = 0.28f)
+                            },
+                            disabledContentColor = if (heroDark) {
+                                Color.White.copy(alpha = 0.72f)
+                            } else {
+                                Color(0xFF0B0D10).copy(alpha = 0.62f)
+                            },
                         ),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).softPressed(startInteraction),
                     ) {
