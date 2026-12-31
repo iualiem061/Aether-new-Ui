@@ -340,7 +340,6 @@ class ScreensScreenshotTest {
             ),
         ),
         manifestVerified = true,
-        mirrorCandidateCount = 12,
         portScan = EmergencyConnection.PortScanProgress(
             phase = EmergencyConnection.PortScanPhase.RUNNING,
             scanned = 131072,
@@ -359,10 +358,10 @@ class ScreensScreenshotTest {
                 detail = "MASQUE · H2 · chatgpt.com",
             ),
             EmergencyConnection.Attempt(
-                "VLESS · cdn.example.net:443",
-                EmergencyConnection.Origin.MIRROR,
+                "Psiphon · CDN · cloudflare",
+                EmergencyConnection.Origin.AETHER_LADDER,
                 EmergencyConnection.AttemptStatus.RUNNING,
-                detail = "VLESS · WS · TLS · 443",
+                detail = "Psiphon · Psiphon cdn · cloudflare",
             ),
             EmergencyConnection.Attempt(
                 "Psiphon · NL",

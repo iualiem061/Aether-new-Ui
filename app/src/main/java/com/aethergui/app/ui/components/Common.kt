@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -364,11 +365,20 @@ fun StatTile(
         color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            // The number itself rolls to its new reading (DigitRoll honours
-            // reduce-motion with a plain fade); the tile stays still.
-            DigitRoll(
+            // Auto-fit: a long reading ("18.7 MB" at 40sp) must shrink
+            // inside its half-width tile, never spill past the card.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val base = if (emphasized) {
+                    AetherTextStyles.numeralMedium
+                } else {
+                    AetherTextStyles.numeralSmall
+                }
+                val fitted = (maxWidth.value / (value.length * 0.60f))
+                    .coerceAtMost(base.fontSize.value)
+                    .coerceAtLeast(15f)
+                DigitRoll(
                 text = value,
-                style = (if (emphasized) AetherTextStyles.numeralMedium else AetherTextStyles.numeralSmall)
+                style = base.copy(fontSize = fitted.sp, lineHeight = (fitted * 1.1f).sp)
                     .copy(
                         color = if (emphasized) {
                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -377,9 +387,12 @@ fun StatTile(
                         },
                     ),
                 contentDescription = value,
-            )
+                )
+            }
             Text(
                 text = label,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             )

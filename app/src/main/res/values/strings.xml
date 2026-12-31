@@ -1280,9 +1280,9 @@
     <string name="emergency_entry_running">Emergency connection running… tap to see progress</string>
     <string name="emergency_title">Emergency connection</string>
     <string name="emergency_hint">Separate from the normal connection</string>
-    <string name="emergency_body">For severe filtering: signed mirror bootstrap, offline vault, outage diagnosis, and a diverse route race. Only a route that carries real traffic to a foreign exit is connected.</string>
+    <string name="emergency_body">For severe filtering: Aether core methods only — MASQUE, gool, WireGuard, Tor and Psiphon — with signed mirror bootstrap, offline vault, outage diagnosis, and a diverse route race. Only a route that carries real traffic to a foreign exit is connected.</string>
     <string name="emergency_limit_note">If international egress is completely cut and no foreign relay is reachable, no app can create it. This path then fails honestly instead of faking a connection.</string>
-    <string name="emergency_privacy_note">While disconnected, mirrors see this device IP, with no identifier sent. While a tunnel is live, bootstrap fetches go through it or fail closed. Public configs are not for sensitive accounts.</string>
+    <string name="emergency_privacy_note">While disconnected, mirrors see this device IP, with no identifier sent. While a tunnel is live, bootstrap fetches go through it or fail closed.</string>
     <string name="emergency_vault_title">Offline emergency vault</string>
     <string name="emergency_vault_missing">Not prepared yet. Prepare it while the network is healthy.</string>
     <string name="emergency_vault_ready_fmt">%1$d configs saved offline</string>

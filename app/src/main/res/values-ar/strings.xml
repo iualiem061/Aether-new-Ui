@@ -1271,9 +1271,9 @@
     <string name="emergency_entry_running">الاتصال الطارئ يعمل… اضغط لعرض التقدم</string>
     <string name="emergency_title">الاتصال الطارئ</string>
     <string name="emergency_hint">منفصل عن الاتصال العادي</string>
-    <string name="emergency_body">للحظر الشديد: مرايا موقعة، وحزمة دون اتصال، وتشخيص الانقطاع، وسباق مسارات متنوعة. لا يتصل إلا مسار أثبت حركة حقيقية إلى مخرج خارجي.</string>
+    <string name="emergency_body">للحظر الشديد: طرق نواة Aether فقط — MASQUE وgool وWireGuard وTor وPsiphon — مع مرايا موقعة وحزمة دون اتصال وتشخيص الانقطاع وسباق مسارات متنوعة. لا يتصل إلا مسار أثبت حركة حقيقية إلى مخرج خارجي.</string>
     <string name="emergency_limit_note">إذا انقطع المخرج الدولي تماماً ولم يكن أي مرحل خارجي متاحاً، فلن يصنعه أي تطبيق. عندها يفشل هذا المسار بصدق بدل اتصال مزيف.</string>
-    <string name="emergency_privacy_note">عند الانقطاع ترى المرايا عنوان IP لهذا الجهاز دون إرسال أي معرف. وعندما يعمل النفق تمر عمليات الجلب عبره أو تتوقف. الإعدادات العامة ليست للحسابات الحساسة.</string>
+    <string name="emergency_privacy_note">عند الانقطاع ترى المرايا عنوان IP لهذا الجهاز دون إرسال أي معرف. وعندما يعمل النفق تمر عمليات الجلب عبره أو تتوقف.</string>
     <string name="emergency_vault_title">حزمة الطوارئ دون اتصال</string>
     <string name="emergency_vault_missing">غير جاهزة بعد. جهزها عندما تكون الشبكة سليمة.</string>
     <string name="emergency_vault_ready_fmt">تم حفظ %1$d إعداداً دون اتصال</string>

@@ -116,16 +116,17 @@ class EmergencyConnectionTest {
     @Test
     fun vaultSelectionIsDiverseAndExcludesZeroTrust() {
         val profiles = listOf(
-            xray("v1"), xray("v2"), xray("v3"),
-            xray("t1", Method.TROJAN),
+            xray("v1"), xray("t1", Method.TROJAN),
             Profile(id = "g1", name = "gool", method = Method.GOOL),
             Profile(id = "m1", name = "masque", method = Method.MASQUE),
+            Profile(id = "p1", name = "psiphon", method = Method.PSIPHON_ONLY),
             Profile(id = "z1", name = "zt", method = Method.ZERO_TRUST),
         )
         val picked = EmergencyConnection.selectVaultProfiles(
             profiles, emptyMap(), activeProfileId = null, limit = 4, nowMs = now,
         )
-        assertEquals(4, picked.size)
+        assertEquals(3, picked.size)
+        assertTrue(picked.none { it.method.xrayFamily })
         assertTrue(picked.none { it.method == Method.ZERO_TRUST })
         val families = picked.map { EmergencyConnection.familyKey(it) }
         assertEquals(families.size, families.toSet().size)
@@ -143,7 +144,7 @@ class EmergencyConnectionTest {
                 EmergencyConnection.Origin.AETHER_LADDER,
             ),
             EmergencyConnection.EmergencyCandidate(
-                xray("v"), EmergencyConnection.Origin.MIRROR,
+                xray("v"), EmergencyConnection.Origin.AETHER_LADDER,
             ),
             EmergencyConnection.EmergencyCandidate(
                 Profile(id = "p", name = "psiphon", method = Method.PSIPHON_ONLY),
@@ -159,16 +160,6 @@ class EmergencyConnectionTest {
         assertTrue(waves.first().none { it.profile.id == "g" })
         val families = waves.first().map { EmergencyConnection.familyKey(it.profile) }
         assertEquals(families.size, families.toSet().size)
-    }
-
-    @Test
-    fun ipFallbackCloneKeepsHostnameAsSniAndHost() {
-        val original = xray("v").copy(xraySni = "", xrayHost = "")
-        val clone = EmergencyConnection.ipFallbackClone(original, "203.0.113.9")
-        assertEquals("203.0.113.9", clone.xrayAddress)
-        assertEquals("cdn.example.com", clone.xraySni)
-        assertEquals("cdn.example.com", clone.xrayHost)
-        assertTrue(clone.id != original.id)
     }
 
     @Test
@@ -359,17 +350,24 @@ class EmergencyConnectionTest {
     }
 
     @Test
-    fun wavesReachMirrorAndSlowStarterInFirstWave() {
+    fun wavesReachLadderAndSlowStarterInFirstWave() {
         val candidates = mutableListOf<EmergencyConnection.EmergencyCandidate>()
         repeat(12) { i ->
             candidates += EmergencyConnection.EmergencyCandidate(
-                xray("vault$i", address = "vault$i.example.com"),
+                Profile(
+                    id = "vault$i", name = "vault$i",
+                    method = Method.MASQUE, sni = "s$i.example.com",
+                ),
                 EmergencyConnection.Origin.VAULT,
             )
         }
         candidates += EmergencyConnection.EmergencyCandidate(
-            xray("mirror", Method.TROJAN, address = "mirror.example.com"),
-            EmergencyConnection.Origin.MIRROR,
+            Profile(
+                id = "cdn", name = "psiphon cdn",
+                method = Method.PSIPHON_ONLY, psiphonMode = "cdn",
+                psiphonCdnSets = "cloudflare",
+            ),
+            EmergencyConnection.Origin.AETHER_LADDER,
         )
         candidates += EmergencyConnection.EmergencyCandidate(
             Profile(id = "psi", name = "psiphon", method = Method.PSIPHON_ONLY),
@@ -379,22 +377,22 @@ class EmergencyConnectionTest {
             candidates, EmergencyConnection.Outage.FILTERED,
         )
         val first = waves.first()
-        assertTrue(first.any { it.origin == EmergencyConnection.Origin.MIRROR })
+        assertTrue(first.any { it.profile.id == "cdn" || it.profile.id == "psi" })
         assertTrue(first.any { it.profile.id == "psi" })
         assertTrue(waves.size <= 6)
         assertTrue(waves.flatten().size <= 18)
     }
 
     @Test
-    fun wavesDedupeKeepsBestOriginAndAvoidsSameHost() {
+    fun wavesDedupeKeepsBestOrigin() {
         val vaultCopy = EmergencyConnection.EmergencyCandidate(
-            xray("a"), EmergencyConnection.Origin.VAULT,
+            Profile(id="a",name="a",method=Method.MASQUE,sni="chatgpt.com"), EmergencyConnection.Origin.VAULT,
         )
         val mirrorTwin = EmergencyConnection.EmergencyCandidate(
-            xray("b"), EmergencyConnection.Origin.MIRROR,
+            Profile(id="b",name="b",method=Method.MASQUE,sni="chatgpt.com"), EmergencyConnection.Origin.AETHER_LADDER,
         )
         val sameHost = EmergencyConnection.EmergencyCandidate(
-            xray("c", Method.TROJAN), EmergencyConnection.Origin.MIRROR,
+            Profile(id="c",name="c",method=Method.MASQUE,h2=true,sni="chatgpt.com"), EmergencyConnection.Origin.AETHER_LADDER,
         )
         val waves = EmergencyConnection.buildWaves(
             listOf(mirrorTwin, sameHost, vaultCopy),
@@ -406,21 +404,7 @@ class EmergencyConnectionTest {
     }
 
     @Test
-    fun dnsDownPrefersIpFallbackAndWaveBudgetCoversSlow() {
-        val hostname = EmergencyConnection.EmergencyCandidate(
-            xray("host"), EmergencyConnection.Origin.VAULT,
-        )
-        val ip = EmergencyConnection.EmergencyCandidate(
-            EmergencyConnection.ipFallbackClone(xray("host2"), "8.8.8.8"),
-            EmergencyConnection.Origin.IP_FALLBACK,
-        )
-        assertTrue(
-            EmergencyConnection.candidateRank(
-                ip, EmergencyConnection.Outage.DNS_DOWN,
-            ) < EmergencyConnection.candidateRank(
-                hostname, EmergencyConnection.Outage.DNS_DOWN,
-            ),
-        )
+    fun waveBudgetCoversSlow() {
         val slowWave = listOf(
             EmergencyConnection.EmergencyCandidate(
                 Profile(id = "p", name = "p", method = Method.PSIPHON_ONLY),
@@ -431,50 +415,6 @@ class EmergencyConnectionTest {
             EmergencyConnection.waveBudgetMs(slowWave) >
                 ConfigBuilder.budgetSecs(slowWave.first().profile) * 1_000L,
         )
-    }
-
-    @Test
-    fun tcpScreenScoresAnsweredAboveSilent() {
-        val answered = EmergencyConnection.EmergencyCandidate(
-            xray("a"), EmergencyConnection.Origin.MIRROR,
-        )
-        val silent = EmergencyConnection.EmergencyCandidate(
-            xray("b", address = "b.example.com"),
-            EmergencyConnection.Origin.MIRROR,
-        )
-        val scored = EmergencyConnection.applyTcpScreen(
-            listOf(answered, silent), mapOf("a" to 120L, "b" to null),
-        )
-        assertTrue(scored[0].score < 0)
-        assertTrue(scored[1].score > 0)
-    }
-
-    @Test
-    fun mirrorSelectionCapsHostsAndRefusesLanEndpoints() {
-        assertTrue(
-            !EmergencyConnection.isPublicXrayEndpoint(
-                xray("lan", address = "192.168.1.10"),
-            ),
-        )
-        assertTrue(
-            !EmergencyConnection.isPublicXrayEndpoint(
-                xray("local", address = "router.local"),
-            ),
-        )
-        assertTrue(
-            EmergencyConnection.isPublicXrayEndpoint(
-                xray("pub", address = "cdn.example.com"),
-            ),
-        )
-        val oneHost = (1..10).map { i ->
-            xray("h$i").copy(xrayId = "00000000-0000-0000-0000-%012d".format(i))
-        }
-        val other = listOf(xray("o1", address = "other.example.com"))
-        val picked = EmergencyConnection.selectMirrorCandidates(
-            listOf(oneHost, other), limit = 24,
-        )
-        assertTrue(picked.count { it.xrayAddress == "cdn.example.com" } <= 6)
-        assertTrue(picked.any { it.id == "o1" })
     }
 
     @Test
@@ -579,70 +519,14 @@ class EmergencyConnectionTest {
     }
 
     @Test
-    fun measuredPortsAndTlsShapeRanking() {
-        val diagnosis = EmergencyConnection.Diagnosis(
-            outage = EmergencyConnection.Outage.FILTERED,
-            dnsOk = true, tcpOk = true, udpOk = true, measured = true,
-            probes = listOf(
-                EmergencyConnection.ProbeResult(
-                    EmergencyConnection.ProbeKind.TCP_443, false,
-                ),
-                EmergencyConnection.ProbeResult(
-                    EmergencyConnection.ProbeKind.TCP_80, true,
-                ),
-                EmergencyConnection.ProbeResult(
-                    EmergencyConnection.ProbeKind.TCP_853, true,
-                ),
-                EmergencyConnection.ProbeResult(
-                    EmergencyConnection.ProbeKind.TLS_443, false,
-                ),
-            ),
-        )
-        fun candidate(profile: Profile) = EmergencyConnection.EmergencyCandidate(
-            profile, EmergencyConnection.Origin.MIRROR,
-        )
-        val on443 = EmergencyConnection.candidateRank(
-            candidate(xray("a")), diagnosis.outage, diagnosis,
-        )
-        val on80 = EmergencyConnection.candidateRank(
-            candidate(xray("b").copy(xrayPort = 80)), diagnosis.outage, diagnosis,
-        )
-        val on853 = EmergencyConnection.candidateRank(
-            candidate(xray("c").copy(xrayPort = 853)), diagnosis.outage, diagnosis,
-        )
-        assertTrue(on80 < on443)
-        assertTrue(on853 < on443)
-
-        val tlsDiagnosis = diagnosis.copy(
-            probes = listOf(
-                EmergencyConnection.ProbeResult(
-                    EmergencyConnection.ProbeKind.TCP_443, true,
-                ),
-                EmergencyConnection.ProbeResult(
-                    EmergencyConnection.ProbeKind.TLS_443, false,
-                ),
-            ),
-        )
-        val reality = EmergencyConnection.candidateRank(
-            candidate(
-                xray("r").copy(xraySecurity = XraySecurity.REALITY),
-            ),
-            tlsDiagnosis.outage, tlsDiagnosis,
-        )
-        val wsTls = EmergencyConnection.candidateRank(
-            candidate(xray("w", transport = XrayTransport.WS)),
-            tlsDiagnosis.outage, tlsDiagnosis,
-        )
-        assertTrue(reality < wsTls)
-    }
-
-    @Test
     fun rollingRaceOrderReachesThirtyDiverseCandidates() {
         val candidates = (1..40).map { i ->
             EmergencyConnection.EmergencyCandidate(
-                xray("v$i", address = "host$i.example.com")
-                    .copy(xrayId = "00000000-0000-0000-0000-%012d".format(i)),
-                EmergencyConnection.Origin.MIRROR,
+                Profile(
+                    id = "v$i", name = "v$i", method = Method.MASQUE,
+                    sni = "host$i.example.com",
+                ),
+                EmergencyConnection.Origin.AETHER_LADDER,
             )
         } + EmergencyConnection.EmergencyCandidate(
             Profile(id = "tor", name = "Tor", method = Method.TOR_ONLY),
@@ -783,7 +667,7 @@ class EmergencyConnectionTest {
         )
         fun candidate(profile: Profile) =
             EmergencyConnection.EmergencyCandidate(
-                profile, EmergencyConnection.Origin.MIRROR,
+                profile, EmergencyConnection.Origin.AETHER_LADDER,
             )
         val masque = EmergencyConnection.candidateRank(
             candidate(
@@ -801,59 +685,6 @@ class EmergencyConnectionTest {
             diagnosis.outage, diagnosis,
         )
         assertTrue(masqueH2 < masque)
-        val hySteam = xray("hy", address = "95.216.10.20").copy(
-            method = Method.HYSTERIA2, xrayPort = 20000,
-            xrayPorts = "20000-30000",
-        )
-        val hy443 = xray("hy2", address = "95.216.10.20").copy(
-            method = Method.HYSTERIA2, xrayPort = 443, xrayPorts = "",
-        )
-        assertTrue(
-            EmergencyConnection.candidateRank(
-                candidate(hySteam), diagnosis.outage, diagnosis,
-            ) < EmergencyConnection.candidateRank(
-                candidate(hy443), diagnosis.outage, diagnosis,
-            ),
-        )
-    }
-
-    @Test
-    fun hysteriaHopNarrowsOnlyInsideItsOwnRange() {
-        val diagnosis = udpDiagnosis(
-            udpRow(
-                EmergencyConnection.UdpProvider.HETZNER, 27015,
-                EmergencyConnection.UdpProbeState.REACHED,
-            ),
-        )
-        fun candidate(profile: Profile) =
-            EmergencyConnection.EmergencyCandidate(
-                profile, EmergencyConnection.Origin.MIRROR,
-            )
-        val wide = xray("hy", address = "95.216.10.20").copy(
-            method = Method.HYSTERIA2, xrayPort = 20000,
-            xrayPorts = "20000-30000",
-        )
-        val adapted = EmergencyConnection.adaptCandidateForUdp(
-            candidate(wide), diagnosis,
-        ).profile
-        assertEquals(27015, adapted.xrayPort)
-        assertEquals("", adapted.xrayPorts)
-        // A hop range that does not include 27015 is untouched:
-        // the server does not listen there.
-        val narrow = wide.copy(xrayPort = 443, xrayPorts = "443,8443")
-        val untouched = EmergencyConnection.adaptCandidateForUdp(
-            candidate(narrow), diagnosis,
-        ).profile
-        assertEquals("443,8443", untouched.xrayPorts)
-        assertEquals(443, untouched.xrayPort)
-        // Fixed-port Hysteria2 is never moved.
-        val fixed = wide.copy(xrayPort = 443, xrayPorts = "")
-        assertEquals(
-            443,
-            EmergencyConnection.adaptCandidateForUdp(
-                candidate(fixed), diagnosis,
-            ).profile.xrayPort,
-        )
     }
 
     @Test
@@ -873,34 +704,6 @@ class EmergencyConnectionTest {
             scanned = 262140, total = 524280,
         )
         assertEquals(0.5f, progress.fraction, 0.001f)
-    }
-
-    @Test
-    fun scannedOpenTcpPortRanksCandidateFirst() {
-        val diagnosis = EmergencyConnection.Diagnosis(
-            outage = EmergencyConnection.Outage.FILTERED,
-            measured = true,
-            tcpOpenPorts = mapOf(
-                EmergencyConnection.UdpProvider.HETZNER to
-                    listOf(27015, 8443),
-            ),
-            portScanComplete = true,
-        )
-        fun candidate(profile: Profile) =
-            EmergencyConnection.EmergencyCandidate(
-                profile, EmergencyConnection.Origin.MIRROR,
-            )
-        val open = xray("a", address = "95.216.10.20")
-            .copy(xrayPort = 27015)
-        val shut = xray("b", address = "95.216.10.20")
-            .copy(xrayPort = 443)
-        assertTrue(
-            EmergencyConnection.candidateRank(
-                candidate(open), diagnosis.outage, diagnosis,
-            ) < EmergencyConnection.candidateRank(
-                candidate(shut), diagnosis.outage, diagnosis,
-            ),
-        )
     }
 
     @Test

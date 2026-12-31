@@ -145,7 +145,7 @@ fun StatsScreen(snackbar: SnackbarHostState) {
                     )
                 }
                 Spacer(Modifier.width(16.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.up_speed),
                         style = AetherTextStyles.eyebrow,

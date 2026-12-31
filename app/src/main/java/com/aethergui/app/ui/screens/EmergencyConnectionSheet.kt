@@ -364,16 +364,6 @@ fun EmergencyConnectionSheetContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (state.mirrorCandidateCount > 0) {
-                    Text(
-                        stringResource(
-                            R.string.emergency_mirror_count_fmt,
-                            state.mirrorCandidateCount,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 if (state.diagnosis.measured) {
                     Text(
                         outageText(state.diagnosis.outage),
@@ -799,8 +789,6 @@ private fun originText(origin: EmergencyConnection.Origin): String =
         when (origin) {
             EmergencyConnection.Origin.VAULT -> R.string.emergency_origin_vault
             EmergencyConnection.Origin.EXISTING -> R.string.emergency_origin_existing
-            EmergencyConnection.Origin.MIRROR -> R.string.emergency_origin_mirror
             EmergencyConnection.Origin.AETHER_LADDER -> R.string.emergency_origin_ladder
-            EmergencyConnection.Origin.IP_FALLBACK -> R.string.emergency_origin_ip
         },
     )

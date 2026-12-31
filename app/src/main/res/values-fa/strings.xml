@@ -1278,9 +1278,9 @@
     <string name="emergency_entry_running">اتصال اضطراری در حال اجراست… برای دیدن پیشرفت لمس کن</string>
     <string name="emergency_title">اتصال اضطراری</string>
     <string name="emergency_hint">جدا از اتصال عادی</string>
-    <string name="emergency_body">برای فیلترینگ شدید: Mirror امضاشده، بسته آفلاین، تشخیص قطعی و مسابقه مسیرهای متنوع. فقط مسیری وصل می‌شود که ترافیک واقعی تا خروجی خارجی ثابت کرده باشد.</string>
+    <string name="emergency_body">برای فیلترینگ شدید: فقط روش‌های هسته Aether — MASQUE، gool، WireGuard، Tor و Psiphon — با Mirror امضاشده، بسته آفلاین، تشخیص قطعی و مسابقه مسیرهای متنوع. فقط مسیری وصل می‌شود که ترافیک واقعی تا خروجی خارجی ثابت کرده باشد.</string>
     <string name="emergency_limit_note">اگر خروجی بین‌الملل کامل قطع باشد و هیچ relay خارجی در دسترس نباشد، هیچ برنامه‌ای آن را نمی‌سازد. این مسیر آن وقت صادقانه شکست می‌خورد، نه اتصال ساختگی.</string>
-    <string name="emergency_privacy_note">در حالت قطع، Mirrorها IP این دستگاه را می‌بینند و هیچ شناسه‌ای فرستاده نمی‌شود. وقتی تونل وصل است، دریافت‌ها از داخل تونل می‌روند یا بسته می‌مانند. کانفیگ عمومی برای حساب حساس نیست.</string>
+    <string name="emergency_privacy_note">در حالت قطع، Mirrorها IP این دستگاه را می‌بینند و هیچ شناسه‌ای فرستاده نمی‌شود. وقتی تونل وصل است، دریافت‌ها از داخل تونل می‌روند یا بسته می‌مانند.</string>
     <string name="emergency_vault_title">بسته اضطراری آفلاین</string>
     <string name="emergency_vault_missing">هنوز آماده نیست. وقتی شبکه سالم است آماده‌اش کن.</string>
     <string name="emergency_vault_ready_fmt">%1$d کانفیگ آفلاین ذخیره شده</string>

@@ -356,6 +356,10 @@ object EmergencyConnection {
      * Zero Trust is excluded: organisation tokens expire and do not
      * belong in a long-lived snapshot. Pure for unit tests.
      */
+    /** Emergency is Aether-core only: no public/V2Ray (Xray) configs. */
+    internal fun isEmergencyMethod(method: Method): Boolean =
+        !method.xrayFamily && method != Method.ZERO_TRUST
+
     fun selectVaultProfiles(
         profiles: List<Profile>,
         health: Map<String, ProfileTester.ProfileHealth>,
@@ -363,14 +367,8 @@ object EmergencyConnection {
         limit: Int = VAULT_MAX_PROFILES,
         nowMs: Long = System.currentTimeMillis(),
     ): List<Profile> {
-        val usable = profiles.filter { profile ->
-            profile.method != Method.ZERO_TRUST &&
-                (!profile.method.xrayFamily ||
-                    (profile.xrayAddress.isNotBlank() &&
-                        profile.xrayPort in 1..65535 &&
-                        profile.xrayId.isNotBlank() &&
-                        XrayConfig.unsupportedReason(profile) == null))
-        }.distinctBy { candidateKey(it) }
+        val usable = profiles.filter { isEmergencyMethod(it.method) }
+            .distinctBy { candidateKey(it) }
         fun score(profile: Profile): Long {
             var value = 0L
             if (profile.id == activeProfileId) value -= 6_000
@@ -394,22 +392,12 @@ object EmergencyConnection {
             .map { family -> family.sortedBy { score(it) } }
             .sortedBy { family -> family.firstOrNull()?.let { score(it) } ?: Long.MAX_VALUE }
         val out = mutableListOf<Profile>()
-        val perHost = mutableMapOf<String, Int>()
-        val perEndpoint = mutableMapOf<String, Int>()
         var round = 0
         while (out.size < limit) {
             var added = false
             for (family in families) {
                 if (out.size >= limit) break
                 val candidate = family.getOrNull(round) ?: continue
-                if (candidate.method.xrayFamily) {
-                    val host = candidate.xrayAddress.trim().lowercase(Locale.US)
-                    val endpoint = "$host:${candidate.xrayPort}"
-                    if ((perHost[host] ?: 0) >= 4) continue
-                    if ((perEndpoint[endpoint] ?: 0) >= 2) continue
-                    perHost[host] = (perHost[host] ?: 0) + 1
-                    perEndpoint[endpoint] = (perEndpoint[endpoint] ?: 0) + 1
-                }
                 out += candidate
                 added = true
             }
@@ -419,13 +407,9 @@ object EmergencyConnection {
         return out
     }
 
-    /** Diversity family: method, and for Xray also transport/security. */
+    /** Diversity family: Aether method + transport shape. */
     internal fun familyKey(profile: Profile): String =
-        if (profile.method.xrayFamily) {
-            "${profile.method}|${profile.xrayTransport}|${profile.xraySecurity}"
-        } else {
-            "${profile.method}|h2=${profile.h2}"
-        }
+        "${profile.method}|h2=${profile.h2}|psi=${profile.psiphonMode}"
 
     /**
      * Strips the parts of a profile an emergency route must not carry:
@@ -483,29 +467,23 @@ object EmergencyConnection {
         resolvedFallbacks: Map<String, String>,
         nowMs: Long,
     ): Vault? {
-        if (picked.isEmpty()) return previous?.takeIf { it.profiles.isNotEmpty() }
-        val previousById = previous?.profiles?.associateBy { it.id } ?: emptyMap()
-        val fallbacks = mutableMapOf<String, String>()
-        val cleanPicked = picked.map { sanitizeForEmergency(it) }
-        for ((profile, clean) in picked.zip(cleanPicked)) {
-            val resolved = resolvedFallbacks[profile.id]
-            val kept = when {
-                !resolved.isNullOrBlank() &&
-                    publicIpList(resolved).isNotEmpty() ->
-                    publicIpList(resolved).joinToString(",")
-                else -> previous?.ipFallbacks?.get(profile.id)?.takeIf { ip ->
-                    publicIpList(ip).isNotEmpty() &&
-                        previousById[profile.id]?.xrayAddress?.trim() ==
-                        profile.xrayAddress.trim()
-                }?.let { publicIpList(it).joinToString(",") }
-            }
-            if (!kept.isNullOrBlank()) fallbacks[clean.id] = kept
+        val corePicked = picked.filter { isEmergencyMethod(it.method) }
+        if (corePicked.isEmpty()) {
+            return previous?.takeIf { vault ->
+                vault.profiles.any { isEmergencyMethod(it.method) }
+            }?.copy(
+                profiles = previous.profiles.filter {
+                    isEmergencyMethod(it.method)
+                },
+                ipFallbacks = emptyMap(),
+            )
         }
+        val cleanPicked = corePicked.map { sanitizeForEmergency(it) }
         return Vault(
             createdAt = nowMs,
             expiresAt = nowMs + VAULT_TTL_MS,
             profiles = cleanPicked,
-            ipFallbacks = fallbacks,
+            ipFallbacks = emptyMap(),
             manifestEnvelope = previous?.manifestEnvelope ?: "",
             bootstrapIps = previous?.bootstrapIps ?: emptyMap(),
         )
@@ -518,13 +496,8 @@ object EmergencyConnection {
             nowMs - info.createdAt > 7L * 24 * 60 * 60_000L
 
     /**
-     * Prepares (or refreshes) the offline vault from the configs already
-     * on the device. Resolves Xray hostnames now, while DNS is healthy,
-     * so the emergency run can dial by IP when DNS is the thing that
-     * broke. While a tunnel is expected the app process rides the
-     * underlay, so direct resolution would leak config hostnames to
-     * the local resolver: it is skipped and previous fallbacks are
-     * preserved instead. Returns the stored vault info - the old
+     * Prepares (or refreshes) the offline vault from the Aether-core
+     * profiles already on the device. Returns the stored vault info - the old
      * vault's, honestly, when nothing could be written.
      */
     suspend fun prepareVault(context: Context): VaultInfo = withContext(Dispatchers.IO) {
@@ -539,36 +512,8 @@ object EmergencyConnection {
             ConnectionState.CONNECTING, ConnectionState.CONNECTED,
             ConnectionState.DISCONNECTING,
         )
-        val resolved = mutableMapOf<String, String>()
-        if (!tunnelExpected) {
-            val gate = Semaphore(8)
-            coroutineScope {
-                picked.map { profile ->
-                    async {
-                        if (!profile.method.xrayFamily) return@async
-                        val host = profile.xrayAddress.trim()
-                        if (host.isBlank() || parseIpv4(host) != null) return@async
-                        gate.withPermit {
-                            val ips = withTimeoutOrNull(2_500) {
-                                runCatching {
-                                    InetAddress.getAllByName(host)
-                                        .filter { it.address.size == 4 }
-                                        .mapNotNull { it.hostAddress }
-                                        .filter { isPublicIpv4(it) }
-                                        .distinct()
-                                        .take(4)
-                                }.getOrDefault(emptyList())
-                            } ?: emptyList()
-                            if (ips.isNotEmpty()) {
-                                synchronized(resolved) {
-                                    resolved[profile.id] = ips.joinToString(",")
-                                }
-                            }
-                        }
-                    }
-                }.awaitAll()
-            }
-        }
+        // Aether-core routes need no config-hostname resolution.
+        val resolved = emptyMap<String, String>()
         var vault = mergeVault(previous, picked, resolved, System.currentTimeMillis())
         if (vault != null && !tunnelExpected) {
             // Capture bootstrap mirror addresses while DNS works.
@@ -578,8 +523,7 @@ object EmergencyConnection {
                 ?.takeIf { it.isNotBlank() }?.let { verifyManifest(it) }
             val hosts = (
                 MANIFEST_MIRRORS +
-                    (cachedManifest?.manifestMirrors ?: emptyList()) +
-                    (cachedManifest?.sources?.flatMap { it.urls } ?: emptyList())
+                    (cachedManifest?.manifestMirrors ?: emptyList())
                 ).mapNotNull { runCatching { URI(it).host }.getOrNull() }
                 .map { it.lowercase(Locale.US) }
                 .distinct()
@@ -650,9 +594,9 @@ object EmergencyConnection {
         return VaultInfo(
             // A manifest-only vault is bootstrap cache, not a prepared
             // route vault; it must not read as "ready".
-            exists = vault.profiles.isNotEmpty(),
-            fresh = vault.profiles.isNotEmpty() && vault.isFresh(),
-            profileCount = vault.profiles.size,
+            exists = vault.profiles.any { isEmergencyMethod(it.method) },
+            fresh = vault.profiles.any { isEmergencyMethod(it.method) } && vault.isFresh(),
+            profileCount = vault.profiles.count { isEmergencyMethod(it.method) },
             createdAt = vault.createdAt,
             expiresAt = vault.expiresAt,
         )
@@ -1766,7 +1710,7 @@ object EmergencyConnection {
 
     // ------------------------------------------------------------ candidates --
 
-    enum class Origin { VAULT, EXISTING, MIRROR, AETHER_LADDER, IP_FALLBACK }
+    enum class Origin { VAULT, EXISTING, AETHER_LADDER }
 
     data class EmergencyCandidate(
         val profile: Profile,
@@ -1777,26 +1721,6 @@ object EmergencyConnection {
          *  source order. Negative is better. */
         val score: Int = 0,
     )
-
-    /**
-     * IP-fallback clone: dial the address captured while DNS was
-     * healthy, keep the original hostname as SNI/Host so TLS and the
-     * CDN still see the right name. Pure for unit tests.
-     */
-    fun ipFallbackClone(profile: Profile, ip: String): Profile {
-        val host = profile.xrayAddress.trim()
-        return sanitizeForEmergency(
-            profile.copy(
-                id = UUID.randomUUID().toString(),
-                name = profile.name.ifBlank { profile.method.methodLabel } + " · IP",
-                xrayAddress = ip,
-                xraySni = profile.xraySni.ifBlank { host },
-                xrayHost = profile.xrayHost.ifBlank { host },
-                favorite = false,
-                subscriptionId = "",
-            ),
-        )
-    }
 
     internal fun needsUdp(profile: Profile): Boolean = when (profile.method) {
         Method.HYSTERIA2, Method.WG, Method.GOOL, Method.GOOL_CLASSIC -> true
@@ -1841,10 +1765,7 @@ object EmergencyConnection {
             Method.TOR, Method.TOR_ONLY, Method.TOR_REVERSE,
             Method.PSIPHON, Method.PSIPHON_ONLY,
             Method.PSIPHON_REVERSE -> UdpProvider.UNKNOWN
-            else -> classifyDestination(
-                listOf(profile.xrayAddress, profile.xraySni, profile.xrayHost)
-                    .joinToString(" "),
-            )
+            else -> UdpProvider.UNKNOWN
         }
 
     private fun ipv4ToLong(host: String): Long? {
@@ -1931,89 +1852,6 @@ object EmergencyConnection {
         return UdpProvider.OTHER
     }
 
-    /** Port ranges inside a Hysteria2 hopping spec. Pure. */
-    internal fun portSpecRanges(spec: String): List<IntRange> =
-        XrayConfig.normalizePortSpec(spec)
-            .split(',')
-            .filter { it.isNotEmpty() }
-            .mapNotNull { part ->
-                if ('-' in part) {
-                    val lo = part.substringBefore('-').toIntOrNull()
-                    val hi = part.substringAfter('-').toIntOrNull()
-                    if (lo != null && hi != null && lo <= hi) lo..hi else null
-                } else {
-                    part.toIntOrNull()?.let { it..it }
-                }
-            }
-
-    /**
-     * Use the measured matrix where the protocol/server allows:
-     * a Hysteria2 server that already hops over a range may be
-     * narrowed to the part of ITS OWN range that measured usable
-     * (27015 first, then the sampled Steam range, then any usable
-     * sampled port). A fixed-port config is never moved to a port
-     * its server does not listen on, and MASQUE/WireGuard endpoint
-     * ports belong to the core scan, not to us. Pure for tests.
-     */
-    internal fun adaptCandidateForUdp(
-        candidate: EmergencyCandidate,
-        diagnosis: Diagnosis,
-    ): EmergencyCandidate {
-        val profile = candidate.profile
-        if (profile.method != Method.HYSTERIA2 ||
-            diagnosis.udpProbes.isEmpty()
-        ) {
-            return candidate
-        }
-        val ranges = portSpecRanges(profile.xrayPorts)
-        if (ranges.isEmpty()) return candidate
-        val provider = providerForProfile(profile)
-        val usable = diagnosis.udpUsablePorts(provider)
-            .ifEmpty {
-                if (provider == UdpProvider.UNKNOWN ||
-                    provider == UdpProvider.OTHER
-                ) {
-                    diagnosis.udpProbes.filter { it.usable }
-                        .map { it.port }.toSet()
-                } else {
-                    emptySet()
-                }
-            }
-        if (usable.isEmpty()) return candidate
-        fun inHop(port: Int) = ranges.any { port in it }
-        val adapted = when {
-            27015 in usable && inHop(27015) ->
-                profile.copy(xrayPort = 27015, xrayPorts = "")
-            usable.any { it in 27000..27200 } &&
-                ranges.any { it.first <= 27200 && it.last >= 27000 } -> {
-                val lo = maxOf(27000, ranges.minOf { it.first })
-                val hi = minOf(27200, ranges.maxOf { it.last })
-                // Only narrow when the whole Steam window lies
-                // inside one server range; a hop set that merely
-                // touches the window keeps its original shape.
-                if (ranges.any { lo >= it.first && hi <= it.last } && lo < hi) {
-                    profile.copy(xrayPort = lo, xrayPorts = "$lo-$hi")
-                } else {
-                    profile
-                }
-            }
-            else -> {
-                val inside = usable.filter { inHop(it) }.sorted()
-                when {
-                    inside.size == 1 ->
-                        profile.copy(xrayPort = inside.first(), xrayPorts = "")
-                    inside.size > 1 -> profile.copy(
-                        xrayPort = inside.first(),
-                        xrayPorts = inside.joinToString(","),
-                    )
-                    else -> profile
-                }
-            }
-        }
-        return if (adapted == profile) candidate
-        else candidate.copy(profile = adapted)
-    }
-
     /** UDP matrix contribution to a candidate's rank. Negative is
      *  better. Pure for unit tests. */
     internal fun udpRankAdjustment(
@@ -2026,7 +1864,6 @@ object EmergencyConnection {
         var value = 0
         // Exact destination port, where the profile has one.
         val exactPort = when (profile.method) {
-            Method.HYSTERIA2 -> profile.xrayPort
             Method.MASQUE, Method.MIM, Method.ZERO_TRUST ->
                 if (profile.h2) null else 443
             else -> null
@@ -2037,25 +1874,6 @@ object EmergencyConnection {
                 UdpProbeState.REACHED -> value -= 18
                 UdpProbeState.NO_ANSWER -> if (anyUsable) value += 30
                 else -> Unit
-            }
-        }
-        // Hopping range evidence beats a single-port guess.
-        if (profile.method == Method.HYSTERIA2) {
-            val ranges = portSpecRanges(profile.xrayPorts)
-            val usable = diagnosis.udpUsablePorts(provider)
-            val steamUsable = usable.any { it in 27000..27200 }
-            val hopSteam = ranges.any {
-                it.first <= 27200 && it.last >= 27000
-            }
-            when {
-                steamUsable && hopSteam -> value -= 34
-                usable.any { port -> ranges.any { port in it } } ->
-                    value -= 26
-                profile.xrayPort in 27000..27200 && steamUsable ->
-                    value -= 30
-                ranges.isNotEmpty() && anyUsable &&
-                    usable.none { port -> ranges.any { port in it } } ->
-                    value += 16
             }
         }
         // Provider-level evidence: a provider that answered
@@ -2082,10 +1900,8 @@ object EmergencyConnection {
     ): Int {
         var value = when (candidate.origin) {
             Origin.VAULT -> 0
-            Origin.IP_FALLBACK -> 2
             Origin.EXISTING -> 6
             Origin.AETHER_LADDER -> 10
-            Origin.MIRROR -> 14
         } + candidate.score
         val profile = candidate.profile
         when (outage) {
@@ -2094,90 +1910,20 @@ object EmergencyConnection {
                 // UDP ports may still answer, so UDP routes are
                 // deprioritised, not buried: TCP first, Hysteria2
                 // and MASQUE-H3 still race in the rolling pool.
-                if (needsUdp(profile)) {
-                    value += if (profile.method == Method.HYSTERIA2) 28 else 38
-                }
+                if (needsUdp(profile)) value += 38
                 if (profile.h2) value -= 10
             }
-            Outage.DNS_DOWN -> {
-                if (candidate.origin == Origin.IP_FALLBACK) value -= 30
-                if (profile.method.xrayFamily &&
-                    parseIpv4(profile.xrayAddress.trim()) == null
-                ) {
-                    value += if (diagnosis.probeOk(ProbeKind.DOH_443) == true) 18 else 35
-                }
-                if (!profile.method.xrayFamily) value -= 5
-            }
+            Outage.DNS_DOWN -> if (!profile.method.xrayFamily) value -= 5
             Outage.NO_NETWORK, Outage.NO_FOREIGN_ROUTE -> {
                 if (isSlowStarter(profile)) value -= 10
-                if (candidate.origin == Origin.MIRROR) value += 10
             }
             else -> if (profile.h2) value -= 5
         }
         if (diagnosis.measured) {
-            // Port evidence: a config on a port that measured open
-            // beats one on a port that measured shut. The server
-            // port is the config's own - ports are never invented.
-            if (profile.method.xrayFamily) {
-                val port = profile.xrayPort
-                val tcp443 = diagnosis.probeOk(ProbeKind.TCP_443)
-                when {
-                    port == 80 && diagnosis.probeOk(ProbeKind.TCP_80) == true &&
-                        tcp443 == false -> value -= 28
-                    port == 853 && diagnosis.probeOk(ProbeKind.TCP_853) == true &&
-                        tcp443 == false -> value -= 28
-                    port == 53 && diagnosis.probeOk(ProbeKind.TCP_53) == true &&
-                        tcp443 == false -> value -= 18
-                    port == 443 && tcp443 == false -> value += 28
-                    port in setOf(8443, 2053, 2083, 2087, 2096) &&
-                        tcp443 == false -> value -= 8
-                }
-                if (profile.method == Method.HYSTERIA2 &&
-                    XrayConfig.normalizePortSpec(profile.xrayPorts).isNotEmpty()
-                ) {
-                    value -= 10
-                }
-                if (profile.xraySecurity == XraySecurity.NONE) value += 6
-                if (profile.xrayInsecure) value += 6
-                // TLS/SNI evidence: bare TCP open but verified TLS
-                // shut suggests SNI filtering. REALITY camouflage
-                // and plain transports get a relative lift; ordinary
-                // TLS transports are deprioritised, not dropped.
-                if (diagnosis.probeOk(ProbeKind.TCP_443) == true &&
-                    diagnosis.probeOk(ProbeKind.TLS_443) == false
-                ) {
-                    when {
-                        profile.xraySecurity == XraySecurity.REALITY -> value -= 8
-                        profile.xraySecurity == XraySecurity.NONE -> value -= 4
-                        profile.xrayTransport in setOf(
-                            XrayTransport.WS, XrayTransport.XHTTP,
-                            XrayTransport.HTTPUPGRADE, XrayTransport.GRPC,
-                        ) -> value += 12
-                        else -> value += 8
-                    }
-                }
-            }
             val ipv6 = diagnosis.probeOk(ProbeKind.TCP_IPV6_443)
             if (ipv6 == false && profile.ipVersion == IpVersion.V6) value += 35
             if (ipv6 == true && profile.ipVersion != IpVersion.V4) value -= 5
-            if (diagnosis.probeOk(ProbeKind.DOH_443) == true &&
-                candidate.origin == Origin.MIRROR
-            ) {
-                value -= 4
-            }
             value += udpRankAdjustment(profile, diagnosis)
-            if (profile.method.xrayFamily &&
-                !needsUdp(profile)
-            ) {
-                val provider = providerForProfile(profile)
-                val open = diagnosis.tcpOpenPorts[provider].orEmpty()
-                when {
-                    profile.xrayPort in open -> value -= 30
-                    diagnosis.portScanComplete &&
-                        provider != UdpProvider.UNKNOWN &&
-                        open.isNotEmpty() -> value += 18
-                }
-            }
         }
         return value
     }
@@ -2203,7 +1949,6 @@ object EmergencyConnection {
         // Dedupe after ranking, so the best-ranked copy of the same
         // route (fresh vault over mirror twin) is the one kept.
         val pool = candidates
-            .map { adaptCandidateForUdp(it, diagnosis) }
             .sortedBy { candidateRank(it, outage, diagnosis) }
             .distinctBy { candidateKey(it.profile) }
             .toMutableList()
@@ -2226,11 +1971,11 @@ object EmergencyConnection {
                             if (familyKey(other.profile) == familyKey(candidate.profile)) cost += 35
                             if (other.profile.method == candidate.profile.method) cost += 18
                             if (other.origin == candidate.origin) cost += 12
-                            val host = candidate.profile.xrayAddress.trim().lowercase(Locale.US)
-                            if (host.isNotEmpty() &&
-                                host == other.profile.xrayAddress.trim().lowercase(Locale.US)
+                            if (candidate.profile.psiphonMode.isNotEmpty() &&
+                                candidate.profile.psiphonMode ==
+                                other.profile.psiphonMode
                             ) {
-                                cost += 30
+                                cost += 20
                             }
                         }
                         cost
@@ -2270,99 +2015,6 @@ object EmergencyConnection {
      */
     internal fun waveBudgetMs(wave: List<EmergencyCandidate>): Long =
         (wave.maxOfOrNull { ConfigBuilder.budgetSecs(it.profile) } ?: 60) * 1_000L + 25_000L
-
-    /**
-     * Folds TCP pre-screen results into candidate scores. A measured
-     * answer is strong evidence the endpoint is reachable on this
-     * line; no answer deprioritises but never drops the candidate
-     * (a server may refuse a bare dial yet carry the real protocol,
-     * and the screen itself can lose packets). Pure for unit tests.
-     */
-    internal fun applyTcpScreen(
-        candidates: List<EmergencyCandidate>,
-        rttByProfileId: Map<String, Long?>,
-    ): List<EmergencyCandidate> = candidates.map { candidate ->
-        if (candidate.profile.id !in rttByProfileId) {
-            candidate
-        } else {
-            val rtt = rttByProfileId[candidate.profile.id]
-            val delta = if (rtt != null) {
-                -20 + (rtt / 100).toInt().coerceAtMost(15)
-            } else {
-                40
-            }
-            candidate.copy(score = candidate.score + delta)
-        }
-    }
-
-    /**
-     * Short parallel TCP dial to Xray endpoints on the underlay,
-     * after diagnosis and before racing, so dead public configs do
-     * not eat whole probe waves. This reveals the device IP to the
-     * config server - the same dial the probe core itself is about
-     * to make - and nothing else. Skipped when there is no network
-     * to measure, for UDP-carried Hysteria2, and for hostnames when
-     * DNS measured dead (the IP-fallback clones are dialled instead).
-     */
-    private suspend fun tcpScreen(
-        candidates: List<EmergencyCandidate>,
-        outage: Outage,
-        diagnosis: Diagnosis = Diagnosis(outage = outage),
-    ): List<EmergencyCandidate> {
-        if (outage == Outage.NO_NETWORK || outage == Outage.NO_FOREIGN_ROUTE) {
-            return candidates
-        }
-        val ranked = candidates
-            .sortedBy { candidateRank(it, outage, diagnosis) }
-            .filter { candidate ->
-                val profile = candidate.profile
-                profile.method.xrayFamily &&
-                    profile.method != Method.HYSTERIA2 &&
-                    profile.xrayPort in 1..65535 &&
-                    profile.xrayAddress.isNotBlank() &&
-                    (outage != Outage.DNS_DOWN ||
-                        parseIpv4(profile.xrayAddress.trim()) != null)
-            }
-            .distinctBy { it.profile.id }
-        val targets = (
-            ranked.filter { it.origin == Origin.MIRROR }.take(30) +
-                ranked.filter { it.origin == Origin.VAULT }.take(20) +
-                ranked.filter { it.origin == Origin.EXISTING }.take(20) +
-                ranked.filter { it.origin == Origin.IP_FALLBACK }.take(10) +
-                ranked
-            ).distinctBy { it.profile.id }.take(80)
-        if (targets.isEmpty()) return candidates
-        val results = mutableMapOf<String, Long?>()
-        val gate = Semaphore(16)
-        coroutineScope {
-            targets.map { candidate ->
-                async(Dispatchers.IO) {
-                    gate.withPermit {
-                        val profile = candidate.profile
-                        val started = System.nanoTime()
-                        val rtt = runCatching {
-                            Socket().use { socket ->
-                                socket.connect(
-                                    InetSocketAddress(
-                                        profile.xrayAddress.trim(),
-                                        profile.xrayPort,
-                                    ),
-                                    2_500,
-                                )
-                                (System.nanoTime() - started) / 1_000_000
-                            }
-                        }.getOrNull()
-                        synchronized(results) { results[profile.id] = rtt }
-                    }
-                }
-            }.awaitAll()
-        }
-        val answered = results.values.count { it != null }
-        AetherProcess.append(
-            "[*] emergency: TCP pre-screen $answered/${results.size} endpoints answered",
-        )
-        return applyTcpScreen(candidates, results)
-    }
 
     // ----------------------------------------------------------------- state --
 
@@ -2524,16 +2176,11 @@ object EmergencyConnection {
             // fetch fail-closed; disconnected, the mirror sees the
             // device IP (stated in the sheet) and nothing else.
             val (manifest, fromCache) = fetchManifest(app)
-            val mirrorProfiles = if (manifest != null) {
-                fetchMirrorCandidates(app, manifest)
-            } else {
-                emptyList()
-            }
             _state.update {
                 it.copy(
                     manifestVerified = manifest != null,
                     manifestFromCache = fromCache,
-                    mirrorCandidateCount = mirrorProfiles.size,
+                    mirrorCandidateCount = 0,
                 )
             }
 
@@ -2569,20 +2216,18 @@ object EmergencyConnection {
                 return
             }
             var manifestNow = manifest
-            var mirrorNow = mirrorProfiles
-            if (paused && (manifestNow == null || mirrorNow.isEmpty())) {
+            if (paused && manifestNow == null) {
                 // The first fetch rode a possibly zombie tunnel and
                 // failed closed. Now the underlay is free: retry the
                 // signed bootstrap directly / by IP before racing.
                 val retry = fetchManifest(app)
                 if (retry.first != null) {
                     manifestNow = retry.first
-                    mirrorNow = fetchMirrorCandidates(app, retry.first!!)
                     _state.update {
                         it.copy(
                             manifestVerified = true,
                             manifestFromCache = retry.second,
-                            mirrorCandidateCount = mirrorNow.size,
+                            mirrorCandidateCount = 0,
                         )
                     }
                 }
@@ -2601,8 +2246,7 @@ object EmergencyConnection {
             scanJob?.cancel()
             scanJob = scope.launch { runPortScan(app, diagnosis) }
 
-            val assembled = assembleCandidates(app, manifestNow, mirrorNow, diagnosis)
-            val candidates = tcpScreen(assembled, diagnosis.outage, diagnosis)
+            val candidates = assembleCandidates(app, manifestNow, diagnosis)
             // Rolling race over a diverse ordered pool. A line with
             // nothing measured reachable gets a shorter honest pool;
             // otherwise up to thirty routes actually race, refilling
@@ -2685,9 +2329,7 @@ object EmergencyConnection {
                     continue
                 }
                 // Re-rank what is left by scan findings so far.
-                remaining = remaining
-                    .map { adaptCandidateForUdp(it, latestDiagnosis) }
-                    .sortedBy {
+                remaining = remaining.sortedBy {
                         candidateRank(
                             it, latestDiagnosis.outage, latestDiagnosis,
                         )
@@ -2997,20 +2639,19 @@ object EmergencyConnection {
      *  names and numbers only, identical in every language. */
     internal fun attemptDetail(profile: Profile): String {
         val parts = mutableListOf(profile.method.methodLabel)
-        if (profile.method.xrayFamily) {
-            parts += profile.xrayTransport.name
-            parts += profile.xraySecurity.name
-            val hop = XrayConfig.normalizePortSpec(profile.xrayPorts)
-            parts += if (hop.isNotEmpty()) "UDP $hop" else profile.xrayPort.toString()
-        } else {
-            if (profile.method.masqueCarrier) {
-                parts += if (profile.h2) "H2" else "H3"
-            }
-            if (profile.fragment) parts += "fragment"
-            if (profile.ech == Ech.AUTO) parts += "ECH"
-            if (profile.opener != Opener.AUTO) parts += profile.opener.name
-            if (profile.sni.isNotBlank()) parts += profile.sni
+        if (profile.method.masqueCarrier) {
+            parts += if (profile.h2) "H2" else "H3"
         }
+        if (profile.psiphonMode.isNotBlank()) {
+            parts += "Psiphon ${profile.psiphonMode}"
+        }
+        if (profile.psiphonCdnSets.isNotBlank()) {
+            parts += profile.psiphonCdnSets
+        }
+        if (profile.fragment) parts += "fragment"
+        if (profile.ech == Ech.AUTO) parts += "ECH"
+        if (profile.opener != Opener.AUTO) parts += profile.opener.name
+        if (profile.sni.isNotBlank()) parts += profile.sni
         return parts.joinToString(" · ")
     }
 
@@ -3291,117 +2932,9 @@ object EmergencyConnection {
         return null to false
     }
 
-    /**
-     * A public config endpoint the emergency path may dial: a public
-     * hostname or public IPv4. Mirror lists are untrusted input; a
-     * config pointing at the LAN, loopback or a local name would aim
-     * the probe (and its credentials) at the person's own network.
-     * Pure for unit tests.
-     */
-    internal fun isPublicXrayEndpoint(profile: Profile): Boolean {
-        val host = profile.xrayAddress.trim().trim('[', ']').trimEnd('.')
-            .lowercase(Locale.US)
-        if (host.isBlank() || host.contains(':')) return false
-        if (host.all { it.isDigit() || it == '.' }) return isPublicIpv4(host)
-        if (host == "localhost" || host.endsWith(".localhost") ||
-            host.endsWith(".local") || host.endsWith(".internal") ||
-            host.endsWith(".home") || host.endsWith(".lan")
-        ) {
-            return false
-        }
-        return ConfigBuilder.isHostname(host)
-    }
-
-    /**
-     * Diverse mirror pick across sources: round-robin by source so
-     * one list cannot fill the pool, capped per server host and per
-     * host:port so dozens of UUIDs on one dead endpoint count once.
-     * Pure for unit tests.
-     */
-    internal fun selectMirrorCandidates(
-        perSource: List<List<Profile>>,
-        limit: Int = 48,
-    ): List<Profile> {
-        val out = mutableListOf<Profile>()
-        val seen = mutableSetOf<String>()
-        val perHost = mutableMapOf<String, Int>()
-        val perEndpoint = mutableMapOf<String, Int>()
-        var round = 0
-        val maxRound = perSource.maxOfOrNull { it.size } ?: 0
-        while (out.size < limit && round < maxRound) {
-            for (source in perSource) {
-                if (out.size >= limit) break
-                val profile = source.getOrNull(round) ?: continue
-                val host = profile.xrayAddress.trim().lowercase(Locale.US)
-                val endpoint = "$host:${profile.xrayPort}"
-                if (!seen.add(candidateKey(profile))) continue
-                if ((perHost[host] ?: 0) >= 6) continue
-                if ((perEndpoint[endpoint] ?: 0) >= 2) continue
-                perHost[host] = (perHost[host] ?: 0) + 1
-                perEndpoint[endpoint] = (perEndpoint[endpoint] ?: 0) + 1
-                out += profile
-            }
-            // A round where every entry was capped/deduped does not
-            // end the pick: later entries in a source may differ.
-            round++
-        }
-        return out
-    }
-
-    /**
-     * Fetches public configs from the manifest's sources in parallel
-     * (each source's mirror URLs in order). Sequential fetching of
-     * six sources could burn minutes before the first candidate
-     * races; the hosts are the same few CDNs either way. The
-     * manifest signature authenticates the source list, not the
-     * public configs themselves; every candidate still has to prove
-     * real foreign-exit traffic before it can win, and the sheet
-     * warns against sensitive accounts on public configs.
-     */
-    private suspend fun fetchMirrorCandidates(
-        app: Context,
-        manifest: Manifest,
-    ): List<Profile> = coroutineScope {
-        val jobs = manifest.sources.map { source ->
-            async {
-                var picked: List<Profile> = emptyList()
-                for (url in source.urls) {
-                    val body = fetchBootstrap(app, url, 5_000, 12_000)
-                        ?: continue
-                    val parsed = Subscriptions.parseSubscriptionBody(body)
-                        .filter { profile ->
-                            profile.xrayAddress.isNotBlank() &&
-                                profile.xrayPort in 1..65535 &&
-                                profile.xrayId.isNotBlank() &&
-                                profile.method != Method.ZERO_TRUST &&
-                                isPublicXrayEndpoint(profile) &&
-                                XrayConfig.unsupportedReason(profile) == null
-                        }
-                    if (parsed.isEmpty()) continue
-                    picked = selectVaultProfiles(
-                        parsed, emptyMap(), null, limit = 16, nowMs = 0,
-                    )
-                    break
-                }
-                picked
-            }
-        }
-        val completed = withTimeoutOrNull(45_000L) { jobs.awaitAll() }
-        val perSource = completed ?: jobs.map { job ->
-            if (job.isCompleted && job.getCompletionExceptionOrNull() == null) {
-                runCatching { job.await() }.getOrDefault(emptyList())
-            } else {
-                job.cancel()
-                emptyList()
-            }
-        }
-        selectMirrorCandidates(perSource)
-    }
-
     private fun assembleCandidates(
         app: Context,
         manifest: Manifest?,
-        mirrorProfiles: List<Profile>,
         diagnosis: Diagnosis,
     ): List<EmergencyCandidate> {
         val out = mutableListOf<EmergencyCandidate>()
@@ -3409,10 +2942,7 @@ object EmergencyConnection {
         // A stale vault is deprioritised, not discarded: its routes
         // may be the only ones left, and the race itself is the proof.
         val vaultStale = vault != null && !vault.isFresh()
-        val existingIds = ConnectionManager.profiles.profiles.value
-            .map { it.id }.toSet()
-
-        vault?.profiles?.forEach { raw ->
+        vault?.profiles?.filter { isEmergencyMethod(it.method) }?.forEach { raw ->
             val profile = sanitizeForEmergency(raw)
             out += EmergencyCandidate(
                 profile = profile,
@@ -3420,22 +2950,6 @@ object EmergencyConnection {
                 preserveIdentity = true,
                 score = if (vaultStale) 25 else 0,
             )
-            val ips = publicIpList(
-                vault.ipFallbacks[raw.id] ?: vault.ipFallbacks[profile.id] ?: "",
-            )
-            // IP clones race even when system DNS answered: an
-            // answer can be poisoned. They lead on DNS-down and
-            // sit behind the hostname route otherwise.
-            ips.take(3).forEachIndexed { index, ip ->
-                out += EmergencyCandidate(
-                    profile = ipFallbackClone(profile, ip),
-                    origin = Origin.IP_FALLBACK,
-                    preserveIdentity = false,
-                    score = (if (vaultStale) 15 else 0) +
-                        (if (diagnosis.outage == Outage.DNS_DOWN) 0 else 18) +
-                        index * 3,
-                )
-            }
         }
 
         val allProfiles = ConnectionManager.profiles.profiles.value
@@ -3449,14 +2963,7 @@ object EmergencyConnection {
         // round-robin crowded it out of the diverse pick.
         val activeId = ConnectionManager.settings.settings.value.activeProfileId
         allProfiles.firstOrNull { it.id == activeId }
-            ?.takeIf { active ->
-                active.method != Method.ZERO_TRUST &&
-                    (!active.method.xrayFamily ||
-                        (active.xrayAddress.isNotBlank() &&
-                            active.xrayPort in 1..65535 &&
-                            active.xrayId.isNotBlank() &&
-                            XrayConfig.unsupportedReason(active) == null))
-            }
+            ?.takeIf { isEmergencyMethod(it.method) }
             ?.let { active ->
                 if (existing.none { it.id == active.id }) existing.add(0, active)
             }
@@ -3567,6 +3074,56 @@ object EmergencyConnection {
             ),
             score = 7,
             expectedCountry = "DE",
+        )
+        // Psiphon shapes that carried people through whitelist/DPI
+        // cuts: fronted meek through CDNs (mode=cdn, one candidate
+        // per built-in edge set so one dead CDN cannot fill the
+        // race), direct (OSSH/TLS/meek to the server itself), and
+        // auto (core picks across all transports). Server entries
+        // are embedded in the core, so none of this needs a public
+        // config or a bootstrap download to start.
+        listOf(
+            "cloudflare", "fastly", "cloudfront", "psiphon-akamai",
+            "psiphon-bunny", "vercel", "github", "curated-fronting",
+        ).forEachIndexed { index, cdnSet ->
+            generated(
+                Profile(
+                    id = UUID.randomUUID().toString(),
+                    name = "Psiphon · CDN · $cdnSet",
+                    method = Method.PSIPHON_ONLY,
+                    psiphonMode = "cdn",
+                    psiphonCdnSets = cdnSet,
+                ),
+                score = 1 + index * 3,
+            )
+        }
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon · direct",
+                method = Method.PSIPHON_ONLY,
+                psiphonMode = "direct",
+            ),
+            score = 4,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon · auto",
+                method = Method.PSIPHON_ONLY,
+                psiphonMode = "auto",
+            ),
+            score = 6,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon in tunnel · CDN",
+                method = Method.PSIPHON,
+                h2 = true,
+                psiphonMode = "cdn",
+            ),
+            score = 16,
         )
         generated(
             Profile(
@@ -3732,25 +3289,6 @@ object EmergencyConnection {
             score = 21,
         )
 
-        mirrorProfiles.forEachIndexed { index, profile ->
-            if (profile.id !in existingIds) {
-                out += EmergencyCandidate(
-                    profile = sanitizeForEmergency(
-                        profile.copy(
-                            name = profile.name.ifBlank {
-                                ConfigBuilder.defaultName(profile, "")
-                            },
-                            chainProfileId = "",
-                            favorite = false,
-                            subscriptionId = "",
-                        ),
-                    ),
-                    origin = Origin.MIRROR,
-                    preserveIdentity = false,
-                    score = index / 4,
-                )
-            }
-        }
         return out
     }
 }
