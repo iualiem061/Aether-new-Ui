@@ -97,12 +97,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -1546,18 +1543,25 @@ private fun ProfileRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            // v1.0.22: the protocol-combination badge -
-                            // "VLESS → Trojan" when chained.
-                            text = (profile.chainLabel(ConnectionManager.profiles.profiles.value) ?: profile.methodLabel) + " · " +
-                                profile.peer.ifBlank {
+                            // One meta line, no echo of the title: unnamed
+                            // public configs are titled "VLESS · host:port",
+                            // so repeating method + peer underneath only
+                            // made every row read twice. Source/health stay.
+                            text = run {
+                                val method = profile.chainLabel(ConnectionManager.profiles.profiles.value)
+                                    ?: profile.methodLabel
+                                val detail = profile.peer.ifBlank {
                                     stringResource(R.string.profile_scan_mode) + ": " +
                                         stringResource(profile.scanMode.labelRes)
-                                } +
-                                if (!sourceName.isNullOrBlank()) {
-                                    " · " + subscriptionDisplayName(sourceName)
-                                } else {
-                                    ""
-                                },
+                                }
+                                val title = profile.name.trim()
+                                val parts = buildList {
+                                    if (!title.contains(method, ignoreCase = true)) add(method)
+                                    if (detail.isNotBlank() && !title.contains(detail, ignoreCase = true)) add(detail)
+                                    if (!sourceName.isNullOrBlank()) add(subscriptionDisplayName(sourceName))
+                                }
+                                parts.joinToString(" · ").ifBlank { method }
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = subColor,
                             maxLines = 1,
@@ -1879,8 +1883,6 @@ private fun SubscriptionImportCard(
     onFreeSource: (FreeSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
-    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
     val headerInteraction = remember { MutableInteractionSource() }
     val chevron by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -1891,12 +1893,9 @@ private fun SubscriptionImportCard(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
-            .drawBehind {
-                val path = Path().apply {
-                    addOutline(RoundedCornerShape(24.dp).createOutline(size, layoutDirection, this@drawBehind))
-                }
-                drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
-            }
+            // Same quiet premium hairline as every other card; the old
+            // dashed frame read as an unfinished drop zone.
+            .premiumEdge(RoundedCornerShape(24.dp))
             // v1.0.22: the cramped 12dp box the user flagged - the import
             // card now carries the same 16dp breathing room as every other
             // card on the page.
@@ -1915,13 +1914,13 @@ private fun SubscriptionImportCard(
                 Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF0B6BFF)),
+                    .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Filled.Link,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(21.dp),
                 )
             }

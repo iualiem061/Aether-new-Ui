@@ -164,7 +164,16 @@ private fun Wallpaper(
 
 @Composable
 fun AppRoot() {
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var tab by rememberSaveable {
+        val saved = ConnectionManager.settings.settings.value
+        mutableStateOf(
+            if (saved.rememberLastTab) {
+                runCatching { Tab.valueOf(saved.lastTab) }.getOrDefault(Tab.HOME)
+            } else {
+                Tab.HOME
+            },
+        )
+    }
     // v1.0.23: the advisor as a full-screen sub-page over the tab layout,
     // opened from Home's sliding dropdown. Own state + its own back handling:
     // system back closes it instead of leaving the app.
@@ -182,6 +191,11 @@ fun AppRoot() {
     val density = LocalDensity.current
     val settings by ConnectionManager.settings.settings.collectAsStateWithLifecycle()
     val state by ConnectionManager.state.collectAsStateWithLifecycle()
+    LaunchedEffect(tab, settings.rememberLastTab) {
+        if (settings.rememberLastTab && settings.lastTab != tab.name) {
+            ConnectionManager.settings.update { it.copy(lastTab = tab.name) }
+        }
+    }
     val vpnGate = com.aethergui.app.ui.LocalVpnGate.current
     // v1.1.5: the interface style picker is gone - the NEO (glass) look IS
     // the app's look now, provided once for the whole tree: every

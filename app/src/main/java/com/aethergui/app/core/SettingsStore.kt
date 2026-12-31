@@ -185,6 +185,11 @@ data class Settings(
     /** Network rule: disconnect on Wi-Fi, connect on mobile data.
      *  Transport type only - no SSID, no location permission. */
     val networkRuleWifiMobile: Boolean = false,
+    /** Privacy: keep exit country visible but mask the exact exit IP on Home. */
+    val hideExitIp: Boolean = false,
+    /** General: reopen on the last tab instead of always Home. */
+    val rememberLastTab: Boolean = false,
+    val lastTab: String = "HOME",
 )
 
 /**
@@ -352,6 +357,9 @@ class SettingsStore(context: Context) {
         connectionPreset = enumOr("connection_preset", ConnectionPreset.NONE),
         autoDisconnect = enumOr("auto_disconnect", AutoDisconnect.OFF),
         networkRuleWifiMobile = prefs.getBoolean("network_rule_wifi_mobile", false),
+        hideExitIp = prefs.getBoolean("hide_exit_ip", false),
+        rememberLastTab = prefs.getBoolean("remember_last_tab", false),
+        lastTab = prefs.getString("last_tab", "HOME") ?: "HOME",
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -440,6 +448,9 @@ class SettingsStore(context: Context) {
             putString("connection_preset", next.connectionPreset.name)
             putString("auto_disconnect", next.autoDisconnect.name)
             putBoolean("network_rule_wifi_mobile", next.networkRuleWifiMobile)
+            putBoolean("hide_exit_ip", next.hideExitIp)
+            putBoolean("remember_last_tab", next.rememberLastTab)
+            putString("last_tab", next.lastTab)
             apply()
         }
         _settings.update { next }

@@ -349,6 +349,15 @@ fun SettingsScreen(
                         }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.general_remember_last_tab),
+                            hint = stringResource(R.string.general_remember_last_tab_hint),
+                            checked = settings.rememberLastTab,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(rememberLastTab = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         // v1.0.22: the new-option ask - fresh imports get
                         // swept by the TCP tester automatically.
                         SettingSwitch(
@@ -925,6 +934,15 @@ fun SettingsScreen(
                             checked = settings.ipLookup,
                         ) { checked ->
                             ConnectionManager.settings.update { s -> s.copy(ipLookup = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.privacy_hide_exit_ip),
+                            hint = stringResource(R.string.privacy_hide_exit_ip_hint),
+                            checked = settings.hideExitIp,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(hideExitIp = checked) }
                         }
                     }
                     // v1.1.4: keep the screen to yourself - the app refuses

@@ -339,6 +339,9 @@ class CleanOptionsTest {
             subAutoUpdate = SubAutoUpdate.HOURS_12,
             autoDisconnect = AutoDisconnect.HOUR_1,
             networkRuleWifiMobile = true,
+            hideExitIp = true,
+            rememberLastTab = true,
+            lastTab = "PROFILES",
         )
         return EncryptedBackup.Payload(
             profiles = listOf(
@@ -373,6 +376,9 @@ class CleanOptionsTest {
         assertEquals(SubAutoUpdate.HOURS_12, settings.subAutoUpdate)
         assertEquals(AutoDisconnect.HOUR_1, settings.autoDisconnect)
         assertTrue(settings.networkRuleWifiMobile)
+        assertTrue(settings.hideExitIp)
+        assertTrue(settings.rememberLastTab)
+        assertEquals("PROFILES", settings.lastTab)
     }
 
     @Test

@@ -215,6 +215,8 @@
     <string name="general_confirm_disconnect_hint">قبل از بستن تونل یک بار سؤال می‌کند</string>
     <string name="general_auto_connect_open">اتصال خودکار هنگام اجرا</string>
     <string name="general_auto_connect_open_hint">با باز شدن اپ وصل می‌شود</string>
+    <string name="general_remember_last_tab">یادآوری آخرین تب</string>
+    <string name="general_remember_last_tab_hint">برنامه از همان صفحه قبلی باز می‌شود</string>
     <string name="general_clear_usage">پاک کردن تاریخچه مصرف</string>
     <string name="general_clear_usage_confirm">تاریخچه مصرف روزانه و اپ‌ها پاک شود؟</string>
     <string name="usage_cleared">تاریخچه مصرف پاک شد</string>
@@ -527,6 +529,8 @@
     <string name="privacy_zero_trace_hint">هیچ داده‌ای از فعالیت شما روی دستگاه نوشته نمی‌شود: نه گزارش سلامت، نه آمار مصرف، نه گزارش خطا، نه حافظه تست‌ها. با روشن کردن آن، همه رکوردهای موجود پاک می‌شوند.</string>
     <string name="privacy_ip_lookup">نمایش IP خروجی</string>
     <string name="privacy_ip_lookup_hint">برای نشان دادن IP روی کارت اصلی، از Cloudflare / ipify / ipinfo از طریق تونل می‌پرسد. خاموشش کنید تا هیچ سرویس بیرونی هرگز پرسیده نشود — خود تونل دست‌نخورده می‌ماند.</string>
+    <string name="privacy_hide_exit_ip">پنهان‌کردن IP دقیق خروجی</string>
+    <string name="privacy_hide_exit_ip_hint">کشور دیده می‌شود؛ آدرس در خانه پوشیده می‌ماند</string>
     <string name="privacy_erase">پاک کردن همه ردپاها</string>
     <string name="privacy_erase_confirm">گزارش سلامت، آمار مصرف، گزارش‌های خطا و حافظه تست‌ها از این دستگاه پاک شود؟ کانفیگ‌ها و تنظیمات شما دست‌نخورده می‌مانند.</string>
     <string name="privacy_erase_done">همه ردپاها پاک شد</string>

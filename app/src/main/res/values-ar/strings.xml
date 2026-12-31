@@ -215,6 +215,8 @@
     <string name="general_confirm_disconnect_hint">يسألك مرة قبل إغلاق النفق</string>
     <string name="general_auto_connect_open">اتصال عند فتح التطبيق</string>
     <string name="general_auto_connect_open_hint">يتصل فور بدء التطبيق</string>
+    <string name="general_remember_last_tab">تذكّر آخر تبويب</string>
+    <string name="general_remember_last_tab_hint">يُفتح التطبيق من الصفحة السابقة</string>
     <string name="general_clear_usage">مسح سجل الاستهلاك</string>
     <string name="general_clear_usage_confirm">حذف سجل الاستهلاك اليومي والتطبيقات؟</string>
     <string name="usage_cleared">تم مسح سجل الاستهلاك</string>
@@ -431,6 +433,8 @@
     <string name="privacy_zero_trace_hint">لا يُكتب أي شيء عن نشاطك على هذا الجهاز: لا سجل صحة، لا إحصاءات استهلاك، لا تقارير أعطال، لا ذاكرة اختبارات. تشغيله يمحو كل ما هو مسجّل بالفعل.</string>
     <string name="privacy_ip_lookup">إظهار عنوان الخروج</string>
     <string name="privacy_ip_lookup_hint">يسأل Cloudflare / ipify / ipinfo عبر النفق للحصول على العنوان في البطاقة الرئيسية. أطفئه فلا يُسأل أي طرف ثالث إطلاقًا — النفق نفسه لا يتأثر.</string>
+    <string name="privacy_hide_exit_ip">إخفاء IP الخروج الدقيق</string>
+    <string name="privacy_hide_exit_ip_hint">تبقى الدولة ظاهرة ويُخفى العنوان في الرئيسية</string>
     <string name="privacy_erase">محو كل الآثار</string>
     <string name="privacy_erase_confirm">حذف سجل الصحة وإحصاءات الاستهلاك وتقارير الأعطال وذاكرة الاختبارات من هذا الجهاز؟ تظل ملفات التعريف والإعدادات كما هي.</string>
     <string name="privacy_erase_done">تم محو كل الآثار</string>

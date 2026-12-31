@@ -459,6 +459,7 @@ fun HomeScreen(
                 colo = ip?.colo ?: "",
                 leakLabel = leakLabel,
                 dark = homeDark,
+                hideExactIp = settings.hideExitIp,
                 onOpenLeakShield = {
                     haptic(ExpressiveHaptic.Tap)
                     onOpenLeakShield()

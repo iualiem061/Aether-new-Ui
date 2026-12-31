@@ -1293,6 +1293,7 @@ fun HomeExitTicket(
     leakLabel: String,
     dark: Boolean,
     onCopyIp: (String) -> Unit,
+    hideExactIp: Boolean = false,
     onOpenLeakShield: (() -> Unit)? = null,
 ) {
     // Ticket silhouette: rounded card with semicircular notches where the
@@ -1372,7 +1373,7 @@ fun HomeExitTicket(
             Text(stringResource(R.string.home_exit_ip), color = muted(dark), fontSize = 11.sp, lineHeight = 15.sp, softWrap = true)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 AnimatedContent(
-                    targetState = ip.ifBlank { "—" },
+                    targetState = if (hideExactIp && ip.isNotBlank()) "•••.•••.•••.•••" else ip.ifBlank { "—" },
                     transitionSpec = {
                         fadeIn(tween(200)) togetherWith fadeOut(tween(130))
                     },
@@ -1383,7 +1384,7 @@ fun HomeExitTicket(
                         fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
                         softWrap = true,
                         modifier = Modifier.clickable(
-                            enabled = currentIp != "—",
+                            enabled = currentIp != "—" && !hideExactIp,
                         ) { onCopyIp(currentIp) },
                     )
                 }

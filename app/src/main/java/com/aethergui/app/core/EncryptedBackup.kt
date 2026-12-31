@@ -128,6 +128,9 @@ object EncryptedBackup {
         val connectionPreset: String = ConnectionPreset.NONE.name,
         val autoDisconnect: String = AutoDisconnect.OFF.name,
         val networkRuleWifiMobile: Boolean = false,
+        val hideExitIp: Boolean = false,
+        val rememberLastTab: Boolean = false,
+        val lastTab: String = "HOME",
     )
 
     fun Settings.toBackupSettings(): BackupSettings = BackupSettings(
@@ -192,6 +195,9 @@ object EncryptedBackup {
         connectionPreset = connectionPreset.name,
         autoDisconnect = autoDisconnect.name,
         networkRuleWifiMobile = networkRuleWifiMobile,
+        hideExitIp = hideExitIp,
+        rememberLastTab = rememberLastTab,
+        lastTab = lastTab,
     )
 
     fun BackupSettings.toSettings(): Settings = Settings(
@@ -256,6 +262,9 @@ object EncryptedBackup {
         connectionPreset = enumOr(connectionPreset, ConnectionPreset.NONE),
         autoDisconnect = enumOr(autoDisconnect, AutoDisconnect.OFF),
         networkRuleWifiMobile = networkRuleWifiMobile,
+        hideExitIp = hideExitIp,
+        rememberLastTab = rememberLastTab,
+        lastTab = lastTab,
     )
 
     private inline fun <reified T : Enum<T>> enumOr(name: String, fallback: T): T =
