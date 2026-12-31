@@ -1,6 +1,7 @@
 package com.aethergui.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +53,7 @@ fun ConfigHealthScoreCard(
 ) {
 
     val scheme = MaterialTheme.colorScheme
+    var expanded by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
     val evidenceColor = when (result.evidence) {
         ConfigHealthScore.Evidence.TUNNEL_PROVEN -> Color(0xFF22C55E)
@@ -83,23 +89,24 @@ fun ConfigHealthScoreCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .clickable { expanded = !expanded }
             .premiumFinish(shape)
             .premiumEdge(shape),
         shape = shape,
         color = scheme.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Score seat: the number, or an honest dash.
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
                         .background(
                             androidx.compose.ui.graphics.Brush.linearGradient(
@@ -114,7 +121,7 @@ fun ConfigHealthScoreCard(
                 ) {
                     Text(
                         text = result.score?.toString() ?: "—",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (result.hasScore) evidenceColor else scheme.onSurfaceVariant,
                     )
@@ -133,7 +140,8 @@ fun ConfigHealthScoreCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
-                        softWrap = true,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -182,7 +190,7 @@ fun ConfigHealthScoreCard(
                 )
             }
 
-            if (result.hasScore) {
+            if (expanded && result.hasScore) {
                 // Why this number: the three components, each only when
                 // it actually has data behind it.
                 val b = result.breakdown
@@ -214,7 +222,7 @@ fun ConfigHealthScoreCard(
                         value = it,
                     )
                 }
-            } else {
+            } else if (expanded) {
                 Text(
                     text = stringResource(R.string.config_health_empty_hint),
                     style = MaterialTheme.typography.bodySmall,

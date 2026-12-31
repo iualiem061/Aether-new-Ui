@@ -185,16 +185,11 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
     // v1.0.24: the import and batch cards fold away by default, so the
     // configs list owns the screen until they are needed.
     var subCardOpen by rememberSaveable { mutableStateOf(profiles.isEmpty()) }
-    var batchCardOpen by rememberSaveable { mutableStateOf(false) }
     // v1.0.21, Feature C: the tester's verdicts and progress.
     val healthMap by ProfileTester.health.collectAsStateWithLifecycle()
     val testProgress by ProfileTester.progress.collectAsStateWithLifecycle()
     val tunnelState by ConnectionManager.state.collectAsStateWithLifecycle()
-    // FAB shrink-on-scroll: expanded at the top, icon-only once the list
-    // is moving, so it never covers config rows while browsing.
     val listState = rememberLazyListState()
-    val fabExpanded = listState.firstVisibleItemIndex == 0 &&
-        listState.firstVisibleItemScrollOffset < 24
 
     fun norm(v: String) = v.trim().lowercase()
         .replace('ي', 'ی').replace('ك', 'ک').replace("\u200c", " ")
@@ -625,10 +620,10 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     start = 16.dp, end = 16.dp, top = 8.dp,
                     bottom = com.aethergui.app.ui.LocalNavClearance.current + 88.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
             item(key = "profiles-tools") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -726,6 +721,129 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         )
                     }
                 }
+                // Batch TCP test: ONE clear icon button beside search,
+                // like Home's speed test - no big card. Tap runs the
+                // sweep (direct-dial warning first when tunnel is off);
+                // while running it shows progress and tap cancels.
+                Box(
+                    Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (testProgress.running) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                        )
+                        .premiumEdge(CircleShape)
+                        .clickable(enabled = profiles.isNotEmpty()) {
+                            if (testProgress.running) {
+                                haptic(ExpressiveHaptic.Tap)
+                                ProfileTester.cancel()
+                            } else {
+                                haptic(ExpressiveHaptic.Confirm)
+                                if (tunnelState == ConnectionState.CONNECTED) {
+                                    ProfileTester.testAll(
+                                        scope, profiles, activeId,
+                                        ConnectionManager.latencyMs.value,
+                                    )
+                                } else {
+                                    confirmDirectBatchTest = true
+                                }
+                            }
+                        }
+                        .testTag("batch-test-button"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (testProgress.running) {
+                        CircularProgressIndicator(
+                            progress = {
+                                if (testProgress.total > 0) {
+                                    testProgress.done.toFloat() / testProgress.total
+                                } else 0f
+                            },
+                            modifier = Modifier.size(34.dp),
+                            strokeWidth = 3.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
+                        )
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.batch_cancel),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    } else {
+                        Icon(
+                            Icons.Filled.Speed,
+                            contentDescription = stringResource(R.string.batch_title),
+                            tint = if (profiles.isEmpty()) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
+            // Compact batch status: progress line while running, and the
+            // lowest-delay pick as one small pill afterwards. No card.
+            if (testProgress.running) {
+                Text(
+                    text = stringResource(
+                        R.string.batch_progress_fmt,
+                        testProgress.done, testProgress.total, testProgress.okCount,
+                    ),
+                    style = AetherTextStyles.dataSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            } else {
+                val fastest = ProfileTester.fastestProfile(profiles, healthMap)
+                val fastestMs = fastest?.let { healthMap[it.id]?.latencyMs }
+                if (fastest != null && fastestMs != null) {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .clickable {
+                                haptic(ExpressiveHaptic.Confirm)
+                                ConnectionManager.selectProfile(context, fastest.id)
+                                scope.launch {
+                                    val routeLabel = when (healthMap[fastest.id]?.probeRoute) {
+                                        ProfileTester.ProbeRoute.DIRECT ->
+                                            " · " + context.getString(R.string.batch_route_direct)
+                                        ProfileTester.ProbeRoute.VIA_TUNNEL ->
+                                            " · " + context.getString(R.string.batch_route_via_tunnel)
+                                        ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
+                                    }
+                                    snackbar.showSnackbar(
+                                        context.getString(
+                                            R.string.batch_fastest_picked,
+                                            fastest.name, fastestMs,
+                                        ) + routeLabel,
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .testTag("batch-pick-fastest"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.Speed,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.batch_fastest_fmt, fastest.name, fastestMs),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
 
             // v1.0.21, Feature A: the subscription import card - dashed frame,
@@ -738,9 +856,13 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
             // Concise premium pill: globe disc, short title + hint, chevron.
             val dashboardInteraction = remember { MutableInteractionSource() }
             Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .weight(1f)
+                    .heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
                         Brush.horizontalGradient(
@@ -763,14 +885,14 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                             )
                         }
                     }
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
                     .testTag("dashboard-open"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center,
@@ -782,25 +904,12 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         modifier = Modifier.size(22.dp),
                     )
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.dashboard_open),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        maxLines = 1,
-                    )
-                    Text(
-                        stringResource(R.string.dashboard_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f),
-                        maxLines = 1,
-                    )
-                }
-                Icon(
-                    Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = -90f },
+                Text(
+                    stringResource(R.string.dashboard_open),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -811,7 +920,9 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     haptic(ExpressiveHaptic.Tap)
                     showBuilder = true
                 },
+                modifier = Modifier.weight(1f),
             )
+            }
 
             SubscriptionImportCard(
                 url = subUrl,
@@ -841,66 +952,6 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                     else importSubscription(source.url, displayName = source.name)
                 },
                 modifier = Modifier.fillMaxWidth(),
-            )
-
-            // v1.0.21, Feature C: the batch tester - a TCP handshake sweep over
-            // every config, real progress, persisted verdicts. The tunnel, if
-            // live, is never touched (no second core is spawned).
-            // v1.0.24: the card is collapsible like the import card, and it
-            // opens ITSELF while a sweep is running so the progress is always
-            // visible; collapse again to give the list room.
-            BatchTestCard(
-                progress = testProgress,
-                totalCount = profiles.size,
-                expanded = batchCardOpen || testProgress.running,
-                onToggle = {
-                    haptic(ExpressiveHaptic.Tap)
-                    batchCardOpen = !batchCardOpen
-                },
-                onRun = {
-                    haptic(ExpressiveHaptic.Confirm)
-                    // Tunnel up: dials ride the tunnel. Tunnel down:
-                    // direct dials expose the real IP/DNS to every
-                    // config server - ask first, every time.
-                    if (tunnelState == ConnectionState.CONNECTED) {
-                        ProfileTester.testAll(
-                            scope, profiles, activeId,
-                            ConnectionManager.latencyMs.value,
-                        )
-                    } else {
-                        confirmDirectBatchTest = true
-                    }
-                },
-                onCancel = { ProfileTester.cancel() },
-                modifier = Modifier.fillMaxWidth(),
-                fastestName = ProfileTester.fastestProfile(profiles, healthMap)?.name,
-                fastestMs = ProfileTester.fastestProfile(profiles, healthMap)
-                    ?.let { healthMap[it.id]?.latencyMs },
-                fastestRoute = ProfileTester.fastestProfile(profiles, healthMap)
-                    ?.let { healthMap[it.id]?.probeRoute },
-                onPickFastest = {
-                    val fastest = ProfileTester.fastestProfile(profiles, healthMap)
-                    if (fastest != null) {
-                        haptic(ExpressiveHaptic.Confirm)
-                        ConnectionManager.selectProfile(context, fastest.id)
-                        scope.launch {
-                            val routeLabel = when (healthMap[fastest.id]?.probeRoute) {
-                                ProfileTester.ProbeRoute.DIRECT ->
-                                    " · " + context.getString(R.string.batch_route_direct)
-                                ProfileTester.ProbeRoute.VIA_TUNNEL ->
-                                    " · " + context.getString(R.string.batch_route_via_tunnel)
-                                ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
-                            }
-                            snackbar.showSnackbar(
-                                context.getString(
-                                    R.string.batch_fastest_picked,
-                                    fastest.name,
-                                    healthMap[fastest.id]?.latencyMs ?: 0L,
-                                ) + routeLabel,
-                            )
-                        }
-                    }
-                },
             )
 
             // Config health for the ACTIVE config only - one clean card,
@@ -937,7 +988,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                 }
             } else {
                     if (favourites.isNotEmpty()) {
-                        item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 16.dp), count = favourites.size) }
+                        item(key = "fav-header") { SectionEyebrow(stringResource(R.string.favorites_header), Modifier.padding(top = 8.dp), count = favourites.size) }
                         items(favourites.size, key = { "fav" + favourites[it].id }) { i ->
                             Box(
                                 Modifier
@@ -994,7 +1045,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         // single scroll with a single fling and clean
                         // gesture handoff from any card.
                         item(key = "sub-header-" + sub.id) {
-                            Box(Modifier.padding(top = 16.dp)) {
+                            Box(Modifier.padding(top = 8.dp)) {
                                 SubscriptionGroupHeader(
                                     subscription = sub,
                                     count = group.size,
@@ -1045,7 +1096,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         item(key = "all-header") {
                             SectionEyebrow(
                                 stringResource(R.string.tab_profiles).uppercase(),
-                                Modifier.padding(top = if (favourites.isEmpty() && subs.isEmpty()) 16.dp else 24.dp),
+                                Modifier.padding(top = if (favourites.isEmpty() && subs.isEmpty()) 8.dp else 14.dp),
                                 count = others.size,
                             )
                         }
@@ -1118,7 +1169,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
         ExtendedFloatingActionButton(
             text = { Text(stringResource(R.string.add_profile)) },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            expanded = fabExpanded || profiles.isEmpty(),
+            expanded = false,
             onClick = { editorFor = null; showEditor = true },
             shape = RoundedCornerShape(50),
             // ONE clean layer in every theme and state: a solid pill in
@@ -1395,16 +1446,16 @@ private fun ProfileRow(
         },
     ) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f - activeAlpha),
             interactionSource = rowInteraction,
             modifier = Modifier
                 .fillMaxWidth()
                 // Premium gradient edge on the quiet card; it fades out
                 // exactly as the active gradient fades in.
-                .premiumEdge(RoundedCornerShape(32.dp), strength = 1f - activeAlpha)
+                .premiumEdge(RoundedCornerShape(24.dp), strength = 1f - activeAlpha)
                 .softPressed(rowInteraction, pressedScale = 0.98f)
-                .clip(RoundedCornerShape(32.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.horizontalGradient(
                         // Dark: neutral lifted card; blue stays a sparing
@@ -1430,8 +1481,8 @@ private fun ProfileRow(
         ) {
             Row(
                 Modifier
-                    .heightIn(min = 84.dp)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .heightIn(min = 68.dp)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1441,7 +1492,7 @@ private fun ProfileRow(
                 // it runs, the avatar's own active border/breathing step
                 // aside so there is never a second ring inside the first.
                 Box(Modifier.livelyOrbit(negotiating)) {
-                    MethodAvatar(profile.method, 48.dp, active = active && !negotiating)
+                    MethodAvatar(profile.method, 42.dp, active = active && !negotiating)
                 }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1837,12 +1888,12 @@ private fun SubscriptionImportCard(
         label = "subChevron",
     )
     Surface(
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .drawBehind {
                 val path = Path().apply {
-                    addOutline(RoundedCornerShape(32.dp).createOutline(size, layoutDirection, this@drawBehind))
+                    addOutline(RoundedCornerShape(24.dp).createOutline(size, layoutDirection, this@drawBehind))
                 }
                 drawPath(path, color = borderColor, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash))
             }
@@ -1851,10 +1902,10 @@ private fun SubscriptionImportCard(
             // card on the page.
             .padding(0.dp),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .softPressed(headerInteraction, pressedScale = 0.975f)
@@ -1862,7 +1913,7 @@ private fun SubscriptionImportCard(
         ) {
             Box(
                 Modifier
-                    .size(44.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF0B6BFF)),
                 contentAlignment = Alignment.Center,
@@ -1874,18 +1925,12 @@ private fun SubscriptionImportCard(
                     modifier = Modifier.size(21.dp),
                 )
             }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.sub_import_title),
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.sub_import_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = stringResource(R.string.sub_import_title),
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
             Icon(
                 Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
@@ -2237,203 +2282,6 @@ private fun SubscriptionGroupHeader(
         }
     }
 }
-
-/**
- * v1.0.21, Feature C: the batch test card - gradient progress, the honest
- * "X of Y · Z healthy" counter, and one button that starts or stops the
- * sweep. The label says TCP so nobody mistakes it for a tunnel test.
- * v1.0.24: folds to its header like the import card, and pops itself open
- * while a sweep runs (the parent passes expanded = open || running).
- */
-@Composable
-private fun BatchTestCard(
-    progress: ProfileTester.Progress,
-    totalCount: Int,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    onRun: () -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-    fastestName: String? = null,
-    fastestMs: Long? = null,
-    fastestRoute: ProfileTester.ProbeRoute? = null,
-    onPickFastest: () -> Unit = {},
-) {
-    val headerInteraction = remember { MutableInteractionSource() }
-    val chevron by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = motionSpec(rememberReducedMotion(), stiffness = 520f),
-        label = "batchChevron",
-    )
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier.premiumEdge(RoundedCornerShape(32.dp)).animateContentSize(
-            animationSpec = androidx.compose.animation.core.spring(
-                dampingRatio = 0.9f,
-                stiffness = 380f,
-            ),
-        ),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-        // v1.0.22: the title, the hint and the button used to share ONE row,
-        // so on a narrow screen the Persian words shattered letter by letter
-        // (the worst defect on the Locations screenshot). The card now splits
-        // in two rows: the headline keeps its full width, the hint wraps
-        // freely beside the button.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .softPressed(headerInteraction, pressedScale = 0.975f)
-                .clickable(interactionSource = headerInteraction, indication = null, onClick = onToggle),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.batch_title),
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                )
-                if (!progress.running && totalCount > 0) {
-                    Text(
-                        text = stringResource(R.string.batch_idle_hint, totalCount),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (progress.running) {
-                Text(
-                    text = stringResource(
-                        R.string.batch_progress_fmt,
-                        progress.done,
-                        progress.total,
-                        progress.okCount,
-                    ),
-                    style = AetherTextStyles.dataSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Icon(
-                Icons.Rounded.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.graphicsLayer { rotationZ = chevron },
-            )
-        }
-        androidx.compose.animation.AnimatedVisibility(
-            visible = expanded,
-            enter = accordionEnter(),
-            exit = accordionExit(),
-        ) {
-            Column {
-                Spacer(Modifier.height(8.dp))
-                // FlowRow, not Row: the pick-fastest + test-all pair must
-                // wrap on a narrow phone instead of compressing Persian.
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (progress.running) {
-                        Button(onClick = onCancel, shape = RoundedCornerShape(50), modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.batch_cancel))
-                        }
-                    } else {
-                        // Fastest measured config, one tap to select it.
-                        // Selection only - connecting still has to prove
-                        // real traffic through the tunnel.
-                        if (fastestName != null && fastestMs != null) {
-                            Button(
-                                onClick = onPickFastest,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Speed,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.batch_pick_fastest))
-                            }
-                        }
-                        Button(
-                            onClick = onRun,
-                            enabled = totalCount > 0,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(stringResource(R.string.batch_run))
-                        }
-                    }
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !progress.running && fastestName != null && fastestMs != null,
-                    enter = accordionEnter(),
-                    exit = accordionExit(),
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.batch_fastest_fmt,
-                            fastestName.orEmpty(),
-                            fastestMs ?: 0L,
-                        ) + when (fastestRoute) {
-                            ProfileTester.ProbeRoute.DIRECT ->
-                                " · " + stringResource(R.string.batch_route_direct)
-                            ProfileTester.ProbeRoute.VIA_TUNNEL ->
-                                " · " + stringResource(R.string.batch_route_via_tunnel)
-                            ProfileTester.ProbeRoute.LIVE_TUNNEL, null -> ""
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 8.dp)
-                            .softPopOnChange(key = fastestName to fastestMs, scale = 1.04f),
-                    )
-                }
-                if (progress.running && progress.total > 0) {
-                    Spacer(Modifier.height(10.dp))
-                    // The gradient progress bar: primary into tertiary over the
-                    // surface track, 6dp tall with 3dp corners. v1.0.24: the
-                    // fill GLIDES to its new width instead of stepping.
-                    val fraction by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = (progress.done.toFloat() / progress.total.toFloat()).coerceIn(0.02f, 1f),
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = 1f,
-                            stiffness = 220f,
-                        ),
-                        label = "batchFill",
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            // The sweep is alive: one light band rides the
-                            // track while probes run (capped clock).
-                            .livelyShimmer(enabled = progress.running, bandAlpha = 0.14f),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(fraction)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(
-                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primary,
-                                            MaterialTheme.colorScheme.tertiary,
-                                        ),
-                                    ),
-                                ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-    }
 
 /** Manual repository: paste any subscription/repository link; format
  *  (plain / base64 / Clash YAML, GitHub blob or raw) is auto-detected,

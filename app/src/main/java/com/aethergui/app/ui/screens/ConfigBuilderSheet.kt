@@ -104,20 +104,20 @@ fun ConfigBuilderEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .premiumEdge(RoundedCornerShape(50))
             .softPressed(interaction, pressedScale = 0.98f)
             .clickable(interactionSource = interaction, indication = null) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag("config-builder-open"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(36.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
@@ -136,29 +136,14 @@ fun ConfigBuilderEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 )
             }
         }
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.builder_open),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-            )
-            Text(
-                stringResource(
-                    if (builderState.running) {
-                        R.string.builder_entry_running
-                    } else {
-                        R.string.builder_hint
-                    },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        Icon(
-            Icons.Rounded.KeyboardArrowDown,
-            contentDescription = null,
-            modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = -90f },
+        Text(
+            stringResource(
+                if (builderState.running) R.string.builder_entry_running
+                else R.string.builder_open,
+            ),
+            style = MaterialTheme.typography.titleSmallEmphasized,
+            maxLines = 2,
+            modifier = Modifier.weight(1f),
         )
     }
 }
