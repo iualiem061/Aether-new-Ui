@@ -255,8 +255,8 @@ class EmergencyConnectionTest {
 
     @Test
     fun freshDeadHealthLosesToUnknown() {
-        val dead = xray("dead")
-        val unknown = xray("unknown", address = "other.example.com")
+        val dead = Profile(id="dead",name="dead",method=Method.MASQUE,sni="a.example.com")
+        val unknown = Profile(id="unknown",name="unknown",method=Method.MASQUE,sni="b.example.com")
         val health = mapOf(
             "dead" to ProfileTester.ProfileHealth(
                 profileId = "dead",
@@ -292,42 +292,28 @@ class EmergencyConnectionTest {
     }
 
     @Test
-    fun mergeVaultNeverDestroysAndPreservesFallbacks() {
-        val profile = xray("v")
+    fun mergeVaultNeverDestroysAndDropsPublicConfigs() {
+        val profile = Profile(id = "m", name = "m", method = Method.MASQUE)
         val previous = EmergencyConnection.Vault(
             createdAt = now - 1_000,
             expiresAt = now + 1_000,
-            profiles = listOf(profile),
+            profiles = listOf(profile, xray("v")),
             ipFallbacks = mapOf("v" to "8.8.8.8"),
             manifestEnvelope = "cached",
         )
-        // Empty pick: previous vault survives untouched.
-        assertEquals(
-            previous,
-            EmergencyConnection.mergeVault(previous, emptyList(), emptyMap(), now),
+        // Empty pick: core routes survive, public configs are dropped.
+        val kept = EmergencyConnection.mergeVault(
+            previous, emptyList(), emptyMap(), now,
         )
-        // Refresh with no new resolution: fallback and manifest kept.
+        assertNotNull(kept)
+        assertEquals(listOf("m"), kept.profiles.map { it.id })
+        assertTrue(kept.ipFallbacks.isEmpty())
         val refreshed = EmergencyConnection.mergeVault(
-            previous, listOf(profile), emptyMap(), now,
+            previous, listOf(profile, xray("v2")), emptyMap(), now,
         )
         assertNotNull(refreshed)
-        assertEquals("8.8.8.8", refreshed.ipFallbacks["v"])
+        assertTrue(refreshed.profiles.none { it.method.xrayFamily })
         assertEquals("cached", refreshed.manifestEnvelope)
-        // A poisoned/private resolution is never stored.
-        val poisoned = EmergencyConnection.mergeVault(
-            null, listOf(profile), mapOf("v" to "192.168.1.5"), now,
-        )
-        assertNotNull(poisoned)
-        assertTrue(poisoned.ipFallbacks.isEmpty())
-        // Hostname changed: the old fallback no longer belongs to it.
-        val moved = EmergencyConnection.mergeVault(
-            previous,
-            listOf(profile.copy(xrayAddress = "moved.example.com")),
-            emptyMap(),
-            now,
-        )
-        assertNotNull(moved)
-        assertTrue(moved.ipFallbacks.isEmpty())
     }
 
     @Test
