@@ -28,8 +28,8 @@ android {
         applicationId = "com.aethergui.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 54
-        versionName = "1.2.17"
+        versionCode = 55
+        versionName = "1.2.18"
 
         // Bundled aether core version (kept in app/src/main/jniLibs/<abi>/libaether.so).
         // Update this together with the binary when upgrading the core.
