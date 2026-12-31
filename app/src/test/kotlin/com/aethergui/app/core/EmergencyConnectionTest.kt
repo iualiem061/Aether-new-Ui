@@ -540,8 +540,8 @@ class EmergencyConnectionTest {
             "src/main/assets/emergency-manifest.json",
         ).readText()
         assertTrue(
+            bundled.trim() == file.readText().trim(),
             "bundled asset must match the shipped manifest",
-            bundled.trim() == envelope.trim(),
         )
         assertTrue(manifest.sources.all { it.urls.size >= 4 })
         assertTrue(manifest.expiresAt > System.currentTimeMillis())
