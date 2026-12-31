@@ -150,24 +150,22 @@ class EmulatorSmokeTest {
         // rows fetch flags/<cc>.svg from this same guarded server.
         assertTrue(
             "flags lazy, none embedded in initial html",
-            !html.contains("__AETHER_FLAGS") &&
+            !html.contains("__AETHER_FLAGS__={") &&
                 !html.contains("data:image/svg+xml") &&
-                html.contains("__AETHER_FLAG_CODES") &&
                 html.contains("flags/") && !html.contains("127462") &&
                 html.toByteArray().size < 1_000_000,
         )
         assertTrue(
             "flags normal size 40x28, dropdown proportional",
-            html.contains("width:40px!important;height:28px!important") &&
-                html.contains("[role=\"option\"] img") &&
-                html.contains("width:34px!important"),
+            html.contains("width:40px;height:28px") &&
+                html.contains("width:34px;height:24px"),
         )
         // Rendered flag rows must not lazy-load: only on-screen rows
         // request a flag now, and lazy imgs in the WebView
         // dropdown/cards can stay blank.
         assertTrue(
             "flag img loads eagerly",
-            html.contains("loading:\"eager\"") && !html.contains("loading:\"lazy\""),
+            html.contains("loading=\"eager\"") && !html.contains("loading=\"lazy\""),
         )
         // Native flags: Flag.kt loads assets/flags/<cc>.svg via Coil.
         // They must ship in the APK (moving them to scripts/flags

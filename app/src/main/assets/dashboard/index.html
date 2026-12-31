@@ -262,7 +262,7 @@ function filtered(){const q=state.search.trim().toLowerCase();const favs=favorit
   &&(!q||c.host.toLowerCase().includes(q)||c.countryCode.toLowerCase().includes(q)||c.protocol.includes(q)||countryName(c.countryCode).toLowerCase().includes(q)))
   .map(c=>({...c,isFav:favIds.has(c.id)}))}
 function flagHtml(code,sm){if(!code||!/^[A-Z]{2}$/.test(code))return `<span class="flag-fallback">◎</span>`;
- const src=(window.__AETHER_FLAGS__&&window.__AETHER_FLAGS__[code])||`flags/${code.toLowerCase()}.svg`;return `<img class="flag${sm?" sm":""}" src="${src}" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.outerHTML='<span class=flag-fallback>${code}</span>'">`}
+ const src=(window.__AETHER_FLAGS__&&window.__AETHER_FLAGS__[code])||`flags/${code.toLowerCase()}.svg`;return `<img class="flag${sm?" sm":""}" src="${src}" alt="" aria-hidden="true" loading="eager" decoding="async" onerror="this.outerHTML='<span class=flag-fallback>${code}</span>'">`}
 function badges(c){const b=[`<span class="badge">${t().verified}</span>`];
  if(c.inIran)b.push(`<span class="badge iran">${t().iran}</span>`);
  if(c.inFast)b.push(`<span class="badge">${t().fast}</span>`);
