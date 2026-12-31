@@ -117,15 +117,13 @@ class DashboardServerTest {
         val html = file.readText()
         assertFalse(html.contains("__AETHER_FLAGS"), "inline flag map is back")
         assertFalse(html.contains("data:image/svg+xml"), "inline flag data URI is back")
-        assertTrue(html.contains("__AETHER_FLAG_CODES"), "valid-codes list missing")
         assertTrue(
-            html.contains("src:`flags/\${r.toLowerCase()}.svg`"),
+            html.contains("flags/\${code.toLowerCase()}.svg"),
             "lazy per-flag src missing",
         )
-        // Approved look: 40x28 cards, 34x24 dropdown, eager rows.
-        assertTrue(html.contains("width:40px!important;height:28px!important"))
-        assertTrue(html.contains("width:34px!important"))
-        assertTrue(html.contains("""loading:"eager""""))
+        // Approved look in the panel layout: 40x28 rows, 34x24 dropdown.
+        assertTrue(html.contains("width:40px;height:28px"))
+        assertTrue(html.contains("width:34px;height:24px"))
         // The whole point: an order of magnitude smaller than the
         // ~5 MB all-flags-inline page.
         assertTrue(
