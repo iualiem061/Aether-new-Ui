@@ -208,4 +208,320 @@ class EmergencyConnectionTest {
             ),
         )
     }
+
+    @Test
+    fun manifestUrlGuardRefusesLocalhostTricksAndPaddedIps() {
+        assertTrue(!EmergencyConnection.isSafeManifestUrl("https://localhost./a.txt"))
+        assertTrue(!EmergencyConnection.isSafeManifestUrl("https://foo.localhost/a.txt"))
+        assertTrue(!EmergencyConnection.isSafeManifestUrl("https://0177.0.0.1/a.txt"))
+        assertTrue(!EmergencyConnection.isSafeManifestUrl("https://2130706433/a.txt"))
+        assertTrue(!EmergencyConnection.isSafeManifestUrl("https://example.com:22/a.txt"))
+        assertTrue(EmergencyConnection.isSafeManifestUrl("https://example.com:8443/a.txt"))
+        assertTrue(EmergencyConnection.isSafeManifestUrl("https://8.8.8.8/a.txt"))
+        assertTrue(!EmergencyConnection.isPublicIpv4("192.168.0.1"))
+        assertTrue(!EmergencyConnection.isPublicIpv4("100.64.0.1"))
+        assertTrue(!EmergencyConnection.isPublicIpv4("203.0.113.9"))
+        assertTrue(EmergencyConnection.isPublicIpv4("8.8.4.4"))
+    }
+
+    @Test
+    fun manifestCapsAndImmortalManifestsAreRefused() {
+        val pair = keyPair()
+        val publicB64 = Base64.getEncoder().encodeToString(pair.public.encoded)
+        val immortal = payload(expiresAt = now + 500L * 86_400_000)
+        assertNull(
+            EmergencyConnection.verifyManifest(
+                signedEnvelope(immortal, pair), now, publicB64,
+            ),
+        )
+        val manySources = (1..40).joinToString(",") {
+            """{"name":"s$it","urls":["https://example.com/$it.txt"]}"""
+        }
+        val bloated = """{"version":1,"issuedAt":$now,""" +
+            """"expiresAt":${now + 86_400_000},"manifestMirrors":[],""" +
+            """"sources":[$manySources],"snis":[]}"""
+        assertNull(
+            EmergencyConnection.verifyManifest(
+                signedEnvelope(bloated, pair), now, publicB64,
+            ),
+        )
+    }
+
+    @Test
+    fun candidateKeyKeepsTransportTwinsDistinct() {
+        val h3 = Profile(id = "a", name = "m", method = Method.MASQUE, sni = "chatgpt.com")
+        val h2 = h3.copy(id = "b", h2 = true)
+        assertTrue(
+            EmergencyConnection.candidateKey(h3) !=
+                EmergencyConnection.candidateKey(h2),
+        )
+        val picked = EmergencyConnection.selectVaultProfiles(
+            listOf(h3, h2), emptyMap(), activeProfileId = null, limit = 4, nowMs = now,
+        )
+        assertEquals(2, picked.size)
+    }
+
+    @Test
+    fun freshDeadHealthLosesToUnknown() {
+        val dead = xray("dead")
+        val unknown = xray("unknown", address = "other.example.com")
+        val health = mapOf(
+            "dead" to ProfileTester.ProfileHealth(
+                profileId = "dead",
+                latencyMs = null,
+                state = ProfileTester.HealthState.DEAD.name,
+                testedAt = now,
+            ),
+        )
+        val picked = EmergencyConnection.selectVaultProfiles(
+            listOf(dead, unknown), health, activeProfileId = null, limit = 1, nowMs = now,
+        )
+        assertEquals("unknown", picked.first().id)
+    }
+
+    @Test
+    fun sanitizeStripsDirectRoutingAndSecretsWithFreshId() {
+        val dirty = Profile(
+            id = "keep-me", name = "m", method = Method.MASQUE,
+            routeDirect = "example.com", extraArgs = "--bind 0.0.0.0:1",
+            httpProxyPort = 8080, zeroTrustAccessToken = "secret",
+        )
+        val clean = EmergencyConnection.sanitizeForEmergency(dirty)
+        assertEquals("", clean.routeDirect)
+        assertEquals("", clean.extraArgs)
+        assertEquals(0, clean.httpProxyPort)
+        assertEquals("", clean.zeroTrustAccessToken)
+        assertTrue(clean.id != dirty.id)
+        val alreadyClean = Profile(id = "same", name = "m", method = Method.MASQUE)
+        assertEquals(
+            "same",
+            EmergencyConnection.sanitizeForEmergency(alreadyClean).id,
+        )
+    }
+
+    @Test
+    fun mergeVaultNeverDestroysAndPreservesFallbacks() {
+        val profile = xray("v")
+        val previous = EmergencyConnection.Vault(
+            createdAt = now - 1_000,
+            expiresAt = now + 1_000,
+            profiles = listOf(profile),
+            ipFallbacks = mapOf("v" to "8.8.8.8"),
+            manifestEnvelope = "cached",
+        )
+        // Empty pick: previous vault survives untouched.
+        assertEquals(
+            previous,
+            EmergencyConnection.mergeVault(previous, emptyList(), emptyMap(), now),
+        )
+        // Refresh with no new resolution: fallback and manifest kept.
+        val refreshed = EmergencyConnection.mergeVault(
+            previous, listOf(profile), emptyMap(), now,
+        )
+        assertNotNull(refreshed)
+        assertEquals("8.8.8.8", refreshed.ipFallbacks["v"])
+        assertEquals("cached", refreshed.manifestEnvelope)
+        // A poisoned/private resolution is never stored.
+        val poisoned = EmergencyConnection.mergeVault(
+            null, listOf(profile), mapOf("v" to "192.168.1.5"), now,
+        )
+        assertNotNull(poisoned)
+        assertTrue(poisoned.ipFallbacks.isEmpty())
+        // Hostname changed: the old fallback no longer belongs to it.
+        val moved = EmergencyConnection.mergeVault(
+            previous,
+            listOf(profile.copy(xrayAddress = "moved.example.com")),
+            emptyMap(),
+            now,
+        )
+        assertNotNull(moved)
+        assertTrue(moved.ipFallbacks.isEmpty())
+    }
+
+    @Test
+    fun vaultRefreshDecision() {
+        val fresh = EmergencyConnection.VaultInfo(
+            exists = true, fresh = true, profileCount = 3,
+            createdAt = now, expiresAt = now + 1_000,
+        )
+        assertTrue(!EmergencyConnection.vaultNeedsRefresh(fresh, now))
+        assertTrue(
+            EmergencyConnection.vaultNeedsRefresh(
+                fresh.copy(createdAt = now - 8L * 86_400_000), now,
+            ),
+        )
+        assertTrue(
+            EmergencyConnection.vaultNeedsRefresh(
+                EmergencyConnection.VaultInfo(), now,
+            ),
+        )
+    }
+
+    @Test
+    fun wavesReachMirrorAndSlowStarterInFirstWave() {
+        val candidates = mutableListOf<EmergencyConnection.EmergencyCandidate>()
+        repeat(12) { i ->
+            candidates += EmergencyConnection.EmergencyCandidate(
+                xray("vault$i", address = "vault$i.example.com"),
+                EmergencyConnection.Origin.VAULT,
+            )
+        }
+        candidates += EmergencyConnection.EmergencyCandidate(
+            xray("mirror", Method.TROJAN, address = "mirror.example.com"),
+            EmergencyConnection.Origin.MIRROR,
+        )
+        candidates += EmergencyConnection.EmergencyCandidate(
+            Profile(id = "psi", name = "psiphon", method = Method.PSIPHON_ONLY),
+            EmergencyConnection.Origin.AETHER_LADDER,
+        )
+        val waves = EmergencyConnection.buildWaves(
+            candidates, EmergencyConnection.Outage.FILTERED,
+        )
+        val first = waves.first()
+        assertTrue(first.any { it.origin == EmergencyConnection.Origin.MIRROR })
+        assertTrue(first.any { it.profile.id == "psi" })
+        assertTrue(waves.size <= 6)
+        assertTrue(waves.flatten().size <= 18)
+    }
+
+    @Test
+    fun wavesDedupeKeepsBestOriginAndAvoidsSameHost() {
+        val vaultCopy = EmergencyConnection.EmergencyCandidate(
+            xray("a"), EmergencyConnection.Origin.VAULT,
+        )
+        val mirrorTwin = EmergencyConnection.EmergencyCandidate(
+            xray("b"), EmergencyConnection.Origin.MIRROR,
+        )
+        val sameHost = EmergencyConnection.EmergencyCandidate(
+            xray("c", Method.TROJAN), EmergencyConnection.Origin.MIRROR,
+        )
+        val waves = EmergencyConnection.buildWaves(
+            listOf(mirrorTwin, sameHost, vaultCopy),
+            EmergencyConnection.Outage.FILTERED,
+        )
+        val flat = waves.flatten()
+        assertEquals(2, flat.size)
+        assertTrue(flat.any { it.origin == EmergencyConnection.Origin.VAULT })
+    }
+
+    @Test
+    fun dnsDownPrefersIpFallbackAndWaveBudgetCoversSlow() {
+        val hostname = EmergencyConnection.EmergencyCandidate(
+            xray("host"), EmergencyConnection.Origin.VAULT,
+        )
+        val ip = EmergencyConnection.EmergencyCandidate(
+            EmergencyConnection.ipFallbackClone(xray("host2"), "8.8.8.8"),
+            EmergencyConnection.Origin.IP_FALLBACK,
+        )
+        assertTrue(
+            EmergencyConnection.candidateRank(
+                ip, EmergencyConnection.Outage.DNS_DOWN,
+            ) < EmergencyConnection.candidateRank(
+                hostname, EmergencyConnection.Outage.DNS_DOWN,
+            ),
+        )
+        val slowWave = listOf(
+            EmergencyConnection.EmergencyCandidate(
+                Profile(id = "p", name = "p", method = Method.PSIPHON_ONLY),
+                EmergencyConnection.Origin.AETHER_LADDER,
+            ),
+        )
+        assertTrue(
+            EmergencyConnection.waveBudgetMs(slowWave) >
+                ConfigBuilder.budgetSecs(slowWave.first().profile) * 1_000L,
+        )
+    }
+
+    @Test
+    fun tcpScreenScoresAnsweredAboveSilent() {
+        val answered = EmergencyConnection.EmergencyCandidate(
+            xray("a"), EmergencyConnection.Origin.MIRROR,
+        )
+        val silent = EmergencyConnection.EmergencyCandidate(
+            xray("b", address = "b.example.com"),
+            EmergencyConnection.Origin.MIRROR,
+        )
+        val scored = EmergencyConnection.applyTcpScreen(
+            listOf(answered, silent), mapOf("a" to 120L, "b" to null),
+        )
+        assertTrue(scored[0].score < 0)
+        assertTrue(scored[1].score > 0)
+    }
+
+    @Test
+    fun mirrorSelectionCapsHostsAndRefusesLanEndpoints() {
+        assertTrue(
+            !EmergencyConnection.isPublicXrayEndpoint(
+                xray("lan", address = "192.168.1.10"),
+            ),
+        )
+        assertTrue(
+            !EmergencyConnection.isPublicXrayEndpoint(
+                xray("local", address = "router.local"),
+            ),
+        )
+        assertTrue(
+            EmergencyConnection.isPublicXrayEndpoint(
+                xray("pub", address = "cdn.example.com"),
+            ),
+        )
+        val oneHost = (1..10).map { i ->
+            xray("h$i").copy(xrayId = "00000000-0000-0000-0000-%012d".format(i))
+        }
+        val other = listOf(xray("o1", address = "other.example.com"))
+        val picked = EmergencyConnection.selectMirrorCandidates(
+            listOf(oneHost, other), limit = 24,
+        )
+        assertTrue(picked.count { it.xrayAddress == "cdn.example.com" } <= 4)
+        assertTrue(picked.any { it.id == "o1" })
+    }
+
+    @Test
+    fun dnsResponseShapeIsChecked() {
+        val txid = 0x1234
+        val good = ByteArray(32)
+        good[0] = 0x12; good[1] = 0x34
+        good[2] = 0x81.toByte(); good[3] = 0x80.toByte()
+        good[7] = 1 // one answer
+        assertTrue(EmergencyConnection.isValidDnsResponse(good, 32, txid))
+        val query = good.copyOf()
+        query[2] = 0x01 // QR clear: a query, not a response
+        assertTrue(!EmergencyConnection.isValidDnsResponse(query, 32, txid))
+        val noAnswers = good.copyOf()
+        noAnswers[7] = 0
+        assertTrue(!EmergencyConnection.isValidDnsResponse(noAnswers, 32, txid))
+        assertTrue(!EmergencyConnection.isValidDnsResponse(good, 32, 0x9999))
+    }
+
+    @Test
+    fun tcpDownUdpUpIsFilteredNotNoRoute() {
+        assertEquals(
+            EmergencyConnection.Outage.FILTERED,
+            EmergencyConnection.classify(
+                hasNetwork = true, validated = true, captive = false,
+                dnsOk = true, tcpOk = false, udpOk = true,
+            ),
+        )
+    }
+
+    @Test
+    fun manifestMirrorOrderMergesSignedRotation() {
+        val cached = EmergencyConnection.Manifest(
+            version = 1, issuedAt = now, expiresAt = now + 1_000,
+            manifestMirrors = listOf(
+                "https://mirror.example.com/manifest.json",
+                "https://192.168.0.1/manifest.json",
+                EmergencyConnection.MANIFEST_MIRRORS.first(),
+            ),
+            sources = listOf(
+                EmergencyConnection.ManifestSource(
+                    "s", listOf("https://example.com/c.txt"),
+                ),
+            ),
+        )
+        val order = EmergencyConnection.manifestMirrorOrder(cached)
+        assertTrue(order.contains("https://mirror.example.com/manifest.json"))
+        assertTrue(order.none { it.contains("192.168") })
+        assertEquals(order.size, order.distinct().size)
+    }
 }

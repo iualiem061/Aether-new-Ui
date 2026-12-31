@@ -174,6 +174,19 @@ object ConfigBuilder {
     @Volatile
     private var currentProcess: Process? = null
 
+    /** Every probe core currently spawned, race waves included, so a
+     *  cancel can kill them all at once instead of waiting out a
+     *  blocking trace fetch against a live SOCKS port. */
+    private val probeProcesses: MutableSet<Process> =
+        java.util.Collections.newSetFromMap(
+            java.util.concurrent.ConcurrentHashMap<Process, Boolean>(),
+        )
+
+    fun cancelProbeProcesses() {
+        probeProcesses.forEach { runCatching { it.destroyForcibly() } }
+        runCatching { currentProcess?.destroyForcibly() }
+    }
+
     // ------------------------------------------------------------ picks --
 
     /** Countries the auto ladder can positively steer to: the union
@@ -425,11 +438,13 @@ object ConfigBuilder {
         else -> PROBE_PORT
     }
 
-    /** Per-candidate budget handed to the core / probe loop. */
+    /** Per-candidate budget handed to the core / probe loop. The
+     *  confirming trace is reserved inside it (see probe), so these
+     *  are whole-attempt budgets, not first-trace deadlines. */
     fun budgetSecs(profile: Profile): Int = when (profile.method) {
         Method.PSIPHON, Method.PSIPHON_ONLY, Method.PSIPHON_REVERSE -> 150
         Method.TOR, Method.TOR_ONLY, Method.TOR_REVERSE -> 120
-        else -> if (profile.method.xrayFamily) 45 else 65
+        else -> if (profile.method.xrayFamily) 40 else 60
     }
 
     /**
@@ -458,6 +473,11 @@ object ConfigBuilder {
             return FailReason.UNSTABLE
         }
         val confirmLoc = confirm.loc.trim().uppercase(Locale.US)
+        // A confirming answer with no country cannot confirm a
+        // foreign/pinned exit; it may have landed home between traces.
+        if ((requireForeign || expected.isNotEmpty()) && confirmLoc.isBlank()) {
+            return FailReason.UNSTABLE
+        }
         if (expected.isNotEmpty() && confirmLoc.isNotEmpty() && confirmLoc != expected) {
             return FailReason.WRONG_COUNTRY
         }
@@ -490,7 +510,7 @@ object ConfigBuilder {
      * cleanup before it settles.
      */
     fun cancel() {
-        runCatching { currentProcess?.destroyForcibly() }
+        cancelProbeProcesses()
         job?.cancel()
     }
 
@@ -518,13 +538,17 @@ object ConfigBuilder {
             val winner = kotlinx.coroutines.CompletableDeferred<Attempt?>()
             val jobs = wave.mapIndexed { index, candidate ->
                 async {
-                    val attempt = runCatching {
+                    val attempt = try {
                         probe(
                             context.applicationContext, candidate,
                             portOffset = index,
                             preserveIdentity = candidate.preserveIdentity,
                         )
-                    }.getOrNull()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
                     if (attempt?.status == Status.PASSED) {
                         winner.complete(attempt)
                     }
@@ -537,9 +561,36 @@ object ConfigBuilder {
                     winner.complete(null)
                 }
             }
-            val result = winner.await()
-            jobs.forEach { it.cancel() }
-            result
+            try {
+                val result = winner.await()
+                // Losers are cancelled AND joined before returning:
+                // their cores hold the probe/auxiliary ports and
+                // identity cleanup, and the next wave - or the real
+                // session - must not collide with a dying probe.
+                jobs.forEach { it.cancel() }
+                withContext(NonCancellable) {
+                    val joined = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                        jobs.forEach { runCatching { it.join() } }
+                        true
+                    }
+                    if (joined == null) {
+                        cancelProbeProcesses()
+                        kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                            jobs.forEach { runCatching { it.join() } }
+                        }
+                    }
+                }
+                result
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) {
+                    jobs.forEach { it.cancel() }
+                    cancelProbeProcesses()
+                    kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                        jobs.forEach { runCatching { it.join() } }
+                    }
+                }
+                throw e
+            }
         }
     }
 
@@ -773,9 +824,21 @@ object ConfigBuilder {
                         )
                     }
                     // Own temp file, deleted in finally: it carries
-                    // the server credentials.
-                    val file = File(context.cacheDir, "builder-xray-$portOffset.json")
-                    file.writeText(XrayConfig.configJson(profile, socksPort, false))
+                    // the server credentials. Unique per probe, so a
+                    // previous wave's file can never be read by this
+                    // core or left behind by a killed one. The saved
+                    // chain hop is resolved exactly as at connect:
+                    // proving the direct shape and then connecting
+                    // the chained one would prove the wrong route.
+                    val hop = ConnectionManager.profiles.byId(profile.chainProfileId)
+                        ?.takeIf { XrayConfig.unsupportedReason(it) == null }
+                    val file = File(
+                        context.cacheDir,
+                        "builder-xray-$portOffset-${UUID.randomUUID()}.json",
+                    )
+                    file.writeText(
+                        XrayConfig.configJson(profile, socksPort, false, hop),
+                    )
                     xrayConfigFile = file
                     command = listOf(
                         XrayProcess.corePath(context), "run", "-c", file.absolutePath,
@@ -815,6 +878,7 @@ object ConfigBuilder {
                 val pb = ProcessBuilder(command).redirectErrorStream(true)
                 pb.environment().putAll(env)
                 proc = pb.start()
+                proc?.let { probeProcesses += it }
                 if (portOffset == 0) currentProcess = proc
                 val startedAt = System.currentTimeMillis()
                 val drain = Thread({
@@ -841,16 +905,19 @@ object ConfigBuilder {
                 drain.isDaemon = true
                 drain.start()
 
-                val deadline = startedAt + budget * 1000L + 10_000L
+                // The confirming trace is reserved inside the budget:
+                // a first answer at the last second with no time to
+                // confirm it is not a pass.
+                val deadline = startedAt + budget * 1000L
+                val firstDeadline = deadline - 9_000L
                 var first: IpInfo? = null
                 var firstAt = 0L
-                while (isActive && System.currentTimeMillis() < deadline) {
+                delay(700)
+                while (isActive && System.currentTimeMillis() < firstDeadline) {
                     if (fatal.get() != null) break
                     if (!proc.isAlive) break
-                    delay(2_000)
-                    if (fatal.get() != null || !proc.isAlive) break
-                    val remaining = (deadline - System.currentTimeMillis())
-                        .coerceIn(1_000L, 7_000L).toInt()
+                    val remaining = (firstDeadline - System.currentTimeMillis())
+                        .coerceIn(1_000L, 5_000L).toInt()
                     val info = IpInfoFetcher.fetchAny(port, timeoutMs = remaining)
                     if (info != null && info.ip.isNotBlank() && info.loc.isNotBlank()) {
                         first = info
@@ -860,6 +927,8 @@ object ConfigBuilder {
                     // An answer without a country proves traffic but
                     // not the exit; keep polling inside the budget
                     // rather than passing or failing on half a fact.
+                    if (fatal.get() != null || !proc.isAlive) break
+                    delay(800)
                 }
 
                 if (first == null) {
@@ -881,7 +950,9 @@ object ConfigBuilder {
                 // can be luck, two are a working config.
                 delay(600)
                 val confirmStarted = System.currentTimeMillis()
-                val confirm = IpInfoFetcher.fetchAny(port, timeoutMs = 8_000)
+                val confirmBudget = (deadline - confirmStarted)
+                    .coerceIn(2_000L, 8_000L).toInt()
+                val confirm = IpInfoFetcher.fetchAny(port, timeoutMs = confirmBudget)
                 val steadyMs = System.currentTimeMillis() - confirmStarted
                 val fail = verdict(
                     candidate.expectedCountry,
@@ -921,6 +992,7 @@ object ConfigBuilder {
                             proc.waitFor(2, TimeUnit.SECONDS)
                         }
                     }
+                    proc?.let { probeProcesses -= it }
                     if (currentProcess === proc) currentProcess = null
                     runCatching { xrayConfigFile?.delete() }
                     if (!passed && !preserveIdentity && !profile.method.xrayFamily) {

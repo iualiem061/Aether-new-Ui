@@ -206,6 +206,20 @@ class ConfigBuilderTest {
         )
     }
 
+    @Test
+    fun confirmWithoutCountryCannotConfirmForeignExit() {
+        assertEquals(
+            ConfigBuilder.FailReason.UNSTABLE,
+            ConfigBuilder.verdict("", true, info("NL"), info("")),
+        )
+        assertEquals(
+            ConfigBuilder.FailReason.UNSTABLE,
+            ConfigBuilder.verdict("US", true, info("US"), info("")),
+        )
+        // Unpinned, home-allowed candidates keep the old rule.
+        assertNull(ConfigBuilder.verdict("", false, info("IR"), info("")))
+    }
+
     // ------------------------------------------------------------ manual --
 
     @Test

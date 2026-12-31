@@ -204,6 +204,11 @@ object NetworkAdvisor {
 
     /** Starts the full analysis. [baseProfile] seeds the SNI candidates. */
     fun start(context: Context, baseProfile: Profile): Job {
+        // Emergency/builder probe cores own the scratch and auxiliary
+        // ports; an advisor run beside them would measure collisions.
+        if (EmergencyConnection.isRunning || ConfigBuilder.isRunning) {
+            return scope.launch { }
+        }
         // A healthy double-tap still reuses the live run; a run that is only
         // winding down (STOP was just pressed) must never eat a fresh start -
         // the person expects the button to answer instantly, every time.
@@ -864,6 +869,11 @@ object NetworkAdvisor {
      *  Shares the single job slot with the main analysis so the two can
      *  never overlap the scratch port. */
     fun startLocationTest(context: Context): Job {
+        // Emergency/builder probe cores own the scratch and auxiliary
+        // ports; an advisor run beside them would measure collisions.
+        if (EmergencyConnection.isRunning || ConfigBuilder.isRunning) {
+            return scope.launch { }
+        }
         // v1.1.7: the same fresh-start contract as the main analysis - a
         // winding-down run never eats the button.
         if (isRunning && !stopRequested) return job!!

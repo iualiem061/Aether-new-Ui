@@ -510,6 +510,9 @@ object ProfileTester {
      * strand the `running` flag again; the caller's scope is ignored.
      */
     fun testAll(scope: CoroutineScope, profiles: List<Profile>, activeId: String?, liveLatencyMs: Long?) {
+        // Direct endpoint dials beside an emergency race would leak
+        // around the paused tunnel and contend with its probes.
+        if (EmergencyConnection.isRunning) return
         if (_progress.value.running) return
         job?.cancel()
         val gen = ++generation
@@ -611,6 +614,7 @@ object ProfileTester {
      *  v1.0.22: same own-scope rule as the batch - a dismissed UI can never
      *  cancel the dial that was already promised to the user. */
     fun testSingle(scope: CoroutineScope, profile: Profile, isLiveActive: Boolean, liveLatencyMs: Long?) {
+        if (EmergencyConnection.isRunning) return
         ownScope.launch {
             val verdict = runCatching {
                 testOne(profile, isLiveActive, liveLatencyMs)

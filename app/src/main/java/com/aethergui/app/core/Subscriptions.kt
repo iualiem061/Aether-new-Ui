@@ -450,17 +450,31 @@ object Subscriptions {
         url: String,
         timeoutConnectMs: Int = 8_000,
         timeoutReadMs: Int = 20_000,
-    ): String = fetchWithInfo(context, url, timeoutConnectMs, timeoutReadMs).body
+        requireHttps: Boolean = false,
+    ): String = fetchWithInfo(
+        context, url, timeoutConnectMs, timeoutReadMs, requireHttps,
+    ).body
 
+    /**
+     * [requireHttps] is the emergency-bootstrap rule: the URL and
+     * every redirect hop must stay https on a public host, so a
+     * mirror cannot downgrade the fetch to plaintext or bounce it
+     * at a LAN address. Ordinary subscriptions keep the permissive
+     * behaviour their providers rely on.
+     */
     suspend fun fetchWithInfo(
         context: Context?,
         url: String,
         timeoutConnectMs: Int = 8_000,
         timeoutReadMs: Int = 20_000,
+        requireHttps: Boolean = false,
     ): FetchResult = withContext(Dispatchers.IO) {
         val uri = runCatching { URI(url.trim()) }.getOrNull()
         val scheme = uri?.scheme?.lowercase()
         if (uri == null || (scheme != "http" && scheme != "https") || uri.host.isNullOrBlank()) {
+            throw FetchException("bad-url")
+        }
+        if (requireHttps && !EmergencyConnection.isSafeManifestUrl(url.trim())) {
             throw FetchException("bad-url")
         }
         val host = uri.host
@@ -482,7 +496,7 @@ object Subscriptions {
         val attempts = mutableListOf<Pair<String, () -> FetchResult>>()
         if (socksUp) {
             attempts += "tunnel" to {
-                fetchViaSocks(uri, socksPort, timeoutConnectMs, timeoutReadMs)
+                fetchViaSocks(uri, socksPort, timeoutConnectMs, timeoutReadMs, requireHttps)
             }
         }
         if (tunnelExpected) {
@@ -492,12 +506,12 @@ object Subscriptions {
         val networks = underlyingNetworks(context)
         if (networks.isEmpty()) {
             attempts += "direct" to {
-                fetchDirect(uri, null, timeoutConnectMs, timeoutReadMs)
+                fetchDirect(uri, null, timeoutConnectMs, timeoutReadMs, requireHttps)
             }
         } else {
             networks.forEachIndexed { i, network ->
                 attempts += (if (i == 0) "direct" else "direct${i + 1}") to {
-                    fetchDirect(uri, network, timeoutConnectMs, timeoutReadMs)
+                    fetchDirect(uri, network, timeoutConnectMs, timeoutReadMs, requireHttps)
                 }
             }
         }
@@ -584,6 +598,7 @@ object Subscriptions {
         network: Network?,
         timeoutConnectMs: Int,
         timeoutReadMs: Int,
+        requireHttps: Boolean = false,
     ): FetchResult {
         var current = start
         repeat(6) {
@@ -606,7 +621,7 @@ object Subscriptions {
                 if (code in 301..308) {
                     val location = conn.getHeaderField("Location")
                         ?: throw HttpStatusException(code)
-                    current = resolveRedirect(current, location)
+                    current = resolveRedirect(current, location, requireHttps)
                     return@repeat
                 }
                 if (code !in 200..299) throw HttpStatusException(code)
@@ -627,10 +642,19 @@ object Subscriptions {
         throw FetchException("too many redirects")
     }
 
-    private fun resolveRedirect(current: URI, location: String): URI {
+    private fun resolveRedirect(
+        current: URI,
+        location: String,
+        requireHttps: Boolean = false,
+    ): URI {
         val next = current.resolve(location.trim())
         val scheme = next.scheme?.lowercase()
         if ((scheme != "http" && scheme != "https") || next.host.isNullOrBlank()) {
+            throw FetchException("bad redirect")
+        }
+        if (requireHttps &&
+            !EmergencyConnection.isSafeManifestUrl(next.toString())
+        ) {
             throw FetchException("bad redirect")
         }
         return next
@@ -647,6 +671,7 @@ object Subscriptions {
         socksPort: Int,
         timeoutConnectMs: Int,
         timeoutReadMs: Int,
+        requireHttps: Boolean = false,
     ): FetchResult {
         var current = start
         repeat(6) {
@@ -711,7 +736,7 @@ object Subscriptions {
                     if (code in 301..308) {
                         val location = headers["location"]
                             ?: throw HttpStatusException(code)
-                        current = resolveRedirect(current, location)
+                        current = resolveRedirect(current, location, requireHttps)
                         return@repeat
                     }
                     if (code !in 200..299) throw HttpStatusException(code)

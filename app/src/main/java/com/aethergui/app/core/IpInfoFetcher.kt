@@ -75,13 +75,25 @@ object IpInfoFetcher {
      * The provider ladder, v1.0.19: trace -> ipify -> ipinfo. The first
      * answer wins and the next provider only fills the fields still
      * missing, so the home card shows the real exit even when one provider
-     * is blocked on the person's line.
+     * is blocked on the person's line. [timeoutMs] is the whole ladder's
+     * budget, shared across providers: a caller that budgeted five
+     * seconds must not block for three providers' timeouts in a row,
+     * which is exactly how probe deadlines used to overrun.
      */
     suspend fun fetchAny(socksPort: Int, timeoutMs: Int = 12000): IpInfo? {
-        val first = fetch(socksPort, timeoutMs) ?: fetchIpify(socksPort)
-        var info = first ?: return fetchIpinfo(socksPort)
-        if (info.loc.isBlank()) {
-            fetchIpinfo(socksPort)?.let { fallback ->
+        val deadline = System.currentTimeMillis() + timeoutMs
+        fun remaining(): Int =
+            (deadline - System.currentTimeMillis()).toInt()
+        if (remaining() < 500) return null
+        val first = fetch(socksPort, remaining())
+            ?: if (remaining() >= 500) fetchIpify(socksPort, remaining()) else null
+        var info = first ?: return if (remaining() >= 500) {
+            fetchIpinfo(socksPort, remaining())
+        } else {
+            null
+        }
+        if (info.loc.isBlank() && remaining() >= 500) {
+            fetchIpinfo(socksPort, remaining())?.let { fallback ->
                 info = info.copy(loc = fallback.loc.ifBlank { info.loc })
             }
         }
