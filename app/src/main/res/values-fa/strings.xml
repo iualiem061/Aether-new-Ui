@@ -1295,6 +1295,11 @@
     <string name="emergency_phase_diagnosing">تشخیص نوع قطعی…</string>
     <string name="emergency_phase_racing_fmt">مسابقه مسیرها · %1$d از %2$d</string>
     <string name="emergency_phase_connecting">مسیر اثبات‌شده پیدا شد. در حال اتصال…</string>
+    <string name="emergency_phase_scanning">اسکن همه پورت‌ها و بعد مسابقه دوباره با یافته‌ها…</string>
+    <string name="emergency_port_scan_title">اسکن کامل پورت · TCP + UDP · 1 تا 65535</string>
+    <string name="emergency_port_scan_fmt">%1$d از %2$d سنجش · TCP باز %3$d · UDP پاسخ‌دار %4$d · UDP رسیده %5$d · %6$d بر ثانیه</string>
+    <string name="emergency_port_scan_throttled">برای باتری/گرما کند شده</string>
+    <string name="emergency_port_scan_cancel">فقط اسکن پورت را متوقف کن</string>
     <string name="emergency_manifest_verified">مانیفست امضاشده تأیید شد</string>
     <string name="emergency_manifest_cached">مانیفست امضاشده از کش آفلاین تأیید شد</string>
     <string name="emergency_manifest_missing">مانیفست امضاشده در دسترس نیست؛ فقط بسته و مسیرهای داخلی</string>
@@ -1306,7 +1311,7 @@
     <string name="emergency_outage_no_route">هیچ مسیر خارجی پاسخ نداد</string>
     <string name="emergency_outage_unknown">قطعی هنوز سنجیده نشده</string>
     <string name="emergency_probe_title">سنجیده‌شده روی همین خط</string>
-    <string name="emergency_probe_note">ردیف‌های UDP: پاسخ یعنی جواب واقعی DNS/STUN، رسید یعنی پاسخ ICMP برگشت (بسته رسیده ولی سرویسی ثابت نشده)، بی‌پاسخ یعنی سکوت. بازه Steam یعنی 27000 تا 27200 در پورت‌های 27000 و 27015 و 27100 و 27200 نمونه‌برداری می‌شود، نه همه پورت‌ها. سرور با پورت ثابت به پورتی که گوش نمی‌دهد منتقل نمی‌شود؛ فقط پرش Hysteria2 داخل بازه خودش باریک می‌شود. QUIC/UDP 443 فقط وقتی ثابت می‌شود که مسیر واقعی ترافیک رد کند.</string>
+    <string name="emergency_probe_note">ردیف‌های UDP: پاسخ یعنی جواب واقعی DNS/STUN، رسید یعنی پاسخ ICMP برگشت (بسته رسیده ولی سرویسی ثابت نشده)، بی‌پاسخ یعنی سکوت. همه پورت‌های 1 تا 65535 برای TCP و UDP روی Cloudflare و Google و Hetzner و یک شبکه دیگر اسکن می‌شوند، پورت‌های کاربردی و بازه Steam اول؛ کنار مسابقه اجرا می‌شود و جداگانه قابل لغو است. سرور با پورت ثابت به پورتی که گوش نمی‌دهد منتقل نمی‌شود؛ فقط پرش Hysteria2 داخل بازه خودش باریک می‌شود. QUIC/UDP 443 فقط وقتی ثابت می‌شود که مسیر واقعی ترافیک رد کند.</string>
     <string name="emergency_udp_matrix_title">UDP بر اساس مقصد و پورت</string>
     <string name="emergency_udp_other">دیگر</string>
     <string name="emergency_attempt_pending">در انتظار</string>

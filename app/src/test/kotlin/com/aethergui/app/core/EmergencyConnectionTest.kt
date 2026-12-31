@@ -857,6 +857,53 @@ class EmergencyConnectionTest {
     }
 
     @Test
+    fun portScanCoversEveryPortPrioritised() {
+        val ports = EmergencyConnection.prioritizedPorts()
+        assertEquals(65535, ports.size)
+        assertEquals(65535, ports.toSet().size)
+        assertEquals(1, ports.min())
+        assertEquals(65535, ports.max())
+        // Useful and Steam ports are measured long before the
+        // exhaustive tail.
+        assertTrue(ports.indexOf(443) < 5)
+        assertTrue(ports.indexOf(27015) < 100)
+        assertTrue(ports.indexOf(27000) < 500)
+        assertTrue(ports.indexOf(27200) < 500)
+        val progress = EmergencyConnection.PortScanProgress(
+            scanned = 262140, total = 524280,
+        )
+        assertEquals(0.5f, progress.fraction, 0.001f)
+    }
+
+    @Test
+    fun scannedOpenTcpPortRanksCandidateFirst() {
+        val diagnosis = EmergencyConnection.Diagnosis(
+            outage = EmergencyConnection.Outage.FILTERED,
+            measured = true,
+            tcpOpenPorts = mapOf(
+                EmergencyConnection.UdpProvider.HETZNER to
+                    listOf(27015, 8443),
+            ),
+            portScanComplete = true,
+        )
+        fun candidate(profile: Profile) =
+            EmergencyConnection.EmergencyCandidate(
+                profile, EmergencyConnection.Origin.MIRROR,
+            )
+        val open = xray("a", address = "95.216.10.20")
+            .copy(xrayPort = 27015)
+        val shut = xray("b", address = "95.216.10.20")
+            .copy(xrayPort = 443)
+        assertTrue(
+            EmergencyConnection.candidateRank(
+                candidate(open), diagnosis.outage, diagnosis,
+            ) < EmergencyConnection.candidateRank(
+                candidate(shut), diagnosis.outage, diagnosis,
+            ),
+        )
+    }
+
+    @Test
     fun hysteriaPortHoppingIsPreservedAndRendered() {
         val parsed = XrayConfig.parseLink(
             "hysteria2://secret@hy.example.com:20000-30000/?sni=hy.example.com#hy",

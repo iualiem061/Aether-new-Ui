@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -403,6 +404,56 @@ fun EmergencyConnectionSheetContent(
                         )
                     }
                 }
+                if (state.portScan.phase !=
+                    EmergencyConnection.PortScanPhase.IDLE
+                ) {
+                    val scan = state.portScan
+                    Text(
+                        stringResource(
+                            R.string.emergency_port_scan_title,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    LinearProgressIndicator(
+                        progress = { scan.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        stringResource(
+                            R.string.emergency_port_scan_fmt,
+                            scan.scanned,
+                            scan.total,
+                            scan.tcpOpenCount,
+                            scan.udpAnsweredCount,
+                            scan.udpReachedCount,
+                            scan.ratePerSec,
+                        ) + if (scan.throttled) {
+                            " · " + stringResource(
+                                R.string.emergency_port_scan_throttled,
+                            )
+                        } else {
+                            ""
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (scan.phase ==
+                        EmergencyConnection.PortScanPhase.RUNNING
+                    ) {
+                        TextButton(
+                            onClick = {
+                                EmergencyConnection.cancelPortScan()
+                            },
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.emergency_port_scan_cancel,
+                                ),
+                            )
+                        }
+                    }
+                }
                 state.attempts.forEach { attempt ->
                     AttemptRow(attempt)
                 }
@@ -628,6 +679,8 @@ private fun phaseText(state: EmergencyConnection.EmergencyState): String =
         )
         EmergencyConnection.Phase.CONNECTING ->
             stringResource(R.string.emergency_phase_connecting)
+        EmergencyConnection.Phase.SCANNING ->
+            stringResource(R.string.emergency_phase_scanning)
         EmergencyConnection.Phase.SUCCEEDED -> stringResource(
             R.string.emergency_success_fmt,
             state.winnerName,

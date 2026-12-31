@@ -798,6 +798,10 @@ object EmergencyConnection {
         val measured: Boolean = false,
         val probes: List<ProbeResult> = emptyList(),
         val udpProbes: List<UdpProbeResult> = emptyList(),
+        /** TCP ports that accepted a connection, per provider,
+         *  from the exhaustive scan. Empty until it finds any. */
+        val tcpOpenPorts: Map<UdpProvider, List<Int>> = emptyMap(),
+        val portScanComplete: Boolean = false,
     ) {
         fun probeOk(kind: ProbeKind): Boolean? =
             probes.firstOrNull { it.kind == kind }?.ok
@@ -1131,7 +1135,10 @@ object EmergencyConnection {
      * never as "open". Silence is NO_ANSWER - filtered, dropped by
      * the host, or no service; UDP cannot distinguish those.
      */
-    private fun udpProbe(target: UdpProbeTarget): UdpProbeResult {
+    private fun udpProbe(
+        target: UdpProbeTarget,
+        timeoutMs: Long = 1_600,
+    ): UdpProbeResult {
         val protocol = if (target.port == 53) "DNS" else "STUN"
         val started = System.nanoTime()
         fun result(state: UdpProbeState) = UdpProbeResult(
@@ -1163,10 +1170,10 @@ object EmergencyConnection {
         return runCatching {
             DatagramSocket().use { socket ->
                 socket.connect(InetSocketAddress(address, target.port))
-                val deadline = System.currentTimeMillis() + 1_600
+                val deadline = System.currentTimeMillis() + timeoutMs
                 var sends = 0
                 while (true) {
-                    if (sends < 2) {
+                    if (sends < if (timeoutMs > 800) 2 else 1) {
                         socket.send(DatagramPacket(payload, payload.size))
                         sends++
                     }
@@ -1500,6 +1507,261 @@ object EmergencyConnection {
         }
         return out.toByteArray()
     }
+
+    // ------------------------------------------------------- port scan --
+
+    /**
+     * Every port 1..65535, useful ones first: the ports configs
+     * actually use, the Steam range, common VPN/game/media ports,
+     * then the rest ascending. No cap - prioritisation only
+     * decides what is measured first while the race runs.
+     * Pure for unit tests.
+     */
+    internal fun prioritizedPorts(): List<Int> {
+        val priority = listOf(
+            443, 80, 53, 853, 3478, 19302, 27015, 8443, 2053, 2083,
+            2087, 2096, 8080, 8880, 5222, 5223, 5228, 5060, 5061,
+            1194, 51820, 4500, 500, 1701, 1723, 1812, 123, 161,
+            162, 514, 3479, 5349, 19303, 19304, 19305, 8000, 8001,
+            9000, 9443, 10443, 11443, 12443, 14443, 16443, 18443,
+            20443, 22443, 24443, 26443, 28443, 30443, 32443, 34443,
+            36443, 38443, 40443, 42443, 44443, 46443, 48443, 50443,
+            52443, 54443, 56443, 58443, 60443, 62443, 64443,
+        ) + (27000..27200).toList() + (1024..2047).toList()
+        val seen = priority.toSet()
+        return priority + (1..65535).filter { it !in seen }
+    }
+
+    private data class ScanTarget(
+        val provider: UdpProvider,
+        val host: String,
+        val address: InetAddress,
+    )
+
+    /**
+     * Exhaustive TCP+UDP scan of every port against one host per
+     * provider network, running beside the race so connecting
+     * never waits for it. Safeguards: a hard probe-rate cap
+     * (lower on battery saver / thermal pressure), adaptive
+     * concurrency and timeouts, small batches, and cancellation
+     * that closes in-flight sockets by abandoning the batch.
+     * Findings merge into the live diagnosis, so later race
+     * passes rank and adapt by measured open ports.
+     */
+    private suspend fun runPortScan(app: Context, base: Diagnosis) {
+        val targets = listOf(
+            UdpProvider.CLOUDFLARE to "1.1.1.1",
+            UdpProvider.GOOGLE to "8.8.8.8",
+            UdpProvider.HETZNER to "213.133.98.98",
+            UdpProvider.OTHER to "9.9.9.9",
+        ).mapNotNull { (provider, host) ->
+            runCatching { InetAddress.getByName(host) }.getOrNull()
+                ?.let { ScanTarget(provider, host, it) }
+        }
+        if (targets.isEmpty()) return
+        val ports = prioritizedPorts()
+        val total = ports.size.toLong() * targets.size * 2
+        var scanned = 0L
+        val tcpOpen = mutableMapOf<UdpProvider, MutableList<Int>>()
+        val udpFound = mutableListOf<UdpProbeResult>()
+        var concurrency = 64
+        var tcpTimeoutMs = 350
+        val startedAt = System.currentTimeMillis()
+        _state.update {
+            it.copy(
+                portScan = PortScanProgress(
+                    phase = PortScanPhase.RUNNING,
+                    total = total,
+                ),
+            )
+        }
+        try {
+            for (batch in ports.chunked(128)) {
+                val batchStarted = System.currentTimeMillis()
+                BatteryGuard.refresh(app)
+                val throttled = BatteryGuard.active.value ||
+                    thermalThrottled(app)
+                val rateCap = if (throttled) 500 else 1600
+                if (throttled) concurrency = minOf(concurrency, 32)
+                val probesInBatch = batch.size * targets.size * 2
+                coroutineScope {
+                    val semaphore = Semaphore(concurrency)
+                    val tcpJobs = batch.flatMap { port ->
+                        targets.map { target ->
+                            async(Dispatchers.IO) {
+                                semaphore.withPermit {
+                                    if (tcpConnectsTo(
+                                            target.address, port,
+                                            tcpTimeoutMs,
+                                        )
+                                    ) {
+                                        target.provider to port
+                                    } else {
+                                        null
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val udpJobs = batch.flatMap { port ->
+                        targets.map { target ->
+                            async(Dispatchers.IO) {
+                                semaphore.withPermit {
+                                    udpProbe(
+                                        UdpProbeTarget(
+                                            target.provider,
+                                            target.host,
+                                            port,
+                                        ),
+                                        timeoutMs = 500,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    tcpJobs.awaitAll().filterNotNull().forEach {
+                        (provider, port) ->
+                        tcpOpen.getOrPut(provider) { mutableListOf() }
+                            .add(port)
+                    }
+                    udpFound += udpJobs.awaitAll()
+                        .filter { it.usable }
+                }
+                scanned += probesInBatch
+                // Adapt: batches that finish fast with answers can
+                // widen; slow batches narrow and shorten timeouts
+                // so dead ranges do not stall the scan.
+                val elapsed = System.currentTimeMillis() - batchStarted
+                concurrency = when {
+                    throttled -> 32
+                    elapsed < 400 -> minOf(128, concurrency + 16)
+                    elapsed > 1_500 -> maxOf(32, concurrency - 16)
+                    else -> concurrency
+                }
+                tcpTimeoutMs = when {
+                    elapsed > 1_500 -> maxOf(200, tcpTimeoutMs - 50)
+                    elapsed < 400 -> minOf(600, tcpTimeoutMs + 50)
+                    else -> tcpTimeoutMs
+                }
+                val merged = mergeScanFindings(
+                    base, tcpOpen, udpFound,
+                    complete = scanned >= total,
+                )
+                latestDiagnosis = merged
+                val rate = if (elapsed > 0) {
+                    (probesInBatch * 1000 / elapsed).toInt()
+                } else {
+                    rateCap
+                }
+                _state.update { state ->
+                    state.copy(
+                        diagnosis = merged,
+                        portScan = PortScanProgress(
+                            phase = PortScanPhase.RUNNING,
+                            scanned = scanned,
+                            total = total,
+                            tcpOpenCount = tcpOpen.values
+                                .sumOf { it.size },
+                            udpAnsweredCount = udpFound.count {
+                                it.state == UdpProbeState.ANSWERED
+                            },
+                            udpReachedCount = udpFound.count {
+                                it.state == UdpProbeState.REACHED
+                            },
+                            ratePerSec = minOf(rate, rateCap),
+                            throttled = throttled,
+                        ),
+                    )
+                }
+                // Rate pacing: never exceed the cap even when the
+                // network answers instantly.
+                val minBatchMs = probesInBatch * 1000L / rateCap
+                val spent = System.currentTimeMillis() - batchStarted
+                if (spent < minBatchMs) delay(minBatchMs - spent)
+            }
+            val merged = mergeScanFindings(
+                base, tcpOpen, udpFound, complete = true,
+            )
+            latestDiagnosis = merged
+            _state.update { state ->
+                state.copy(
+                    diagnosis = merged,
+                    portScan = state.portScan.copy(
+                        phase = PortScanPhase.DONE,
+                        scanned = total,
+                        throttled = false,
+                    ),
+                )
+            }
+            AetherProcess.append(
+                "[*] emergency port scan done in " +
+                    "${(System.currentTimeMillis() - startedAt) / 1000}s: " +
+                    "tcpOpen=${tcpOpen.values.sumOf { it.size }} " +
+                    "udpAnswered=${udpFound.count {
+                        it.state == UdpProbeState.ANSWERED
+                    }} udpReached=${udpFound.count {
+                        it.state == UdpProbeState.REACHED
+                    }}",
+            )
+        } catch (e: CancellationException) {
+            _state.update { state ->
+                if (state.portScan.phase == PortScanPhase.RUNNING) {
+                    state.copy(
+                        portScan = state.portScan.copy(
+                            phase = PortScanPhase.CANCELLED,
+                        ),
+                    )
+                } else {
+                    state
+                }
+            }
+            throw e
+        }
+    }
+
+    private fun mergeScanFindings(
+        base: Diagnosis,
+        tcpOpen: Map<UdpProvider, List<Int>>,
+        udpFound: List<UdpProbeResult>,
+        complete: Boolean,
+    ): Diagnosis {
+        val byKey = base.udpProbes.associateBy {
+            Triple(it.provider, it.host, it.port)
+        }.toMutableMap()
+        udpFound.forEach {
+            byKey[Triple(it.provider, it.host, it.port)] = it
+        }
+        return base.copy(
+            udpProbes = byKey.values.toList(),
+            tcpOpenPorts = tcpOpen.mapValues { it.value.sorted() },
+            portScanComplete = complete,
+            udpOk = base.udpOk || udpFound.any {
+                it.state == UdpProbeState.ANSWERED
+            },
+        )
+    }
+
+    private fun thermalThrottled(context: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false
+        val pm = context.getSystemService(Context.POWER_SERVICE)
+            as? android.os.PowerManager ?: return false
+        return runCatching {
+            pm.currentThermalStatus >=
+                android.os.PowerManager.THERMAL_STATUS_SEVERE
+        }.getOrDefault(false)
+    }
+
+    private fun tcpConnectsTo(
+        address: InetAddress,
+        port: Int,
+        timeoutMs: Int,
+    ): Boolean = runCatching {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(address, port), timeoutMs)
+            true
+        }
+    }.getOrDefault(false)
+
 
     // ------------------------------------------------------------ candidates --
 
@@ -1903,6 +2165,18 @@ object EmergencyConnection {
                 value -= 4
             }
             value += udpRankAdjustment(profile, diagnosis)
+            if (profile.method.xrayFamily &&
+                !needsUdp(profile)
+            ) {
+                val provider = providerForProfile(profile)
+                val open = diagnosis.tcpOpenPorts[provider].orEmpty()
+                when {
+                    profile.xrayPort in open -> value -= 30
+                    diagnosis.portScanComplete &&
+                        provider != UdpProvider.UNKNOWN &&
+                        open.isNotEmpty() -> value += 18
+                }
+            }
         }
         return value
     }
@@ -2092,7 +2366,7 @@ object EmergencyConnection {
     // ----------------------------------------------------------------- state --
 
     enum class Phase {
-        IDLE, FETCHING_MANIFEST, DIAGNOSING, RACING, CONNECTING,
+        IDLE, FETCHING_MANIFEST, DIAGNOSING, RACING, CONNECTING, SCANNING,
         SUCCEEDED, FAILED, CANCELLED,
     }
 
@@ -2106,6 +2380,25 @@ object EmergencyConnection {
         /** Method/transport/port evidence, e.g. "VLESS · WS · TLS · 443". */
         val detail: String = "",
     )
+
+    enum class PortScanPhase { IDLE, RUNNING, DONE, CANCELLED }
+
+    data class PortScanProgress(
+        val phase: PortScanPhase = PortScanPhase.IDLE,
+        /** Probes finished (TCP + UDP, all providers). */
+        val scanned: Long = 0,
+        /** 65535 ports x 4 providers x TCP+UDP. */
+        val total: Long = 65535L * 4 * 2,
+        val tcpOpenCount: Int = 0,
+        val udpAnsweredCount: Int = 0,
+        val udpReachedCount: Int = 0,
+        val ratePerSec: Int = 0,
+        val throttled: Boolean = false,
+    ) {
+        val fraction: Float
+            get() = if (total <= 0) 0f
+            else (scanned.toFloat() / total).coerceIn(0f, 1f)
+    }
 
     data class EmergencyState(
         val phase: Phase = Phase.IDLE,
@@ -2121,11 +2414,12 @@ object EmergencyConnection {
         val exitCountry: String = "",
         val restoredPrevious: Boolean = false,
         val busy: Boolean = false,
+        val portScan: PortScanProgress = PortScanProgress(),
     ) {
         val running: Boolean
             get() = phase in setOf(
                 Phase.FETCHING_MANIFEST, Phase.DIAGNOSING,
-                Phase.RACING, Phase.CONNECTING,
+                Phase.RACING, Phase.CONNECTING, Phase.SCANNING,
             )
     }
 
@@ -2141,6 +2435,10 @@ object EmergencyConnection {
             },
     )
     private var job: Job? = null
+    private var scanJob: Job? = null
+
+    @Volatile
+    private var latestDiagnosis: Diagnosis = Diagnosis()
 
     fun refreshVaultInfo(context: Context) {
         if (!isRunning) {
@@ -2158,7 +2456,21 @@ object EmergencyConnection {
         // Kill probe cores now; a blocking trace fetch against a dead
         // SOCKS port returns at once instead of riding out its timeout.
         runCatching { ConfigBuilder.cancelProbeProcesses() }
+        scanJob?.cancel()
         job?.cancel()
+    }
+
+    /** Stops only the exhaustive port scan; the race continues
+     *  with whatever evidence was already measured. */
+    fun cancelPortScan() {
+        scanJob?.cancel()
+        _state.update {
+            it.copy(
+                portScan = it.portScan.copy(
+                    phase = PortScanPhase.CANCELLED,
+                ),
+            )
+        }
     }
 
     /**
@@ -2279,7 +2591,14 @@ object EmergencyConnection {
             // and pre-screen the Xray endpoints on the real line.
             _state.update { it.copy(phase = Phase.DIAGNOSING) }
             val diagnosis = diagnose(app)
+            latestDiagnosis = diagnosis
             _state.update { it.copy(diagnosis = diagnosis) }
+            // Exhaustive port scan beside the race: every port,
+            // prioritised, rate/battery capped, cancellable on
+            // its own. Findings merge into the live diagnosis and
+            // re-rank later race passes.
+            scanJob?.cancel()
+            scanJob = scope.launch { runPortScan(app, diagnosis) }
 
             val assembled = assembleCandidates(app, manifestNow, mirrorNow, diagnosis)
             val candidates = tcpScreen(assembled, diagnosis.outage, diagnosis)
@@ -2296,7 +2615,7 @@ object EmergencyConnection {
                 settleFailure(app, priorLive, priorMode, priorProfileId, paused)
                 return
             }
-            val attemptIndexById = raceOrder.mapIndexed { index, candidate ->
+            var attemptIndexById = raceOrder.mapIndexed { index, candidate ->
                 candidate.profile.id to index
             }.toMap()
             _state.update {
@@ -2322,7 +2641,57 @@ object EmergencyConnection {
             // remaining pool races again - candidates cancelled only
             // because that winner stopped the race are not failures.
             var remaining = raceOrder
-            while (remaining.isNotEmpty()) {
+            var scanSecondPassDone = false
+            while (remaining.isNotEmpty() || !scanSecondPassDone) {
+                if (remaining.isEmpty()) {
+                    // First pool exhausted while the scan is still
+                    // measuring: wait for the full matrix, then race
+                    // once more ranked/adapted by every open port.
+                    if (scanJob?.isActive == true) {
+                        _state.update { it.copy(phase = Phase.SCANNING) }
+                        scanJob?.join()
+                    }
+                    scanSecondPassDone = true
+                    val full = latestDiagnosis
+                    remaining = buildRaceOrder(
+                        candidates, full, maxCandidates,
+                    )
+                    attemptIndexById = remaining.mapIndexed {
+                        index, candidate ->
+                        candidate.profile.id to index
+                    }.toMap()
+                    if (remaining.isEmpty()) break
+                    _state.update {
+                        it.copy(
+                            phase = Phase.RACING,
+                            waveIndex = 0,
+                            waveCount = remaining.size,
+                            attempts = remaining.map { candidate ->
+                                Attempt(
+                                    label = candidate.profile.name
+                                        .ifBlank {
+                                            candidate.profile.method
+                                                .methodLabel
+                                        },
+                                    origin = candidate.origin,
+                                    detail = attemptDetail(
+                                        candidate.profile,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                    continue
+                }
+                // Re-rank what is left by scan findings so far.
+                remaining = remaining
+                    .map { adaptCandidateForUdp(it, latestDiagnosis) }
+                    .sortedBy {
+                        candidateRank(
+                            it, latestDiagnosis.outage, latestDiagnosis,
+                        )
+                    }
+
                 if (ConnectionManager.state.value != ConnectionState.DISCONNECTED) {
                     superseded = true
                     break
@@ -2374,7 +2743,8 @@ object EmergencyConnection {
                 val winnerAttempt = outcome.winner
                 if (winnerAttempt == null) {
                     markPendingSkipped()
-                    break
+                    remaining = emptyList()
+                    continue
                 }
                 val winner = remaining.first {
                     it.profile.id == winnerAttempt.candidate.profile.id
@@ -2409,6 +2779,7 @@ object EmergencyConnection {
                         throw e
                     } catch (_: Throwable) {
                     }
+                    scanJob?.cancel()
                     _state.update {
                         it.copy(
                             phase = Phase.SUCCEEDED,
@@ -2439,6 +2810,7 @@ object EmergencyConnection {
                 }
                 _state.update { it.copy(phase = Phase.RACING) }
             }
+            scanJob?.cancel()
             if (superseded) {
                 markPendingSkipped()
                 _state.update { it.copy(phase = Phase.FAILED, busy = true) }
@@ -2500,7 +2872,7 @@ object EmergencyConnection {
     /** Whole-run racing deadline: past this, remaining waves are
      *  marked skipped and the failure settles honestly instead of
      *  burning the battery against a dead line indefinitely. */
-    private const val RACE_DEADLINE_MS = 8L * 60_000L
+    private const val RACE_DEADLINE_MS = 20L * 60_000L
 
     /**
      * Re-reads the real session's exit through its SOCKS port. The

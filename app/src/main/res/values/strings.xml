@@ -1297,6 +1297,11 @@
     <string name="emergency_phase_diagnosing">Diagnosing the outage…</string>
     <string name="emergency_phase_racing_fmt">Racing routes · %1$d of %2$d</string>
     <string name="emergency_phase_connecting">Proven route found. Connecting…</string>
+    <string name="emergency_phase_scanning">Scanning every port, then racing again with the findings…</string>
+    <string name="emergency_port_scan_title">Full port scan · TCP + UDP · 1–65535</string>
+    <string name="emergency_port_scan_fmt">%1$d / %2$d probes · TCP open %3$d · UDP answered %4$d · UDP reached %5$d · %6$d/s</string>
+    <string name="emergency_port_scan_throttled">slowed for battery/heat</string>
+    <string name="emergency_port_scan_cancel">Stop port scan only</string>
     <string name="emergency_manifest_verified">Signed manifest verified</string>
     <string name="emergency_manifest_cached">Signed manifest verified from offline cache</string>
     <string name="emergency_manifest_missing">No signed manifest reachable; vault and built-in routes only</string>
@@ -1308,7 +1313,7 @@
     <string name="emergency_outage_no_route">No foreign route answered</string>
     <string name="emergency_outage_unknown">Outage not measured yet</string>
     <string name="emergency_probe_title">Measured on this line</string>
-    <string name="emergency_probe_note">UDP rows: answered = a real DNS/STUN reply, reached = an ICMP refusal came back (the packet got there, no service proven), no answer = silence. Steam range 27000–27200 is sampled at 27000, 27015, 27100 and 27200, not every port. A fixed-port server is never moved to a port it does not listen on; only Hysteria2 hopping inside its own range is narrowed. QUIC/UDP 443 is only proven when a real route carries traffic.</string>
+    <string name="emergency_probe_note">UDP rows: answered = a real DNS/STUN reply, reached = an ICMP refusal came back (the packet got there, no service proven), no answer = silence. Every port 1–65535 is scanned for TCP and UDP against Cloudflare, Google, Hetzner and another network, useful ports and the Steam range first; it runs beside the race and can be cancelled on its own. A fixed-port server is never moved to a port it does not listen on; only Hysteria2 hopping inside its own range is narrowed. QUIC/UDP 443 is only proven when a real route carries traffic.</string>
     <string name="emergency_udp_matrix_title">UDP by destination and port</string>
     <string name="emergency_udp_other">Other</string>
     <string name="emergency_attempt_pending">Waiting</string>

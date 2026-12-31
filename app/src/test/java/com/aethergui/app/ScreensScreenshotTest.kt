@@ -341,6 +341,14 @@ class ScreensScreenshotTest {
         ),
         manifestVerified = true,
         mirrorCandidateCount = 12,
+        portScan = EmergencyConnection.PortScanProgress(
+            phase = EmergencyConnection.PortScanPhase.RUNNING,
+            scanned = 131072,
+            tcpOpenCount = 9,
+            udpAnsweredCount = 4,
+            udpReachedCount = 37,
+            ratePerSec = 1600,
+        ),
         waveIndex = 2,
         waveCount = 30,
         attempts = listOf(

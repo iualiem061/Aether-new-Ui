@@ -1288,6 +1288,11 @@
     <string name="emergency_phase_diagnosing">تشخيص الانقطاع…</string>
     <string name="emergency_phase_racing_fmt">سباق المسارات · %1$d من %2$d</string>
     <string name="emergency_phase_connecting">وجد مسار مثبت. جارٍ الاتصال…</string>
+    <string name="emergency_phase_scanning">فحص كل المنافذ ثم السباق مجدداً بالنتائج…</string>
+    <string name="emergency_port_scan_title">فحص كامل للمنافذ · TCP + UDP · 1–65535</string>
+    <string name="emergency_port_scan_fmt">%1$d / %2$d قياس · TCP مفتوح %3$d · UDP أجاب %4$d · UDP وصل %5$d · %6$d/ثانية</string>
+    <string name="emergency_port_scan_throttled">مبطأ للبطارية/الحرارة</string>
+    <string name="emergency_port_scan_cancel">إيقاف فحص المنافذ فقط</string>
     <string name="emergency_manifest_verified">تم التحقق من البيان الموقع</string>
     <string name="emergency_manifest_cached">تم التحقق من البيان الموقع من الذاكرة دون اتصال</string>
     <string name="emergency_manifest_missing">لا بيان موقع متاحاً؛ الحزمة والمسارات الداخلية فقط</string>
@@ -1299,7 +1304,7 @@
     <string name="emergency_outage_no_route">لم يرد أي مسار خارجي</string>
     <string name="emergency_outage_unknown">لم يقس الانقطاع بعد</string>
     <string name="emergency_probe_title">قيس على هذا الخط</string>
-    <string name="emergency_probe_note">صفوف UDP: أجاب يعني رد DNS/STUN حقيقياً، وصل يعني عودة رفض ICMP (وصلت الحزمة دون إثبات خدمة)، لا رد يعني الصمت. يُقاس نطاق Steam من 27000 إلى 27200 عند المنافذ 27000 و27015 و27100 و27200 لا كل منفذ. لا يُنقل خادم ثابت المنفذ إلى منفذ لا يستمع عليه؛ يُضيَّق فقط قفز Hysteria2 داخل نطاقه. لا يثبت QUIC/UDP 443 إلا عندما يحمل مسار حقيقي الحركة.</string>
+    <string name="emergency_probe_note">صفوف UDP: أجاب يعني رد DNS/STUN حقيقياً، وصل يعني عودة رفض ICMP (وصلت الحزمة دون إثبات خدمة)، لا رد يعني الصمت. تُفحص كل المنافذ 1–65535 عبر TCP وUDP لدى Cloudflare وGoogle وHetzner وشبكة أخرى، المنافذ المفيدة ونطاق Steam أولاً؛ يعمل بجانب السباق ويمكن إلغاؤه وحده. لا يُنقل خادم ثابت المنفذ إلى منفذ لا يستمع عليه؛ يُضيَّق فقط قفز Hysteria2 داخل نطاقه. لا يثبت QUIC/UDP 443 إلا عندما يحمل مسار حقيقي الحركة.</string>
     <string name="emergency_udp_matrix_title">UDP حسب الوجهة والمنفذ</string>
     <string name="emergency_udp_other">أخرى</string>
     <string name="emergency_attempt_pending">بالانتظار</string>
