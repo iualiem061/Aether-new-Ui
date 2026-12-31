@@ -142,6 +142,7 @@ fun ConfigBuilderEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 else R.string.builder_open,
             ),
             style = MaterialTheme.typography.titleSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             modifier = Modifier.weight(1f),
         )
