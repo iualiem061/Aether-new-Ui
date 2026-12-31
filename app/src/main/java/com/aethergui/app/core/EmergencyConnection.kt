@@ -337,17 +337,15 @@ object EmergencyConnection {
      * are genuinely different routes on a filtered line, and deduping
      * them away throws away exactly the diversity this path needs.
      */
-    internal fun candidateKey(profile: Profile): String = listOf(
-        profile.identityKey(),
-        profile.h2.toString(), profile.opener.name, profile.scanMode.name,
-        profile.fragment.toString(), profile.fragmentSize.toString(),
-        profile.fragmentDelay.toString(), profile.ech.name, profile.ipVersion.name,
-        profile.noize.name, profile.scanMode.name,
-        profile.torBridges.name, profile.psiphonMode, profile.psiphonCdnSni,
-        profile.xrayFp.name, profile.xrayAlpn, profile.xrayPorts,
-        profile.xrayInsecure.toString(), profile.xrayAlterId.toString(),
-        profile.xrayGrpcMultiMode.toString(),
-    ).joinToString("|")
+    internal fun candidateKey(profile: Profile): String {
+        val material = profile.copy(
+            id = "", name = "", favorite = false,
+            createdAt = 0, subscriptionId = "",
+        ).toString()
+        return java.security.MessageDigest.getInstance("SHA-256")
+            .digest(material.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
 
     /**
      * Diverse vault pick: round-robin across method/transport/security
@@ -394,15 +392,24 @@ object EmergencyConnection {
             .map { family -> family.sortedBy { score(it) } }
             .sortedBy { family -> family.firstOrNull()?.let { score(it) } ?: Long.MAX_VALUE }
         val out = mutableListOf<Profile>()
+        val perHost = mutableMapOf<String, Int>()
+        val perEndpoint = mutableMapOf<String, Int>()
         var round = 0
         while (out.size < limit) {
             var added = false
             for (family in families) {
                 if (out.size >= limit) break
-                family.getOrNull(round)?.let {
-                    out += it
-                    added = true
+                val candidate = family.getOrNull(round) ?: continue
+                if (candidate.method.xrayFamily) {
+                    val host = candidate.xrayAddress.trim().lowercase(Locale.US)
+                    val endpoint = "$host:${candidate.xrayPort}"
+                    if ((perHost[host] ?: 0) >= 4) continue
+                    if ((perEndpoint[endpoint] ?: 0) >= 2) continue
+                    perHost[host] = (perHost[host] ?: 0) + 1
+                    perEndpoint[endpoint] = (perEndpoint[endpoint] ?: 0) + 1
                 }
+                out += candidate
+                added = true
             }
             if (!added) break
             round++
@@ -430,8 +437,19 @@ object EmergencyConnection {
     internal fun sanitizeForEmergency(profile: Profile): Profile {
         val clean = profile.copy(
             routeDirect = "",
+            routeBlock = "",
             extraArgs = "",
             tlsAdvanced = "",
+            chainProfileId = "",
+            upstreamProxy = "",
+            handshakeVia = "",
+            peer = "",
+            h2Peer = "",
+            goolPeer = "",
+            wgPeer = "",
+            apiAddress = "",
+            apiSni = "",
+            apiHost = "",
             httpProxyPort = 0,
             torHttpPort = 0,
             psiphonHttpPort = 0,
@@ -650,6 +668,7 @@ object EmergencyConnection {
         _state.update { it.copy(vault = VaultInfo()) }
     }
 
+    @Synchronized
     private fun storeManifestInVault(context: Context, envelopeText: String) {
         val app = context.applicationContext
         val manifest = verifyManifest(envelopeText) ?: return
@@ -844,13 +863,12 @@ object EmergencyConnection {
                     async {
                         probe(ProbeKind.TLS_443, "cloudflare-dns.com") {
                             tlsHandshakeWorks("1.1.1.1", "cloudflare-dns.com") ||
-                                tlsHandshakeWorks("8.8.8.8", "dns.google") ||
-                                tlsHandshakeWorks("9.9.9.9", "dns.quad9.net")
+                                tlsHandshakeWorks("8.8.8.8", "dns.google")
                         }
                     },
                     async {
                         probe(ProbeKind.DOH_443, "1.1.1.1/dns-query") {
-                            dohQueryWorks("cloudflare.com") != null
+                            dohQueryWorks("cloudflare.com", maxEndpoints = 2, connectMs = 1_200, readMs = 1_800) != null
                         }
                     },
                     async {
@@ -910,7 +928,7 @@ object EmergencyConnection {
      *  real SNI/hostname - distinguishes "TCP open" from "TLS/SNI
      *  filtered", which a bare connect cannot. */
     private fun tlsHandshakeWorks(ip: String, sni: String): Boolean = runCatching {
-        openTlsSocket(ip, 443, sni, 2_500, 2_500).use { true }
+        openTlsSocket(ip, 443, sni, 1_500, 1_500).use { true }
     }.getOrDefault(false)
 
     private fun openTlsSocket(
@@ -1072,13 +1090,18 @@ object EmergencyConnection {
      * so it works when system DNS is dead or poisoned. Returns the
      * public A answers, or null when no endpoint answered validly.
      */
-    private fun dohQueryWorks(host: String): List<String>? {
+    private fun dohQueryWorks(
+        host: String,
+        maxEndpoints: Int = DOH_ENDPOINTS.size,
+        connectMs: Int = 2_500,
+        readMs: Int = 3_500,
+    ): List<String>? {
         if (!ConfigBuilder.isHostname(host)) return null
-        for (endpoint in DOH_ENDPOINTS) {
+        for (endpoint in DOH_ENDPOINTS.take(maxEndpoints)) {
             val answers = runCatching {
                 val txid = (System.nanoTime() and 0xFFFF).toInt()
                 val query = buildDnsQuery(host, txid)
-                openTlsSocket(endpoint.ip, 443, endpoint.sni, 2_500, 3_500).use { ssl ->
+                openTlsSocket(endpoint.ip, 443, endpoint.sni, connectMs, readMs).use { ssl ->
                     val request = "POST /dns-query HTTP/1.1\r\n" +
                         "Host: ${endpoint.sni}\r\n" +
                         "Content-Type: application/dns-message\r\n" +
@@ -1120,7 +1143,7 @@ object EmergencyConnection {
             val ok = runCatching {
                 val txid = (System.nanoTime() and 0xFFFF).toInt()
                 val query = buildDnsQuery("cloudflare.com", txid)
-                openTlsSocket(endpoint.ip, 853, endpoint.sni, 2_500, 3_500).use { ssl ->
+                openTlsSocket(endpoint.ip, 853, endpoint.sni, 1_200, 1_800).use { ssl ->
                     ssl.outputStream.apply {
                         write((query.size shr 8) and 0xFF)
                         write(query.size and 0xFF)
@@ -1346,6 +1369,8 @@ object EmergencyConnection {
                 ) {
                     value -= 10
                 }
+                if (profile.xraySecurity == XraySecurity.NONE) value += 6
+                if (profile.xrayInsecure) value += 6
                 // TLS/SNI evidence: bare TCP open but verified TLS
                 // shut suggests SNI filtering. REALITY camouflage
                 // and plain transports get a relative lift; ordinary
@@ -1505,7 +1530,7 @@ object EmergencyConnection {
         if (outage == Outage.NO_NETWORK || outage == Outage.NO_FOREIGN_ROUTE) {
             return candidates
         }
-        val targets = candidates
+        val ranked = candidates
             .sortedBy { candidateRank(it, outage, diagnosis) }
             .filter { candidate ->
                 val profile = candidate.profile
@@ -1517,7 +1542,13 @@ object EmergencyConnection {
                         parseIpv4(profile.xrayAddress.trim()) != null)
             }
             .distinctBy { it.profile.id }
-            .take(80)
+        val targets = (
+            ranked.filter { it.origin == Origin.MIRROR }.take(30) +
+                ranked.filter { it.origin == Origin.VAULT }.take(20) +
+                ranked.filter { it.origin == Origin.EXISTING }.take(20) +
+                ranked.filter { it.origin == Origin.IP_FALLBACK }.take(10) +
+                ranked
+            ).distinctBy { it.profile.id }.take(80)
         if (targets.isEmpty()) return candidates
         val results = mutableMapOf<String, Long?>()
         val gate = Semaphore(16)
@@ -1656,6 +1687,7 @@ object EmergencyConnection {
                 phase = Phase.FETCHING_MANIFEST,
                 vault = vaultInfo(app),
             )
+            ProfileTester.cancel()
             // A still-healthy tunnel is the moment to refresh a stale
             // vault snapshot, before it is needed offline.
             if (priorState == ConnectionState.CONNECTED &&
@@ -1716,6 +1748,25 @@ object EmergencyConnection {
                 _state.update { it.copy(phase = Phase.FAILED, busy = true) }
                 return
             }
+            var manifestNow = manifest
+            var mirrorNow = mirrorProfiles
+            if (paused && (manifestNow == null || mirrorNow.isEmpty())) {
+                // The first fetch rode a possibly zombie tunnel and
+                // failed closed. Now the underlay is free: retry the
+                // signed bootstrap directly / by IP before racing.
+                val retry = fetchManifest(app)
+                if (retry.first != null) {
+                    manifestNow = retry.first
+                    mirrorNow = fetchMirrorCandidates(app, retry.first!!)
+                    _state.update {
+                        it.copy(
+                            manifestVerified = true,
+                            manifestFromCache = retry.second,
+                            mirrorCandidateCount = mirrorNow.size,
+                        )
+                    }
+                }
+            }
 
             // 3) Diagnose the underlay, then assemble diverse candidates
             // and pre-screen the Xray endpoints on the real line.
@@ -1723,7 +1774,7 @@ object EmergencyConnection {
             val diagnosis = diagnose(app)
             _state.update { it.copy(diagnosis = diagnosis) }
 
-            val assembled = assembleCandidates(app, manifest, mirrorProfiles, diagnosis)
+            val assembled = assembleCandidates(app, manifestNow, mirrorNow, diagnosis)
             val candidates = tcpScreen(assembled, diagnosis.outage, diagnosis)
             // Rolling race over a diverse ordered pool. A line with
             // nothing measured reachable gets a shorter honest pool;
@@ -2200,6 +2251,7 @@ object EmergencyConnection {
         storeBootstrapIps(app, host, ips)
     }
 
+    @Synchronized
     private fun storeBootstrapIps(app: Context, host: String, ips: List<String>) {
         val clean = ips.filter { isPublicIpv4(it) }.distinct().take(4)
         if (clean.isEmpty()) return
@@ -2345,6 +2397,17 @@ object EmergencyConnection {
             AetherProcess.append("[*] emergency: using cached signed manifest")
             return cached to true
         }
+        // Last resort for a fresh install with every mirror blocked:
+        // the signed envelope bundled in the APK. Same verification,
+        // same expiry; it only carries the source list.
+        val bundled = runCatching {
+            app.assets.open("emergency-manifest.json")
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull()?.let { verifyManifest(it) }
+        if (bundled != null) {
+            AetherProcess.append("[*] emergency: using bundled signed manifest")
+            return bundled to true
+        }
         return null to false
     }
 
@@ -2419,7 +2482,7 @@ object EmergencyConnection {
         app: Context,
         manifest: Manifest,
     ): List<Profile> = coroutineScope {
-        val perSource = manifest.sources.map { source ->
+        val jobs = manifest.sources.map { source ->
             async {
                 var picked: List<Profile> = emptyList()
                 for (url in source.urls) {
@@ -2442,7 +2505,16 @@ object EmergencyConnection {
                 }
                 picked
             }
-        }.awaitAll()
+        }
+        val completed = withTimeoutOrNull(45_000L) { jobs.awaitAll() }
+        val perSource = completed ?: jobs.map { job ->
+            if (job.isCompleted && job.getCompletionExceptionOrNull() == null) {
+                runCatching { job.await() }.getOrDefault(emptyList())
+            } else {
+                job.cancel()
+                emptyList()
+            }
+        }
         selectMirrorCandidates(perSource)
     }
 
@@ -2539,10 +2611,15 @@ object EmergencyConnection {
             ?.takeIf { it.isNotEmpty() }
             ?: listOf("chatgpt.com", "www.cloudflare.com", "chess.com"))
             .take(3)
-        fun generated(profile: Profile, score: Int = 0) {
+        fun generated(
+            profile: Profile,
+            score: Int = 0,
+            expectedCountry: String = "",
+        ) {
             out += EmergencyCandidate(
                 profile = profile,
                 origin = Origin.AETHER_LADDER,
+                expectedCountry = expectedCountry,
                 preserveIdentity = false,
                 score = score,
             )
@@ -2599,6 +2676,7 @@ object EmergencyConnection {
                 method = Method.PSIPHON_ONLY,
                 psiphonRegion = "NL",
             ),
+            expectedCountry = "NL",
         )
         generated(
             Profile(
@@ -2608,6 +2686,7 @@ object EmergencyConnection {
                 psiphonRegion = "DE",
             ),
             score = 7,
+            expectedCountry = "DE",
         )
         generated(
             Profile(
@@ -2706,6 +2785,7 @@ object EmergencyConnection {
                 psiphonRegion = "FR",
             ),
             score = 14,
+            expectedCountry = "FR",
         )
         generated(
             Profile(
@@ -2715,26 +2795,7 @@ object EmergencyConnection {
                 psiphonRegion = "GB",
             ),
             score = 18,
-        )
-        generated(
-            Profile(
-                id = UUID.randomUUID().toString(),
-                name = "Tor in tunnel",
-                method = Method.TOR,
-                h2 = true,
-                torBridges = TorBridges.AUTO,
-            ),
-            score = 16,
-        )
-        generated(
-            Profile(
-                id = UUID.randomUUID().toString(),
-                name = "Psiphon in tunnel · NL",
-                method = Method.PSIPHON,
-                h2 = true,
-                psiphonRegion = "NL",
-            ),
-            score = 17,
+            expectedCountry = "GB",
         )
         generated(
             Profile(
@@ -2754,6 +2815,41 @@ object EmergencyConnection {
                 h2 = true,
             ),
             score = 23,
+        )
+
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MASQUE · H2 noise · ${snis.first()}",
+                method = Method.MASQUE,
+                sni = snis.first(),
+                h2 = true,
+                noize = Noize.GFW,
+                exitLoc = "!IR",
+            ),
+            score = 15,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MASQUE · thorough scan · ${snis.first()}",
+                method = Method.MASQUE,
+                sni = snis.first(),
+                scanMode = ScanMode.THOROUGH,
+                exitLoc = "!IR",
+            ),
+            score = 19,
+        )
+        generated(
+            Profile(
+                id = UUID.randomUUID().toString(),
+                name = "MASQUE · IPv6 · ${snis.first()}",
+                method = Method.MASQUE,
+                sni = snis.first(),
+                ipVersion = IpVersion.BOTH,
+                exitLoc = "!IR",
+            ),
+            score = 21,
         )
 
         mirrorProfiles.forEachIndexed { index, profile ->

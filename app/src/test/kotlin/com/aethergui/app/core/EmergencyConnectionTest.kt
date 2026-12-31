@@ -536,6 +536,13 @@ class EmergencyConnectionTest {
         val manifest = EmergencyConnection.verifyManifest(file.readText())
         assertNotNull(manifest)
         assertTrue(manifest.sources.size >= 13)
+        val bundled = java.io.File(
+            "src/main/assets/emergency-manifest.json",
+        ).readText()
+        assertTrue(
+            "bundled asset must match the shipped manifest",
+            bundled.trim() == envelope.trim(),
+        )
         assertTrue(manifest.sources.all { it.urls.size >= 4 })
         assertTrue(manifest.expiresAt > System.currentTimeMillis())
     }

@@ -65,6 +65,19 @@ object ConfigBuilder {
      *  session port, the advisor's 18270 and the tor/psiphon binds. */
     const val PROBE_PORT = 18272
 
+    /** One probe race at a time across builder/emergency/connect-best:
+     *  they share the scratch SOCKS ports, so two races at once would
+     *  measure each other's cores. */
+    private val raceGate = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun portFree(port: Int): Boolean = runCatching {
+        java.net.ServerSocket().use { socket ->
+            socket.reuseAddress = false
+            socket.bind(java.net.InetSocketAddress("127.0.0.1", port))
+        }
+        true
+    }.getOrDefault(false)
+
     /** The home country an "any foreign exit" candidate must leave.
      *  The whole exit-steering design (!IR, the DE helper) is built
      *  around it, so the builder names it the same way. */
@@ -535,6 +548,8 @@ object ConfigBuilder {
         candidates: List<Candidate>,
     ): Attempt? {
         if (isRunning || NetworkAdvisor.isRunning || candidates.isEmpty()) return null
+        if (!raceGate.compareAndSet(false, true)) return null
+        try {
         val wave = candidates.distinctBy { it.profile.id }.take(3)
         return supervisorScope {
             val winner = kotlinx.coroutines.CompletableDeferred<Attempt?>()
@@ -594,6 +609,9 @@ object ConfigBuilder {
                 throw e
             }
         }
+        } finally {
+            raceGate.set(false)
+        }
     }
 
     /** Result of a rolling race: the proven winner (if any), the
@@ -640,6 +658,8 @@ object ConfigBuilder {
         if (isRunning || NetworkAdvisor.isRunning || candidates.isEmpty()) {
             return RaceOutcome()
         }
+        if (!raceGate.compareAndSet(false, true)) return RaceOutcome()
+        try {
         val pool = candidates.distinctBy { it.profile.id }.toMutableList()
         val failed = mutableSetOf<String>()
         val deadline = System.currentTimeMillis() + deadlineMs.coerceAtLeast(1_000L)
@@ -752,6 +772,9 @@ object ConfigBuilder {
                 failedIds = failed,
                 cancelledIds = cancelled,
             )
+        }
+        } finally {
+            raceGate.set(false)
         }
     }
 
@@ -972,6 +995,15 @@ object ConfigBuilder {
             var xrayConfigFile: File? = null
             var passed = false
             try {
+                // Port-ownership proof: if something already listens
+                // on the scratch/aux port, a passing trace could
+                // belong to that stale core, not this candidate.
+                val auxPort = auxPortOf(profile)
+                if (!portFree(socksPort) || (auxPort != 0 && !portFree(auxPort))) {
+                    return@withContext Attempt(
+                        candidate, Status.FAILED, fail = FailReason.BUSY,
+                    )
+                }
                 val command: List<String>
                 val env = mutableMapOf(
                     "HOME" to context.filesDir.absolutePath,
