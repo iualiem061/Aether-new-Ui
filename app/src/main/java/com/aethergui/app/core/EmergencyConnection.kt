@@ -1528,8 +1528,9 @@ object EmergencyConnection {
             36443, 38443, 40443, 42443, 44443, 46443, 48443, 50443,
             52443, 54443, 56443, 58443, 60443, 62443, 64443,
         ) + (27000..27200).toList() + (1024..2047).toList()
-        val seen = priority.toSet()
-        return priority + (1..65535).filter { it !in seen }
+        val unique = priority.distinct()
+        val seen = unique.toSet()
+        return unique + (1..65535).filter { it !in seen }
     }
 
     private data class ScanTarget(
