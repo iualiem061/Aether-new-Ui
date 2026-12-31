@@ -2,6 +2,8 @@
 
 package com.aethergui.app.ui.screens
 
+import android.app.Activity
+import android.net.VpnService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,7 +29,9 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,6 +66,7 @@ import com.aethergui.app.core.LanguageMode
 import com.aethergui.app.core.Settings
 import com.aethergui.app.core.SubAutoUpdate
 import com.aethergui.app.core.ThemeMode
+import com.aethergui.app.core.TrafficMode
 import com.aethergui.app.ui.components.AetherAlertDialog
 import com.aethergui.app.ui.components.AetherSwitch
 import com.aethergui.app.ui.components.DropdownOption
@@ -161,6 +166,54 @@ fun CleanOptionsSection(snackbar: SnackbarHostState) {
         }
     }
 
+    // -- network rule: VPN consent is asked when the rule is switched
+    // on, not discovered missing later on mobile data. Refusing the
+    // system dialog leaves the rule off and says why. SOCKS mode opens
+    // no TUN interface and needs no consent.
+    val vpnConsentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            ConnectionManager.settings.update {
+                it.copy(networkRuleWifiMobile = true)
+            }
+        } else {
+            scope.launch {
+                snackbar.showSnackbar(
+                    context.getString(R.string.error_vpn_permission),
+                )
+            }
+        }
+    }
+
+    fun setNetworkRule(checked: Boolean) {
+        haptic(ExpressiveHaptic.Tap)
+        if (!checked ||
+            settings.defaultMode == TrafficMode.SOCKS ||
+            ConnectionManager.vpnPrepared(context)
+        ) {
+            ConnectionManager.settings.update {
+                it.copy(networkRuleWifiMobile = checked)
+            }
+            return
+        }
+        val prepare = runCatching { VpnService.prepare(context) }.getOrNull()
+        if (prepare == null) {
+            ConnectionManager.settings.update {
+                it.copy(networkRuleWifiMobile = true)
+            }
+        } else {
+            runCatching { vpnConsentLauncher.launch(prepare) }
+                .onFailure {
+                    scope.launch {
+                        snackbar.showSnackbar(
+                            context.getString(R.string.error_vpn_permission),
+                        )
+                    }
+                }
+        }
+    }
+
     GroupedAccordionSection(
         stringResource(R.string.clean_group),
         Modifier.padding(top = 16.dp),
@@ -181,10 +234,43 @@ fun CleanOptionsSection(snackbar: SnackbarHostState) {
                 onSelect = { key ->
                     haptic(ExpressiveHaptic.Tap)
                     val preset = ConnectionPreset.valueOf(key)
+                    val before = ConnectionManager.settings.settings.value
                     ConnectionManager.settings.update { CleanOptions.applyPreset(it, preset) }
                     if (preset != ConnectionPreset.NONE) {
+                        // Core-facing values are read at core launch.
+                        // While connected, offer the existing clean
+                        // reconnect (the profile-switch core relaunch
+                        // on the same profile) instead of silently
+                        // deferring everything to the next connect.
+                        val offerReconnect =
+                            ConnectionManager.state.value == ConnectionState.CONNECTED &&
+                                CleanOptions.presetCoreFacingChanged(
+                                    before,
+                                    CleanOptions.applyPreset(before, preset),
+                                ) &&
+                                ConnectionManager.activeProfile() != null
                         scope.launch {
-                            snackbar.showSnackbar(context.getString(R.string.preset_applied))
+                            if (offerReconnect) {
+                                val result = snackbar.showSnackbar(
+                                    message = context.getString(
+                                        R.string.preset_applied_reconnect,
+                                    ),
+                                    actionLabel = context.getString(
+                                        R.string.preset_reconnect_action,
+                                    ),
+                                    withDismissAction = true,
+                                    duration = SnackbarDuration.Long,
+                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    ConnectionManager.activeProfile()?.id?.let { id ->
+                                        ConnectionManager.switchProfile(context, id)
+                                    }
+                                }
+                            } else {
+                                snackbar.showSnackbar(
+                                    context.getString(R.string.preset_applied),
+                                )
+                            }
                         }
                     }
                 },
@@ -243,12 +329,7 @@ fun CleanOptionsSection(snackbar: SnackbarHostState) {
                     .toggleable(
                         value = settings.networkRuleWifiMobile,
                         role = Role.Switch,
-                        onValueChange = { checked ->
-                            haptic(ExpressiveHaptic.Tap)
-                            ConnectionManager.settings.update {
-                                it.copy(networkRuleWifiMobile = checked)
-                            }
-                        },
+                        onValueChange = { checked -> setNetworkRule(checked) },
                     ),
             ) {
                 Column(Modifier.weight(1f)) {
@@ -265,12 +346,7 @@ fun CleanOptionsSection(snackbar: SnackbarHostState) {
                 }
                 AetherSwitch(
                     checked = settings.networkRuleWifiMobile,
-                    onCheckedChange = { checked ->
-                        haptic(ExpressiveHaptic.Tap)
-                        ConnectionManager.settings.update {
-                            it.copy(networkRuleWifiMobile = checked)
-                        }
-                    },
+                    onCheckedChange = { checked -> setNetworkRule(checked) },
                 )
             }
         }

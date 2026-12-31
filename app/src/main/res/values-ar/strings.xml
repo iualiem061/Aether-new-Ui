@@ -1180,6 +1180,8 @@
     <string name="preset_stable">مستقر</string>
     <string name="preset_low_power">توفير الطاقة</string>
     <string name="preset_applied">تم تطبيق الإعداد الجاهز</string>
+    <string name="preset_applied_reconnect">طُبّق الإعداد الجاهز؛ أعد الاتصال لتطبيق تغييرات النواة الآن</string>
+    <string name="preset_reconnect_action">إعادة الاتصال</string>
     <string name="sub_auto_label">تحديث الاشتراكات تلقائيًا</string>
     <string name="sub_auto_hint">فقط أثناء الاتصال وعبر النفق — أبدًا على خطك الحقيقي</string>
     <string name="sub_auto_6h">كل ٦ ساعات</string>

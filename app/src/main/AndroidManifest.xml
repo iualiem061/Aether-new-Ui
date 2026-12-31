@@ -112,6 +112,15 @@
             </intent-filter>
         </receiver>
 
+        <!-- Auto-disconnect deadline wakeup (inexact allow-while-idle alarm) -->
+        <receiver
+            android:name=".service.AutoDisconnectReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.aethergui.app.action.AUTO_DISCONNECT" />
+            </intent-filter>
+        </receiver>
+
         <!-- Tasker / automation: com.aethergui.app.action.CONNECT / DISCONNECT / TOGGLE -->
         <receiver
             android:name=".service.AutomationReceiver"

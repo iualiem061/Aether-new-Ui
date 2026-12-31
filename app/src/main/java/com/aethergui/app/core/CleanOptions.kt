@@ -1,9 +1,13 @@
 package com.aethergui.app.core
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import com.aethergui.app.service.AutoDisconnectReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,23 +27,35 @@ import kotlinx.coroutines.withContext
  *     direct fetch that would leak the real IP/DNS).
  *  2. One-tap presets - bundles of EXISTING settings, nothing new dials
  *     the core differently than the individual switches already could.
- *  3. Auto-disconnect timer - armed on connect, cancelled by any manual
- *     disconnect or by switching the timer off.
+ *  3. Auto-disconnect timer - one persisted wall-clock deadline per
+ *     session intent. A profile switch (or any other setting change)
+ *     never restarts it; only an explicit timer-pick change or a fresh
+ *     connect re-arms, and any deliberate disconnect clears it. The
+ *     deadline survives process death in prefs and is restored on
+ *     start; an inexact allow-while-idle alarm wakes the process at
+ *     the deadline even in Doze (no exact-alarm permission, so under
+ *     Doze it may land some minutes late - the in-process job is the
+ *     precise path while the CPU is awake).
  *  6. Network rule - disconnect on Wi-Fi, connect on mobile data.
  *     Transport type only: no SSID is read and no location permission
- *     is needed (ACCESS_NETWORK_STATE already covers this).
+ *     is needed (ACCESS_NETWORK_STATE already covers this). Enabling
+ *     it asks for VPN consent up front (CleanOptionsSection) so the
+ *     mobile-data connect can never silently fail for lack of it.
  *
  * The engine lives in-process on purpose: option 1 may only run while
  * the tunnel is up, and a live tunnel means the foreground service -
  * and therefore this process - is alive. No WorkManager, no wakeups
- * while disconnected beyond one cheap state check a minute.
+ * while disconnected beyond one cheap state check a minute. The
+ * subscription retry floor is persisted per subscription, so a
+ * process restart cannot reset it into a retry burst.
  */
 object CleanOptions {
 
     /** Applies [preset] over [settings]; every value is one the existing
      *  settings pickers already offer, so the individual rows stay honest
-     *  after a preset lands. Core-facing values take effect on the next
-     *  connect, exactly like changing them by hand mid-session. */
+     *  after a preset lands. Core-facing values ([presetCoreFacingChanged])
+     *  are read at core launch, so mid-session they wait for a reconnect -
+     *  the UI offers that reconnect instead of pretending otherwise. */
     fun applyPreset(settings: Settings, preset: ConnectionPreset): Settings =
         when (preset) {
             ConnectionPreset.NONE -> settings.copy(connectionPreset = preset)
@@ -88,6 +104,114 @@ object CleanOptions {
                 autoTestOnImport = false,
             )
         }
+
+    /**
+     * True when [after] differs from [before] in a value only a core
+     * (re)launch reads: core args/env (strict data check, startup,
+     * TCP connect/keepalive, WireGuard keepalive, quick reconnect),
+     * the health monitor's captured interval, or the TUN MTU. The
+     * mid-session reconnect the UI offers is the existing profile-
+     * switch core relaunch, which re-reads all of these except the
+     * TUN MTU - the interface itself is only rebuilt by a full
+     * disconnect/connect, so an MTU-only difference still counts
+     * here (the offer is honest) but fully lands on the next fresh
+     * connect. Everything else a preset touches is read live.
+     */
+    fun presetCoreFacingChanged(before: Settings, after: Settings): Boolean =
+        before.tunMtu != after.tunMtu ||
+            before.strictDataCheck != after.strictDataCheck ||
+            before.startupSecs != after.startupSecs ||
+            before.tcpConnectSecs != after.tcpConnectSecs ||
+            before.tcpKeepaliveSecs != after.tcpKeepaliveSecs ||
+            before.keepaliveSecs != after.keepaliveSecs ||
+            before.quickReconnect != after.quickReconnect ||
+            before.healthCheckSecs != after.healthCheckSecs
+
+    // -- auto-disconnect deadline (pure decision table) -----------------------
+
+    /** The one armed deadline: wall-clock epoch + the pick it was armed
+     *  for, so a pick changed while the process was dead is detectable. */
+    data class AutoDisconnectDeadline(val atMs: Long, val pick: AutoDisconnect)
+
+    sealed interface AutoDisconnectAction {
+        /** (Re-)arm and persist this deadline. */
+        data class Arm(val deadline: AutoDisconnectDeadline) : AutoDisconnectAction
+
+        /** Drop any armed deadline (persisted copy included). */
+        data object Clear : AutoDisconnectAction
+
+        /** Leave the armed deadline exactly as it is. */
+        data object Keep : AutoDisconnectAction
+    }
+
+    /**
+     * One observation of (connection state, timer pick) against the
+     * currently armed [current] deadline. [prevPick] is the pick seen
+     * at the previous observation, or null for the first one after
+     * process start - that first sighting is a restore, never an
+     * explicit change, so a restored future deadline stands.
+     *
+     * Rules, in order:
+     *  - pick OFF clears.
+     *  - an explicit pick change re-arms from now while connected (or
+     *    connecting, e.g. mid profile-switch), and clears a stale
+     *    deadline while disconnected so the next connect arms fresh.
+     *  - DISCONNECTING is a deliberate disconnect (manual, network
+     *    rule, backup restore, the timer itself): clear. The next
+     *    connect is therefore a fresh one and re-arms.
+     *  - CONNECTED with no deadline is a fresh connect: arm. With a
+     *    future deadline for the same pick: keep - this is the profile
+     *    switch / core relaunch / restored-session path, and it must
+     *    never restart the clock. With a deadline already past, it
+     *    expired while the tunnel was down or the process was dead
+     *    (a live expiry is fired by the engine's job/alarm while
+     *    CONNECTED/CONNECTING), so this connect is fresh intent: arm.
+     *  - CONNECTING / DISCONNECTED / ERROR keep the deadline standing:
+     *    a switch or an auto-reconnect revival inside the window
+     *    still ends at the original deadline.
+     */
+    fun autoDisconnectStep(
+        current: AutoDisconnectDeadline?,
+        prevPick: AutoDisconnect?,
+        state: ConnectionState,
+        pick: AutoDisconnect,
+        nowMs: Long,
+    ): AutoDisconnectAction {
+        if (pick == AutoDisconnect.OFF) {
+            return if (current != null) AutoDisconnectAction.Clear
+            else AutoDisconnectAction.Keep
+        }
+        if (prevPick != null && pick != prevPick) {
+            return if (state == ConnectionState.CONNECTED ||
+                state == ConnectionState.CONNECTING
+            ) {
+                AutoDisconnectAction.Arm(
+                    AutoDisconnectDeadline(nowMs + pick.durationMs, pick),
+                )
+            } else if (current != null) {
+                AutoDisconnectAction.Clear
+            } else {
+                AutoDisconnectAction.Keep
+            }
+        }
+        return when (state) {
+            ConnectionState.DISCONNECTING ->
+                if (current != null) AutoDisconnectAction.Clear
+                else AutoDisconnectAction.Keep
+            ConnectionState.CONNECTED ->
+                if (current == null || current.pick != pick || current.atMs <= nowMs) {
+                    AutoDisconnectAction.Arm(
+                        AutoDisconnectDeadline(nowMs + pick.durationMs, pick),
+                    )
+                } else {
+                    AutoDisconnectAction.Keep
+                }
+            ConnectionState.CONNECTING,
+            ConnectionState.DISCONNECTED,
+            ConnectionState.ERROR,
+            -> AutoDisconnectAction.Keep
+        }
+    }
 
     /** A subscription is due when its last successful refresh is at
      *  least one interval old (never refreshed = due) and the last
@@ -154,47 +278,216 @@ object CleanOptionsEngine {
         started = true
         appContext = context.applicationContext
         scope = applicationScope
+        // Synchronous, before any connect can land: a restored deadline
+        // must already be current when the first CONNECTED is observed,
+        // or that connect would arm over it.
+        restoreDeadline()
         scope.launch { watchAutoDisconnect() }
         scope.launch { watchSubscriptionSchedule() }
         installNetworkRule()
     }
 
-    // -- 3. auto-disconnect timer -------------------------------------------
+    // -- 3. auto-disconnect timer (persisted deadline) ------------------------
+
+    private const val TIMER_PREFS = "clean_options"
+    private const val KEY_DEADLINE_MS = "auto_disconnect_deadline_ms"
+    private const val KEY_DEADLINE_PICK = "auto_disconnect_deadline_pick"
+
+    /** Guards [currentDeadline] / [timerJob]: the state collector, the
+     *  timer job and the alarm receiver can all land at once. */
+    private val timerLock = Any()
+    private var currentDeadline: CleanOptions.AutoDisconnectDeadline? = null
+    private var timerJob: Job? = null
+
+    private fun timerPrefs() =
+        appContext.getSharedPreferences(TIMER_PREFS, Context.MODE_PRIVATE)
+
+    private fun readPersistedDeadline(): CleanOptions.AutoDisconnectDeadline? {
+        val prefs = runCatching { timerPrefs() }.getOrNull() ?: return null
+        val atMs = prefs.getLong(KEY_DEADLINE_MS, 0L)
+        val pick = runCatching {
+            AutoDisconnect.valueOf(prefs.getString(KEY_DEADLINE_PICK, "") ?: "")
+        }.getOrNull()
+        if (atMs <= 0L || pick == null || pick == AutoDisconnect.OFF) return null
+        return CleanOptions.AutoDisconnectDeadline(atMs, pick)
+    }
+
+    private fun persistDeadline(deadline: CleanOptions.AutoDisconnectDeadline?) {
+        // commit(), not apply(): the whole point is surviving a sudden
+        // process death, and this is two small values on a background
+        // thread (or the alarm receiver's brief main-thread turn).
+        runCatching {
+            timerPrefs().edit().apply {
+                if (deadline == null) {
+                    remove(KEY_DEADLINE_MS)
+                    remove(KEY_DEADLINE_PICK)
+                } else {
+                    putLong(KEY_DEADLINE_MS, deadline.atMs)
+                    putString(KEY_DEADLINE_PICK, deadline.pick.name)
+                }
+            }.commit()
+        }
+    }
+
+    private fun alarmPendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, AutoDisconnectReceiver::class.java)
+            .setAction(AutoDisconnectReceiver.ACTION)
+        return PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** Inexact allow-while-idle wakeup at the deadline: no exact-alarm
+     *  permission to beg for, and under Doze the system may batch it
+     *  some minutes late. It exists so a sleeping CPU still ends the
+     *  session near the deadline; the in-process job below is exact
+     *  whenever the process is awake. */
+    private fun scheduleAlarm(deadline: CleanOptions.AutoDisconnectDeadline) {
+        runCatching {
+            val alarms = appContext.getSystemService(Context.ALARM_SERVICE)
+                as? AlarmManager ?: return
+            alarms.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                deadline.atMs,
+                alarmPendingIntent(appContext),
+            )
+        }
+    }
+
+    private fun cancelAlarm() {
+        runCatching {
+            val alarms = appContext.getSystemService(Context.ALARM_SERVICE)
+                as? AlarmManager ?: return
+            alarms.cancel(alarmPendingIntent(appContext))
+        }
+    }
+
+    /** Caller holds [timerLock]. */
+    private fun scheduleTimerJobLocked(
+        deadline: CleanOptions.AutoDisconnectDeadline,
+    ) {
+        timerJob?.cancel()
+        timerJob = scope.launch {
+            delay((deadline.atMs - System.currentTimeMillis()).coerceAtLeast(0L))
+            fireAutoDisconnect(deadline)
+        }
+        scheduleAlarm(deadline)
+    }
+
+    /** Caller holds [timerLock]. */
+    private fun clearDeadlineLocked() {
+        currentDeadline = null
+        persistDeadline(null)
+        timerJob?.cancel()
+        timerJob = null
+        cancelAlarm()
+    }
+
+    /**
+     * The deadline was reached (timer job or alarm). Only the still-
+     * current deadline may fire, and only against a live session:
+     * CONNECTED, or CONNECTING mid profile-switch/relaunch - the
+     * session intent is continuous there. If the tunnel was already
+     * down (error, deliberate disconnect racing us), the deadline is
+     * simply dropped; the next connect arms fresh. A wall clock moved
+     * backwards reschedules instead of firing early.
+     */
+    private fun fireAutoDisconnect(expected: CleanOptions.AutoDisconnectDeadline) {
+        val shouldDisconnect = synchronized(timerLock) {
+            if (currentDeadline != expected) return
+            if (System.currentTimeMillis() < expected.atMs) {
+                scheduleTimerJobLocked(expected)
+                return
+            }
+            val state = ConnectionManager.state.value
+            val pickMatches =
+                ConnectionManager.settings.settings.value.autoDisconnect == expected.pick
+            clearDeadlineLocked()
+            pickMatches && (state == ConnectionState.CONNECTED ||
+                state == ConnectionState.CONNECTING)
+        }
+        if (shouldDisconnect) {
+            runCatching {
+                AetherProcess.append("[+] auto-disconnect timer reached; disconnecting")
+            }
+            ConnectionManager.disconnect(appContext)
+        }
+    }
+
+    /** Alarm entry point ([AutoDisconnectReceiver]). If this process
+     *  was just started by the alarm, App.onCreate already ran the
+     *  restore below - a past deadline was dropped as stale and there
+     *  is nothing live to disconnect, because the tunnel died with
+     *  the old process. If the process was alive in Doze, the armed
+     *  deadline fires here exactly like the timer job. */
+    fun onAutoDisconnectAlarm() {
+        val deadline = synchronized(timerLock) { currentDeadline }
+            ?: readPersistedDeadline() ?: return
+        fireAutoDisconnect(deadline)
+    }
+
+    /** Restore on start: a future deadline for the still-current pick
+     *  stands (remaining time honoured when the session is, or comes
+     *  back, up). A past one expired while the process/tunnel was dead
+     *  and is stale; a mismatched pick was changed while dead. Both
+     *  are dropped so the next connect arms fresh - never an instant
+     *  disconnect on a brand-new manual session. */
+    private fun restoreDeadline() {
+        val restored = readPersistedDeadline()
+        val pickNow = ConnectionManager.settings.settings.value.autoDisconnect
+        synchronized(timerLock) {
+            currentDeadline = when {
+                restored == null -> null
+                restored.pick != pickNow ||
+                    restored.atMs <= System.currentTimeMillis() -> {
+                    persistDeadline(null)
+                    null
+                }
+                else -> restored
+            }
+            currentDeadline?.let { scheduleTimerJobLocked(it) }
+        }
+    }
 
     private suspend fun watchAutoDisconnect() {
-        var timer: Job? = null
+        var prevPick: AutoDisconnect? = null
         combine(
             ConnectionManager.state,
             ConnectionManager.settings.settings,
         ) { state, settings -> state to settings.autoDisconnect }
             .distinctUntilChanged()
             .collect { (state, timerPick) ->
-                // Any change of state or pick re-arms from now: picking
-                // 30m while connected means "disconnect in 30 minutes",
-                // and a profile switch restarts the session's clock.
-                timer?.cancel()
-                timer = null
-                if (state == ConnectionState.CONNECTED &&
-                    timerPick != AutoDisconnect.OFF
-                ) {
-                    timer = scope.launch {
-                        delay(timerPick.durationMs)
-                        if (ConnectionManager.state.value == ConnectionState.CONNECTED &&
-                            ConnectionManager.settings.settings.value.autoDisconnect == timerPick
-                        ) {
-                            runCatching {
-                                AetherProcess.append("[+] auto-disconnect timer reached; disconnecting")
-                            }
-                            ConnectionManager.disconnect(appContext)
+                synchronized(timerLock) {
+                    when (
+                        val step = CleanOptions.autoDisconnectStep(
+                            current = currentDeadline,
+                            prevPick = prevPick,
+                            state = state,
+                            pick = timerPick,
+                            nowMs = System.currentTimeMillis(),
+                        )
+                    ) {
+                        is CleanOptions.AutoDisconnectAction.Arm -> {
+                            currentDeadline = step.deadline
+                            persistDeadline(step.deadline)
+                            scheduleTimerJobLocked(step.deadline)
                         }
+                        CleanOptions.AutoDisconnectAction.Clear ->
+                            clearDeadlineLocked()
+                        CleanOptions.AutoDisconnectAction.Keep -> Unit
                     }
                 }
+                prevPick = timerPick
             }
     }
 
     // -- 1. scheduled subscription refresh (tunnel only) ---------------------
-
-    private val lastAttemptAt = mutableMapOf<String, Long>()
+    // The retry floor reads each subscription's persisted lastAttemptAt
+    // (written before the fetch starts), so a process restart - or a
+    // crash mid-fetch - cannot reset it into an immediate retry burst.
 
     private suspend fun watchSubscriptionSchedule() {
         while (true) {
@@ -214,7 +507,7 @@ object CleanOptionsEngine {
         val due = ConnectionManager.subscriptions.subscriptions.value.filter { sub ->
             sub.url.isNotBlank() && CleanOptions.subscriptionDue(
                 lastRefreshAt = sub.lastRefreshAt,
-                lastAttemptAt = lastAttemptAt[sub.id] ?: 0L,
+                lastAttemptAt = sub.lastAttemptAt,
                 intervalMs = pick.intervalMs,
                 nowMs = now,
             )
@@ -224,7 +517,9 @@ object CleanOptionsEngine {
             // or network rule) stops the round immediately.
             if (ConnectionManager.state.value != ConnectionState.CONNECTED) return
             if (ConnectionManager.settings.settings.value.subAutoUpdate == SubAutoUpdate.OFF) return
-            lastAttemptAt[sub.id] = System.currentTimeMillis()
+            // Persist the attempt BEFORE fetching: if the process dies
+            // mid-fetch, the retry floor still survives the restart.
+            ConnectionManager.subscriptions.markAttempted(sub.id)
             val landed = runCatching {
                 withContext(Dispatchers.IO) {
                     var body = ""
@@ -343,13 +638,27 @@ object CleanOptionsEngine {
                     ConnectionManager.vpnPrepared(appContext)
                 if ((state == ConnectionState.DISCONNECTED ||
                         state == ConnectionState.ERROR) &&
-                    ConnectionManager.activeProfile() != null &&
-                    consentReady
+                    ConnectionManager.activeProfile() != null
                 ) {
-                    runCatching {
-                        AetherProcess.append("[+] network rule: mobile data, connecting")
+                    if (consentReady) {
+                        runCatching {
+                            AetherProcess.append("[+] network rule: mobile data, connecting")
+                        }
+                        ConnectionManager.connect(appContext)
+                    } else {
+                        // Consent was granted when the rule was enabled
+                        // (CleanOptionsSection asks up front), so this
+                        // means it was revoked since - say so in the
+                        // log instead of silently never connecting.
+                        // lastUnderlying dedupes this to once per
+                        // mobile-data transition.
+                        runCatching {
+                            AetherProcess.append(
+                                "[-] network rule: mobile data, but VPN " +
+                                    "permission is missing; not connecting",
+                            )
+                        }
                     }
-                    ConnectionManager.connect(appContext)
                 }
             }
             // Ethernet / nothing: the rule says nothing, so do nothing.

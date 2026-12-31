@@ -1187,6 +1187,8 @@
     <string name="preset_stable">پایدار</string>
     <string name="preset_low_power">کم‌مصرف</string>
     <string name="preset_applied">پیش‌تنظیم اعمال شد</string>
+    <string name="preset_applied_reconnect">پیش‌تنظیم اعمال شد؛ برای اعمال فوری تغییرهای هسته دوباره وصل شوید</string>
+    <string name="preset_reconnect_action">اتصال مجدد</string>
     <string name="sub_auto_label">به‌روزرسانی خودکار اشتراک‌ها</string>
     <string name="sub_auto_hint">فقط هنگام اتصال و از داخل تونل؛ هرگز روی خط واقعی شما</string>
     <string name="sub_auto_6h">هر ۶ ساعت</string>

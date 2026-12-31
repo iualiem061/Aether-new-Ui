@@ -62,6 +62,10 @@ object Subscriptions {
         val url: String,
         val addedAt: Long = System.currentTimeMillis(),
         val lastRefreshAt: Long = 0,
+        /** Last scheduled-refresh attempt, success or failure. Persisted
+         *  with the subscription so the retry floor survives process
+         *  restarts; defaults to 0 for stores/backups from before it. */
+        val lastAttemptAt: Long = 0,
     )
 
     /** What one refresh actually did, for the snackbar. */
@@ -318,6 +322,14 @@ object Subscriptions {
         fun markRefreshed(id: String) {
             write(_subscriptions.value.map {
                 if (it.id == id) it.copy(lastRefreshAt = System.currentTimeMillis()) else it
+            })
+        }
+
+        /** Records a scheduled-refresh attempt before it starts, so the
+         *  retry floor holds even if the process dies mid-fetch. */
+        fun markAttempted(id: String) {
+            write(_subscriptions.value.map {
+                if (it.id == id) it.copy(lastAttemptAt = System.currentTimeMillis()) else it
             })
         }
 

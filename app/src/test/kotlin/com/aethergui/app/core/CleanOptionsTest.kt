@@ -148,6 +148,186 @@ class CleanOptionsTest {
         )
     }
 
+    // -- preset reconnect offer ---------------------------------------------------
+
+    @Test
+    fun presetCoreFacingChangeDetection() {
+        val base = Settings()
+        // No change at all, and a live-read-only change: no offer.
+        assertFalse(CleanOptions.presetCoreFacingChanged(base, base))
+        assertFalse(
+            CleanOptions.presetCoreFacingChanged(
+                base,
+                base.copy(accent = Accent.ROSE, notifSpeed = false),
+            ),
+        )
+        // LOW_POWER stretches the health interval and TCP keepalive,
+        // both read at launch: offer.
+        assertTrue(
+            CleanOptions.presetCoreFacingChanged(
+                base,
+                CleanOptions.applyPreset(base, ConnectionPreset.LOW_POWER),
+            ),
+        )
+        // FAST drops the strict data check (a core arg): offer.
+        assertTrue(
+            CleanOptions.presetCoreFacingChanged(
+                base,
+                CleanOptions.applyPreset(base, ConnectionPreset.FAST),
+            ),
+        )
+        // STABLE from FAST restores core-facing values: offer.
+        val fast = CleanOptions.applyPreset(base, ConnectionPreset.FAST)
+        assertTrue(
+            CleanOptions.presetCoreFacingChanged(
+                fast,
+                CleanOptions.applyPreset(fast, ConnectionPreset.STABLE),
+            ),
+        )
+        // Re-applying the same preset changes nothing core-facing.
+        assertFalse(
+            CleanOptions.presetCoreFacingChanged(
+                fast,
+                CleanOptions.applyPreset(fast, ConnectionPreset.FAST),
+            ),
+        )
+    }
+
+    // -- auto-disconnect deadline -------------------------------------------------
+
+    private fun step(
+        current: CleanOptions.AutoDisconnectDeadline?,
+        prevPick: AutoDisconnect?,
+        state: ConnectionState,
+        pick: AutoDisconnect,
+        nowMs: Long,
+    ) = CleanOptions.autoDisconnectStep(current, prevPick, state, pick, nowMs)
+
+    @Test
+    fun autoDisconnectDeadlineLifecycle() {
+        val pick = AutoDisconnect.MINUTES_30
+        val t0 = 1_000_000L
+        val armed = CleanOptions.AutoDisconnectDeadline(t0 + pick.durationMs, pick)
+
+        // Fresh connect arms; first sighting after process start with a
+        // restored future deadline keeps it (restore, not a re-arm).
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Arm(armed),
+            step(null, pick, ConnectionState.CONNECTED, pick, t0),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Keep,
+            step(armed, null, ConnectionState.DISCONNECTED, pick, t0 + 60_000L),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Keep,
+            step(armed, null, ConnectionState.CONNECTED, pick, t0 + 60_000L),
+        )
+
+        // Profile switch: CONNECTED -> CONNECTING -> CONNECTED with the
+        // same pick never restarts the clock. Unrelated setting changes
+        // do not even reach the step (the pair is unchanged).
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Keep,
+            step(armed, pick, ConnectionState.CONNECTING, pick, t0 + 120_000L),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Keep,
+            step(armed, pick, ConnectionState.CONNECTED, pick, t0 + 180_000L),
+        )
+
+        // Explicit pick change while connected re-arms from now; while
+        // disconnected it clears the stale deadline.
+        val longer = AutoDisconnect.HOUR_1
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Arm(
+                CleanOptions.AutoDisconnectDeadline(t0 + 60_000L + longer.durationMs, longer),
+            ),
+            step(armed, pick, ConnectionState.CONNECTED, longer, t0 + 60_000L),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Clear,
+            step(armed, pick, ConnectionState.DISCONNECTED, longer, t0 + 60_000L),
+        )
+
+        // Switching the timer off clears, connected or not.
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Clear,
+            step(armed, pick, ConnectionState.CONNECTED, AutoDisconnect.OFF, t0),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Keep,
+            step(null, AutoDisconnect.OFF, ConnectionState.CONNECTED, AutoDisconnect.OFF, t0),
+        )
+
+        // Deliberate disconnect clears; the next connect is fresh and
+        // arms a full duration again.
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Clear,
+            step(armed, pick, ConnectionState.DISCONNECTING, pick, t0 + 60_000L),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Arm(
+                CleanOptions.AutoDisconnectDeadline(t0 + 120_000L + pick.durationMs, pick),
+            ),
+            step(null, pick, ConnectionState.CONNECTED, pick, t0 + 120_000L),
+        )
+
+        // Error keeps the deadline: a revival inside the window still
+        // ends at the original time.
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Keep,
+            step(armed, pick, ConnectionState.ERROR, pick, t0 + 60_000L),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Keep,
+            step(armed, pick, ConnectionState.CONNECTED, pick, t0 + 300_000L),
+        )
+
+        // A deadline that expired while down/dead is stale: the next
+        // connect arms fresh instead of disconnecting instantly. A
+        // deadline armed for a different pick (changed while the
+        // process was dead) likewise re-arms with the current pick.
+        val afterExpiry = armed.atMs + 3_600_000L
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Arm(
+                CleanOptions.AutoDisconnectDeadline(afterExpiry + pick.durationMs, pick),
+            ),
+            step(armed, pick, ConnectionState.CONNECTED, pick, afterExpiry),
+        )
+        assertEquals(
+            CleanOptions.AutoDisconnectAction.Arm(
+                CleanOptions.AutoDisconnectDeadline(t0 + longer.durationMs, longer),
+            ),
+            step(armed, longer, ConnectionState.CONNECTED, longer, t0),
+        )
+    }
+
+    // -- subscription retry floor persistence --------------------------------------
+
+    @Test
+    fun subscriptionLastAttemptSurvivesSerialization() {
+        val sub = Subscriptions.Subscription(
+            id = "s1", name = "Source", url = "https://example.com/sub",
+            addedAt = 1L, lastRefreshAt = 2L, lastAttemptAt = 3L,
+        )
+        val json = kotlinx.serialization.json.Json.encodeToString(
+            Subscriptions.Subscription.serializer(), sub,
+        )
+        val back = kotlinx.serialization.json.Json.decodeFromString(
+            Subscriptions.Subscription.serializer(), json,
+        )
+        assertEquals(3L, back.lastAttemptAt)
+
+        // Stores/backups from before the field decode with no attempt,
+        // so their first scheduled round is not blocked by a phantom.
+        val old = kotlinx.serialization.json.Json.decodeFromString(
+            Subscriptions.Subscription.serializer(),
+            """{"id":"s1","name":"Source","url":"https://example.com/sub","addedAt":1,"lastRefreshAt":2}""",
+        )
+        assertEquals(0L, old.lastAttemptAt)
+    }
+
     // -- encrypted backup ---------------------------------------------------------
 
     private fun samplePayload(): EncryptedBackup.Payload {
