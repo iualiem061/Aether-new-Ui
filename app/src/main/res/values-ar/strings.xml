@@ -1222,9 +1222,9 @@
     <string name="accent_noir_hint">يبقى مظهر نوار الأسود والأبيض؛ يسري اللون في السمات الأخرى</string>
     <string name="accent_zed">ليموني</string>
     <string name="home_usage_open_stats">فتح تفاصيل السرعة والاستهلاك</string>
-    <string name="builder_open">منشئ الإعدادات</string>
+    <string name="builder_open">إعداد سريع</string>
     <string name="builder_hint">تلقائي أو يدوي · يُختبر فعلياً قبل الحفظ</string>
-    <string name="builder_title">إنشاء إعداد</string>
+    <string name="builder_title">إعداد سريع</string>
     <string name="builder_auto">تلقائي</string>
     <string name="builder_manual">يدوي</string>
     <string name="builder_auto_body">يجرّب المسارات المثبتة أولاً ثم التركيبات الجاهزة (مثلاً gool مع SNI ‏chatgpt.com وخروج في الولايات المتحدة). كل مرشح يعمل فعلياً ويجب أن يمرّر حركة حقيقية مرتين مع بلد الخروج الصحيح. يُحفظ ويُختار أول ناجح فقط؛ الفاشل لا يُحفظ أبداً.</string>

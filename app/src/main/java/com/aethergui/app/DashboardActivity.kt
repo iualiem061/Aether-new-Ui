@@ -16,6 +16,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -196,6 +197,61 @@ object DashboardServer {
         return s
     }
 
+
+    /**
+     * Real TCP latency for one dashboard config: resolve [host], refuse
+     * anything that is not a public unicast address (loopback, LAN,
+     * link-local, multicast, CGNAT/reserved - the endpoint must never
+     * become an SSRF probe into the phone's own network), then time
+     * three TCP connects to the validated address and report the
+     * median. This is direct TCP connect latency, NOT ICMP ping and
+     * NOT through-tunnel latency; the dashboard labels it as such.
+     * Returns JSON; failures are honest (ok=false, no invented ms).
+     */
+    internal fun tcpLatencyJson(host: String, port: Int): String {
+        if (port !in 1..65535 || host.isBlank() || host.length > 253) {
+            return """{"ok":false,"error":"bad_target"}"""
+        }
+        val addresses = runCatching { InetAddress.getAllByName(host) }.getOrNull()
+            ?: return """{"ok":false,"error":"dns"}"""
+        val target = addresses.firstOrNull { isPublicAddress(it) }
+            ?: return """{"ok":false,"error":"not_public"}"""
+        if (addresses.any { !isPublicAddress(it) }) {
+            return """{"ok":false,"error":"not_public"}"""
+        }
+        val samples = mutableListOf<Long>()
+        repeat(3) {
+            val started = System.nanoTime()
+            val ok = runCatching {
+                Socket().use { it.connect(InetSocketAddress(target, port), 3_000) }
+            }.isSuccess
+            if (ok) samples += (System.nanoTime() - started) / 1_000_000
+        }
+        if (samples.isEmpty()) return """{"ok":false,"error":"unreachable","samples":0}"""
+        val sorted = samples.sorted()
+        val median = sorted[sorted.size / 2]
+        return """{"ok":true,"ms":$median,"samples":${samples.size},"kind":"tcp_direct"}"""
+    }
+
+    internal fun isPublicAddress(address: InetAddress): Boolean {
+        if (address.isLoopbackAddress || address.isLinkLocalAddress ||
+            address.isSiteLocalAddress || address.isMulticastAddress ||
+            address.isAnyLocalAddress
+        ) return false
+        val b = address.address
+        if (b.size == 4) {
+            val a = b[0].toInt() and 0xFF
+            val c = b[1].toInt() and 0xFF
+            // CGNAT 100.64/10, documentation/benchmark/reserved ranges.
+            if (a == 100 && c in 64..127) return false
+            if (a == 192 && c == 0) return false
+            if (a == 198 && (c == 18 || c == 51)) return false
+            if (a == 203 && c == 0) return false
+            if (a >= 240) return false
+        }
+        return true
+    }
+
     private fun handle(context: Context, client: Socket) {
         runCatching { client.use { s ->
             s.soTimeout = 40_000
@@ -280,6 +336,11 @@ object DashboardServer {
                             gzipped = false,
                         )
                     }
+                }
+                uri?.path == "/latency" -> {
+                    val host = uri.getQueryParameter("host").orEmpty().trim()
+                    val port = uri.getQueryParameter("port")?.toIntOrNull() ?: -1
+                    respond(s, 200, "application/json", tcpLatencyJson(host, port))
                 }
                 uri?.path == "/api" -> {
                     val path = uri.getQueryParameter("path").orEmpty().trimStart('/')

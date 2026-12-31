@@ -476,3 +476,74 @@ fun AnimatedSection(
         exit = accordionExit(),
     ) { content() }
 }
+
+/**
+ * One-shot reveal whenever [key] changes: the surface fades in while
+ * rising a few dp and settling from 98.5% scale. Transform/alpha only,
+ * read in the layer phase; reduce-motion/battery-still shows it at once.
+ * For status text, segmented picks and result rows that swap in place.
+ */
+@Composable
+fun Modifier.softReveal(key: Any?, rise: Dp = 6.dp): Modifier {
+    val reduced = rememberReducedMotion()
+    val density = LocalDensity.current
+    val progress = remember { Animatable(1f) }
+    val first = remember { mutableStateOf(true) }
+    LaunchedEffect(key) {
+        if (first.value) {
+            first.value = false
+            return@LaunchedEffect
+        }
+        if (reduced) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        progress.snapTo(0f)
+        progress.animateTo(1f, spring(dampingRatio = 0.92f, stiffness = 420f))
+    }
+    val risePx = with(density) { rise.toPx() }
+    return graphicsLayer {
+        val p = progress.value.coerceIn(0f, 1f)
+        alpha = p
+        translationY = (1f - p) * risePx
+        val s = 0.985f + 0.015f * p
+        scaleX = s
+        scaleY = s
+    }
+}
+
+/**
+ * One-shot diagonal light sweep across a pill/card when [key] changes
+ * (and once on first show). Draw-phase only: a translucent band moves
+ * across the bounds and is gone; no loop, no recomposition per frame,
+ * nothing at all under reduce-motion/battery-still.
+ */
+@Composable
+fun Modifier.softSheenOnce(key: Any?, color: Color = Color.White): Modifier {
+    val reduced = rememberReducedMotion()
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(key) {
+        if (reduced) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(durationMillis = 650, easing = FastOutSlowInEasing))
+    }
+    return drawBehind {
+        val p = progress.value
+        if (p <= 0f || p >= 1f) return@drawBehind
+        val band = size.width * 0.45f
+        val x = -band + (size.width + band * 2f) * p
+        val brush = androidx.compose.ui.graphics.Brush.linearGradient(
+            colors = listOf(
+                Color.Transparent,
+                color.copy(alpha = 0.16f * (1f - kotlin.math.abs(p - 0.5f) * 2f)),
+                Color.Transparent,
+            ),
+            start = Offset(x, 0f),
+            end = Offset(x + band, size.height),
+        )
+        drawRect(brush = brush)
+    }
+}

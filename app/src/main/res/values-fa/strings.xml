@@ -1229,9 +1229,9 @@
     <string name="accent_noir_hint">نوآر ظاهر سیاه‌وسفید خودش را نگه می‌دارد؛ رنگ در پوسته‌های دیگر اعمال می‌شود</string>
     <string name="accent_zed">لیمویی</string>
     <string name="home_usage_open_stats">بازکردن جزئیات سرعت و مصرف</string>
-    <string name="builder_open">سازندهٔ کانفیگ</string>
+    <string name="builder_open">کانفیگ سریع</string>
     <string name="builder_hint">خودکار یا دستی · قبل از ذخیره واقعاً تست می‌شود</string>
-    <string name="builder_title">ساخت کانفیگ</string>
+    <string name="builder_title">کانفیگ سریع</string>
     <string name="builder_auto">خودکار</string>
     <string name="builder_manual">دستی</string>
     <string name="builder_auto_body">اول مسیرهای اثبات‌شده و بعد ترکیب‌های آماده را امتحان می‌کند (مثلاً gool با SNI ‏chatgpt.com و خروجی آمریکا). هر گزینه واقعاً اجرا می‌شود و باید دو بار ترافیک واقعی با کشور خروجی درست رد کند. فقط اولین گزینه‌ای که قبول شود ذخیره و انتخاب می‌شود؛ گزینه‌های ناموفق هرگز ذخیره نمی‌شوند.</string>

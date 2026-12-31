@@ -1231,9 +1231,9 @@
     <string name="accent_noir_hint">Noir keeps its own black-and-white look; the accent applies in other themes</string>
     <string name="accent_zed">Lime</string>
     <string name="home_usage_open_stats">Open speed and usage details</string>
-    <string name="builder_open">Config builder</string>
+    <string name="builder_open">Fast config</string>
     <string name="builder_hint">Auto or manual · tested for real before saving</string>
-    <string name="builder_title">Build a config</string>
+    <string name="builder_title">Fast config</string>
     <string name="builder_auto">Automatic</string>
     <string name="builder_manual">Manual</string>
     <string name="builder_auto_body">Tries proven routes first, then ready combinations (for example gool with SNI chatgpt.com exiting in the US). Each candidate really runs and must carry traffic twice with the right exit country. Only the first one that passes is saved and selected; failures are never saved.</string>

@@ -83,7 +83,10 @@ import com.aethergui.app.ui.components.labelRes
 import com.aethergui.app.ui.components.premiumEdge
 import com.aethergui.app.ui.motion.ExpressiveHaptic
 import com.aethergui.app.ui.motion.rememberHaptics
+import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softReveal
+import com.aethergui.app.ui.motion.softSheenOnce
 import java.util.Locale
 import java.util.UUID
 
@@ -108,6 +111,7 @@ fun ConfigBuilderEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .premiumEdge(RoundedCornerShape(50))
+            .softSheenOnce(builderState.running)
             .softPressed(interaction, pressedScale = 0.98f)
             .clickable(interactionSource = interaction, indication = null) { onClick() }
             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -117,6 +121,7 @@ fun ConfigBuilderEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
+                .softPopOnChange(builderState.running, scale = 1.12f)
                 .size(36.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
@@ -361,11 +366,17 @@ fun ConfigBuilderSheet(onDismiss: () -> Unit) {
                                 }
                             },
                             shape = RoundedCornerShape(50),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            },
+                            color = androidx.compose.animation.animateColorAsState(
+                                targetValue = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                animationSpec = com.aethergui.app.ui.motion.motionFadeSpec(
+                                    com.aethergui.app.ui.motion.rememberReducedMotion(), 220,
+                                ),
+                                label = "fastConfigSegment",
+                            ).value,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(
@@ -389,6 +400,7 @@ fun ConfigBuilderSheet(onDismiss: () -> Unit) {
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.softReveal(manual),
             )
 
             if (connected && !builderState.running) {

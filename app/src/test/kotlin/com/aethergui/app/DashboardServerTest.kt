@@ -2,6 +2,7 @@ package com.aethergui.app
 
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.net.InetAddress
 import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -118,5 +119,36 @@ class DashboardServerTest {
             file.length() < 1_000_000,
             "dashboard html grew back to ${file.length()} bytes",
         )
+    }
+
+    @Test
+    fun latencyRefusesNonPublicTargetsAndBadPorts() {
+        // SSRF guard: loopback/LAN/CGNAT/reserved never get dialed.
+        for (ip in listOf("127.0.0.1", "10.0.0.5", "192.168.1.1", "172.16.0.9",
+            "169.254.1.1", "100.64.0.1", "198.51.100.7", "224.0.0.1", "::1")) {
+            assertFalse(
+                DashboardServer.isPublicAddress(InetAddress.getByName(ip)), ip,
+            )
+        }
+        assertTrue(DashboardServer.isPublicAddress(InetAddress.getByName("1.1.1.1")))
+        assertTrue(DashboardServer.isPublicAddress(InetAddress.getByName("8.8.8.8")))
+        // Bad target: honest JSON, no invented ms.
+        assertTrue(DashboardServer.tcpLatencyJson("", 443).contains("bad_target"))
+        assertTrue(DashboardServer.tcpLatencyJson("1.1.1.1", 0).contains("bad_target"))
+        assertTrue(DashboardServer.tcpLatencyJson("127.0.0.1", 443).contains("not_public"))
+    }
+
+    @Test
+    fun dashboardHtmlHasRealLatencyButtonNotFakePing() {
+        val candidates = listOf(
+            File("src/main/assets/dashboard/index.html"),
+            File("app/src/main/assets/dashboard/index.html"),
+        )
+        val file = candidates.firstOrNull { it.isFile } ?: return
+        val html = file.readText()
+        assertTrue(html.contains("/latency?host="), "latency endpoint call missing")
+        assertTrue(html.contains("تست تأخیر TCP"), "FA TCP latency label missing")
+        assertTrue(html.contains("Test TCP latency"), "EN TCP latency label missing")
+        assertTrue(html.contains("prefers-reduced-motion"), "reduced motion missing")
     }
 }

@@ -141,6 +141,7 @@ import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softListItem
 import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
+import com.aethergui.app.ui.motion.softSheenOnce
 import com.aethergui.app.util.Qr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -877,6 +878,7 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
                         ),
                     )
                     .premiumEdge(RoundedCornerShape(50))
+                    .softSheenOnce(Unit)
                     .softPressed(dashboardInteraction, pressedScale = 0.98f)
                     .clickable(interactionSource = dashboardInteraction, indication = null) {
                         haptic(ExpressiveHaptic.Tap)
