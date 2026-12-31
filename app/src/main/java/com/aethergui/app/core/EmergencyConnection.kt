@@ -818,12 +818,27 @@ object EmergencyConnection {
                         "[+] emergency: ${stored.name} proven " +
                             "(exit ${winnerAttempt.exitCountry}) - connecting",
                     )
-                    ConnectionManager.connect(app, priorMode)
-                    _state.update {
-                        it.copy(
-                            phase = Phase.SUCCEEDED,
-                            winnerName = stored.name,
-                            exitCountry = winnerAttempt.exitCountry,
+                    val started = ConnectionManager.connect(app, priorMode)
+                    // Success means the real service reached CONNECTED,
+                    // not merely that a proven probe existed.
+                    val connected = started && waitConnected()
+                    if (connected) {
+                        _state.update {
+                            it.copy(
+                                phase = Phase.SUCCEEDED,
+                                winnerName = stored.name,
+                                exitCountry = winnerAttempt.exitCountry,
+                            )
+                        }
+                    } else {
+                        if (ConnectionManager.state.value !=
+                            ConnectionState.DISCONNECTED
+                        ) {
+                            ConnectionManager.disconnect(app)
+                            waitDisconnected()
+                        }
+                        settleFailure(
+                            app, priorLive, priorMode, priorProfileId, paused,
                         )
                     }
                     return
@@ -838,6 +853,12 @@ object EmergencyConnection {
             }
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
+                if (_state.value.phase == Phase.CONNECTING &&
+                    ConnectionManager.state.value != ConnectionState.DISCONNECTED
+                ) {
+                    ConnectionManager.disconnect(app)
+                    waitDisconnected()
+                }
                 val restored = restorePrior(
                     app, priorLive, priorMode, priorProfileId, paused,
                 )
@@ -909,6 +930,18 @@ object EmergencyConnection {
         AetherProcess.append("[*] emergency: restoring the previous connection")
         ConnectionManager.connect(app, priorMode)
         return true
+    }
+
+    private suspend fun waitConnected(): Boolean {
+        val deadline = System.currentTimeMillis() + 150_000L
+        while (System.currentTimeMillis() < deadline) {
+            when (ConnectionManager.state.value) {
+                ConnectionState.CONNECTED -> return true
+                ConnectionState.ERROR, ConnectionState.DISCONNECTED -> return false
+                else -> delay(500)
+            }
+        }
+        return ConnectionManager.state.value == ConnectionState.CONNECTED
     }
 
     private suspend fun waitDisconnected() {
