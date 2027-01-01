@@ -383,8 +383,11 @@ object AetherArgs {
      *  v1.1.8 adds the two through-tunnel patience dials (AETHER_TCP_CONNECT_SECS,
      *  AETHER_TCP_KEEPALIVE_SECS) - both are only sent when the person picked
      *  a value, so 0 keeps the core's own defaults untouched. The netstack
-     *  TCP buffer pick (AETHER_NETSTACK_TCP_RX/_TX, bytes) follows the same
-     *  rule: AUTO sends nothing and the core sizes the buffers by tier. */
+     *  TCP buffer pick (AETHER_NETSTACK_TCP_RX/_TX, bytes): ECO/LARGE pin
+     *  both sides symmetric; AUTO leaves RX to the core's device tier
+     *  (download unchanged) but overrides the tier table's small TX
+     *  with the measured AutoTuning buffer tier, so upload is not
+     *  capped at a fraction of download on high-RTT exits. */
     fun envFor(settings: Settings, profile: Profile? = null): Map<String, String> = buildMap {
         if (settings.endpointCooldownSecs > 0) {
             put("AETHER_WG_ENDPOINT_COOLDOWN_SECS", settings.endpointCooldownSecs.toString())
@@ -398,9 +401,9 @@ object AetherArgs {
         settings.tcpBufferPreset.rxBytes?.let {
             put("AETHER_NETSTACK_TCP_RX", it.toString())
         }
-        settings.tcpBufferPreset.txBytes?.let {
-            put("AETHER_NETSTACK_TCP_TX", it.toString())
-        }
+        val txBytes = settings.tcpBufferPreset.txBytes
+            ?: (AutoTuning.xrayBufferKb() * 1024)
+        put("AETHER_NETSTACK_TCP_TX", txBytes.toString())
         // Zero Trust team/auth: environment only, never argv (process
         // listings and args logging would expose the secret/token).
         // Blank values stay absent so the core's own prompts/defaults

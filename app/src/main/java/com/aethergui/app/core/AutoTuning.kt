@@ -53,6 +53,8 @@ object AutoTuning {
         val peakBytesPerSec: Double? = null,
         /** Android's link estimate; only a fallback when no peak was measured. */
         val linkDownKbps: Int? = null,
+        /** Android's uplink estimate; upload sizing must not be downlink-only. */
+        val linkUpKbps: Int? = null,
         /** Smart Advisor DF-ping optimum, same-transport only. */
         val advisorOptimalMtu: Int? = null,
         val totalRamBytes: Long = 0L,
@@ -200,8 +202,8 @@ object AutoTuning {
         val peakBps = evidence.peakBytesPerSec
             ?.takeIf { it.isFinite() && it > 0.0 }
             ?.times(8.0)
-        val linkBps = evidence.linkDownKbps
-            ?.takeIf { it > 0 }
+        val linkBps = listOfNotNull(evidence.linkDownKbps, evidence.linkUpKbps)
+            .filter { it > 0 }.maxOrNull()
             ?.let { minOf(it.toLong() * 1000L, 100_000_000L).toDouble() }
         val throughputBps = peakBps ?: linkBps
         val rttMs = evidence.rttMs?.takeIf { it > 0 }
@@ -223,7 +225,13 @@ object AutoTuning {
         if (effectiveRttMs >= 400) needed = maxOf(needed, (1024 * KIB).toDouble())
         val tier = BUFFER_TIERS.firstOrNull { it >= ceil(needed).toLong() }
             ?: BUFFER_TIERS.last()
-        return minOf(tier, ramCap)
+        // Floor at the no-evidence default: a small computed BDP
+        // (e.g. link rate x a short local RTT) must not shrink the
+        // buffer below 1 MiB, because one upload flow to a far exit
+        // then caps at tier/RTT (~21 Mbps at 200 ms) while download
+        // aggregates many flows and looks strong. Evidence sizes
+        // buffers up, never down; low-RAM cap still applies.
+        return maxOf(minOf(tier, ramCap), minOf(1024 * KIB, ramCap))
     }
 
     /**

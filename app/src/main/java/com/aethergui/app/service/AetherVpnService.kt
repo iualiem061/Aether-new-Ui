@@ -528,6 +528,7 @@ class AetherVpnService : VpnService() {
             peakBytesPerSec = listOfNotNull(sessionPeak, AutoTuning.peakBytesPerSec())
                 .maxOrNull(),
             linkDownKbps = caps?.linkDownstreamBandwidthKbps?.takeIf { it > 0 },
+            linkUpKbps = caps?.linkUpstreamBandwidthKbps?.takeIf { it > 0 },
             advisorOptimalMtu = advisor.mtu?.optimal
                 ?.takeIf { it > 0 && advisorSameTransport },
             totalRamBytes = totalRamBytes(),
@@ -759,6 +760,10 @@ internal fun buildHevTunnelYaml(socksPort: Int, tunMtu: Int, tcpBufferBytes: Int
           task-stack-size: ${hevTaskStackBytes(tcpBufferBytes)}
           tcp-buffer-size: $tcpBufferBytes
           udp-recv-buffer-size: 2097152
+          # UDP splice depth: upstream default is 10 x 1500 B = 15 KB
+          # in flight, which throttles QUIC/WireGuard upload bursts;
+          # 128 buffers (~192 KB) keeps the pipe full on high-RTT exits.
+          udp-copy-buffer-nums: 128
           # Long-lived app flows (Telegram MTProto, calls, push)
           # must survive idle gaps: generous read/write timeouts
           # instead of the engine defaults reaping them.

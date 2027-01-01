@@ -32,7 +32,12 @@ import javax.net.ssl.HttpsURLConnection
  *    with a hard time budget; if the line eats 10 MB in under 3.5 s the
  *    engine adds a 25 MB pass so fast lines are not measured by their
  *    ramp-up, and the reported number is the best sustained pass;
- *  - UPLOAD: a 4 MB POST body under the same budget;
+ *  - UPLOAD: mirrors download - 1 MB warm-up, 10 MB measured, 25 MB
+ *    when fast, best pass reported, clock starts after the first
+ *    chunk is on the wire (handshake excluded, like download's
+ *    first byte). The old single 4 MB pass timed the SOCKS/TLS
+ *    handshake and never escaped slow-start, so upload read far
+ *    below the line's real speed while download looked strong;
  *  - every byte is counted in the read loop, so the LIVE number the gauge
  *    shows is the true wire speed of the last 250 ms window, never a guess.
  *
@@ -71,7 +76,8 @@ object SpeedTest {
     private const val WARMUP_BYTES = 1_000_000L
     private const val DOWN_BYTES = 10_000_000L
     private const val DOWN_BIG_BYTES = 25_000_000L
-    private const val UP_BYTES = 4_000_000L
+    private const val UP_BYTES = 10_000_000L
+    private const val UP_BIG_BYTES = 25_000_000L
     private const val PHASE_BUDGET_MS = 8_000L
     private const val LIVE_TICK_MS = 250L
 
@@ -138,7 +144,13 @@ object SpeedTest {
                 }
                 _state.update { it.copy(downBps = best, progress = 0.65f) }
 
-                val up = upload(proxy)
+                upload(proxy, WARMUP_BYTES, measure = false)
+                val firstUp = upload(proxy, UP_BYTES, measure = true)
+                var up = firstUp
+                if (firstUp > 0 && firstFinishedFast(firstUp, UP_BYTES)) {
+                    val bigUp = upload(proxy, UP_BIG_BYTES, measure = true)
+                    if (bigUp > up) up = bigUp
+                }
                 _state.update {
                     it.copy(
                         upBps = up,
@@ -200,9 +212,14 @@ object SpeedTest {
         conn.requestMethod = method
         conn.connectTimeout = 8_000
         conn.readTimeout = 15_000
+        // Counted bytes must be wire bytes, never a gzip variant.
+        conn.setRequestProperty("Accept-Encoding", "identity")
         if (bodyBytes > 0) {
             conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "text/plain;charset=UTF-8")
+            conn.setRequestProperty("Content-Type", "application/octet-stream")
+            // Chunked stays: a budget-truncated pass must end cleanly
+            // with a partial result, which fixed-length streaming
+            // cannot do. The old per-chunk flush is gone instead.
             conn.setChunkedStreamingMode(64 * 1024)
         }
         return conn
@@ -293,47 +310,65 @@ object SpeedTest {
         }
     }
 
-    /** One upload pass - a fixed 4 MB body POSTed under the same budget. */
-    private suspend fun upload(proxy: Proxy): Double {
-        val conn = open(proxy, "__up", "POST", bodyBytes = UP_BYTES)
+    /**
+     * One upload pass, mirroring [download]: [measure] false is the
+     * warm-up. The clock starts after the first chunk is flushed -
+     * that first write pays the SOCKS + TCP + TLS handshake through
+     * the tunnel, exactly what download excludes by starting at its
+     * first byte. The first chunk is not counted either.
+     */
+    private suspend fun upload(proxy: Proxy, bytes: Long, measure: Boolean): Double {
+        val conn = open(proxy, "__up?bytes=$bytes", "POST", bodyBytes = bytes)
         try {
             val payload = ByteArray(64 * 1024) // zeros are fine - the wire sees bytes
-            val start = System.nanoTime()
+            var start = 0L
             var sent = 0L
+            var totalWritten = 0L
             var windowStartBytes = 0L
-            var windowStartAt = start
+            var windowStartAt = 0L
             conn.outputStream.use { raw ->
                 val out = BufferedOutputStream(raw, 64 * 1024)
-                while (sent < UP_BYTES) {
+                while (totalWritten < bytes) {
                     currentCoroutineContext().ensureActive()
                     val now = System.nanoTime()
-                    if ((now - start) / 1_000_000 > PHASE_BUDGET_MS) break
-                    val chunk = minOf(payload.size.toLong(), UP_BYTES - sent).toInt()
+                    if (start != 0L && (now - start) / 1_000_000 > PHASE_BUDGET_MS) break
+                    val chunk = minOf(payload.size.toLong(), bytes - totalWritten).toInt()
                     out.write(payload, 0, chunk)
-                    out.flush()
+                    totalWritten += chunk
+                    if (start == 0L) {
+                        // Handshake done, first chunk on the wire: start
+                        // the clock here, uncounted, like download.
+                        out.flush()
+                        start = System.nanoTime()
+                        windowStartAt = start
+                        continue
+                    }
                     sent += chunk
-                    val elapsedWindow = (now - windowStartAt) / 1_000_000
-                    if (elapsedWindow >= LIVE_TICK_MS) {
-                        val live = (sent - windowStartBytes) * 1000.0 / elapsedWindow
-                        windowStartBytes = sent
-                        windowStartAt = now
-                        _state.update {
-                            it.copy(
-                                phase = Phase.UPLOAD,
-                                liveBps = live,
-                                progress = (0.65 + 0.35 * (sent.toDouble() / UP_BYTES.toDouble()))
-                                    .toFloat()
-                                    .coerceAtMost(1f),
-                            )
+                    if (measure) {
+                        val elapsedWindow = (now - windowStartAt) / 1_000_000
+                        if (elapsedWindow >= LIVE_TICK_MS) {
+                            val live = (sent - windowStartBytes) * 1000.0 / elapsedWindow
+                            windowStartBytes = sent
+                            windowStartAt = now
+                            _state.update {
+                                it.copy(
+                                    phase = Phase.UPLOAD,
+                                    liveBps = live,
+                                    progress = (0.65 + 0.35 * (totalWritten.toDouble() / bytes.toDouble()))
+                                        .toFloat()
+                                        .coerceAtMost(1f),
+                                )
+                            }
                         }
                     }
                 }
             }
+            if (!measure || start == 0L) return 0.0
             val elapsedS = (System.nanoTime() - start) / 1_000_000_000.0
             // Only a fully-sent body gets its response read; waiting for
             // a reply to a budget-truncated body blocked until the read
             // timeout and collapsed the reported upload speed.
-            if (sent >= UP_BYTES) runCatching { conn.inputStream.use { it.read() } }
+            if (totalWritten >= bytes) runCatching { conn.inputStream.use { it.read() } }
             return if (sent > 0 && elapsedS > 0.01) sent / elapsedS else 0.0
         } finally {
             conn.disconnect()

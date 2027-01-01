@@ -125,9 +125,16 @@ class AutoTuningDnsTest {
         assertEquals(2_097_152, buffer(fast))
         assertEquals(1_048_576, buffer(fast.copy(totalRamBytes = 4 * gb)))
         assertEquals(524_288, buffer(fast.copy(totalRamBytes = 2 * gb)))
-        // Small BDP (8 Mbps x 100 ms = 100 KB): smallest tier is plenty.
-        assertEquals(524_288, buffer(AutoTuning.Evidence(
+        // Small BDP (8 Mbps x 100 ms = 100 KB) still floors at 1 MiB:
+        // evidence sizes buffers up, never below the no-evidence
+        // default, or one upload flow caps at tier/RTT.
+        assertEquals(1_048_576, buffer(AutoTuning.Evidence(
             rttMs = 100, peakBytesPerSec = 1_000_000.0, totalRamBytes = 8 * gb,
+        )))
+        // Uplink estimate counts too (not downlink-only sizing).
+        assertEquals(2_097_152, buffer(AutoTuning.Evidence(
+            rttMs = 200, linkDownKbps = 5_000, linkUpKbps = 866_000,
+            totalRamBytes = 8 * gb,
         )))
         // High RTT alone earns 1 MiB (512 KiB at 450 ms caps ~9 Mbps).
         assertEquals(1_048_576, buffer(AutoTuning.Evidence(
@@ -138,7 +145,7 @@ class AutoTuningDnsTest {
         assertEquals(2_097_152, buffer(AutoTuning.Evidence(
             rttMs = 200, linkDownKbps = 866_000, totalRamBytes = 8 * gb,
         )))
-        assertEquals(524_288, buffer(AutoTuning.Evidence(
+        assertEquals(1_048_576, buffer(AutoTuning.Evidence(
             rttMs = 200, linkDownKbps = 20_000, totalRamBytes = 8 * gb,
         )))
         // hev and Xray always share the tier.
@@ -165,7 +172,7 @@ class AutoTuningDnsTest {
         AutoTuning.clearForTest()
         AutoTuning.recordPeak(1_000_000.0)
         LatencyHistory.record(100)
-        assertEquals(512, AutoTuning.xrayBufferKb())
+        assertEquals(1024, AutoTuning.xrayBufferKb()) // 1 MiB floor
     }
 
     @Test

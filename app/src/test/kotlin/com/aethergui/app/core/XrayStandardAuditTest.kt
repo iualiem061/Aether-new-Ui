@@ -122,6 +122,8 @@ class XrayStandardAuditTest {
         val yaml = buildHevTunnelYaml(socksPort = 1819, tunMtu = 8500, tcpBufferBytes = 1_048_576)
         assertTrue("mtu: 8500" in yaml)
         assertTrue("tcp-buffer-size: 1048576" in yaml)
+        // UDP splice deeper than upstream 10x1500B default (upload bursts).
+        assertTrue("udp-copy-buffer-nums: 128" in yaml)
         // Stack holds the buffer: 20480 + 1 MiB, not the old fixed
         // 282624 sized for a 256 KB buffer.
         assertEquals(20_480 + 1_048_576, hevTaskStackBytes(1_048_576))

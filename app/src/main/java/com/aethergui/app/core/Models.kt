@@ -150,14 +150,19 @@ enum class ConnectionPreset { NONE, FAST, STABLE, LOW_POWER }
  * advertises, so it caps download speed at window / round-trip time
  * on long paths. AUTO sends nothing: the core sizes both buffers
  * from the device tier (Low 256/128 KiB, Medium 1 MiB/256 KiB,
- * High 2 MiB/512 KiB). ECO pins the Low sizes to save memory on
- * weak phones; LARGE raises the receive side to 4 MiB for fast
- * lines with high latency, at more memory per connection.
+ * High 2 MiB/512 KiB). That tier table is download-biased: its TX
+ * side caps one upload flow near 5-20 Mbps at a 200 ms RTT while
+ * download runs several times faster, which is exactly the weak-
+ * upload complaint. AUTO therefore keeps the core's RX sizing but
+ * overrides TX with the measured AutoTuning tier (512 KiB..2 MiB,
+ * RAM-capped, same tier hev/Xray use). ECO pins symmetric Low
+ * sizes to save memory on weak phones; LARGE is symmetric 4 MiB
+ * for fast lines with high latency, at more memory per connection.
  */
 enum class TcpBufferPreset(val rxBytes: Int?, val txBytes: Int?) {
     AUTO(null, null),
-    ECO(256 * 1024, 128 * 1024),
-    LARGE(4 * 1024 * 1024, 512 * 1024),
+    ECO(256 * 1024, 256 * 1024),
+    LARGE(4 * 1024 * 1024, 4 * 1024 * 1024),
 }
 
 /** Disconnect automatically this long after a session connects. */
