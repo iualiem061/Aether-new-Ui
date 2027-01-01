@@ -2993,12 +2993,21 @@ object EmergencyConnection {
         val cachedEnvelope = loadVault(app)?.manifestEnvelope.orEmpty()
         val cached = cachedEnvelope.takeIf { it.isNotBlank() }
             ?.let { verifyManifest(it) }
+        // The bundled envelope is a freshness floor too: CDN mirrors
+        // cache branch files, so a stale-but-valid mirror copy must
+        // not shadow the newer manifest shipped in the APK (it would
+        // silently drop the fresh bridges/entries/fronts).
+        val bundledFloor = runCatching {
+            app.assets.open("emergency-manifest.json")
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull()?.let { verifyManifest(it) }
+        val floorIssuedAt = maxOf(cached?.issuedAt ?: 0, bundledFloor?.issuedAt ?: 0)
         val deadline = System.currentTimeMillis() + 30_000L
         for (url in manifestMirrorOrder(cached)) {
             if (System.currentTimeMillis() > deadline) break
             val body = fetchBootstrap(app, url, 4_000, 6_000) ?: continue
             val manifest = verifyManifest(body) ?: continue
-            if (cached != null && manifest.issuedAt < cached.issuedAt) continue
+            if (manifest.issuedAt < floorIssuedAt) continue
             storeManifestInVault(app, body.trim())
             AetherProcess.append("[+] emergency: signed manifest verified via mirror")
             return manifest to false
@@ -3009,7 +3018,7 @@ object EmergencyConnection {
         }
         // Last resort for a fresh install with every mirror blocked:
         // the signed envelope bundled in the APK. Same verification,
-        // same expiry; it only carries the source list.
+        // same expiry; it carries the bridges/entries/fronts too.
         val bundled = runCatching {
             app.assets.open("emergency-manifest.json")
                 .bufferedReader(Charsets.UTF_8).use { it.readText() }
