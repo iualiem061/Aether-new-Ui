@@ -334,8 +334,8 @@
     <string name="telegram_page_title">عضو کانال تلگرام شوید</string>
     <string name="telegram_page_body">اخبار نسخه‌ها، آموزش و پشتیبانی در کانال تلگرام هم منتشر می‌شود.</string>
     <string name="telegram_join">عضویت در کانال</string>
-    <string name="social_page_title">ما را در اینستاگرام و تلگرام دنبال کنید</string>
-    <string name="social_page_body">اخبار نسخه‌ها، آموزش و پشتیبانی در هر دو منتشر می‌شود.</string>
+    <string name="social_page_title">ما را در اینستاگرام دنبال کنید</string>
+    <string name="social_page_body">اخبار نسخه‌ها، آموزش و پشتیبانی آنجا منتشر می‌شود.</string>
     <string name="aurora_mode_animated">متحرک</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">خاموش</string>

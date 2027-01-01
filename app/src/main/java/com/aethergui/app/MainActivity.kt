@@ -77,7 +77,6 @@ import com.aethergui.app.core.ConnectionState
 import com.aethergui.app.ui.LocalVpnGate
 import com.aethergui.app.ui.VpnGate
 import com.aethergui.app.ui.components.InstagramIcon
-import com.aethergui.app.ui.components.TelegramIcon
 import com.aethergui.app.ui.motion.softAppear
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.theme.AetherThemeHost
@@ -332,17 +331,6 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 }
                             },
-                            onTelegram = {
-                                showSocialPage = false
-                                runCatching {
-                                    startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("https://t.me/batenian_iran"),
-                                        ),
-                                    )
-                                }
-                            },
                             onDismiss = { showSocialPage = false },
                         )
                     }
@@ -453,13 +441,12 @@ class MainActivity : AppCompatActivity() {
 }
 
 /**
- * Combined Instagram + Telegram invite. A compact orbital composition
- * joins both destinations in one premium card with one Later action.
+ * Instagram invite. A compact orbital composition in one premium card
+ * with one Later action.
  */
 @Composable
 internal fun SocialFollowPage(
     onInstagram: () -> Unit,
-    onTelegram: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val igColors = listOf(
@@ -469,7 +456,7 @@ internal fun SocialFollowPage(
         Color(0xFF515BD4),
     )
     val igGradient = Brush.linearGradient(igColors)
-    val telegramBlue = Color(0xFF229ED9)
+    val instagramAccent = Color(0xFFDD2A7B)
     val scheme = MaterialTheme.colorScheme
 
     Dialog(
@@ -488,9 +475,9 @@ internal fun SocialFollowPage(
                 1.dp,
                 Brush.linearGradient(
                     listOf(
-                        telegramBlue.copy(alpha = 0.45f),
+                        Color(0xFF8134AF).copy(alpha = 0.45f),
                         scheme.outlineVariant.copy(alpha = 0.55f),
-                        Color(0xFFDD2A7B).copy(alpha = 0.45f),
+                        instagramAccent.copy(alpha = 0.45f),
                     ),
                 ),
             ),
@@ -508,9 +495,9 @@ internal fun SocialFollowPage(
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    telegramBlue.copy(alpha = 0.16f),
+                                    Color(0xFF8134AF).copy(alpha = 0.16f),
                                     scheme.surfaceContainerLow,
-                                    Color(0xFFDD2A7B).copy(alpha = 0.15f),
+                                    instagramAccent.copy(alpha = 0.15f),
                                 ),
                             ),
                         ),
@@ -521,7 +508,7 @@ internal fun SocialFollowPage(
                             .offset(x = (-42).dp, y = (-58).dp)
                             .size(150.dp)
                             .clip(CircleShape)
-                            .background(telegramBlue.copy(alpha = 0.20f)),
+                            .background(Color(0xFF8134AF).copy(alpha = 0.20f)),
                     )
                     Box(
                         Modifier
@@ -529,7 +516,7 @@ internal fun SocialFollowPage(
                             .offset(x = 48.dp, y = 62.dp)
                             .size(164.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFDD2A7B).copy(alpha = 0.18f)),
+                            .background(instagramAccent.copy(alpha = 0.18f)),
                     )
                     Box(
                         Modifier
@@ -540,56 +527,29 @@ internal fun SocialFollowPage(
                                 1.dp,
                                 Brush.horizontalGradient(
                                     listOf(
-                                        telegramBlue.copy(alpha = 0.55f),
+                                        Color(0xFF8134AF).copy(alpha = 0.55f),
                                         scheme.outline.copy(alpha = 0.28f),
-                                        Color(0xFFDD2A7B).copy(alpha = 0.55f),
+                                        instagramAccent.copy(alpha = 0.55f),
                                     ),
                                 ),
                                 CircleShape,
                             ),
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.align(Alignment.Center),
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(igGradient)
+                            .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(24.dp)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(igGradient)
-                                .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(22.dp))
-                                .rotate(-5f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = InstagramIcon,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(34.dp),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .offset(x = (-12).dp, y = 6.dp)
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF37AEE2), telegramBlue),
-                                    ),
-                                )
-                                .border(1.dp, Color.White.copy(alpha = 0.42f), CircleShape)
-                                .rotate(5f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = TelegramIcon,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(42.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = InstagramIcon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(40.dp),
+                        )
                     }
                     Text(
                         text = "AETHER",
@@ -648,20 +608,9 @@ internal fun SocialFollowPage(
                         handle = "\u2066@aliem061\u2069",
                         icon = InstagramIcon,
                         iconBrush = igGradient,
-                        accent = Color(0xFFDD2A7B),
+                        accent = instagramAccent,
                         onClick = onInstagram,
                         modifier = Modifier.softAppear(delayMillis = 280, rise = 8.dp),
-                    )
-                    SocialDestinationCard(
-                        title = stringResource(R.string.about_telegram),
-                        handle = "\u2066@batenian_iran\u2069",
-                        icon = TelegramIcon,
-                        iconBrush = Brush.linearGradient(
-                            listOf(Color(0xFF37AEE2), telegramBlue),
-                        ),
-                        accent = telegramBlue,
-                        onClick = onTelegram,
-                        modifier = Modifier.softAppear(delayMillis = 330, rise = 8.dp),
                     )
                 }
                 TextButton(

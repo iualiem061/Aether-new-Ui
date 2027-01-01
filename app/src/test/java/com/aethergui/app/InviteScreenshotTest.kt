@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Real renders of the one combined Instagram + Telegram invite. */
+/** Real renders of the Instagram invite. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h915dp-xxhdpi")
@@ -42,7 +42,7 @@ class InviteScreenshotTest {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                 ) {
-                    SocialFollowPage(onInstagram = {}, onTelegram = {}, onDismiss = {})
+                    SocialFollowPage(onInstagram = {}, onDismiss = {})
                 }
             }
         }
@@ -54,16 +54,16 @@ class InviteScreenshotTest {
     }
 
     @Test
-    fun combinedInviteLight() {
+    fun instagramInviteLight() {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent { Invite(dark = false) }
-        capture("invite-combined-light")
+        capture("invite-instagram-light")
     }
 
     @Test
-    fun combinedInviteDark() {
+    fun instagramInviteDark() {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent { Invite(dark = true) }
-        capture("invite-combined-dark")
+        capture("invite-instagram-dark")
     }
 }
