@@ -1311,7 +1311,7 @@
     <string name="emergency_outage_no_route">هیچ مسیر خارجی پاسخ نداد</string>
     <string name="emergency_outage_unknown">قطعی هنوز سنجیده نشده</string>
     <string name="emergency_probe_title">سنجیده‌شده روی همین خط</string>
-    <string name="emergency_probe_note">ردیف‌های UDP: پاسخ یعنی جواب واقعی DNS/STUN، رسید یعنی پاسخ ICMP برگشت (بسته رسیده ولی سرویسی ثابت نشده)، بی‌پاسخ یعنی سکوت. همه پورت‌های 1 تا 65535 برای TCP و UDP روی Cloudflare و Google و Hetzner و یک شبکه دیگر اسکن می‌شوند، پورت‌های کاربردی و بازه Steam اول؛ کنار مسابقه اجرا می‌شود و جداگانه قابل لغو است. سرور با پورت ثابت به پورتی که گوش نمی‌دهد منتقل نمی‌شود؛ فقط پرش Hysteria2 داخل بازه خودش باریک می‌شود. QUIC/UDP 443 فقط وقتی ثابت می‌شود که مسیر واقعی ترافیک رد کند.</string>
+    <string name="emergency_probe_note">ردیف‌های UDP: پاسخ یعنی جواب واقعی DNS/STUN، رسید یعنی پاسخ ICMP برگشت (بسته رسیده ولی سرویسی ثابت نشده)، بی‌پاسخ یعنی سکوت. همه پورت‌های 1 تا 65535 برای TCP و UDP روی Cloudflare و Google و Hetzner و یک شبکه دیگر اسکن می‌شوند، پورت‌های کاربردی و بازه Steam اول؛ کنار مسابقه اجرا می‌شود و جداگانه قابل لغو است. QUIC/UDP 443 فقط وقتی ثابت می‌شود که مسیر واقعی ترافیک رد کند.</string>
     <string name="emergency_udp_matrix_title">UDP بر اساس مقصد و پورت</string>
     <string name="emergency_udp_other">دیگر</string>
     <string name="emergency_attempt_pending">در انتظار</string>
