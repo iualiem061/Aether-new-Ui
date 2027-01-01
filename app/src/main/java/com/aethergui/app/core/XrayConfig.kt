@@ -1171,6 +1171,9 @@ object XrayConfig {
             xrayFp = parseFingerprint(str("fp").ifBlank { null }),
             xrayAlpn = str("alpn"),
             xrayCipherSuites = str("cipherSuites"),
+            xrayPbk = str("pbk"),
+            xraySid = str("sid"),
+            xraySpx = str("spx"),
             xrayInsecure = str("verify_cert") == "false" ||
                 truthy(str("allowInsecure")) || truthy(str("insecure")),
             xrayGrpcMultiMode = transport == XrayTransport.GRPC &&
@@ -1188,12 +1191,13 @@ object XrayConfig {
             val json = buildJsonObject {
                 put("v", "2")
                 put("ps", p.name)
-                put("add", p.xrayAddress)
+                put("add", p.xrayAddress.trim().removeSurrounding("[", "]"))
                 put("port", "${p.xrayPort}")
                 put("id", p.xrayId)
                 put("aid", "${p.xrayAlterId}")
-                put("scy", p.xrayCipher)
+                put("scy", p.xrayCipher.ifBlank { "auto" })
                 put("net", transportName(p.xrayTransport))
+                put("type", "none")
                 if (p.xrayTransport == XrayTransport.GRPC && p.xrayGrpcMultiMode) {
                     put("mode", "multi")
                 }
@@ -1203,19 +1207,31 @@ object XrayConfig {
                 if (p.xrayTransport == XrayTransport.XHTTP && p.xrayXhttpExtra.isNotBlank()) {
                     put("extra", p.xrayXhttpExtra)
                 }
-                put("host", p.xrayHost)
-                put("path", p.xrayPath)
+                if (p.xrayTransport == XrayTransport.GRPC) {
+                    if (p.xrayHost.isNotBlank()) put("authority", p.xrayHost)
+                    if (p.xrayPath.isNotBlank()) put("serviceName", p.xrayPath)
+                } else {
+                    put("host", p.xrayHost)
+                    put("path", p.xrayPath)
+                }
                 put("tls", when (effectiveSecurity(p)) {
                     XraySecurity.TLS -> "tls"
                     XraySecurity.REALITY -> "reality"
                     else -> ""
                 })
                 put("sni", p.xraySni)
-                put("fp", storedFingerprintArg(p))
-                put("alpn", p.xrayAlpn)
+                val fp = storedFingerprintArg(p)
+                if (fp.isNotEmpty()) put("fp", fp)
+                if (p.xrayAlpn.isNotBlank()) put("alpn", p.xrayAlpn)
+                if (p.xrayPbk.isNotBlank()) put("pbk", p.xrayPbk)
+                if (p.xraySid.isNotBlank()) put("sid", p.xraySid)
+                if (p.xraySpx.isNotBlank()) put("spx", p.xraySpx)
+                if (p.xrayInsecure) put("allowInsecure", "1")
                 if (p.xrayCipherSuites.isNotBlank()) put("cipherSuites", p.xrayCipherSuites)
             }
-            val b64 = Base64.getUrlEncoder().withoutPadding()
+            // NPV/v2rayNG strict decoders expect standard padded Base64,
+            // not base64url without padding.
+            val b64 = Base64.getEncoder()
                 .encodeToString(Json.encodeToString(JsonObject.serializer(), json).toByteArray(Charsets.UTF_8))
             "vmess://$b64"
         }
@@ -1260,13 +1276,21 @@ object XrayConfig {
             if (p.xrayCipherSuites.isNotBlank()) q += "cipherSuites=${enc(p.xrayCipherSuites)}"
             if (p.xrayInsecure) q += "allowInsecure=1"
             val userinfo = enc(p.xrayId)
-            "$scheme://$userinfo@${p.xrayAddress}:${p.xrayPort}?${q.joinToString("&")}#${enc(p.name)}"
+            "$scheme://$userinfo@${uriHost(p.xrayAddress)}:${p.xrayPort}?${q.joinToString("&")}#${enc(p.name)}"
         }
         // SIP002: base64url(method:password) keeps every special character out
         // of the userinfo without a single percent-escape ambiguity.
         Method.SS -> {
-            val b64 = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("${p.xrayCipher}:${p.xrayId}".toByteArray(Charsets.UTF_8))
+            val cipher = p.xrayCipher.ifBlank { "aes-256-gcm" }
+            val userinfo = if (cipher.startsWith("2022-blake3-", ignoreCase = true)) {
+                // SIP022: plain percent-encoded userinfo, never Base64.
+                "${enc(cipher)}:${enc(p.xrayId)}"
+            } else {
+                // Padded base64url: URI-safe and accepted by strict
+                // padded decoders in NPV/v2rayNG-style clients.
+                Base64.getUrlEncoder()
+                    .encodeToString("$cipher:${p.xrayId}".toByteArray(Charsets.UTF_8))
+            }
             // A v2ray-plugin profile (WS transport) shares back with its
             // plugin parameter, or the recipient gets a bare ss config
             // that cannot connect to the WS-fronted server.
@@ -1275,11 +1299,21 @@ object XrayConfig {
                 if (p.xrayHost.isNotBlank()) opts += "host=${p.xrayHost}"
                 if (p.xrayPath.isNotBlank()) opts += "path=${p.xrayPath}"
                 if (effectiveSecurity(p) == XraySecurity.TLS) opts += "tls"
-                "?plugin=${enc(opts.joinToString(";"))}"
+                "/?plugin=${enc(opts.joinToString(";"))}"
             } else {
                 ""
             }
-            "ss://$b64@${p.xrayAddress}:${p.xrayPort}$plugin#${enc(p.name)}"
+            val extra = buildList {
+                if (p.xraySni.isNotBlank()) add("sni=${enc(p.xraySni)}")
+                if (p.xrayInsecure) add("allowInsecure=1")
+            }
+            val query = when {
+                plugin.isNotEmpty() && extra.isNotEmpty() -> plugin + "&" + extra.joinToString("&")
+                plugin.isNotEmpty() -> plugin
+                extra.isNotEmpty() -> "/?" + extra.joinToString("&")
+                else -> ""
+            }
+            "ss://$userinfo@${uriHost(p.xrayAddress)}:${p.xrayPort}$query#${enc(p.name)}"
         }
         Method.HYSTERIA2 -> {
             val q = mutableListOf<String>()
@@ -1289,10 +1323,17 @@ object XrayConfig {
             if (p.xrayObfsPassword.isNotBlank()) q += "obfs-password=${enc(p.xrayObfsPassword)}"
             val hopPorts = normalizePortSpec(p.xrayPorts)
             if (hopPorts.isNotEmpty()) q += "mport=${enc(hopPorts)}"
-            val tail = if (q.isEmpty()) "" else "?${q.joinToString("&")}"
-            "hysteria2://${enc(p.xrayId)}@${p.xrayAddress}:${p.xrayPort}$tail#${enc(p.name)}"
+            val tail = if (q.isEmpty()) "" else "/?${q.joinToString("&")}"
+            "hysteria2://${enc(p.xrayId)}@${uriHost(p.xrayAddress)}:${p.xrayPort}$tail#${enc(p.name)}"
         }
         else -> ""
+    }
+
+    /** URI authority host: IPv6 literals must be bracketed or strict
+     *  clients (NPV) reject/misparse the whole share link. */
+    private fun uriHost(address: String): String {
+        val host = address.trim()
+        return if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
     }
 
     /** Percent-encoding, not form-encoding: a space is %20 everywhere so

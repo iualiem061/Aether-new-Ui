@@ -332,6 +332,9 @@
     <string name="insta_chip_news">News</string>
     <string name="insta_chip_guides">Guides</string>
     <string name="insta_chip_support">Support</string>
+    <string name="telegram_page_title">Join the Telegram channel</string>
+    <string name="telegram_page_body">Release news, guides and support are also posted on the Telegram channel.</string>
+    <string name="telegram_join">Join channel</string>
     <string name="aurora_mode_animated">Animated</string>
     <string name="aurora_mode_static">Static</string>
     <string name="aurora_mode_off">Off</string>
@@ -473,6 +476,10 @@
     <string name="error_xray_plain_vless">This VLESS config has no TLS or encryption. The Xray core refuses plain VLESS to a public server, so it cannot connect.</string>
     <string name="error_xray_plain_trojan">This Trojan config has no TLS. The Xray core refuses plain Trojan to a public server, so it cannot connect.</string>
     <string name="hint_xray_plain">Pick a config with TLS, REALITY or VLESS encryption, or ask the provider for one.</string>
+    <string name="error_config_expired">This config has expired</string>
+    <string name="hint_config_expired">Its validity time is over. Edit the config to renew it, or pick another config.</string>
+    <string name="error_config_volume_exhausted">This config has used up its volume</string>
+    <string name="hint_config_volume_exhausted">Its data limit is reached. Edit the config to renew it, or pick another config.</string>
     <string name="permission_needed">Permission needed</string>
     <string name="open_settings">Open settings</string>
     <string name="grant">Grant</string>
@@ -560,6 +567,18 @@
     <string name="group_automation">Automation</string>
 
     <!-- Editor groups -->
+    <string name="group_editor_limits">Limits</string>
+    <string name="editor_validity_hours">Validity (hours)</string>
+    <string name="editor_volume_gb">Volume (GB)</string>
+    <string name="editor_limits_hint">Blank or 0 means unlimited. Validity counts from when it is set; changing a limit renews that limit only.</string>
+    <string name="config_limit_used">%1$s used</string>
+    <string name="config_limit_expired">Expired</string>
+    <string name="config_limit_exhausted">Volume used up</string>
+    <string name="config_limit_volume_left">%1$s left</string>
+    <string name="config_limit_days_hours_left">%1$dd %2$dh left</string>
+    <string name="config_limit_hours_minutes_left">%1$dh %2$dm left</string>
+    <string name="config_limit_minutes_left">%1$dm left</string>
+    <string name="config_limit_under_minute_left">Under 1m left</string>
     <string name="group_editor_connection">Connection</string>
     <string name="group_editor_identity">Identity &amp; SNI</string>
     <string name="group_editor_route">Exit route</string>

@@ -459,6 +459,22 @@ data class Profile(
      *  A defaulted field, so the v1.0.20 profiles.json documents decode
      *  unchanged and the upgrade loses nothing. */
     val subscriptionId: String = "",
+    // -- Per-config limits (see ConfigLimits): an expiry duration and a
+    // volume cap that belong to THIS config alone, enforced by
+    // ConnectionManager before connect and while connected. All four
+    // fields are defaulted, so profiles.json documents written before
+    // limits existed decode unchanged as unlimited.
+    /** Validity duration in hours from [limitStartedAt]; 0 = unlimited. */
+    val validityHours: Double = 0.0,
+    /** Volume cap in bytes (download + upload); 0 = unlimited. */
+    val volumeLimitBytes: Long = 0L,
+    /** Bytes already spent against [volumeLimitBytes], persisted across
+     *  sessions. Only ever reset when the volume limit itself changes
+     *  (or on duplicate/import, which start a fresh allowance). */
+    val limitUsedBytes: Long = 0L,
+    /** Epoch ms when the validity clock started (the moment the limit
+     *  was set in the editor); 0 = no clock running. */
+    val limitStartedAt: Long = 0L,
 ) {
     /** Short label used on the home screen method chip; delegates to [methodLabel]. */
     val methodLabel: String

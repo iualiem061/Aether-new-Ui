@@ -92,6 +92,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aethergui.app.R
+import com.aethergui.app.core.ConfigLimits
 import com.aethergui.app.core.Countries
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.Ech
@@ -127,6 +128,7 @@ import com.aethergui.app.ui.motion.softPopOnChange
 import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.softSpring
 import com.aethergui.app.ui.theme.AetherTextStyles
+import com.aethergui.app.util.Format
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -218,6 +220,15 @@ fun ProfileEditorSheet(
     // v1.0.22, the protocol-combination option: the profile id this config
     // tunnels through (standard Xray proxySettings chaining); "" = direct.
     var chainPick by remember { mutableStateOf(initial?.chainProfileId ?: "") }
+    // Per-config limits: blank/0 = unlimited. The text round-trips the
+    // stored values exactly (ConfigLimits), so an untouched save is
+    // never read as a limit change that would reset spent bytes.
+    var validityHoursText by remember {
+        mutableStateOf(ConfigLimits.formatHoursInput(initial?.validityHours ?: 0.0))
+    }
+    var volumeGbText by remember {
+        mutableStateOf(ConfigLimits.formatGbInput(initial?.volumeLimitBytes ?: 0L))
+    }
     var ztTeam by remember { mutableStateOf(initial?.zeroTrustTeam ?: "") }
     var ztEmail by remember { mutableStateOf(initial?.zeroTrustAccessEmail ?: "") }
     var ztToken by remember { mutableStateOf(initial?.zeroTrustAccessToken ?: "") }
@@ -415,6 +426,55 @@ fun ProfileEditorSheet(
                         isError = nameError,
                         supportingText = { if (nameError) Text(stringResource(R.string.profiles_missing_name)) },
                         modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // -- Limits ------------------------------------------------------
+                    // Per-config expiry duration + volume cap, for every
+                    // method. Blank/0 = unlimited; enforcement lives in
+                    // ConnectionManager (block before connect, cut while
+                    // connected), the verdicts in ConfigLimits.
+                    SectionEyebrow(stringResource(R.string.group_editor_limits))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = validityHoursText,
+                            onValueChange = { input ->
+                                validityHoursText = input.filter { c ->
+                                    c.isDigit() || c == '.' || c == ',' || c == '٫'
+                                }.take(12)
+                            },
+                            label = { Text(stringResource(R.string.editor_validity_hours)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = volumeGbText,
+                            onValueChange = { input ->
+                                volumeGbText = input.filter { c ->
+                                    c.isDigit() || c == '.' || c == ',' || c == '٫'
+                                }.take(12)
+                            },
+                            label = { Text(stringResource(R.string.editor_volume_gb)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.editor_limits_hint) +
+                            if ((initial?.limitUsedBytes ?: 0L) > 0L) {
+                                " · " + stringResource(
+                                    R.string.config_limit_used,
+                                    Format.bytes(initial?.limitUsedBytes ?: 0L),
+                                )
+                            } else {
+                                ""
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     // -- Connection ------------------------------------------------
@@ -1587,6 +1647,26 @@ fun ProfileEditorSheet(
                             enabled = !nameError && !peerError,
                             interactionSource = saveInteraction,
                             onClick = {
+                                // Per-config limits: judge against the
+                                // LIVE stored profile, not the editor's
+                                // opening snapshot - a connected config
+                                // persists spent bytes while the editor
+                                // is open, and an unrelated edit must
+                                // never roll them back.
+                                val freshInitial = initial?.let { opening ->
+                                    profiles.firstOrNull { it.id == opening.id }
+                                        ?: opening
+                                }
+                                val limitFields = ConfigLimits.applyEditorLimits(
+                                    initial = freshInitial,
+                                    validityHours = ConfigLimits.parseHours(
+                                        validityHoursText,
+                                    ),
+                                    volumeLimitBytes = ConfigLimits.parseGbToBytes(
+                                        volumeGbText,
+                                    ),
+                                    nowMs = System.currentTimeMillis(),
+                                )
                                 onSave(
                                     (initial ?: Profile(id = UUID.randomUUID().toString(), name = ""))
                                         .copy(
@@ -1698,6 +1778,14 @@ fun ProfileEditorSheet(
                                             } else {
                                                 ""
                                             },
+                                            // Per-config limits (see the
+                                            // limitFields verdict above):
+                                            // unchanged limits preserve the
+                                            // spent bytes and running clock.
+                                            validityHours = limitFields.validityHours,
+                                            volumeLimitBytes = limitFields.volumeLimitBytes,
+                                            limitUsedBytes = limitFields.limitUsedBytes,
+                                            limitStartedAt = limitFields.limitStartedAt,
                                         ),
                                 )
                             },

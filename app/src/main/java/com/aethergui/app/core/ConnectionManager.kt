@@ -145,6 +145,23 @@ object ConnectionManager {
 
     private var watchdog: Job? = null
     private var healthJob: Job? = null
+
+    // Per-config limit enforcement (ConfigLimits): one 1 s watch for
+    // the live session's profile, only while that profile actually
+    // carries a limit. [limitLiveUsedBytes] is the authoritative
+    // spent total (persisted used + this session's rx+tx deltas);
+    // it is persisted every ~15 s and on every session exit path
+    // (disconnect / switch / error / service stop, via stopSessionJobs
+    // and switchProfile), so a hard kill loses at most one interval.
+    private var limitJob: Job? = null
+    private val limitLock = Any()
+    private var limitProfileId: String? = null
+    private var limitLiveUsedBytes: Long = 0L
+    private var limitLastSessionBytes: Long = 0L
+    private var limitLastPersistAtMs: Long = 0L
+    private var limitSnapshotValidityHours: Double = 0.0
+    private var limitSnapshotVolumeBytes: Long = 0L
+    private var limitSnapshotStartedAt: Long = 0L
     private var reconnectAttempts = 0
     private var lastLaunchArgs: Pair<TrafficMode, Profile>? = null
 
@@ -338,6 +355,245 @@ object ConnectionManager {
             localized.getString(com.aethergui.app.R.string.hint_xray_plain)
     }
 
+    /** Localized (error, hint) for a per-config limit verdict. */
+    private fun limitMessage(
+        reason: ConfigLimits.BlockReason,
+    ): Pair<String, String> {
+        val localized = appContext.localized()
+        return when (reason) {
+            ConfigLimits.BlockReason.EXPIRED ->
+                localized.getString(
+                    com.aethergui.app.R.string.error_config_expired,
+                ) to localized.getString(
+                    com.aethergui.app.R.string.hint_config_expired,
+                )
+            ConfigLimits.BlockReason.VOLUME_EXHAUSTED ->
+                localized.getString(
+                    com.aethergui.app.R.string.error_config_volume_exhausted,
+                ) to localized.getString(
+                    com.aethergui.app.R.string.hint_config_volume_exhausted,
+                )
+        }
+    }
+
+    /**
+     * Localized (error, hint) when [profile]'s own expiry/volume
+     * limit already forbids connecting; null when it may connect.
+     * Every connect path checks this BEFORE a service/core starts,
+     * exactly like [unsupportedMessage].
+     */
+    private fun limitBlockedMessage(profile: Profile): Pair<String, String>? =
+        ConfigLimits.blockReason(profile, nowMs())?.let { limitMessage(it) }
+
+    /** stats.session rx+tx right now; 0 before stats exist. */
+    private fun sessionBytesNow(): Long = runCatching {
+        stats.session.value.let { it.rx + it.tx }
+    }.getOrDefault(0L)
+
+    /**
+     * Starts (or re-affirms) the limit watch for [profile]'s session.
+     * A different profile finalizes the previous watch first (its
+     * spent bytes persist), so a mid-session switch can never charge
+     * the new config for the old one's traffic or lose the old one's
+     * accounting. [rebaseSession] is for markConnected, where
+     * stats.start just reset the session counters to zero.
+     */
+    private fun startLimitWatch(profile: Profile, rebaseSession: Boolean = false) {
+        synchronized(limitLock) {
+            if (!ConfigLimits.hasLimit(profile)) {
+                if (limitProfileId != null) finalizeLimitWatchLocked()
+                return
+            }
+            if (limitProfileId == profile.id && limitJob?.isActive == true) {
+                // Same session re-affirmed (fallback relaunch, gate
+                // re-verified): capture the delta since the last tick
+                // before any counter rebase, keep the live total.
+                captureLimitDeltaLocked()
+                if (rebaseSession) limitLastSessionBytes = sessionBytesNow()
+                adoptLimitSnapshotLocked(profile)
+                return
+            }
+            if (limitProfileId != null) finalizeLimitWatchLocked()
+            limitProfileId = profile.id
+            limitLiveUsedBytes = profile.limitUsedBytes.coerceAtLeast(0L)
+            limitLastSessionBytes = sessionBytesNow()
+            limitLastPersistAtMs = nowMs()
+            adoptLimitSnapshotLocked(profile)
+            // A duration with no start stamp (imported/hand-written
+            // JSON) starts its clock at this first connect instead
+            // of reading as expired or never expiring.
+            if (profile.validityHours > 0.0 && profile.limitStartedAt <= 0L) {
+                val startedAt = nowMs()
+                limitSnapshotStartedAt = startedAt
+                profiles.byId(profile.id)?.let { fresh ->
+                    profiles.replace(
+                        fresh.copy(
+                            limitStartedAt = startedAt,
+                            limitUsedBytes = limitLiveUsedBytes,
+                        ),
+                    )
+                }
+            }
+            limitJob?.cancel()
+            limitJob = scope.launch {
+                while (isActive) {
+                    delay(1_000L)
+                    val reached = tickLimitWatch()
+                    if (reached != null) {
+                        onLimitReached(reached.first, reached.second)
+                        return@launch
+                    }
+                    synchronized(limitLock) {
+                        if (limitProfileId == null) return@launch
+                    }
+                }
+            }
+        }
+    }
+
+    private fun adoptLimitSnapshotLocked(profile: Profile) {
+        limitSnapshotValidityHours = profile.validityHours
+        limitSnapshotVolumeBytes = profile.volumeLimitBytes
+        limitSnapshotStartedAt = profile.limitStartedAt
+    }
+
+    /** Adds the session-counter delta since the last reading. */
+    private fun captureLimitDeltaLocked() {
+        val sessionBytes = sessionBytesNow()
+        limitLiveUsedBytes += ConfigLimits.sessionDelta(
+            limitLastSessionBytes,
+            sessionBytes,
+        )
+        limitLastSessionBytes = sessionBytes
+    }
+
+    /** Persists the live spent total when it moved past the stored one. */
+    private fun persistLimitUsedLocked(fresh: Profile) {
+        if (limitLiveUsedBytes > fresh.limitUsedBytes) {
+            profiles.replace(fresh.copy(limitUsedBytes = limitLiveUsedBytes))
+            limitLastPersistAtMs = nowMs()
+        }
+    }
+
+    /**
+     * One watch tick. Returns (profile, reason) when a limit is
+     * reached - the spent total is already persisted and the watch
+     * cleared, the caller disconnects. Null keeps watching (or the
+     * watch ended because the session/profile went away).
+     */
+    private fun tickLimitWatch(): Pair<Profile, ConfigLimits.BlockReason>? {
+        synchronized(limitLock) {
+            val id = limitProfileId ?: return null
+            val fresh = profiles.byId(id)
+            if (fresh == null || !ConfigLimits.hasLimit(fresh)) {
+                // Deleted, or edited back to unlimited mid-session:
+                // enforcement ends, accounting persists as far as it got.
+                if (fresh != null) {
+                    captureLimitDeltaLocked()
+                    persistLimitUsedLocked(fresh)
+                }
+                clearLimitWatchLocked()
+                return null
+            }
+            // Edited mid-session: adopt the new limit values. A volume
+            // change is a renewal (the editor already reset the stored
+            // used bytes, so the live total follows it); a validity-only
+            // change preserves spending, so never drop below the live
+            // total for the editor's slightly older stored value.
+            if (fresh.validityHours != limitSnapshotValidityHours ||
+                fresh.volumeLimitBytes != limitSnapshotVolumeBytes ||
+                fresh.limitStartedAt != limitSnapshotStartedAt
+            ) {
+                if (fresh.volumeLimitBytes != limitSnapshotVolumeBytes) {
+                    limitLiveUsedBytes = fresh.limitUsedBytes.coerceAtLeast(0L)
+                    limitLastSessionBytes = sessionBytesNow()
+                } else {
+                    captureLimitDeltaLocked()
+                    limitLiveUsedBytes = maxOf(
+                        limitLiveUsedBytes,
+                        fresh.limitUsedBytes.coerceAtLeast(0L),
+                    )
+                }
+                adoptLimitSnapshotLocked(fresh)
+            } else {
+                captureLimitDeltaLocked()
+            }
+            val reason = ConfigLimits.blockReason(
+                fresh,
+                nowMs(),
+                usedBytes = limitLiveUsedBytes,
+            )
+            if (reason != null) {
+                persistLimitUsedLocked(fresh)
+                clearLimitWatchLocked()
+                return fresh to reason
+            }
+            if (_state.value != ConnectionState.CONNECTING &&
+                _state.value != ConnectionState.CONNECTED
+            ) {
+                // The session ended without a finalize path noticing
+                // (defensive; disconnect/error/service-stop all do).
+                persistLimitUsedLocked(fresh)
+                clearLimitWatchLocked()
+                return null
+            }
+            if (nowMs() - limitLastPersistAtMs >= 15_000L) {
+                persistLimitUsedLocked(fresh)
+            }
+            return null
+        }
+    }
+
+    private fun clearLimitWatchLocked() {
+        limitJob?.cancel()
+        limitJob = null
+        limitProfileId = null
+    }
+
+    /**
+     * Ends the watch, persisting the spent total first. Called from
+     * every session exit (via [stopSessionJobs]) and before a
+     * mid-session switch. Idempotent. An editor volume renewal that
+     * landed since the last tick is never overwritten by the old
+     * session's total.
+     */
+    private fun finalizeLimitWatch() {
+        synchronized(limitLock) { finalizeLimitWatchLocked() }
+    }
+
+    private fun finalizeLimitWatchLocked() {
+        val id = limitProfileId ?: run {
+            limitJob?.cancel()
+            limitJob = null
+            return
+        }
+        val fresh = profiles.byId(id)
+        if (fresh != null &&
+            fresh.volumeLimitBytes == limitSnapshotVolumeBytes
+        ) {
+            captureLimitDeltaLocked()
+            persistLimitUsedLocked(fresh)
+        }
+        clearLimitWatchLocked()
+    }
+
+    /** A limit was reached mid-session: cut the tunnel, say why. */
+    private fun onLimitReached(
+        profile: Profile,
+        reason: ConfigLimits.BlockReason,
+    ) {
+        AetherProcess.append(
+            "[-] config limit reached (${profile.name}): $reason; disconnecting",
+        )
+        val (message, hint) = limitMessage(reason)
+        // Same shape as the health monitor's dead-tunnel cut:
+        // disconnect tears the service/TUN down (and cancels any
+        // failover episode so nothing resurrects the session), then
+        // the error banner names the reason.
+        disconnect(appContext)
+        markError(message, hint)
+    }
+
     fun setActiveProfile(id: String?) {
         settings.setActiveProfile(id)
     }
@@ -432,7 +688,14 @@ object ConnectionManager {
         context: Context,
         forceRestart: Boolean = false,
     ): OneTapOutcome {
-        val plan = planBestConnection()
+        val measuredPlan = planBestConnection()
+        // Per-config limits: an expired/exhausted config never enters
+        // the race or the failover chain, however well it measured.
+        val plan = measuredPlan.copy(
+            candidates = measuredPlan.candidates.filter {
+                ConfigLimits.blockReason(it.profile, nowMs()) == null
+            },
+        )
         val best = plan.best ?: return OneTapOutcome.NoEvidence(plan)
         val mode = activeMode ?: settings.settings.value.defaultMode
         if (mode == TrafficMode.VPN && !vpnPrepared(context)) {
@@ -892,6 +1155,10 @@ object ConnectionManager {
         watchdog = null
         healthJob?.cancel()
         healthJob = null
+        // Per-config limits: every session exit (disconnect, error,
+        // service stop, failover relaunch) persists the spent bytes
+        // here, so no path can drop the accounting.
+        finalizeLimitWatch()
     }
 
     /**
@@ -944,6 +1211,17 @@ object ConnectionManager {
                     "[-] connect refused: unsupported plaintext " +
                         "${profile.method.methodLabel} config " +
                         "(${profile.xrayAddress}:${profile.xrayPort})",
+                )
+                markError(message, hint)
+                return false
+            }
+            // Per-config expiry/volume limit: honest error now, no
+            // service, no CONNECTING - same gate as unsupported above.
+            limitBlockedMessage(profile)?.let { (message, hint) ->
+                setActiveProfile(profile.id)
+                AetherProcess.append(
+                    "[-] connect refused: config limit reached " +
+                        "(${profile.name})",
                 )
                 markError(message, hint)
                 return false
@@ -1137,8 +1415,25 @@ object ConnectionManager {
                 _errorHint.value = hint
                 return@runCatching false
             }
+            // Per-config limit: same refusal shape - an expired or
+            // exhausted config never tears a working tunnel down.
+            limitBlockedMessage(profile)?.let { (message, hint) ->
+                AetherProcess.append(
+                    "[-] switch refused: config limit reached " +
+                        "(${profile.name}); keeping the current session",
+                )
+                _error.value = message
+                _errorHint.value = hint
+                return@runCatching false
+            }
             // A manual pick overrides any failover episode.
             cancelFailover()
+            // Persist the outgoing config's spent bytes before the
+            // switch; the new config's watch starts below. The
+            // session counters keep running across a switch, so the
+            // new watch baselines on the current rx+tx and only
+            // counts deltas from here.
+            finalizeLimitWatch()
             val mode = activeMode ?: settings.settings.value.defaultMode
             setActiveProfile(id)
             _error.value = null
@@ -1152,6 +1447,9 @@ object ConnectionManager {
             clearLatency()
             _state.value = ConnectionState.CONNECTING
             lastLaunchArgs = mode to profile
+            // Per-config limits: watch the switched-to config from
+            // here (expiry during the switch warm-up cuts it too).
+            startLimitWatch(profile)
             // The old core's monitor must not judge the new core's warm-up
             // as a dead tunnel while the switch is in flight.
             healthJob?.cancel()
@@ -1249,6 +1547,18 @@ object ConnectionManager {
             markError(message, hint)
             return false
         }
+        // Same per-config limit gate as connect(), for service-driven
+        // and fallback launches that never passed through connect().
+        // A live session's own relaunch is judged on the persisted
+        // total; the watch's live total is at most one persist
+        // interval ahead and cuts the session itself when reached.
+        limitBlockedMessage(profile)?.let { (message, hint) ->
+            AetherProcess.append(
+                "[-] launch refused: config limit reached (${profile.name})",
+            )
+            markError(message, hint)
+            return false
+        }
         val s = settings.settings.value
         // Pre-flight, PattNG's checkSessionPorts + reapStale: a port held by
         // an ORPHANED core was just cleared by the reaper. A still-live holder
@@ -1306,6 +1616,9 @@ object ConnectionManager {
         activeMode = mode
         _state.value = ConnectionState.CONNECTING
         reconnectAttempts = 0
+        // Per-config limits: enforce from the launch, so an expiry
+        // during a long scan/connect warm-up still cuts the session.
+        startLimitWatch(profile)
         // v1.0.16: the floating speed bubble is retired - the status
         // notification carries the live line instead.
         startWatchdog()
@@ -1359,6 +1672,11 @@ object ConnectionManager {
         }
         val mode = activeMode ?: settings.settings.value.defaultMode
         stats.start(scope, vpnActive = mode == TrafficMode.VPN, statsPort = port)
+        // Per-config limits: stats.start just reset the session
+        // counters, so rebase the watch's delta tracking on them
+        // (and start the watch if this session somehow skipped
+        // launchCore/switchProfile).
+        activeProfile()?.let { startLimitWatch(it, rebaseSession = true) }
         startHealthMonitor(port)
         scope.launch {
             delay(1200)

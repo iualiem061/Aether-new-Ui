@@ -125,7 +125,14 @@ class ProfileStore(context: Context) {
         val raw = extractPayload(text) ?: return null
         val p = json.decodeFromString<Profile>(raw)
         // Imported profiles always get a fresh id so two devices can exchange the same profile.
-        add(p.copy(id = UUID.randomUUID().toString(), favorite = false))
+        // They also start a fresh limit allowance: the sender's spent
+        // bytes / half-run validity clock are not the importer's.
+        add(
+            ConfigLimits.freshAllowance(
+                p.copy(id = UUID.randomUUID().toString(), favorite = false),
+                System.currentTimeMillis(),
+            ),
+        )
     }.getOrNull()
 
     fun exportProfile(profile: Profile): String = json.encodeToString(profile)

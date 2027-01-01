@@ -182,6 +182,49 @@ class ShareLinkParserTest {
         assertEquals(1, Subscriptions.countFailedLines(body))
     }
 
+    @Test
+    fun npvStrictShareLinksAreCanonical() {
+        val vmess = Profile(
+            id = "vmess-npv", name = "VMess NPV", method = Method.VMESS,
+            xrayAddress = "[2001:db8::1]", xrayPort = 443,
+            xrayId = "12345678-1234-1234-1234-123456789abc",
+            xrayCipher = "", xraySecurity = XraySecurity.REALITY,
+            xraySni = "cdn.example.com", xrayPbk = "pub", xraySid = "ab",
+        )
+        val vmessLink = XrayConfig.shareLink(vmess)
+        val payload = vmessLink.removePrefix("vmess://")
+        // Strict decoder: standard alphabet and correct padding.
+        val decoded = String(java.util.Base64.getDecoder().decode(payload), Charsets.UTF_8)
+        assertTrue(decoded.contains("\"type\":\"none\""))
+        assertTrue(decoded.contains("\"add\":\"2001:db8::1\""))
+        assertTrue(decoded.contains("\"scy\":\"auto\""))
+        assertTrue(decoded.contains("\"pbk\":\"pub\""))
+        assertEquals("pub", XrayConfig.parseLink(vmessLink)!!.xrayPbk)
+
+        listOf(Method.VLESS, Method.TROJAN, Method.SS, Method.HYSTERIA2).forEach { method ->
+            val link = XrayConfig.shareLink(
+                Profile(
+                    id = "ipv6-$method", name = "IPv6", method = method,
+                    xrayAddress = "2001:db8::2", xrayPort = 443,
+                    xrayId = "secret", xrayCipher = "aes-256-gcm",
+                    xraySni = "cdn.example.com",
+                ),
+            )
+            assertTrue(link.contains("@[2001:db8::2]:443"), link)
+            assertEquals("2001:db8::2", XrayConfig.parseLink(link)!!.xrayAddress)
+        }
+
+        val ss2022 = XrayConfig.shareLink(
+            Profile(
+                id = "ss2022", name = "SS2022", method = Method.SS,
+                xrayAddress = "ss.example.com", xrayPort = 443,
+                xrayId = "p@ss", xrayCipher = "2022-blake3-aes-256-gcm",
+            ),
+        )
+        assertTrue(ss2022.startsWith("ss://2022-blake3-aes-256-gcm:p%40ss@"))
+        assertEquals("p@ss", XrayConfig.parseLink(ss2022)!!.xrayId)
+    }
+
     // ---------------------------------------------------- outbound json ----
 
     @Test

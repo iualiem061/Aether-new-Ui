@@ -5,6 +5,7 @@ import com.aethergui.app.ui.motion.motionSpec
 import com.aethergui.app.ui.motion.rememberReducedMotion
 import com.aethergui.app.ui.components.AetherAlertDialog
 import com.aethergui.app.core.ConfigHealthStore
+import com.aethergui.app.core.ConfigLimits
 import com.aethergui.app.ui.components.ConfigHealthScoreCard
 import com.aethergui.app.ui.components.PremiumDropdownMenu
 import com.aethergui.app.ui.components.PremiumMenuItem
@@ -88,8 +89,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -145,6 +148,7 @@ import com.aethergui.app.ui.motion.softPressed
 import com.aethergui.app.ui.motion.softSheenOnce
 import com.aethergui.app.util.Qr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -576,7 +580,16 @@ fun ProfilesScreen(snackbar: SnackbarHostState) {
      *  a favourite - same protocol, same endpoint, its own registration. */
     fun duplicate(profile: Profile) {
         ConnectionManager.profiles.add(
-            profile.copy(id = "", favorite = false, createdAt = System.currentTimeMillis()),
+            // A duplicate keeps the limit values but starts a fresh
+            // allowance - never the original's spent bytes/clock.
+            ConfigLimits.freshAllowance(
+                profile.copy(
+                    id = "",
+                    favorite = false,
+                    createdAt = System.currentTimeMillis(),
+                ),
+                System.currentTimeMillis(),
+            ),
         )
         haptic(ExpressiveHaptic.Confirm)
         scope.launch { snackbar.showSnackbar(context.getString(R.string.profile_duplicated)) }
@@ -1404,6 +1417,70 @@ private fun ProfileMenuItems(
     )
 }
 
+/**
+ * The per-config limit remainder for a list row/cell subtitle:
+ * "2d 3h left · 4.2 GB left", or the honest Expired / Volume used
+ * up verdict. Null when the config is unlimited (no badge at all).
+ * The clock re-reads every 30 s while the row is composed so the
+ * remainder never sits stale; volume reads the persisted spent
+ * bytes, which enforcement refreshes every ~15 s while connected.
+ */
+@Composable
+private fun configLimitSummary(profile: Profile): String? {
+    if (!ConfigLimits.hasLimit(profile)) return null
+    var nowMs by remember(profile.id, profile.limitStartedAt) {
+        mutableLongStateOf(System.currentTimeMillis())
+    }
+    LaunchedEffect(profile.id, profile.validityHours, profile.limitStartedAt) {
+        if (profile.validityHours > 0.0) {
+            while (true) {
+                delay(30_000L)
+                nowMs = System.currentTimeMillis()
+            }
+        }
+    }
+    val parts = buildList {
+        ConfigLimits.remainingMs(profile, nowMs)?.let { remaining ->
+            if (remaining <= 0L) {
+                add(stringResource(R.string.config_limit_expired))
+            } else {
+                val (days, hours, minutes) =
+                    ConfigLimits.remainingParts(remaining)
+                add(
+                    when {
+                        days > 0L -> stringResource(
+                            R.string.config_limit_days_hours_left, days, hours,
+                        )
+                        hours > 0L -> stringResource(
+                            R.string.config_limit_hours_minutes_left,
+                            hours, minutes,
+                        )
+                        minutes > 0L -> stringResource(
+                            R.string.config_limit_minutes_left, minutes,
+                        )
+                        else -> stringResource(
+                            R.string.config_limit_under_minute_left,
+                        )
+                    },
+                )
+            }
+        }
+        ConfigLimits.remainingBytes(profile)?.let { remaining ->
+            if (remaining <= 0L) {
+                add(stringResource(R.string.config_limit_exhausted))
+            } else {
+                add(
+                    stringResource(
+                        R.string.config_limit_volume_left,
+                        Format.bytes(remaining),
+                    ),
+                )
+            }
+        }
+    }
+    return parts.joinToString(" · ").ifBlank { null }
+}
+
 /** One config row: swipe-to-reveal delete, tap to activate, menu for the rest. */
 @Composable
 private fun ProfileRow(
@@ -1558,6 +1635,7 @@ private fun ProfileRow(
                     // below - method/peer, source when present, and the
                     // health verdict riding the same line's end instead
                     // of stacking third/fourth lines per row.
+                    val limitSummary = configLimitSummary(profile)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1579,6 +1657,9 @@ private fun ProfileRow(
                                     if (!title.contains(method, ignoreCase = true)) add(method)
                                     if (detail.isNotBlank() && !title.contains(detail, ignoreCase = true)) add(detail)
                                     if (!sourceName.isNullOrBlank()) add(subscriptionDisplayName(sourceName))
+                                    // Per-config limit remainder rides
+                                    // the same meta line.
+                                    if (!limitSummary.isNullOrBlank()) add(limitSummary)
                                 }
                                 parts.joinToString(" · ").ifBlank { method }
                             },
@@ -1729,6 +1810,16 @@ private fun ProfileGridCell(
             if (!sourceName.isNullOrBlank()) {
                 Text(
                     text = stringResource(R.string.profile_source, subscriptionDisplayName(sourceName)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (active) Color.White.copy(alpha = 0.85f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 2.dp),
+                )
+            }
+            // Per-config limit remainder on the grid cell too.
+            configLimitSummary(profile)?.let { limitSummary ->
+                Text(
+                    text = limitSummary,
                     style = MaterialTheme.typography.labelSmall,
                     color = if (active) Color.White.copy(alpha = 0.85f)
                     else MaterialTheme.colorScheme.onSurfaceVariant,

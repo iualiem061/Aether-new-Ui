@@ -371,6 +371,10 @@
     <string name="error_xray_plain_vless">هذا الإعداد VLESS بلا TLS أو تشفير. ترفض نواة Xray اتصال VLESS العادي بخادم عام، فلا يمكن الاتصال.</string>
     <string name="error_xray_plain_trojan">هذا الإعداد Trojan بلا TLS. ترفض نواة Xray اتصال Trojan العادي بخادم عام، فلا يمكن الاتصال.</string>
     <string name="hint_xray_plain">اختر إعدادًا فيه TLS أو REALITY أو تشفير VLESS، أو اطلبه من المزوّد.</string>
+    <string name="error_config_expired">انتهت صلاحية هذا الإعداد</string>
+    <string name="hint_config_expired">انتهت مدة صلاحيته. عدّل الإعداد لتجديده أو اختر إعدادًا آخر.</string>
+    <string name="error_config_volume_exhausted">نفد حجم هذا الإعداد</string>
+    <string name="hint_config_volume_exhausted">بلغ حد البيانات الخاص به. عدّل الإعداد لتجديده أو اختر إعدادًا آخر.</string>
     <string name="permission_needed">إذن مطلوب</string>
     <string name="open_settings">فتح الإعدادات</string>
     <string name="grant">منح</string>
@@ -458,6 +462,18 @@
     <string name="group_automation">الأتمتة</string>
 
     <!-- Editor groups -->
+    <string name="group_editor_limits">الحدود</string>
+    <string name="editor_validity_hours">الصلاحية (ساعات)</string>
+    <string name="editor_volume_gb">الحجم (غيغابايت)</string>
+    <string name="editor_limits_hint">الفارغ أو 0 يعني غير محدود. تُحسب الصلاحية من لحظة تعيينها؛ وتغيير أي حد يجدّد ذلك الحد فقط.</string>
+    <string name="config_limit_used">استُخدم %1$s</string>
+    <string name="config_limit_expired">منتهي الصلاحية</string>
+    <string name="config_limit_exhausted">نفد الحجم</string>
+    <string name="config_limit_volume_left">تبقّى %1$s</string>
+    <string name="config_limit_days_hours_left">تبقّى %1$d يوم و%2$d ساعة</string>
+    <string name="config_limit_hours_minutes_left">تبقّى %1$d ساعة و%2$d دقيقة</string>
+    <string name="config_limit_minutes_left">تبقّى %1$d دقيقة</string>
+    <string name="config_limit_under_minute_left">تبقّى أقل من دقيقة</string>
     <string name="group_editor_connection">الاتصال</string>
     <string name="group_editor_identity">الهوية و SNI</string>
     <string name="group_editor_route">مسار الخروج</string>
@@ -730,6 +746,9 @@
     <string name="insta_chip_news">الأخبار</string>
     <string name="insta_chip_guides">الأدلة</string>
     <string name="insta_chip_support">الدعم</string>
+    <string name="telegram_page_title">انضم إلى قناة تيليجرام</string>
+    <string name="telegram_page_body">أخبار الإصدارات والأدلة والدعم تُنشر أيضاً على قناة تيليجرام.</string>
+    <string name="telegram_join">الانضمام إلى القناة</string>
     <string name="aurora_mode_animated">متحرك</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">معطل</string>

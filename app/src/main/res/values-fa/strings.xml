@@ -331,6 +331,9 @@
     <string name="insta_chip_news">اخبار</string>
     <string name="insta_chip_guides">آموزش</string>
     <string name="insta_chip_support">پشتیبانی</string>
+    <string name="telegram_page_title">عضو کانال تلگرام شوید</string>
+    <string name="telegram_page_body">اخبار نسخه‌ها، آموزش و پشتیبانی در کانال تلگرام هم منتشر می‌شود.</string>
+    <string name="telegram_join">عضویت در کانال</string>
     <string name="aurora_mode_animated">متحرک</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">خاموش</string>
@@ -472,6 +475,10 @@
     <string name="error_xray_plain_vless">این کانفیگ VLESS بدون TLS یا رمزنگاری است. هسته Xray اتصال VLESS ساده به سرور عمومی را رد می‌کند، پس وصل نمی‌شود.</string>
     <string name="error_xray_plain_trojan">این کانفیگ Trojan بدون TLS است. هسته Xray اتصال Trojan ساده به سرور عمومی را رد می‌کند، پس وصل نمی‌شود.</string>
     <string name="hint_xray_plain">کانفیگی با TLS، REALITY یا رمزنگاری VLESS انتخاب کنید، یا از ارائه‌دهنده چنین کانفیگی بخواهید.</string>
+    <string name="error_config_expired">اعتبار این کانفیگ تمام شده است</string>
+    <string name="hint_config_expired">مدت اعتبار آن تمام شده است. برای تمدید، کانفیگ را ویرایش کنید یا کانفیگ دیگری انتخاب کنید.</string>
+    <string name="error_config_volume_exhausted">حجم این کانفیگ تمام شده است</string>
+    <string name="hint_config_volume_exhausted">به سقف حجم آن رسیده‌اید. برای تمدید، کانفیگ را ویرایش کنید یا کانفیگ دیگری انتخاب کنید.</string>
     <string name="permission_needed">مجوز لازم است</string>
     <string name="open_settings">باز کردن تنظیمات</string>
     <string name="grant">اجازه دادن</string>
@@ -559,6 +566,18 @@
     <string name="group_automation">اتوماسیون</string>
 
     <!-- Editor groups -->
+    <string name="group_editor_limits">محدودیت‌ها</string>
+    <string name="editor_validity_hours">مدت اعتبار (ساعت)</string>
+    <string name="editor_volume_gb">حجم (گیگابایت)</string>
+    <string name="editor_limits_hint">خالی یا 0 یعنی نامحدود. اعتبار از لحظه تنظیم حساب می‌شود؛ تغییر هر محدودیت فقط همان را تمدید می‌کند.</string>
+    <string name="config_limit_used">%1$s مصرف شده</string>
+    <string name="config_limit_expired">منقضی شده</string>
+    <string name="config_limit_exhausted">حجم تمام شد</string>
+    <string name="config_limit_volume_left">%1$s مانده</string>
+    <string name="config_limit_days_hours_left">%1$d روز و %2$d ساعت مانده</string>
+    <string name="config_limit_hours_minutes_left">%1$d ساعت و %2$d دقیقه مانده</string>
+    <string name="config_limit_minutes_left">%1$d دقیقه مانده</string>
+    <string name="config_limit_under_minute_left">کمتر از ۱ دقیقه مانده</string>
     <string name="group_editor_connection">اتصال</string>
     <string name="group_editor_identity">هویت و SNI</string>
     <string name="group_editor_route">مسیر خروج</string>
