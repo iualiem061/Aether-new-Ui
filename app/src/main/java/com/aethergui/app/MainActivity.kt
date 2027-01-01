@@ -693,15 +693,19 @@ internal fun TelegramFollowPage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, top = 14.dp)
-                        .height(124.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF37AEE2), telegramBlue, Color(0xFF1E96C8)),
-                            ),
-                        ),
+                        .padding(start = 14.dp, end = 14.dp, top = 14.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(124.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF37AEE2), telegramBlue, Color(0xFF1E96C8)),
+                                ),
+                            ),
+                    )
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
