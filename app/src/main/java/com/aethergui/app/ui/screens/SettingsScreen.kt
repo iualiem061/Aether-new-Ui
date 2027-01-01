@@ -361,6 +361,15 @@ fun SettingsScreen(
                         }
                     }
                     GroupedRow(position = RowPosition.MIDDLE) {
+                        SettingSwitch(
+                            label = stringResource(R.string.allow_lan_traffic),
+                            hint = stringResource(R.string.allow_lan_traffic_hint),
+                            checked = settings.allowLanTraffic,
+                        ) { checked ->
+                            ConnectionManager.settings.update { it.copy(allowLanTraffic = checked) }
+                        }
+                    }
+                    GroupedRow(position = RowPosition.MIDDLE) {
                         // v1.0.22: the new-option ask - fresh imports get
                         // swept by the TCP tester automatically.
                         SettingSwitch(

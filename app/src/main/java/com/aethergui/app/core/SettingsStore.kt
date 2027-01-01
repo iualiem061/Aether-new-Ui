@@ -193,6 +193,8 @@ data class Settings(
     val hideExitIp: Boolean = false,
     /** General: reopen on the last tab instead of always Home. */
     val rememberLastTab: Boolean = false,
+    /** Windscribe-style: reach LAN devices while VPN is up. Default off. */
+    val allowLanTraffic: Boolean = false,
     val lastTab: String = "HOME",
     /** Privacy: stealth launcher identity (icon + name on the home
      *  screen). DEFAULT is the real Aether entry; the disguises only
@@ -368,6 +370,7 @@ class SettingsStore(context: Context) {
         networkRuleWifiMobile = prefs.getBoolean("network_rule_wifi_mobile", false),
         hideExitIp = prefs.getBoolean("hide_exit_ip", false),
         rememberLastTab = prefs.getBoolean("remember_last_tab", false),
+        allowLanTraffic = prefs.getBoolean("allow_lan_traffic", false),
         lastTab = prefs.getString("last_tab", "HOME") ?: "HOME",
         launcherDisguise = enumOr("launcher_disguise", LauncherDisguise.DEFAULT),
     )
@@ -461,6 +464,7 @@ class SettingsStore(context: Context) {
             putBoolean("network_rule_wifi_mobile", next.networkRuleWifiMobile)
             putBoolean("hide_exit_ip", next.hideExitIp)
             putBoolean("remember_last_tab", next.rememberLastTab)
+            putBoolean("allow_lan_traffic", next.allowLanTraffic)
             putString("last_tab", next.lastTab)
             putString("launcher_disguise", next.launcherDisguise.name)
             apply()

@@ -217,6 +217,8 @@
     <string name="general_auto_connect_open_hint">يتصل فور بدء التطبيق</string>
     <string name="general_remember_last_tab">تذكّر آخر تبويب</string>
     <string name="general_remember_last_tab_hint">يُفتح التطبيق من الصفحة السابقة</string>
+    <string name="allow_lan_traffic">السماح بالشبكة المحلية (LAN)</string>
+    <string name="allow_lan_traffic_hint">الوصول إلى الموجّه والطابعة وNAS أثناء الاتصال. أبقِه متوقفًا على Wi-Fi العام. من الاتصال التالي</string>
     <string name="general_clear_usage">مسح سجل الاستهلاك</string>
     <string name="general_clear_usage_confirm">حذف سجل الاستهلاك اليومي والتطبيقات؟</string>
     <string name="usage_cleared">تم مسح سجل الاستهلاك</string>

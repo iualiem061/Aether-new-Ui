@@ -217,6 +217,8 @@
     <string name="general_auto_connect_open_hint">Connects as soon as the app starts</string>
     <string name="general_remember_last_tab">Remember last tab</string>
     <string name="general_remember_last_tab_hint">Reopens where you left off</string>
+    <string name="allow_lan_traffic">Allow local network (LAN)</string>
+    <string name="allow_lan_traffic_hint">Reach router, printer and NAS while connected. Keep off on public Wi-Fi. Next connection</string>
     <string name="general_clear_usage">Clear usage history</string>
     <string name="general_clear_usage_confirm">Delete the daily and per-app usage history?</string>
     <string name="usage_cleared">Usage history cleared</string>

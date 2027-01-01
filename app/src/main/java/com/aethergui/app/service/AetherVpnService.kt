@@ -420,7 +420,11 @@ class AetherVpnService : VpnService() {
                 // evidence-derived), identical to the hev yaml's.
                 .setMtu(mtu.coerceIn(576, 9000))
                 .addAddress("198.18.0.1", 32)
-                .addRoute("0.0.0.0", 0)
+            // Optional LAN access (Windscribe-style, default off): private
+            // IPv4 ranges stay on the local network; everything else and
+            // all IPv6 remain fail-closed inside the tunnel.
+            com.aethergui.app.core.LanBypass.routes(settings.allowLanTraffic)
+                .forEach { (addr, prefix) -> builder.addRoute(addr, prefix) }
             // IPv6 inside the tunnel too, or v6 traffic leaks around it.
             // Fail CLOSED: this used to sit in runCatching, so a builder
             // rejection silently produced a v4-only tunnel with every

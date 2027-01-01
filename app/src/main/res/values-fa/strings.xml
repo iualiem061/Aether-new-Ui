@@ -217,6 +217,8 @@
     <string name="general_auto_connect_open_hint">با باز شدن اپ وصل می‌شود</string>
     <string name="general_remember_last_tab">یادآوری آخرین تب</string>
     <string name="general_remember_last_tab_hint">برنامه از همان صفحه قبلی باز می‌شود</string>
+    <string name="allow_lan_traffic">دسترسی به شبکه محلی (LAN)</string>
+    <string name="allow_lan_traffic_hint">هنگام اتصال به روتر، چاپگر و NAS دسترسی داشته باش. روی وای‌فای عمومی خاموش بماند. از اتصال بعدی</string>
     <string name="general_clear_usage">پاک کردن تاریخچه مصرف</string>
     <string name="general_clear_usage_confirm">تاریخچه مصرف روزانه و اپ‌ها پاک شود؟</string>
     <string name="usage_cleared">تاریخچه مصرف پاک شد</string>

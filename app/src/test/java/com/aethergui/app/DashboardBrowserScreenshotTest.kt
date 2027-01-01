@@ -34,7 +34,7 @@ class DashboardBrowserScreenshotTest {
     }
 
     @Test
-    @Config(sdk = [35], qualifiers = "en-rUS-night-w412dp-h915dp-xxhdpi")
+    @Config(sdk = [35], qualifiers = "en-rUS-w412dp-h915dp-night-xxhdpi")
     fun browserChromeEnDark() {
         val controller = Robolectric.buildActivity(DashboardActivity::class.java)
             .create().start().resume().visible()

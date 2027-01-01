@@ -131,6 +131,7 @@ object EncryptedBackup {
         val networkRuleWifiMobile: Boolean = false,
         val hideExitIp: Boolean = false,
         val rememberLastTab: Boolean = false,
+        val allowLanTraffic: Boolean = false,
         val lastTab: String = "HOME",
         val launcherDisguise: String = LauncherDisguise.DEFAULT.name,
     )
@@ -200,6 +201,7 @@ object EncryptedBackup {
         networkRuleWifiMobile = networkRuleWifiMobile,
         hideExitIp = hideExitIp,
         rememberLastTab = rememberLastTab,
+        allowLanTraffic = allowLanTraffic,
         lastTab = lastTab,
         launcherDisguise = launcherDisguise.name,
     )
@@ -269,6 +271,7 @@ object EncryptedBackup {
         networkRuleWifiMobile = networkRuleWifiMobile,
         hideExitIp = hideExitIp,
         rememberLastTab = rememberLastTab,
+        allowLanTraffic = allowLanTraffic,
         lastTab = lastTab,
         launcherDisguise = enumOr(launcherDisguise, LauncherDisguise.DEFAULT),
     )
