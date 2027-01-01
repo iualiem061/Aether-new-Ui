@@ -95,6 +95,8 @@ import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.CoreUpdater
 import com.aethergui.app.core.DailyDataLimitMode
 import com.aethergui.app.core.LanguageMode
+import com.aethergui.app.core.LauncherDisguise
+import com.aethergui.app.core.StealthLauncher
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.PrivacySweep
 import com.aethergui.app.core.ThemeMode
@@ -968,6 +970,40 @@ fun SettingsScreen(
                             ConnectionManager.settings.update { s -> s.copy(redactLogs = checked) }
                         }
                     }
+                    // Stealth launcher identity: swaps only the enabled
+                    // activity-alias (icon + name on the home screen).
+                    // MainActivity stays enabled, so deep links,
+                    // notifications and the QS tile are untouched.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        Column {
+                            SelectionField(
+                                label = stringResource(R.string.privacy_stealth_launcher),
+                                selectedKey = settings.launcherDisguise.name,
+                                options = listOf(
+                                    DropdownOption(LauncherDisguise.DEFAULT.name, stringResource(R.string.privacy_stealth_default)),
+                                    DropdownOption(LauncherDisguise.CALCULATOR.name, stringResource(R.string.stealth_name_calculator)),
+                                    DropdownOption(LauncherDisguise.WEATHER.name, stringResource(R.string.stealth_name_weather)),
+                                    DropdownOption(LauncherDisguise.NOTES.name, stringResource(R.string.stealth_name_notes)),
+                                    DropdownOption(LauncherDisguise.CLOCK.name, stringResource(R.string.stealth_name_clock)),
+                                ),
+                                onSelect = { key ->
+                                    val mode = LauncherDisguise.valueOf(key)
+                                    ConnectionManager.settings.update { it.copy(launcherDisguise = mode) }
+                                    runCatching { StealthLauncher.apply(context, mode) }
+                                    scope.launch {
+                                        snackbar.showSnackbar(context.getString(R.string.privacy_stealth_applied))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                stringResource(R.string.privacy_stealth_launcher_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                    }
                     // Kill switch / always-on: Android owns this switch
                     // (no app can set it for itself), so one honest row
                     // deep-links to the system VPN settings where
@@ -1584,6 +1620,9 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmResetDefaults = false
                     ConnectionManager.settings.resetToDefaults()
+                    // The reset also returns the launcher identity to the
+                    // real Aether entry, matching the stored default.
+                    runCatching { StealthLauncher.apply(context, LauncherDisguise.DEFAULT) }
                     haptic(com.aethergui.app.ui.motion.ExpressiveHaptic.Confirm)
                     scope.launch {
                         snackbar.showSnackbar(context.getString(R.string.privacy_reset_defaults_done))

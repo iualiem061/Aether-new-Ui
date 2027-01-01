@@ -532,6 +532,14 @@
     <string name="privacy_ip_lookup_hint">Asks Cloudflare / ipify / ipinfo through the tunnel for the address on the home card. Turn it off and no third-party service is ever asked - the tunnel itself is untouched.</string>
     <string name="privacy_hide_exit_ip">Hide exact exit IP</string>
     <string name="privacy_hide_exit_ip_hint">Country stays visible; the address is masked on Home</string>
+    <string name="privacy_stealth_launcher">Stealth icon &amp; name</string>
+    <string name="privacy_stealth_launcher_hint">Only the home-screen icon and name change; inside the app and in notifications it stays Aether. The launcher may take a few seconds to refresh, and a pinned shortcut may need re-pinning.</string>
+    <string name="privacy_stealth_default">Aether (default)</string>
+    <string name="privacy_stealth_applied">Launcher icon and name updated</string>
+    <string name="stealth_name_calculator">Calculator</string>
+    <string name="stealth_name_weather">Weather</string>
+    <string name="stealth_name_notes">Notes</string>
+    <string name="stealth_name_clock">Clock</string>
     <string name="privacy_erase">Erase all traces</string>
     <string name="privacy_erase_confirm">Delete the health journal, usage counters, crash reports and test caches from this device? Your profiles and settings stay untouched.</string>
     <string name="privacy_erase_done">All traces erased</string>

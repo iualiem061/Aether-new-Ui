@@ -190,6 +190,10 @@ data class Settings(
     /** General: reopen on the last tab instead of always Home. */
     val rememberLastTab: Boolean = false,
     val lastTab: String = "HOME",
+    /** Privacy: stealth launcher identity (icon + name on the home
+     *  screen). DEFAULT is the real Aether entry; the disguises only
+     *  swap the enabled activity-alias, never MainActivity itself. */
+    val launcherDisguise: LauncherDisguise = LauncherDisguise.DEFAULT,
 )
 
 /**
@@ -360,6 +364,7 @@ class SettingsStore(context: Context) {
         hideExitIp = prefs.getBoolean("hide_exit_ip", false),
         rememberLastTab = prefs.getBoolean("remember_last_tab", false),
         lastTab = prefs.getString("last_tab", "HOME") ?: "HOME",
+        launcherDisguise = enumOr("launcher_disguise", LauncherDisguise.DEFAULT),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(key: String, fallback: T): T =
@@ -451,6 +456,7 @@ class SettingsStore(context: Context) {
             putBoolean("hide_exit_ip", next.hideExitIp)
             putBoolean("remember_last_tab", next.rememberLastTab)
             putString("last_tab", next.lastTab)
+            putString("launcher_disguise", next.launcherDisguise.name)
             apply()
         }
         _settings.update { next }

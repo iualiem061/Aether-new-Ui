@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -15,18 +16,37 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
+import com.aethergui.app.core.ConnectionManager
+import com.aethergui.app.core.ConnectionState
+import com.aethergui.app.core.SocksProbe
 import com.aethergui.app.core.Subscriptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
@@ -497,29 +517,218 @@ object DashboardServer {
 }
 
 /**
- * The localhost dashboard in a clean internal-browser shell: a slim
- * native top bar (back / forward / reload, a local-address pill,
- * close) over the WebView, with a thin loading-progress line under
- * the bar. The pill only ever shows 127.0.0.1:<port> — the auth
- * token in the opened URL is never displayed. Navigation stays
- * loopback-only (see shouldOverrideUrlLoading) and aether://import
- * still hands off to MainActivity for confirmation.
+ * Pure decisions for the internal browser, kept Android-free so unit
+ * tests can pin them: address/search resolution, the token-hiding
+ * address display, dashboard-URL recognition and the fail-closed
+ * proxy gate. The Activity below is the thin Android shell.
+ */
+internal object InternalBrowserLogic {
+
+    enum class ProxyState {
+        /** User explicitly turned proxy mode off; traffic is direct. */
+        DIRECT,
+
+        /** Override installed, tunnel connected, SOCKS answering. */
+        PROXY_ACTIVE,
+
+        /** Proxy mode on but the route is not proven yet / any more. */
+        PROXY_BLOCKED,
+
+        /** Proxy mode on, WebView provider has no ProxyController. */
+        PROXY_UNSUPPORTED,
+
+        /** Override is being installed/cleared; loads wait. */
+        APPLYING,
+    }
+
+    fun proxyState(
+        proxyMode: Boolean,
+        featureSupported: Boolean,
+        connected: Boolean,
+        socksAnswers: Boolean,
+        overrideApplied: Boolean,
+        applying: Boolean,
+    ): ProxyState = when {
+        applying -> ProxyState.APPLYING
+        !proxyMode -> ProxyState.DIRECT
+        !featureSupported -> ProxyState.PROXY_UNSUPPORTED
+        connected && socksAnswers && overrideApplied -> ProxyState.PROXY_ACTIVE
+        else -> ProxyState.PROXY_BLOCKED
+    }
+
+    /** External loads may only run direct-by-choice or proven-proxied. */
+    fun canLoadExternal(state: ProxyState): Boolean =
+        state == ProxyState.DIRECT || state == ProxyState.PROXY_ACTIVE
+
+    private fun uri(url: String?): java.net.URI? =
+        url?.let { runCatching { java.net.URI(it) }.getOrNull() }
+
+    fun isDashboardUrl(url: String?, dashboardPort: Int): Boolean {
+        if (dashboardPort <= 0) return false
+        val u = uri(url) ?: return false
+        return u.scheme.equals("http", ignoreCase = true) &&
+            u.host == "127.0.0.1" && u.port == dashboardPort
+    }
+
+    fun isLoopbackHost(host: String?): Boolean {
+        val h = host?.trim()?.lowercase()?.removeSurrounding("[", "]") ?: return false
+        return h == "localhost" || h.endsWith(".localhost") ||
+            h == "::1" || h.startsWith("127.")
+    }
+
+    fun isLoopbackUrl(url: String?): Boolean = isLoopbackHost(uri(url)?.host)
+
+    /**
+     * What the address bar shows. The dashboard auth token (query on
+     * first load) must never reach the screen, and internal pages
+     * show an empty bar with the search hint, like a system browser.
+     */
+    fun displayAddress(url: String?, dashboardPort: Int): String = when {
+        url.isNullOrBlank() || url == "about:blank" -> ""
+        isDashboardUrl(url, dashboardPort) -> "127.0.0.1:$dashboardPort"
+        url.startsWith("aether://") -> ""
+        else -> url
+    }
+
+    /**
+     * Address-bar input -> URL, or null for blank / unsupported
+     * scheme. Host-like input navigates (https, except loopback/IP
+     * literals which are usually plain http services); anything else
+     * is a web search. No input is ever silently dropped.
+     */
+    fun resolveInput(raw: String): String? {
+        val input = raw.trim()
+        if (input.isEmpty()) return null
+        val lower = input.lowercase()
+        if (lower.startsWith("http://") || lower.startsWith("https://")) return input
+        if (lower.contains("://")) return null
+        if (!input.any { it.isWhitespace() }) {
+            val host = input.substringBefore('/').substringBefore('?')
+                .substringBefore('#').substringBefore('@').let {
+                    // Strip a :port suffix (but keep [v6] intact).
+                    if (it.startsWith("[")) it.substringBefore(']') + "]"
+                    else it.substringBefore(':')
+                }
+            val hostLike = isLoopbackHost(host) ||
+                (host.contains('.') && !host.startsWith(".") && !host.endsWith(".") &&
+                    host.all { it.isLetterOrDigit() || it in "-._~" })
+            if (hostLike) {
+                val ipLiteral = host.all { it.isDigit() || it == '.' } ||
+                    host.startsWith("[")
+                val scheme = if (isLoopbackHost(host) || ipLiteral) "http" else "https"
+                return "$scheme://$input"
+            }
+        }
+        val q = java.net.URLEncoder.encode(input, "UTF-8")
+        return "https://duckduckgo.com/?q=$q"
+    }
+
+    /**
+     * Fail-closed gate for one request URL: in proxy mode, anything
+     * that is not our own loopback dashboard is blocked until the
+     * SOCKS route is proven. Loopback services other than the
+     * dashboard are never reachable from a web tab.
+     */
+    fun shouldBlockRequest(state: ProxyState, url: String?, dashboardPort: Int): Boolean {
+        val u = uri(url) ?: return false
+        val scheme = u.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
+        if (isDashboardUrl(url, dashboardPort)) return false
+        if (isLoopbackHost(u.host)) return true
+        return !canLoadExternal(state)
+    }
+}
+
+/**
+ * Professional internal browser hosting the localhost dashboard as a
+ * pinned first tab plus real multi-tab web browsing:
+ *
+ *  - Every tab is its own live WebView kept in the content frame;
+ *    switching only toggles visibility, so pages, scroll, form state
+ *    and JS stay alive exactly like a system browser.
+ *  - The dashboard tab is pinned (no close button), always shows
+ *    only 127.0.0.1:<port> (never the auth token), and external
+ *    links from it open in a new tab instead of replacing it.
+ *    aether://import still hands off to MainActivity for
+ *    confirmation, unchanged.
+ *  - Proxy mode (default ON, persisted): all WebView traffic is
+ *    routed through the app SOCKS inbound 127.0.0.1:<socksPort> via
+ *    androidx.webkit ProxyController, with the dashboard loopback
+ *    explicitly bypassed. The route is only called active when the
+ *    tunnel is CONNECTED, the SOCKS listener really answers, and
+ *    the override callback has landed; until then external loads
+ *    are blocked in shouldOverrideUrlLoading AND
+ *    shouldInterceptRequest (fail-closed, honest banner, pending
+ *    URL kept for retry) — never silently direct. Turning proxy
+ *    mode off is an explicit user choice and the banner says the
+ *    traffic is direct. The override is cleared when the browser
+ *    really finishes so no other WebView inherits it.
  */
 class DashboardActivity : Activity() {
-    private var webView: WebView? = null
+
+    private class BrowserTab(
+        val id: Int,
+        val isDashboard: Boolean,
+        val webView: WebView,
+    ) {
+        var title: String = ""
+        var url: String = ""
+        var progress: Int = 0
+        var loading: Boolean = false
+        var favicon: Bitmap? = null
+        var pendingUrl: String? = null
+        var routeStale: Boolean = false
+        var error: String? = null
+    }
+
+    private val tabs = mutableListOf<BrowserTab>()
+    private var activeTab: BrowserTab? = null
+    private var nextTabId = 1
+
     private lateinit var root: LinearLayout
-    private lateinit var topBar: LinearLayout
+    private lateinit var tabBar: LinearLayout
+    private lateinit var tabStrip: LinearLayout
+    private lateinit var tabScroll: HorizontalScrollView
+    private lateinit var toolbar: LinearLayout
     private lateinit var divider: View
     private lateinit var pill: LinearLayout
     private lateinit var pillIcon: ChromeIconView
-    private lateinit var addressText: TextView
+    private lateinit var addressInput: EditText
     private lateinit var backButton: ChromeIconView
     private lateinit var forwardButton: ChromeIconView
     private lateinit var reloadButton: ChromeIconView
+    private lateinit var homeButton: ChromeIconView
+    private lateinit var newTabButton: ChromeIconView
     private lateinit var closeButton: ChromeIconView
+    private lateinit var proxyChip: LinearLayout
+    private lateinit var proxyDot: View
+    private lateinit var proxyLabel: TextView
+    private lateinit var banner: TextView
     private lateinit var progress: ProgressLineView
+    private lateinit var content: FrameLayout
 
-    private fun dp(value: Float): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+    // Proxy-route state. proxyMode is the user's toggle; the rest is
+    // measured reality and is never guessed.
+    // @Volatile: shouldInterceptRequest reads these off the UI thread.
+    @Volatile private var proxyMode: Boolean = true
+    @Volatile private var featureSupported: Boolean = false
+    @Volatile private var overrideApplied: Boolean = false
+    @Volatile private var applying: Boolean = false
+    @Volatile private var connected: Boolean = false
+    @Volatile private var socksAnswers: Boolean = false
+    @Volatile private var socksPort: Int = 1819
+    @Volatile private var appliedPort: Int = 0
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val proxyState: InternalBrowserLogic.ProxyState
+        get() = InternalBrowserLogic.proxyState(
+            proxyMode, featureSupported, connected, socksAnswers,
+            overrideApplied, applying,
+        )
+
+    private fun dp(value: Float): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private val dark: Boolean
         get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
@@ -533,133 +742,882 @@ class DashboardActivity : Activity() {
             else -> en
         }
 
+    private fun dashboardTitle(): String =
+        label("Config dashboard", "داشبورد کانفیگ", "لوحة الإعدادات")
+
+    // ------------------------------------------------------------ life
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DashboardServer.start(this)
+        featureSupported = runCatching {
+            WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+        }.getOrDefault(false)
+        proxyMode = savedInstanceState?.getBoolean(KEY_PROXY_MODE)
+            ?: getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean(KEY_PROXY_MODE, true)
+        refreshConnectionFacts()
 
+        setContentView(buildChrome())
+        applyPalette()
+
+        // Dashboard first, pinned; then any restored web tabs.
+        val dashboard = createTab(isDashboard = true)
+        tabs += dashboard
+        content.addView(dashboard.webView, contentParams())
+        dashboard.title = dashboardTitle()
+        // Set before load so the pill shows 127.0.0.1:<port> from
+        // the first frame (displayAddress strips the token).
+        dashboard.url = DashboardServer.url()
+        dashboard.webView.loadUrl(DashboardServer.url())
+
+        val restoredUrls = savedInstanceState?.getStringArrayList(KEY_TAB_URLS).orEmpty()
+        val restoredTitles = savedInstanceState?.getStringArrayList(KEY_TAB_TITLES).orEmpty()
+        restoredUrls.forEachIndexed { i, url ->
+            val tab = createTab(isDashboard = false)
+            tab.title = restoredTitles.getOrNull(i).orEmpty()
+            tabs += tab
+            content.addView(tab.webView, contentParams())
+            queueOrLoad(tab, url)
+        }
+        val restoredActive = savedInstanceState?.getInt(KEY_ACTIVE_TAB, 0) ?: 0
+        selectTab(tabs.getOrElse(restoredActive) { dashboard })
+
+        // Install the route before any external page can load; the
+        // dashboard bypasses it, restored tabs wait as pending.
+        applyProxyRoute(reloadActive = false)
+        startProxyMonitor()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_PROXY_MODE, proxyMode)
+        outState.putInt(KEY_ACTIVE_TAB, tabs.indexOf(activeTab).coerceAtLeast(0))
+        val webTabs = tabs.filter { !it.isDashboard }
+        outState.putStringArrayList(
+            KEY_TAB_URLS,
+            ArrayList(webTabs.map { it.pendingUrl ?: it.url }
+                .filter { it.startsWith("http") }),
+        )
+        outState.putStringArrayList(
+            KEY_TAB_TITLES, ArrayList(webTabs.map { it.title }),
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::root.isInitialized) applyPalette()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            ::addressInput.isInitialized && addressInput.hasFocus() ->
+                addressInput.clearFocus()
+            activeTab?.webView?.canGoBack() == true -> activeTab?.webView?.goBack()
+            else -> {
+                @Suppress("DEPRECATION")
+                super.onBackPressed()
+            }
+        }
+    }
+
+    override fun onPause() {
+        tabs.forEach { runCatching { it.webView.onPause() } }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        tabs.forEach { runCatching { it.webView.onResume() } }
+        refreshConnectionFacts()
+        scope.launch { probeSocksAndUpdate() }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        tabs.forEach { tab ->
+            runCatching {
+                tab.webView.stopLoading()
+                (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+                tab.webView.destroy()
+            }
+        }
+        tabs.clear()
+        activeTab = null
+        if (isFinishing) {
+            // Never leave the process-wide override behind, and only
+            // a real exit stops the dashboard server (rotation keeps
+            // its port/token/cache).
+            clearProxyOverride()
+            DashboardServer.stop()
+        }
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------ tabs
+
+    private fun contentParams() = FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+    )
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createTab(isDashboard: Boolean): BrowserTab {
         val view = WebView(this)
-        webView = view
+        val tab = BrowserTab(nextTabId++, isDashboard, view)
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
-        // Default HTTP cache: lazy flags are private+immutable and
-        // repeat rows/dropdown opens reuse them, while the page and
-        // /api stay no-store from the server side.
         view.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-        // The dashboard is self-contained (lazy localhost flags,
-        // system font, /api only): no file access, no mixed content,
-        // nothing else.
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
-        view.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView,
-                request: WebResourceRequest,
-            ): Boolean {
-                val url = request.url
-                if (url.scheme == "aether" && url.host == "import") {
+        view.settings.mediaPlaybackRequiresUserGesture = true
+        view.settings.javaScriptCanOpenWindowsAutomatically = false
+        view.settings.setSupportMultipleWindows(true)
+        if (!isDashboard) {
+            view.settings.loadWithOverviewMode = true
+            view.settings.useWideViewPort = true
+            view.settings.builtInZoomControls = true
+            view.settings.displayZoomControls = false
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            view.settings.safeBrowsingEnabled = true
+        }
+        runCatching {
+            val cookies = android.webkit.CookieManager.getInstance()
+            cookies.setAcceptCookie(true)
+            cookies.setAcceptThirdPartyCookies(view, !isDashboard)
+        }
+        view.webViewClient = BrowserClient(tab)
+        view.webChromeClient = BrowserChromeClient(tab)
+        view.setDownloadListener { url, _, _, _, _ ->
+            // Downloads are not silently swallowed: hand the link to
+            // the system (browser/download manager) or say so.
+            val opened = runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }.isSuccess
+            if (!opened) toast(
+                label(
+                    "Download is not supported here",
+                    "دانلود در اینجا پشتیبانی نمی‌شود",
+                    "التنزيل غير مدعوم هنا",
+                ),
+            )
+        }
+        view.visibility = View.GONE
+        return tab
+    }
+
+    private fun openNewTab(
+        url: String? = null,
+        select: Boolean = true,
+        loadStart: Boolean = true,
+    ): BrowserTab {
+        val tab = createTab(isDashboard = false)
+        tabs += tab
+        content.addView(tab.webView, contentParams())
+        if (url != null) queueOrLoad(tab, url) else if (loadStart) loadStartPage(tab)
+        if (select) selectTab(tab) else refreshTabStrip()
+        return tab
+    }
+
+    private fun selectTab(tab: BrowserTab) {
+        if (tab !in tabs) return
+        activeTab = tab
+        tabs.forEach { it.webView.visibility = if (it === tab) View.VISIBLE else View.GONE }
+        // A tab whose route changed while hidden reloads once, on
+        // first show, instead of showing stale-route content.
+        val pending = tab.pendingUrl
+        if (pending != null && InternalBrowserLogic.canLoadExternal(proxyState)) {
+            tab.pendingUrl = null
+            tab.webView.loadUrl(pending)
+        } else if (tab.routeStale && !tab.isDashboard &&
+            tab.url.startsWith("http") &&
+            InternalBrowserLogic.canLoadExternal(proxyState)
+        ) {
+            tab.routeStale = false
+            tab.webView.reload()
+        }
+        refreshTabStrip()
+        updateChrome()
+        showProgress(tab.progress)
+    }
+
+    private fun closeTab(tab: BrowserTab) {
+        if (tab.isDashboard) return // pinned, preserved
+        val index = tabs.indexOf(tab)
+        tabs.remove(tab)
+        runCatching {
+            tab.webView.stopLoading()
+            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+            tab.webView.destroy()
+        }
+        if (activeTab === tab) {
+            selectTab(tabs.getOrElse(index.coerceAtMost(tabs.lastIndex)) { tabs.first() })
+        } else {
+            refreshTabStrip()
+        }
+    }
+
+    private fun dashboardTab(): BrowserTab = tabs.first { it.isDashboard }
+
+    private fun goHome() {
+        val dash = dashboardTab()
+        if (activeTab === dash) dash.webView.loadUrl(DashboardServer.url())
+        else selectTab(dash)
+    }
+
+    /** Load now if the route allows it, else keep as pending (honest). */
+    private fun queueOrLoad(tab: BrowserTab, url: String) {
+        if (InternalBrowserLogic.shouldBlockRequest(proxyState, url, DashboardServer.port)) {
+            tab.pendingUrl = url
+            tab.url = url
+            loadBlockedPage(tab, url)
+        } else {
+            tab.pendingUrl = null
+            tab.webView.loadUrl(url)
+        }
+    }
+
+    private fun loadStartPage(tab: BrowserTab) {
+        tab.url = "aether://newtab/"
+        tab.title = label("New tab", "برگه جدید", "علامة تبويب جديدة")
+        tab.webView.loadDataWithBaseURL(
+            "aether://newtab/", startPageHtml(), "text/html", "utf-8", null,
+        )
+    }
+
+    private fun loadBlockedPage(tab: BrowserTab, pending: String) {
+        val host = runCatching { Uri.parse(pending).host }.getOrNull().orEmpty()
+        tab.webView.loadDataWithBaseURL(
+            "aether://blocked/", blockedPageHtml(host), "text/html", "utf-8", null,
+        )
+    }
+
+    private fun internalPage(title: String, body: String, action: String): String {
+        val rtl = resources.configuration.locales[0].language in listOf("fa", "ar")
+        val bg = if (dark) "#1b1b1d" else "#f4f4f5"
+        val fg = if (dark) "#f2f2f4" else "#1b1b1d"
+        val muted = if (dark) "#a7a7ad" else "#5c5c62"
+        val card = if (dark) "#26262a" else "#ffffff"
+        return """
+            <!doctype html><html dir="${if (rtl) "rtl" else "ltr"}"><head>
+            <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>body{margin:0;background:$bg;color:$fg;font-family:sans-serif;
+            display:flex;min-height:100vh;align-items:center;justify-content:center}
+            .card{background:$card;border-radius:24px;padding:32px 28px;margin:20px;
+            max-width:420px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.12)}
+            h1{font-size:22px;margin:0 0 12px}p{color:$muted;line-height:1.9;margin:0 0 20px;font-size:15px}
+            a{display:inline-block;background:#38679e;color:#fff;text-decoration:none;
+            padding:12px 26px;border-radius:999px;font-size:15px}</style></head>
+            <body><div class="card"><h1>$title</h1><p>$body</p>$action</div></body></html>
+        """.trimIndent()
+    }
+
+    private fun startPageHtml(): String = internalPage(
+        title = label("Internal browser", "مرورگر داخلی", "المتصفح الداخلي"),
+        body = label(
+            "Type an address or search above. With proxy mode on, pages load only through the Aether tunnel.",
+            "نشانی یا عبارت جستجو را بالا بنویسید. با حالت پروکسی، صفحه‌ها فقط از داخل تونل Aether بارگذاری می‌شوند.",
+            "اكتب عنوانًا أو بحثًا في الأعلى. مع وضع الوكيل، تُحمَّل الصفحات عبر نفق Aether فقط.",
+        ),
+        action = """<a href="aether://dashboard">${dashboardTitle()}</a>""",
+    )
+
+    private fun blockedPageHtml(host: String): String {
+        val safeHost = host.replace("&", "&amp;").replace("<", "&lt;")
+        return internalPage(
+            title = label("Proxy is not ready", "پروکسی آماده نیست", "الوكيل غير جاهز"),
+            body = label(
+                "$safeHost was not loaded directly. Connect Aether, then retry — or turn proxy mode off to browse directly.",
+                "«$safeHost» مستقیم بارگذاری نشد. Aether را وصل کنید و دوباره تلاش کنید؛ یا حالت پروکسی را خاموش کنید تا مستقیم مرور کنید.",
+                "لم يُحمَّل «$safeHost» مباشرة. اتصل بـ Aether ثم أعد المحاولة، أو أوقف وضع الوكيل للتصفح المباشر.",
+            ),
+            action = """<a href="aether://retry">${
+                label("Retry", "تلاش دوباره", "إعادة المحاولة")
+            }</a>""",
+        )
+    }
+
+    // ------------------------------------------------------- navigation
+
+    private inner class BrowserClient(private val tab: BrowserTab) : WebViewClient() {
+
+        override fun shouldOverrideUrlLoading(
+            view: WebView,
+            request: WebResourceRequest,
+        ): Boolean = handleNavigation(tab, request.url, request.isForMainFrame)
+
+        @Deprecated("Deprecated in Java")
+        override fun shouldOverrideUrlLoading(view: WebView, url: String?): Boolean =
+            url?.let { handleNavigation(tab, Uri.parse(it), true) } ?: false
+
+        override fun shouldInterceptRequest(
+            view: WebView,
+            request: WebResourceRequest,
+        ): android.webkit.WebResourceResponse? {
+            // Fail-closed for subresources too: a page loaded while
+            // proxied must not keep fetching directly after the
+            // tunnel drops or the mode flips.
+            val url = request.url?.toString()
+            return if (InternalBrowserLogic.shouldBlockRequest(
+                    proxyState, url, DashboardServer.port,
+                )
+            ) {
+                android.webkit.WebResourceResponse(
+                    "text/plain", "utf-8", 503, "Proxy not ready",
+                    mapOf("Cache-Control" to "no-store"),
+                    java.io.ByteArrayInputStream(ByteArray(0)),
+                )
+            } else {
+                null
+            }
+        }
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            tab.loading = true
+            tab.error = null
+            if (!url.isNullOrBlank()) tab.url = url
+            if (tab === activeTab) {
+                showProgress(0)
+                updateChrome()
+            }
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            tab.loading = false
+            tab.progress = 100
+            if (!url.isNullOrBlank()) tab.url = url
+            if (tab.isDashboard) tab.title = dashboardTitle()
+            if (tab === activeTab) {
+                showProgress(100)
+                updateChrome()
+            }
+            refreshTabStrip()
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            if (!url.isNullOrBlank()) tab.url = url
+            if (tab === activeTab) updateChrome()
+        }
+
+        override fun onReceivedError(
+            view: WebView,
+            request: WebResourceRequest,
+            error: android.webkit.WebResourceError,
+        ) {
+            if (request.isForMainFrame) {
+                tab.loading = false
+                tab.error = label(
+                    "Page failed to load",
+                    "صفحه بارگذاری نشد",
+                    "فشل تحميل الصفحة",
+                )
+                if (tab === activeTab) updateChrome()
+            }
+        }
+
+        override fun onReceivedSslError(
+            view: WebView,
+            handler: android.webkit.SslErrorHandler,
+            error: android.net.http.SslError,
+        ) {
+            // Never click through a bad certificate silently.
+            handler.cancel()
+            tab.error = label(
+                "Secure connection failed (certificate error)",
+                "اتصال امن برقرار نشد (خطای گواهی)",
+                "فشل الاتصال الآمن (خطأ في الشهادة)",
+            )
+            if (tab === activeTab) updateChrome()
+        }
+    }
+
+    private inner class BrowserChromeClient(
+        private val tab: BrowserTab,
+    ) : WebChromeClient() {
+
+        override fun onProgressChanged(view: WebView, newProgress: Int) {
+            tab.progress = newProgress
+            if (tab === activeTab) showProgress(newProgress)
+        }
+
+        override fun onReceivedTitle(view: WebView, title: String?) {
+            if (!tab.isDashboard && !title.isNullOrBlank()) {
+                tab.title = title
+                refreshTabStrip()
+            }
+        }
+
+        override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+            if (icon != null && tab.favicon !== icon) {
+                tab.favicon = icon
+                refreshTabStrip()
+            }
+        }
+
+        override fun onCreateWindow(
+            view: WebView,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: android.os.Message?,
+        ): Boolean {
+            val transport = resultMsg?.obj as? WebView.WebViewTransport
+                ?: return false
+            // No start page: the opener's URL is about to load here.
+            val newTab = openNewTab(select = true, loadStart = false)
+            transport.webView = newTab.webView
+            resultMsg.sendToTarget()
+            return true
+        }
+
+        override fun onCloseWindow(window: WebView) {
+            tabs.firstOrNull { it.webView === window }?.let { closeTab(it) }
+        }
+
+        override fun onPermissionRequest(
+            request: android.webkit.PermissionRequest?,
+        ) {
+            request?.deny()
+        }
+
+        override fun onGeolocationPermissionsShowPrompt(
+            origin: String?,
+            callback: android.webkit.GeolocationPermissions.Callback?,
+        ) {
+            callback?.invoke(origin, false, false)
+        }
+    }
+
+    /** True when the navigation was handled/blocked natively. */
+    private fun handleNavigation(tab: BrowserTab, url: Uri, mainFrame: Boolean): Boolean {
+        val scheme = url.scheme?.lowercase()
+        if (scheme == "aether") {
+            when (url.host) {
+                "import" -> {
                     // Add to Aether: same deep link, handled by
                     // MainActivity, which asks the user to confirm
                     // before anything is added or selected.
                     startActivity(
                         Intent(Intent.ACTION_VIEW, url).setClass(
-                            this@DashboardActivity, MainActivity::class.java,
+                            this, MainActivity::class.java,
                         ),
                     )
                     finish()
-                    return true
                 }
-                // Only our own loopback page may load; every external
-                // navigation is refused inside this WebView (a stray
-                // link must not turn the dashboard into a browser
-                // leaking the real IP around the tunnel).
-                val local = (url.scheme == "http") &&
-                    url.host == "127.0.0.1" &&
-                    url.port == DashboardServer.port
-                return !local
+                "dashboard" -> selectTab(dashboardTab())
+                "retry" -> retryTab(tab)
+                "newtab" -> if (!tab.isDashboard) loadStartPage(tab)
             }
-
-            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                showProgress(0)
-                updateChrome(url)
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                showProgress(100)
-                updateChrome(url)
-            }
-
-            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                updateChrome(url)
-            }
+            return true
         }
-        view.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                showProgress(newProgress)
-                updateChrome(view.url)
+        if (scheme != "http" && scheme != "https") {
+            if (mainFrame && scheme in listOf("tel", "mailto", "sms", "geo", "market")) {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+            } else if (mainFrame) {
+                toast(
+                    label(
+                        "This link type is not supported",
+                        "این نوع پیوند پشتیبانی نمی‌شود",
+                        "نوع الرابط هذا غير مدعوم",
+                    ),
+                )
             }
+            return true
         }
-
-        setContentView(buildChrome(view))
-        applyPalette()
-        updateChrome(null)
-        view.loadUrl(DashboardServer.url())
+        val urlString = url.toString()
+        if (InternalBrowserLogic.isDashboardUrl(urlString, DashboardServer.port)) {
+            if (tab.isDashboard) return false
+            selectTab(dashboardTab())
+            return true
+        }
+        if (InternalBrowserLogic.isLoopbackUrl(urlString)) {
+            toast(
+                label(
+                    "Local addresses are blocked in web tabs",
+                    "نشانی‌های محلی در برگه‌های وب مسدود هستند",
+                    "العناوين المحلية محظورة في علامات تبويب الويب",
+                ),
+            )
+            return true
+        }
+        if (tab.isDashboard) {
+            // The dashboard tab is preserved; external links get
+            // their own tab like a system browser.
+            if (mainFrame) openNewTab(urlString)
+            return true
+        }
+        if (!mainFrame) return false
+        if (InternalBrowserLogic.shouldBlockRequest(
+                proxyState, urlString, DashboardServer.port,
+            )
+        ) {
+            tab.pendingUrl = urlString
+            tab.url = urlString
+            loadBlockedPage(tab, urlString)
+            if (tab === activeTab) updateChrome()
+            return true
+        }
+        return false
     }
 
-    /** Top bar + progress line + WebView, padded clear of system bars. */
-    private fun buildChrome(view: WebView): View {
-        backButton = chromeButton(ChromeIconView.Kind.BACK, label("Back", "بازگشت", "رجوع")) {
-            if (view.canGoBack()) view.goBack()
+    private fun retryTab(tab: BrowserTab) {
+        scope.launch {
+            refreshConnectionFacts()
+            probeSocksAndUpdate()
+            val pending = tab.pendingUrl
+            when {
+                pending != null &&
+                    InternalBrowserLogic.canLoadExternal(proxyState) -> {
+                    tab.pendingUrl = null
+                    tab.webView.loadUrl(pending)
+                }
+                pending == null -> tab.webView.reload()
+                else -> updateChrome()
+            }
         }
-        forwardButton = chromeButton(ChromeIconView.Kind.FORWARD, label("Forward", "جلو", "تقدم")) {
-            if (view.canGoForward()) view.goForward()
+    }
+
+    private fun submitAddress() {
+        val raw = addressInput.text?.toString().orEmpty()
+        val resolved = InternalBrowserLogic.resolveInput(raw)
+        if (resolved == null) {
+            if (raw.isNotBlank()) toast(
+                label(
+                    "Unsupported address",
+                    "نشانی پشتیبانی نمی‌شود",
+                    "عنوان غير مدعوم",
+                ),
+            )
+            return
         }
-        reloadButton = chromeButton(ChromeIconView.Kind.RELOAD, label("Reload", "بارگذاری دوباره", "إعادة التحميل")) {
-            view.reload()
+        hideKeyboard()
+        addressInput.clearFocus()
+        val tab = activeTab ?: return
+        when {
+            InternalBrowserLogic.isDashboardUrl(resolved, DashboardServer.port) ->
+                selectTab(dashboardTab())
+            tab.isDashboard -> openNewTab(resolved)
+            else -> {
+                tab.error = null
+                queueOrLoad(tab, resolved)
+                updateChrome()
+                refreshTabStrip()
+            }
         }
-        closeButton = chromeButton(ChromeIconView.Kind.CLOSE, label("Close", "بستن", "إغلاق")) {
-            finish()
+    }
+
+    // ------------------------------------------------------------ proxy
+
+    private fun refreshConnectionFacts() {
+        connected = runCatching {
+            ConnectionManager.state.value == ConnectionState.CONNECTED
+        }.getOrDefault(false)
+        socksPort = runCatching {
+            ConnectionManager.settings.settings.value.socksPort
+        }.getOrDefault(1819).coerceIn(1, 65535)
+    }
+
+    private fun startProxyMonitor() {
+        // Immediate reaction to connect/disconnect, plus a slow
+        // measured SOCKS probe: CONNECTED alone is not proof the
+        // listener answers, and a dead listener must read blocked.
+        scope.launch {
+            runCatching {
+                ConnectionManager.state.collect {
+                    refreshConnectionFacts()
+                    probeSocksAndUpdate()
+                }
+            }
+        }
+        scope.launch {
+            while (true) {
+                refreshConnectionFacts()
+                probeSocksAndUpdate()
+                delay(2_500)
+            }
+        }
+    }
+
+    private suspend fun probeSocksAndUpdate() {
+        val wasBlocked = !InternalBrowserLogic.canLoadExternal(proxyState)
+        val answers = if (proxyMode && connected) {
+            withContext(Dispatchers.IO) { SocksProbe.answers(socksPort, 700) }
+        } else {
+            false
+        }
+        val portChanged = proxyMode && overrideApplied && appliedPort != socksPort
+        socksAnswers = answers
+        if (portChanged) applyProxyRoute(reloadActive = true)
+        if (!connected && proxyMode) {
+            // Tunnel dropped: stop in-flight external loads so
+            // nothing continues on a stale route.
+            tabs.filter { !it.isDashboard && it.loading }
+                .forEach { it.webView.stopLoading() }
+        }
+        updateChrome()
+        val nowUsable = InternalBrowserLogic.canLoadExternal(proxyState)
+        if (wasBlocked && nowUsable) {
+            activeTab?.let { tab ->
+                val pending = tab.pendingUrl
+                if (pending != null) {
+                    tab.pendingUrl = null
+                    tab.webView.loadUrl(pending)
+                } else if (tab.routeStale && tab.url.startsWith("http")) {
+                    tab.routeStale = false
+                    tab.webView.reload()
+                }
+            }
+        }
+    }
+
+    private fun toggleProxyMode() {
+        proxyMode = !proxyMode
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_PROXY_MODE, proxyMode).apply()
+        // In-flight loads belong to the old route; stop them and
+        // reload the visible tab once the new route is installed.
+        tabs.filter { !it.isDashboard }.forEach {
+            it.webView.stopLoading()
+            if (it.url.startsWith("http")) it.routeStale = true
+        }
+        applyProxyRoute(reloadActive = true)
+        scope.launch { probeSocksAndUpdate() }
+        updateChrome()
+    }
+
+    private fun applyProxyRoute(reloadActive: Boolean) {
+        if (!featureSupported) {
+            overrideApplied = false
+            applying = false
+            updateChrome()
+            return
+        }
+        applying = true
+        val executor = java.util.concurrent.Executor { r -> runOnUiThread(r) }
+        runCatching {
+            if (proxyMode) {
+                val config = ProxyConfig.Builder()
+                    .addProxyRule("socks://127.0.0.1:$socksPort")
+                    // The dashboard is loopback and must stay direct
+                    // (explicit, on top of the implicit localhost rule).
+                    .addBypassRule("127.0.0.1")
+                    .addBypassRule("localhost")
+                    .build()
+                ProxyController.getInstance().setProxyOverride(config, executor) {
+                    overrideApplied = true
+                    appliedPort = socksPort
+                    applying = false
+                    onRouteReady(reloadActive)
+                }
+            } else {
+                ProxyController.getInstance().clearProxyOverride(executor) {
+                    overrideApplied = false
+                    appliedPort = 0
+                    applying = false
+                    onRouteReady(reloadActive)
+                }
+            }
+        }.onFailure {
+            // Honest failure: proxy mode stays blocked, direct mode
+            // with a stuck override also stays blocked (APPLYING
+            // cleared, state recomputed from measured facts).
+            applying = false
+            if (proxyMode) overrideApplied = false
+            updateChrome()
+        }
+        updateChrome()
+    }
+
+    private fun onRouteReady(reloadActive: Boolean) {
+        updateChrome()
+        if (!reloadActive) return
+        val tab = activeTab ?: return
+        if (tab.isDashboard) return
+        val pending = tab.pendingUrl
+        when {
+            pending != null &&
+                InternalBrowserLogic.canLoadExternal(proxyState) -> {
+                tab.pendingUrl = null
+                tab.routeStale = false
+                tab.webView.loadUrl(pending)
+            }
+            tab.routeStale && tab.url.startsWith("http") &&
+                InternalBrowserLogic.canLoadExternal(proxyState) -> {
+                tab.routeStale = false
+                tab.webView.reload()
+            }
+        }
+    }
+
+    private fun clearProxyOverride() {
+        if (!featureSupported) return
+        runCatching {
+            ProxyController.getInstance().clearProxyOverride(
+                java.util.concurrent.Executor { r -> r.run() },
+            ) {}
+        }
+    }
+
+    // ------------------------------------------------------------ chrome
+
+    private fun buildChrome(): View {
+        backButton = chromeButton(
+            ChromeIconView.Kind.BACK, label("Back", "بازگشت", "رجوع"),
+        ) { activeTab?.webView?.let { if (it.canGoBack()) it.goBack() } }
+        forwardButton = chromeButton(
+            ChromeIconView.Kind.FORWARD, label("Forward", "جلو", "تقدم"),
+        ) { activeTab?.webView?.let { if (it.canGoForward()) it.goForward() } }
+        reloadButton = chromeButton(
+            ChromeIconView.Kind.RELOAD,
+            label("Reload", "بارگذاری دوباره", "إعادة التحميل"),
+        ) {
+            val tab = activeTab ?: return@chromeButton
+            if (tab.loading) tab.webView.stopLoading() else retryTab(tab)
+        }
+        homeButton = chromeButton(
+            ChromeIconView.Kind.LOCAL, dashboardTitle(),
+        ) { goHome() }
+        newTabButton = chromeButton(
+            ChromeIconView.Kind.PLUS,
+            label("New tab", "برگه جدید", "علامة تبويب جديدة"),
+        ) { openNewTab() }
+        closeButton = chromeButton(
+            ChromeIconView.Kind.CLOSE, label("Close", "بستن", "إغلاق"),
+        ) { finish() }
+
+        tabStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6f), dp(4f), dp(2f), dp(4f))
+        }
+        tabScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(0, dp(46f), 1f)
+            addView(
+                tabStrip,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
+        tabBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46f),
+            )
+            addView(tabScroll)
+            addView(newTabButton)
+            addView(closeButton)
         }
 
         pillIcon = ChromeIconView(this, ChromeIconView.Kind.LOCAL).apply {
             layoutParams = LinearLayout.LayoutParams(dp(16f), dp(16f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        addressText = TextView(this).apply {
-            textSize = 13f
+        addressInput = EditText(this).apply {
+            textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            // An IP address is LTR even inside an RTL chrome.
+            isSingleLine = true
+            background = null
+            setPadding(dp(6f), 0, dp(4f), 0)
+            hint = label(
+                "Search or type address",
+                "جستجو یا نشانی",
+                "ابحث أو اكتب عنوانًا",
+            )
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_URI or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_GO
+            // An address is LTR even inside an RTL chrome.
             textDirection = View.TEXT_DIRECTION_LTR
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginStart = dp(6f) }
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f,
+            )
+            setOnEditorActionListener { _, actionId, event ->
+                if (actionId == EditorInfo.IME_ACTION_GO ||
+                    actionId == EditorInfo.IME_ACTION_SEARCH ||
+                    actionId == EditorInfo.IME_ACTION_DONE ||
+                    (event?.keyCode == KeyEvent.KEYCODE_ENTER &&
+                        event.action == KeyEvent.ACTION_DOWN)
+                ) {
+                    submitAddress()
+                    true
+                } else {
+                    false
+                }
+            }
+            setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) post { selectAll() } else updateChrome()
+            }
         }
         pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12f), 0, dp(12f), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38f), 1f).apply {
-                marginStart = dp(4f)
-                marginEnd = dp(4f)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12f), 0, dp(6f), 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40f), 1f).apply {
+                marginStart = dp(2f)
+                marginEnd = dp(6f)
             }
             addView(pillIcon)
-            addView(addressText)
+            addView(addressInput)
+            setOnClickListener { addressInput.requestFocus() }
         }
 
-        topBar = LinearLayout(this).apply {
+        proxyDot = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(8f), dp(8f)).apply {
+                marginEnd = dp(6f)
+            }
+        }
+        proxyLabel = TextView(this).apply {
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            maxLines = 1
+        }
+        proxyChip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12f), 0, dp(12f), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(40f),
+            ).apply { marginEnd = dp(6f) }
+            isClickable = true
+            isFocusable = true
+            addView(proxyDot)
+            addView(proxyLabel)
+            setOnClickListener { toggleProxyMode() }
+        }
+
+        toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+            setPadding(dp(4f), dp(2f), dp(2f), dp(6f))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(54f),
             )
             addView(backButton)
             addView(forwardButton)
             addView(reloadButton)
+            addView(homeButton)
             addView(pill)
-            addView(closeButton)
+            addView(proxyChip)
+        }
+
+        banner = TextView(this).apply {
+            textSize = 13f
+            setPadding(dp(16f), dp(8f), dp(16f), dp(8f))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            visibility = View.GONE
+            setOnClickListener { activeTab?.let { retryTab(it) } }
         }
         divider = View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -672,16 +1630,9 @@ class DashboardActivity : Activity() {
             )
             visibility = View.INVISIBLE
         }
-        val content = FrameLayout(this).apply {
+        content = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
-            )
-            addView(
-                view,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
             )
             addView(progress)
         }
@@ -691,12 +1642,13 @@ class DashboardActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            addView(topBar)
+            addView(tabBar)
+            addView(toolbar)
+            addView(banner)
             addView(divider)
             addView(content)
-            // Edge-to-edge window: the chrome surface paints behind
-            // the system bars, but no control or page content sits
-            // under the status bar, nav bar, cutout or keyboard.
+            // Edge-to-edge: chrome paints behind the system bars, no
+            // control or page content sits under bars/cutout/keyboard.
             setOnApplyWindowInsetsListener { v, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
                     val bars = insets.getInsets(
@@ -723,17 +1675,124 @@ class DashboardActivity : Activity() {
         description: String,
         onClick: () -> Unit,
     ): ChromeIconView = ChromeIconView(this, kind).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(42f), dp(42f))
+        layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
         contentDescription = description
         isClickable = true
         isFocusable = true
-        // Borderless ripple from the theme; no extra dependency.
         val attrs = theme.obtainStyledAttributes(
             intArrayOf(android.R.attr.selectableItemBackgroundBorderless),
         )
         background = attrs.getDrawable(0)
         attrs.recycle()
         setOnClickListener { onClick() }
+    }
+
+    private fun refreshTabStrip() {
+        if (!::tabStrip.isInitialized) return
+        tabStrip.removeAllViews()
+        val dark = dark
+        tabs.forEach { tab ->
+            val active = tab === activeTab
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10f), 0, dp(6f), 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(36f),
+                ).apply { marginEnd = dp(6f) }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(12f).toFloat()
+                    setColor(
+                        when {
+                            active && dark -> 0xFF2E3B4D.toInt()
+                            active -> 0xFFDCE9F5.toInt()
+                            dark -> 0xFF26262A.toInt()
+                            else -> 0xFFF0F0F3.toInt()
+                        },
+                    )
+                    setStroke(
+                        dp(1f),
+                        if (active) 0xFF38679E.toInt()
+                        else if (dark) 0xFF333338.toInt() else 0xFFE2E2E7.toInt(),
+                    )
+                }
+                isClickable = true
+                isFocusable = true
+                contentDescription = tabDisplayTitle(tab)
+                setOnClickListener { selectTab(tab) }
+            }
+            val iconView: View = when {
+                tab.isDashboard -> ChromeIconView(this, ChromeIconView.Kind.LOCAL).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(15f), dp(15f))
+                    iconColor = if (dark) 0xFF8FB4D9.toInt() else 0xFF38679E.toInt()
+                }
+                tab.favicon != null -> android.widget.ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(16f), dp(16f))
+                    setImageBitmap(tab.favicon)
+                }
+                else -> ChromeIconView(this, ChromeIconView.Kind.GLOBE).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(15f), dp(15f))
+                    iconColor = if (dark) 0xFFA7A7AD.toInt() else 0xFF5C5C62.toInt()
+                }
+            }
+            chip.addView(iconView)
+            chip.addView(TextView(this).apply {
+                text = tabDisplayTitle(tab)
+                textSize = 13f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                maxWidth = dp(132f)
+                typeface = Typeface.create(
+                    "sans-serif-medium",
+                    if (active) Typeface.BOLD else Typeface.NORMAL,
+                )
+                setTextColor(
+                    if (dark) 0xFFF2F2F4.toInt() else 0xFF1B1B1D.toInt(),
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginStart = dp(7f) }
+            })
+            if (!tab.isDashboard) {
+                chip.addView(TextView(this).apply {
+                    text = "×"
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(dp(28f), dp(36f))
+                    setTextColor(
+                        if (dark) 0xFFA7A7AD.toInt() else 0xFF5C5C62.toInt(),
+                    )
+                    contentDescription = label(
+                        "Close tab", "بستن برگه", "إغلاق علامة التبويب",
+                    )
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { closeTab(tab) }
+                })
+            } else {
+                chip.setPadding(dp(10f), 0, dp(12f), 0)
+            }
+            tabStrip.addView(chip)
+            if (active) {
+                chip.post {
+                    tabScroll.smoothScrollTo(
+                        (chip.left - dp(12f)).coerceAtLeast(0), 0,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun tabDisplayTitle(tab: BrowserTab): String = when {
+        tab.isDashboard -> dashboardTitle()
+        tab.title.isNotBlank() -> tab.title
+        tab.pendingUrl != null || tab.url.startsWith("http") ->
+            runCatching { Uri.parse(tab.pendingUrl ?: tab.url).host }
+                .getOrNull()?.takeIf { it.isNotBlank() }
+                ?: label("New tab", "برگه جدید", "علامة تبويب جديدة")
+        else -> label("New tab", "برگه جدید", "علامة تبويب جديدة")
     }
 
     /** Colours track the dashboard page surfaces in light and dark. */
@@ -743,25 +1802,37 @@ class DashboardActivity : Activity() {
         val page = if (dark) 0xFF1B1B1D.toInt() else 0xFFF4F4F5.toInt()
         val icon = if (dark) 0xFFE8E8EA.toInt() else 0xFF3A3A3E.toInt()
         root.setBackgroundColor(chrome)
-        topBar.setBackgroundColor(chrome)
-        webView?.setBackgroundColor(page)
-        divider.setBackgroundColor(if (dark) 0xFF2A2A2E.toInt() else 0xFFE6E6EA.toInt())
+        tabBar.setBackgroundColor(chrome)
+        toolbar.setBackgroundColor(chrome)
+        content.setBackgroundColor(page)
+        tabs.forEach { it.webView.setBackgroundColor(page) }
+        divider.setBackgroundColor(
+            if (dark) 0xFF2A2A2E.toInt() else 0xFFE6E6EA.toInt(),
+        )
         pill.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(19f).toFloat()
+            cornerRadius = dp(20f).toFloat()
             setColor(if (dark) 0xFF26262A.toInt() else 0xFFF0F0F3.toInt())
-            setStroke(dp(1f), if (dark) 0xFF333338.toInt() else 0xFFE2E2E7.toInt())
+            setStroke(
+                dp(1f),
+                if (dark) 0xFF333338.toInt() else 0xFFE2E2E7.toInt(),
+            )
         }
-        addressText.setTextColor(if (dark) 0xFFF2F2F4.toInt() else 0xFF1B1B1D.toInt())
-        pillIcon.iconColor = if (dark) 0xFF8FB4D9.toInt() else 0xFF38679E.toInt()
-        listOf(backButton, forwardButton, reloadButton, closeButton).forEach {
+        addressInput.setTextColor(
+            if (dark) 0xFFF2F2F4.toInt() else 0xFF1B1B1D.toInt(),
+        )
+        addressInput.setHintTextColor(
+            if (dark) 0xFF8E8E94.toInt() else 0xFF8A8A90.toInt(),
+        )
+        listOf(
+            backButton, forwardButton, reloadButton, homeButton,
+            newTabButton, closeButton,
+        ).forEach {
             it.iconColor = icon
             it.invalidate()
         }
-        pillIcon.invalidate()
         progress.lineColor = if (dark) 0xFF5B8CC0.toInt() else 0xFF38679E.toInt()
         progress.invalidate()
-        // Transparent bars over the chrome surface, icons readable.
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) {
@@ -785,26 +1856,192 @@ class DashboardActivity : Activity() {
         }
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = flags
+        refreshTabStrip()
+        updateChrome()
     }
 
-    /**
-     * Nav-button state + the address pill. Only host:port is shown;
-     * path and query (which carries the auth token on first load)
-     * never reach the pill.
-     */
-    private fun updateChrome(url: String?) {
-        val view = webView ?: return
-        backButton.isEnabled = view.canGoBack()
-        forwardButton.isEnabled = view.canGoForward()
+    private fun updateChrome() {
+        if (!::addressInput.isInitialized) return
+        val tab = activeTab
+        val view = tab?.webView
+        backButton.isEnabled = view?.canGoBack() == true
+        forwardButton.isEnabled = view?.canGoForward() == true
         backButton.invalidate()
         forwardButton.invalidate()
-        val parsed = url?.let { runCatching { Uri.parse(it) }.getOrNull() }
-        val port = parsed?.port?.takeIf { it > 0 } ?: DashboardServer.port
-        addressText.text = "127.0.0.1:$port"
-        pill.contentDescription = addressText.text
+        reloadButton.kind = if (tab?.loading == true) {
+            ChromeIconView.Kind.STOP
+        } else {
+            ChromeIconView.Kind.RELOAD
+        }
+        reloadButton.contentDescription = if (tab?.loading == true) {
+            label("Stop", "توقف", "إيقاف")
+        } else {
+            label("Reload", "بارگذاری دوباره", "إعادة التحميل")
+        }
+        reloadButton.invalidate()
+
+        val display = InternalBrowserLogic.displayAddress(
+            tab?.pendingUrl ?: tab?.url, DashboardServer.port,
+        )
+        if (!addressInput.hasFocus() && addressInput.text?.toString() != display) {
+            addressInput.setText(display)
+        }
+        pillIcon.kind = when {
+            tab?.isDashboard == true -> ChromeIconView.Kind.LOCAL
+            display.startsWith("https://") -> ChromeIconView.Kind.LOCK
+            display.startsWith("http://") -> ChromeIconView.Kind.GLOBE
+            else -> ChromeIconView.Kind.SEARCH
+        }
+        pillIcon.iconColor = if (dark) 0xFF8FB4D9.toInt() else 0xFF38679E.toInt()
+        pillIcon.invalidate()
+        pill.contentDescription = display.ifBlank {
+            label("Search or type address", "جستجو یا نشانی", "ابحث أو اكتب عنوانًا")
+        }
+        updateProxyChip()
+        updateBanner(tab)
+    }
+
+    private fun updateProxyChip() {
+        val state = proxyState
+        val (dotColor, bg, fg) = when (state) {
+            InternalBrowserLogic.ProxyState.PROXY_ACTIVE ->
+                Triple(0xFF2E9E5B.toInt(), 0xFF123524.toInt(), 0xFFB9E7CC.toInt())
+            InternalBrowserLogic.ProxyState.DIRECT ->
+                if (dark) {
+                    Triple(0xFF8E8E94.toInt(), 0xFF26262A.toInt(), 0xFFE8E8EA.toInt())
+                } else {
+                    Triple(0xFF8A8A90.toInt(), 0xFFF0F0F3.toInt(), 0xFF3A3A3E.toInt())
+                }
+            InternalBrowserLogic.ProxyState.APPLYING ->
+                Triple(0xFFE0A100.toInt(), 0xFF3A2E08.toInt(), 0xFFF5D98A.toInt())
+            else ->
+                Triple(0xFFD64545.toInt(), 0xFF3D1717.toInt(), 0xFFF3C1C1.toInt())
+        }
+        val lightBg = when (state) {
+            InternalBrowserLogic.ProxyState.PROXY_ACTIVE -> 0xFFDDF2E4.toInt()
+            InternalBrowserLogic.ProxyState.APPLYING -> 0xFFFFF0C2.toInt()
+            InternalBrowserLogic.ProxyState.DIRECT -> 0xFFF0F0F3.toInt()
+            else -> 0xFFFBE3E3.toInt()
+        }
+        val lightFg = when (state) {
+            InternalBrowserLogic.ProxyState.PROXY_ACTIVE -> 0xFF14663A.toInt()
+            InternalBrowserLogic.ProxyState.APPLYING -> 0xFF7A5A00.toInt()
+            InternalBrowserLogic.ProxyState.DIRECT -> 0xFF3A3A3E.toInt()
+            else -> 0xFF9E2B2B.toInt()
+        }
+        proxyDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(dotColor)
+        }
+        proxyChip.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(20f).toFloat()
+            setColor(if (dark) bg else lightBg)
+        }
+        proxyLabel.text = if (proxyMode) {
+            label("Proxy", "پروکسی", "الوكيل")
+        } else {
+            label("Direct", "مستقیم", "مباشر")
+        }
+        proxyLabel.setTextColor(if (dark) fg else lightFg)
+        proxyChip.contentDescription = when (state) {
+            InternalBrowserLogic.ProxyState.PROXY_ACTIVE -> label(
+                "Proxy mode on, through Aether SOCKS 127.0.0.1:$socksPort. Tap to turn off.",
+                "حالت پروکسی روشن است، از راه SOCKS برنامه Aether روی 127.0.0.1:$socksPort. برای خاموش کردن بزنید.",
+                "وضع الوكيل يعمل عبر SOCKS في Aether على 127.0.0.1:$socksPort. اضغط للإيقاف.",
+            )
+            InternalBrowserLogic.ProxyState.DIRECT -> label(
+                "Direct mode, no proxy. Tap to turn proxy mode on.",
+                "حالت مستقیم است، بدون پروکسی. برای روشن کردن حالت پروکسی بزنید.",
+                "الوضع المباشر، بلا وكيل. اضغط لتشغيل وضع الوكيل.",
+            )
+            InternalBrowserLogic.ProxyState.APPLYING -> label(
+                "Applying proxy route…",
+                "در حال اعمال مسیر پروکسی…",
+                "جارٍ تطبيق مسار الوكيل…",
+            )
+            InternalBrowserLogic.ProxyState.PROXY_UNSUPPORTED -> label(
+                "Proxy mode is not supported by this WebView",
+                "حالت پروکسی در این WebView پشتیبانی نمی‌شود",
+                "وضع الوكيل غير مدعوم في WebView هذا",
+            )
+            InternalBrowserLogic.ProxyState.PROXY_BLOCKED -> label(
+                "Proxy mode on but not ready; pages are blocked, not loaded directly",
+                "حالت پروکسی روشن است ولی آماده نیست؛ صفحه‌ها مسدودند و مستقیم بارگذاری نمی‌شوند",
+                "وضع الوكيل يعمل لكنه غير جاهز؛ الصفحات محظورة ولا تُحمَّل مباشرة",
+            )
+        }
+    }
+
+    private fun updateBanner(tab: BrowserTab?) {
+        val state = proxyState
+        val (text, bg, fg) = when {
+            state == InternalBrowserLogic.ProxyState.PROXY_UNSUPPORTED -> Triple(
+                label(
+                    "Proxy mode is not supported by this WebView — pages stay blocked. Turn proxy mode off to browse directly.",
+                    "حالت پروکسی در این WebView پشتیبانی نمی‌شود؛ صفحه‌ها مسدود می‌مانند. برای مرور مستقیم حالت پروکسی را خاموش کنید.",
+                    "وضع الوكيل غير مدعوم في WebView هذا؛ تبقى الصفحات محظورة. أوقف وضع الوكيل للتصفح المباشر.",
+                ),
+                if (dark) 0xFF3D1717.toInt() else 0xFFFBE3E3.toInt(),
+                if (dark) 0xFFF3C1C1.toInt() else 0xFF9E2B2B.toInt(),
+            )
+            state == InternalBrowserLogic.ProxyState.PROXY_BLOCKED -> Triple(
+                if (connected) {
+                    label(
+                        "Proxy is not answering yet — pages are blocked, not loaded directly. Tap to retry.",
+                        "پروکسی هنوز پاسخ نمی‌دهد؛ صفحه‌ها مسدودند و مستقیم بارگذاری نمی‌شوند. برای تلاش دوباره بزنید.",
+                        "الوكيل لا يستجيب بعد؛ الصفحات محظورة ولا تُحمَّل مباشرة. اضغط لإعادة المحاولة.",
+                    )
+                } else {
+                    label(
+                        "Aether is not connected — proxy pages are blocked, not loaded directly. Connect, then tap to retry.",
+                        "Aether وصل نیست؛ صفحه‌های پروکسی مسدودند و مستقیم بارگذاری نمی‌شوند. وصل کنید و برای تلاش دوباره بزنید.",
+                        "Aether غير متصل؛ صفحات الوكيل محظورة ولا تُحمَّل مباشرة. اتصل ثم اضغط لإعادة المحاولة.",
+                    )
+                },
+                if (dark) 0xFF3D1717.toInt() else 0xFFFBE3E3.toInt(),
+                if (dark) 0xFFF3C1C1.toInt() else 0xFF9E2B2B.toInt(),
+            )
+            state == InternalBrowserLogic.ProxyState.APPLYING -> Triple(
+                label(
+                    "Applying proxy route…",
+                    "در حال اعمال مسیر پروکسی…",
+                    "جارٍ تطبيق مسار الوكيل…",
+                ),
+                if (dark) 0xFF3A2E08.toInt() else 0xFFFFF0C2.toInt(),
+                if (dark) 0xFFF5D98A.toInt() else 0xFF7A5A00.toInt(),
+            )
+            tab?.error != null -> Triple(
+                (tab.error ?: "") + " — " + label(
+                    "Tap to retry", "برای تلاش دوباره بزنید", "اضغط لإعادة المحاولة",
+                ),
+                if (dark) 0xFF3D1717.toInt() else 0xFFFBE3E3.toInt(),
+                if (dark) 0xFFF3C1C1.toInt() else 0xFF9E2B2B.toInt(),
+            )
+            state == InternalBrowserLogic.ProxyState.DIRECT &&
+                tab?.isDashboard == false -> Triple(
+                label(
+                    "Direct mode: pages load without the Aether proxy.",
+                    "حالت مستقیم: صفحه‌ها بدون پروکسی Aether بارگذاری می‌شوند.",
+                    "الوضع المباشر: تُحمَّل الصفحات دون وكيل Aether.",
+                ),
+                if (dark) 0xFF26262A.toInt() else 0xFFF0F0F3.toInt(),
+                if (dark) 0xFFC9C9CF.toInt() else 0xFF5C5C62.toInt(),
+            )
+            else -> Triple("", 0, 0)
+        }
+        if (text.isEmpty()) {
+            banner.visibility = View.GONE
+        } else {
+            banner.text = text
+            banner.setBackgroundColor(bg)
+            banner.setTextColor(fg)
+            banner.visibility = View.VISIBLE
+        }
     }
 
     private fun showProgress(value: Int) {
+        if (!::progress.isInitialized) return
         progress.animate().cancel()
         if (value >= 100) {
             progress.fraction = 1f
@@ -817,59 +2054,25 @@ class DashboardActivity : Activity() {
         } else {
             progress.visibility = View.VISIBLE
             progress.alpha = 1f
-            // Never move backwards inside one load; 0 (page started)
-            // is the one reset point between loads.
             progress.fraction = if (value == 0) 0f
-                else maxOf(progress.fraction, value / 100f)
+            else maxOf(progress.fraction, value / 100f)
             progress.invalidate()
         }
+        // Keep the line above every tab WebView added later.
+        progress.bringToFront()
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        // uiMode is a handled config change: recolour the chrome to
-        // match the page, which follows the same media query.
-        if (::root.isInitialized) applyPalette()
+    private fun hideKeyboard() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE)
+            as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(addressInput.windowToken, 0)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        val view = webView
-        if (view != null && view.canGoBack()) {
-            view.goBack()
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
-        }
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    override fun onPause() {
-        // Park the page's JS timers/animations while backgrounded; the
-        // dashboard animates, and none of it is visible off-screen.
-        webView?.onPause()
-        super.onPause()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        webView?.onResume()
-    }
-
-    override fun onDestroy() {
-        webView?.let { view ->
-            view.stopLoading()
-            (view.parent as? ViewGroup)?.removeView(view)
-            view.destroy()
-        }
-        webView = null
-        // Only a real exit stops the server: a rotation recreates this
-        // activity and must keep its port/token/cache, or the reload
-        // would refetch every config list for a tilt of the phone.
-        if (isFinishing) DashboardServer.stop()
-        super.onDestroy()
-    }
-
-    /** Thin determinate loading line pinned under the top bar. */
+    /** Thin determinate loading line pinned under the toolbar. */
     private class ProgressLineView(context: Context) : View(context) {
         var fraction: Float = 0f
         var lineColor: Int = Color.BLUE
@@ -878,18 +2081,22 @@ class DashboardActivity : Activity() {
         override fun onDraw(canvas: Canvas) {
             if (fraction <= 0f) return
             paint.color = lineColor
-            canvas.drawRect(0f, 0f, width * fraction.coerceIn(0f, 1f), height.toFloat(), paint)
+            canvas.drawRect(
+                0f, 0f, width * fraction.coerceIn(0f, 1f), height.toFloat(), paint,
+            )
         }
     }
 
     /**
      * Stroke-drawn chrome icons (no drawable resources, no emoji):
-     * chevrons mirror in RTL, reload is an arc with an arrowhead,
-     * and the pill mark is a small "local/home" glyph — honest for
-     * an http loopback page, where a padlock would overclaim.
+     * chevrons mirror in RTL; the pill mark is local-home for the
+     * loopback dashboard (honest for http, where a padlock would
+     * overclaim), a padlock for https, a globe for http.
      */
-    private class ChromeIconView(context: Context, val kind: Kind) : View(context) {
-        enum class Kind { BACK, FORWARD, RELOAD, CLOSE, LOCAL }
+    private class ChromeIconView(context: Context, var kind: Kind) : View(context) {
+        enum class Kind {
+            BACK, FORWARD, RELOAD, CLOSE, LOCAL, PLUS, STOP, LOCK, GLOBE, SEARCH
+        }
 
         var iconColor: Int = Color.BLACK
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -906,7 +2113,10 @@ class DashboardActivity : Activity() {
             val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
             paint.color = iconColor
             paint.alpha = if (isEnabled) 255 else 84
-            paint.strokeWidth = (if (kind == Kind.LOCAL) 1.7f else 2f) * d
+            paint.strokeWidth = (if (kind in listOf(
+                    Kind.LOCAL, Kind.LOCK, Kind.GLOBE, Kind.SEARCH,
+                )
+            ) 1.7f else 2f) * d
             path.reset()
             when (kind) {
                 Kind.BACK, Kind.FORWARD -> {
@@ -922,7 +2132,6 @@ class DashboardActivity : Activity() {
                         RectF(cx - r, cy - r, cx + r, cy + r),
                         -35f, 305f, false, paint,
                     )
-                    // Arrowhead at the arc's open (top-right) end.
                     val tipX = cx + r * 0.82f
                     val tipY = cy - r * 0.57f
                     path.moveTo(tipX - 6f * d, tipY - 0.5f * d)
@@ -935,6 +2144,15 @@ class DashboardActivity : Activity() {
                     canvas.drawLine(cx - r, cy - r, cx + r, cy + r, paint)
                     canvas.drawLine(cx + r, cy - r, cx - r, cy + r, paint)
                 }
+                Kind.PLUS -> {
+                    val r = 7f * d
+                    canvas.drawLine(cx - r, cy, cx + r, cy, paint)
+                    canvas.drawLine(cx, cy - r, cx, cy + r, paint)
+                }
+                Kind.STOP -> {
+                    val r = 5.5f * d
+                    canvas.drawRect(cx - r, cy - r, cx + r, cy + r, paint)
+                }
                 Kind.LOCAL -> {
                     val w = 6.5f * d
                     path.moveTo(cx - w, cy - 1f * d)
@@ -946,7 +2164,40 @@ class DashboardActivity : Activity() {
                     path.lineTo(cx + 4.5f * d, cy - 3.5f * d)
                     canvas.drawPath(path, paint)
                 }
+                Kind.LOCK -> {
+                    canvas.drawArc(
+                        RectF(cx - 4.5f * d, cy - 7f * d, cx + 4.5f * d, cy + 1f * d),
+                        180f, 180f, false, paint,
+                    )
+                    canvas.drawRoundRect(
+                        RectF(cx - 6f * d, cy - 1f * d, cx + 6f * d, cy + 7f * d),
+                        2f * d, 2f * d, paint,
+                    )
+                    canvas.drawCircle(cx, cy + 3f * d, 1.2f * d, paint)
+                }
+                Kind.GLOBE -> {
+                    val r = 7f * d
+                    canvas.drawCircle(cx, cy, r, paint)
+                    canvas.drawLine(cx - r, cy, cx + r, cy, paint)
+                    canvas.drawOval(
+                        RectF(cx - 3.2f * d, cy - r, cx + 3.2f * d, cy + r), paint,
+                    )
+                }
+                Kind.SEARCH -> {
+                    canvas.drawCircle(cx - 2f * d, cy - 2f * d, 5.5f * d, paint)
+                    canvas.drawLine(
+                        cx + 2.2f * d, cy + 2.2f * d, cx + 7f * d, cy + 7f * d, paint,
+                    )
+                }
             }
         }
+    }
+
+    private companion object {
+        const val PREFS = "aether_internal_browser"
+        const val KEY_PROXY_MODE = "proxy_mode"
+        const val KEY_ACTIVE_TAB = "active_tab"
+        const val KEY_TAB_URLS = "tab_urls"
+        const val KEY_TAB_TITLES = "tab_titles"
     }
 }

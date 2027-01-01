@@ -131,6 +131,7 @@ object EncryptedBackup {
         val hideExitIp: Boolean = false,
         val rememberLastTab: Boolean = false,
         val lastTab: String = "HOME",
+        val launcherDisguise: String = LauncherDisguise.DEFAULT.name,
     )
 
     fun Settings.toBackupSettings(): BackupSettings = BackupSettings(
@@ -198,6 +199,7 @@ object EncryptedBackup {
         hideExitIp = hideExitIp,
         rememberLastTab = rememberLastTab,
         lastTab = lastTab,
+        launcherDisguise = launcherDisguise.name,
     )
 
     fun BackupSettings.toSettings(): Settings = Settings(
@@ -265,6 +267,7 @@ object EncryptedBackup {
         hideExitIp = hideExitIp,
         rememberLastTab = rememberLastTab,
         lastTab = lastTab,
+        launcherDisguise = enumOr(launcherDisguise, LauncherDisguise.DEFAULT),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(name: String, fallback: T): T =

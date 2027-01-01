@@ -177,6 +177,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-service:2.11.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
+    // Internal browser proxy routing: ProxyController routes WebView
+    // traffic through the app SOCKS inbound (dashboard loopback bypassed).
+    implementation("androidx.webkit:webkit:1.14.0")
 
     // QR code scanning (CameraX preview + zxing decoding)
     val camerax = "1.6.2"

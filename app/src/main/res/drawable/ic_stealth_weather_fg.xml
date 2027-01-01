@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original stealth-icon glyph for Aether, drawn as vector paths. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FBBF24" android:pathData="M42,30 a13,13 0 1,0 0.1,0 z M42,20 v-6 M42,52 v-6 M22,36 h-6 M68,36 h-6 M28,22 l-4,-4 M60,54 l-4,-4 M56,22 l4,-4" android:strokeColor="#FBBF24" android:strokeWidth="4" android:strokeLineCap="round"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M36,80 a11,11 0 0 1 -1,-21.9 A15,15 0 0 1 64,52 a12,12 0 0 1 10,12 a10,10 0 0 1 -6,16 z"/>
+</vector>

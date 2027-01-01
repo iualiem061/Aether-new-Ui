@@ -435,6 +435,14 @@
     <string name="privacy_ip_lookup_hint">يسأل Cloudflare / ipify / ipinfo عبر النفق للحصول على العنوان في البطاقة الرئيسية. أطفئه فلا يُسأل أي طرف ثالث إطلاقًا — النفق نفسه لا يتأثر.</string>
     <string name="privacy_hide_exit_ip">إخفاء IP الخروج الدقيق</string>
     <string name="privacy_hide_exit_ip_hint">تبقى الدولة ظاهرة ويُخفى العنوان في الرئيسية</string>
+    <string name="privacy_stealth_launcher">أيقونة واسم خفيان</string>
+    <string name="privacy_stealth_launcher_hint">تتغير أيقونة الشاشة الرئيسية واسمها فقط؛ داخل التطبيق وفي الإشعارات يبقى Aether. قد يستغرق المشغّل بضع ثوانٍ للتحديث، وقد يحتاج الاختصار المثبّت إلى إعادة تثبيت.</string>
+    <string name="privacy_stealth_default">Aether (الافتراضي)</string>
+    <string name="privacy_stealth_applied">تم تحديث أيقونة المشغّل واسمه</string>
+    <string name="stealth_name_calculator">الآلة الحاسبة</string>
+    <string name="stealth_name_weather">الطقس</string>
+    <string name="stealth_name_notes">الملاحظات</string>
+    <string name="stealth_name_clock">الساعة</string>
     <string name="privacy_erase">محو كل الآثار</string>
     <string name="privacy_erase_confirm">حذف سجل الصحة وإحصاءات الاستهلاك وتقارير الأعطال وذاكرة الاختبارات من هذا الجهاز؟ تظل ملفات التعريف والإعدادات كما هي.</string>
     <string name="privacy_erase_done">تم محو كل الآثار</string>

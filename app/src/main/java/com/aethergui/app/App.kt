@@ -37,6 +37,15 @@ class App : Application(), coil.ImageLoaderFactory {
         // phone leaves a readable stack trace in the Logs tab.
         runCatching { CrashGuard.install(this) }
         ConnectionManager.init(this, appScope)
+        // Stealth launcher identity: reconcile the enabled alias with the
+        // stored pick (covers backup restore / settings reset). No-op
+        // when they already agree; never touches MainActivity itself.
+        runCatching {
+            com.aethergui.app.core.StealthLauncher.apply(
+                this,
+                ConnectionManager.settings.settings.value.launcherDisguise,
+            )
+        }
         // v1.0.20: restore the measured route verdicts (advisor sweeps, TCP
         // reachability) before any screen that badges them renders.
         com.aethergui.app.core.Availability.init(this)
