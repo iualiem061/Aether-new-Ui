@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -50,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -445,8 +448,8 @@ class MainActivity : AppCompatActivity() {
 }
 
 /**
- * Combined Instagram + Telegram invite. Both destinations are visible on
- * one card with one Later action, replacing the old back-to-back pages.
+ * Combined Instagram + Telegram invite. A compact orbital composition
+ * joins both destinations in one premium card with one Later action.
  */
 @Composable
 internal fun SocialFollowPage(
@@ -463,26 +466,22 @@ internal fun SocialFollowPage(
     val igGradient = Brush.linearGradient(igColors)
     val telegramBlue = Color(0xFF229ED9)
     val scheme = MaterialTheme.colorScheme
-    val blob = remember {
-        androidx.compose.foundation.shape.GenericShape { size, _ ->
-            val w = size.width
-            val h = size.height
-            moveTo(w * 0.20f, 0f)
-            lineTo(w * 0.86f, 0f)
-            quadraticTo(w, 0f, w, h * 0.18f)
-            lineTo(w, h * 0.82f)
-            quadraticTo(w, h, w * 0.84f, h)
-            cubicTo(w * 0.52f, h, w * 0.18f, h * 0.98f, 0f, h * 0.76f)
-            lineTo(0f, h * 0.28f)
-            quadraticTo(0f, 0f, w * 0.20f, 0f)
-            close()
-        }
-    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(36.dp),
             color = scheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        telegramBlue.copy(alpha = 0.45f),
+                        scheme.outlineVariant.copy(alpha = 0.55f),
+                        Color(0xFFDD2A7B).copy(alpha = 0.45f),
+                    ),
+                ),
+            ),
+            shadowElevation = 18.dp,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -491,21 +490,49 @@ internal fun SocialFollowPage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, top = 14.dp),
+                        .height(168.dp)
+                        .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    telegramBlue.copy(alpha = 0.16f),
+                                    scheme.surfaceContainerLow,
+                                    Color(0xFFDD2A7B).copy(alpha = 0.15f),
+                                ),
+                            ),
+                        ),
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(124.dp)
-                            .clip(blob)
-                            .background(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = (-42).dp, y = (-58).dp)
+                            .size(150.dp)
+                            .clip(CircleShape)
+                            .background(telegramBlue.copy(alpha = 0.20f)),
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 48.dp, y = 62.dp)
+                            .size(164.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFDD2A7B).copy(alpha = 0.18f)),
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.Center)
+                            .size(width = 196.dp, height = 92.dp)
+                            .rotate(-8f)
+                            .border(
+                                1.dp,
                                 Brush.horizontalGradient(
                                     listOf(
-                                        Color(0xFF37AEE2),
-                                        Color(0xFF8FC6FF),
-                                        Color(0xFFDD2A7B),
+                                        telegramBlue.copy(alpha = 0.55f),
+                                        scheme.outline.copy(alpha = 0.28f),
+                                        Color(0xFFDD2A7B).copy(alpha = 0.55f),
                                     ),
                                 ),
+                                CircleShape,
                             ),
                     )
                     Row(
@@ -515,61 +542,80 @@ internal fun SocialFollowPage(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                                .border(width = 3.dp, brush = igGradient, shape = CircleShape),
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(26.dp))
+                                .background(igGradient)
+                                .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(26.dp))
+                                .rotate(-5f),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = InstagramIcon,
                                 contentDescription = null,
-                                tint = Color(0xFFDD2A7B),
-                                modifier = Modifier.size(36.dp),
+                                tint = Color.White,
+                                modifier = Modifier.size(39.dp),
                             )
                         }
-                        Spacer(Modifier.width(18.dp))
                         Box(
                             modifier = Modifier
-                                .size(68.dp)
+                                .offset(x = (-14).dp, y = 8.dp)
+                                .size(76.dp)
                                 .clip(CircleShape)
-                                .background(Color.White),
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF37AEE2), telegramBlue),
+                                    ),
+                                )
+                                .border(1.dp, Color.White.copy(alpha = 0.42f), CircleShape)
+                                .rotate(5f),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = TelegramIcon,
                                 contentDescription = null,
-                                tint = telegramBlue,
-                                modifier = Modifier.size(46.dp),
+                                tint = Color.White,
+                                modifier = Modifier.size(48.dp),
                             )
                         }
                     }
+                    Text(
+                        text = "AETHER",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 16.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(scheme.surface.copy(alpha = 0.72f))
+                            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
                 }
                 Text(
                     text = stringResource(R.string.social_page_title),
-                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     color = scheme.onSurface,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 20.dp, start = 22.dp, end = 22.dp)
+                        .padding(top = 20.dp, start = 24.dp, end = 24.dp)
                         .softAppear(delayMillis = 90, rise = 8.dp),
                 )
                 Text(
                     text = stringResource(R.string.social_page_body),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 7.dp, start = 22.dp, end = 22.dp)
+                        .padding(top = 7.dp, start = 28.dp, end = 28.dp)
                         .softAppear(delayMillis = 150, rise = 8.dp),
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = 22.dp)
                         .padding(top = 16.dp)
                         .softAppear(delayMillis = 210, rise = 8.dp),
                 ) {
@@ -581,68 +627,113 @@ internal fun SocialFollowPage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 20.dp),
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 18.dp),
                 ) {
-                    val instagramInteraction = remember { MutableInteractionSource() }
-                    Button(
+                    SocialDestinationCard(
+                        title = stringResource(R.string.about_instagram),
+                        handle = "\u2066@aliem061\u2069",
+                        icon = InstagramIcon,
+                        iconBrush = igGradient,
+                        accent = Color(0xFFDD2A7B),
                         onClick = onInstagram,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent,
-                            contentColor = Color.White,
+                        modifier = Modifier.softAppear(delayMillis = 280, rise = 8.dp),
+                    )
+                    SocialDestinationCard(
+                        title = stringResource(R.string.about_telegram),
+                        handle = "\u2066@batenian_iran\u2069",
+                        icon = TelegramIcon,
+                        iconBrush = Brush.linearGradient(
+                            listOf(Color(0xFF37AEE2), telegramBlue),
                         ),
-                        interactionSource = instagramInteraction,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(igGradient)
-                            .softPressed(instagramInteraction)
-                            .softAppear(delayMillis = 280, rise = 8.dp),
-                    ) {
-                        Icon(InstagramIcon, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.about_instagram))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "\u2066@aliem061\u2069",
-                            fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
-                        )
-                    }
-                    val telegramInteraction = remember { MutableInteractionSource() }
-                    Button(
+                        accent = telegramBlue,
                         onClick = onTelegram,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = telegramBlue,
-                            contentColor = Color.White,
-                        ),
-                        interactionSource = telegramInteraction,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .softPressed(telegramInteraction)
-                            .softAppear(delayMillis = 330, rise = 8.dp),
-                    ) {
-                        Icon(TelegramIcon, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.about_telegram))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "\u2066@batenian_iran\u2069",
-                            fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
-                        )
-                    }
+                        modifier = Modifier.softAppear(delayMillis = 330, rise = 8.dp),
+                    )
                 }
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.softAppear(delayMillis = 390, rise = 6.dp),
+                    modifier = Modifier
+                        .padding(top = 6.dp, bottom = 8.dp)
+                        .softAppear(delayMillis = 390, rise = 6.dp),
                 ) {
                     Text(stringResource(R.string.insta_later), color = scheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(10.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun SocialDestinationCard(
+    title: String,
+    handle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconBrush: Brush,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(scheme.surfaceContainer)
+            .border(
+                1.dp,
+                Brush.horizontalGradient(
+                    listOf(accent.copy(alpha = 0.42f), scheme.outlineVariant.copy(alpha = 0.55f)),
+                ),
+                RoundedCornerShape(24.dp),
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .softPressed(interaction)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(iconBrush),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 13.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = scheme.onSurface,
+                maxLines = 1,
+            )
+            Text(
+                text = handle,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
+                maxLines = 1,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.13f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
@@ -659,8 +750,9 @@ private fun InstaChip(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 6.dp, vertical = 9.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
         Icon(
             imageVector = icon,
