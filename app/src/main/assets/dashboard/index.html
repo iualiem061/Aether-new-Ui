@@ -173,6 +173,91 @@ html[data-theme=dark] .toast{background:#f4f4f5;color:#111}
  .row{padding:12px}.toolbar{padding:11px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* ---------- premium detail layer (additive; layout & content unchanged) ---------- */
+:root{--primary-2:#2f9e8f;--gold:#e8a13a;--glow:0 10px 30px -12px color-mix(in srgb,var(--primary) 55%,transparent);--card-shadow:0 1px 2px rgba(16,24,40,.05),0 12px 32px -20px rgba(16,24,40,.28)}
+html[data-theme=dark]{--primary-2:#2dd4bf;--card-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 18px 40px -24px rgba(0,0,0,.85)}
+body{background:radial-gradient(900px 480px at 85% -10%,color-mix(in srgb,var(--primary) 14%,transparent),transparent 60%),radial-gradient(760px 420px at -10% 0%,color-mix(in srgb,var(--primary-2) 10%,transparent),transparent 55%),var(--bg);background-attachment:fixed}
+::selection{background:color-mix(in srgb,var(--primary) 35%,transparent)}
+*::-webkit-scrollbar{width:9px;height:9px}*::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted-fg) 38%,transparent);border-radius:99px;border:2px solid transparent;background-clip:content-box}*::-webkit-scrollbar-track{background:transparent}
+.sidebar{background:linear-gradient(180deg,color-mix(in srgb,var(--sidebar) 88%,var(--primary) 4%),var(--sidebar));box-shadow:18px 0 44px -34px rgba(0,0,0,.55)}
+html[dir=ltr] .sidebar{box-shadow:-18px 0 44px -34px rgba(0,0,0,.55)}
+.brand-mark{background:linear-gradient(145deg,color-mix(in srgb,var(--primary) 22%,var(--card)),var(--card));border:1px solid color-mix(in srgb,var(--primary) 38%,var(--border));box-shadow:var(--glow),inset 0 1px 0 rgba(255,255,255,.18)}
+.brand b{letter-spacing:.01em}
+.nav-label{letter-spacing:.02em;text-transform:uppercase;font-size:11px;opacity:.85}
+.nav-item{position:relative;border:1px solid transparent}
+.nav-item:hover{transform:translateX(-2px)}html[dir=ltr] .nav-item:hover{transform:translateX(2px)}
+.nav-item.active{background:linear-gradient(90deg,color-mix(in srgb,var(--primary) 18%,var(--sidebar-accent)),var(--sidebar-accent));border-color:color-mix(in srgb,var(--primary) 30%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.nav-item.active::before{content:"";position:absolute;inset-inline-start:-10px;top:20%;height:60%;width:3px;border-radius:99px;background:linear-gradient(180deg,var(--primary),var(--primary-2));box-shadow:0 0 12px color-mix(in srgb,var(--primary) 70%,transparent)}
+.nav-item.active svg{color:var(--primary)}
+.nav-item .count{font-variant-numeric:tabular-nums}
+.tool-btn{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 92%,#fff 8%),var(--card));box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.tool-btn:hover{border-color:color-mix(in srgb,var(--primary) 45%,var(--border));color:var(--primary)}
+.page-head{background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);box-shadow:0 12px 32px -28px rgba(0,0,0,.5)}
+.page-head h1{background:linear-gradient(90deg,var(--fg),color-mix(in srgb,var(--fg) 72%,var(--primary)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.btn{box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.btn:hover{border-color:color-mix(in srgb,var(--primary) 45%,var(--border))}
+.btn.primary{background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 88%,#fff 12%),var(--primary) 55%,color-mix(in srgb,var(--primary) 82%,var(--primary-2) 18%));border-color:transparent;box-shadow:var(--glow),inset 0 1px 0 rgba(255,255,255,.25);position:relative;overflow:hidden}
+.btn.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-130%);transition:transform .6s var(--ease);pointer-events:none}
+.btn.primary:hover::after{transform:translateX(130%)}
+html[dir=rtl] .btn.primary::after{transform:translateX(130%)}html[dir=rtl] .btn.primary:hover::after{transform:translateX(-130%)}
+.warn{background:linear-gradient(135deg,color-mix(in srgb,var(--warn-bg) 88%,var(--gold) 12%),var(--warn-bg));box-shadow:var(--card-shadow);border-radius:12px}
+.warn svg{background:color-mix(in srgb,var(--gold) 20%,transparent);border-radius:8px;padding:5px;width:30px;height:30px;margin-top:0}
+.stat,.card{border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--card) 94%,#fff 6%),var(--card));box-shadow:var(--card-shadow)}
+html[data-theme=dark] .stat,html[data-theme=dark] .card{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 92%,#fff 4%),var(--card))}
+.stat{position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;inset-inline:14px;top:0;height:2px;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--primary-2));opacity:.85}
+.stats .stat:nth-child(2)::before{background:linear-gradient(90deg,#38bdf8,var(--primary))}
+.stats .stat:nth-child(3)::before{background:linear-gradient(90deg,var(--gold),#f59e0b)}
+.stats .stat:nth-child(4)::before{background:linear-gradient(90deg,var(--success),var(--primary-2))}
+.stat:hover{transform:translateY(-3px);box-shadow:var(--glow),var(--card-shadow)}
+.stat .lbl svg{background:color-mix(in srgb,var(--primary) 14%,transparent);border-radius:7px;padding:4px;width:24px;height:24px}
+.stat .val{letter-spacing:-.02em}
+.card-head{background:linear-gradient(180deg,color-mix(in srgb,var(--muted) 42%,transparent),transparent)}
+.grid2 .card{display:flex;flex-direction:column}.grid2 .bar-row{flex:1}
+.bar-track{height:8px;box-shadow:inset 0 1px 2px rgba(0,0,0,.14)}
+.bar-fill{background:linear-gradient(90deg,var(--primary),var(--primary-2));box-shadow:0 2px 8px -2px color-mix(in srgb,var(--primary) 65%,transparent);position:relative}
+.flag{border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.28),0 0 0 1px color-mix(in srgb,var(--border) 70%,transparent)}
+.flag-fallback.sm{width:34px;height:24px}
+.search input,.dd-btn,.dd-search input{transition:border-color .18s,box-shadow .18s,background .18s}
+.search input:focus,.dd-search input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 22%,transparent)}
+.dd-btn:hover{border-color:color-mix(in srgb,var(--primary) 45%,var(--border))}
+.dd-menu{border-radius:12px;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 24px 52px -18px rgba(0,0,0,.45)}
+.dd-item{border-radius:8px}.dd-item.sel{background:linear-gradient(90deg,color-mix(in srgb,var(--primary) 16%,var(--accent)),var(--accent))}
+.tiers{border-radius:10px}
+.tier.active{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 92%,#fff 8%),var(--card));box-shadow:0 2px 8px -2px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.16);color:var(--primary)}
+.tbl-head,.row{grid-template-columns:minmax(0,1.25fr) minmax(0,104px) minmax(0,80px) minmax(0,122px) minmax(0,294px)}
+.tbl-head{letter-spacing:.02em}
+.row{position:relative}
+.row:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--primary) 7%,transparent),color-mix(in srgb,var(--accent) 45%,transparent));box-shadow:inset 3px 0 0 var(--primary)}
+html[dir=ltr] .row:hover{box-shadow:inset -3px 0 0 var(--primary)}
+.proto i{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 18%,transparent),0 0 10px color-mix(in srgb,var(--primary) 65%,transparent)}
+.badge{background:color-mix(in srgb,var(--muted) 78%,transparent)}
+.badge.iran{background:color-mix(in srgb,var(--success) 12%,transparent)}
+.badge.secure{background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.icon-btn{border-radius:8px}
+.icon-btn:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--primary) 45%,var(--border));color:var(--primary);box-shadow:0 6px 14px -8px rgba(0,0,0,.45)}
+.icon-btn.saved{color:var(--gold);background:color-mix(in srgb,var(--gold) 13%,var(--card))}
+.lat-btn.done{background:color-mix(in srgb,var(--success) 11%,var(--card))}
+.lat-btn.bad{background:color-mix(in srgb,#e5484d 10%,var(--card))}
+.skel{border-radius:10px}
+.live-dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 18%,transparent),0 0 10px color-mix(in srgb,var(--success) 70%,transparent)}
+.toast{border-radius:12px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--primary) 35%,transparent)}
+footer{opacity:.92}
+@media(max-width:1180px) and (min-width:901px){
+ .tbl-head{display:none}
+ .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id proto" "meta meta" "badges badges" "actions actions";row-gap:8px}
+ .cfg-id{grid-area:id}.proto{grid-area:proto;justify-self:end}.meta{grid-area:meta;white-space:normal;overflow-wrap:anywhere}.badges{grid-area:badges}.actions{grid-area:actions;justify-content:flex-start}
+ .add-btn{flex:1}
+}
+@media(max-width:1180px){.row{grid-template-columns:minmax(0,1fr) 84px}}
+.row>*{min-width:0}.actions{width:100%}.actions .add-btn{flex:1 1 0;min-width:0}
+@media(max-width:430px){.page-head h1{font-size:17px}#refreshBtn{padding:0 9px;font-size:12.5px}}
+@media(max-width:900px){
+ .stat:hover{transform:none}
+ .row:hover{box-shadow:inset 3px 0 0 var(--primary)}
+ html[dir=ltr] .row:hover{box-shadow:inset -3px 0 0 var(--primary)}
+ .actions .add-btn{box-shadow:var(--glow)}
+}
 </style>
 </head>
 <body>
@@ -272,8 +357,9 @@ function filtered(){const q=state.search.trim().toLowerCase();const favs=favorit
   &&(state.tier!=="iran"||c.inIran)&&(state.tier!=="fast"||c.inFast)&&(state.tier!=="secure"||c.inSecure)
   &&(!q||c.host.toLowerCase().includes(q)||c.countryCode.toLowerCase().includes(q)||c.protocol.includes(q)||countryName(c.countryCode).toLowerCase().includes(q)))
   .map(c=>({...c,isFav:favIds.has(c.id)}))}
-function flagHtml(code,sm){if(!code||!/^[A-Z]{2}$/.test(code))return `<span class="flag-fallback">◎</span>`;
- const src=(window.__AETHER_FLAGS__&&window.__AETHER_FLAGS__[code])||`flags/${code.toLowerCase()}.svg`;return `<img class="flag${sm?" sm":""}" src="${src}" alt="" aria-hidden="true" loading="eager" decoding="async" onerror="this.outerHTML='<span class=flag-fallback>${code}</span>'">`}
+function flagHtml(code,sm){if(!code||!/^[A-Z]{2}$/.test(code))return `<span class="flag-fallback${sm?" sm":""}">◎</span>`;
+ const src=(window.__AETHER_FLAGS__&&window.__AETHER_FLAGS__[code])||`flags/${code.toLowerCase()}.svg`;return `<img class="flag${sm?" sm":""}" src="${src}" alt="" aria-hidden="true" loading="eager" decoding="async" data-code="${code}" onerror="flagFallback(this)">`}
+function flagFallback(img){const sm=img.classList.contains("sm");img.outerHTML=`<span class="flag-fallback${sm?" sm":""}">${img.dataset.code||"◎"}</span>`}
 function badges(c){const b=[`<span class="badge">${t().verified}</span>`];
  if(c.inIran)b.push(`<span class="badge iran">${t().iran}</span>`);
  if(c.inFast)b.push(`<span class="badge">${t().fast}</span>`);
@@ -282,7 +368,7 @@ function badges(c){const b=[`<span class="badge">${t().verified}</span>`];
 function rowHtml(c,i){const lat=state.latency[c.id];
  const latBtn=lat&&lat.state==="done"?`<button class="btn lat-btn done" data-lat="${c.id}" title="${esc(t().latMs(lat.ms)+" · "+t().latNote)}">${icon("gauge")}${num(lat.ms)} ms</button>`
   :lat&&lat.state==="bad"?`<button class="btn lat-btn bad" data-lat="${c.id}" title="${esc(t().latNote)}">${icon("gauge")}${t().latFail}</button>`
-  :`<button class="btn lat-btn" data-lat="${c.id}" ${lat&&lat.state==="ing"?"disabled":""} title="${esc(t().lat+" · "+t().latNote)}" aria-label="${esc(t().lat)}">${icon("gauge","pulse")}${lat&&lat.state==="ing"?t().latIng:""}</button>`;
+  :`<button class="btn lat-btn" data-lat="${c.id}" ${lat&&lat.state==="ing"?"disabled":""} title="${esc(t().lat+" · "+t().latNote)}" aria-label="${esc(t().lat)}">${icon("gauge",lat&&lat.state==="ing"?"pulse":"")}${lat&&lat.state==="ing"?t().latIng:""}</button>`;
  return `<article class="row${state._rowsAnim?" row-enter":""}"${state._rowsAnim?` style="animation-delay:${Math.min(i,10)*35}ms"`:""}>
   <div class="cfg-id">${flagHtml(c.countryCode)}<div class="t"><b>${esc(countryName(c.countryCode))}${c.countryCode?" · "+esc(c.countryCode):""}</b><span class="host">${esc(c.host)}:${esc(c.port||"")}</span></div></div>
   <div class="proto"><i></i>${esc(PROTO_LABEL[c.protocol]||c.protocol)}</div>
@@ -293,13 +379,13 @@ function rowHtml(c,i){const lat=state.latency[c.id];
    <button class="icon-btn" data-copy="${c.id}" aria-label="${t().copy}" title="${t().copy}">${icon("copy")}</button>
    <button class="btn primary add-btn" data-add="${c.id}">${icon("plus")}${t().add}</button>
   </div></article>`}
-function listHtml(items){if(state.loading)return `<div class="state">${t().loading}</div>`+`<div class="skel"></div>`.repeat(4);
+function listHtml(items,cap){if(state.loading)return `<div class="state">${t().loading}</div>`+`<div class="skel"></div>`.repeat(4);
  if(state.error&&!state.items.length)return `<div class="state">${t().loadFail}<br><button class="btn primary" id="retryBtn">${icon("refresh")}${t().retry}</button></div>`;
  if(!items.length)return `<div class="state">${state.tier==="favorites"?t().emptyFav:t().empty}<br><button class="btn" id="clearBtn">${t().clear}</button></div>`;
- const shown=items.slice(0,state.limit);
+ const shown=items.slice(0,cap||state.limit);
  return `<div class="tbl-head"><span>${t().colCfg}</span><span>${t().colProto}</span><span>${t().colMeta}</span><span>${t().colCat}</span><span style="text-align:end">${t().colAct}</span></div>`
   +shown.map(rowHtml).join("")
-  +`<div class="list-foot"><span>${t().showing(num(shown.length),num(items.length))}</span>${items.length>shown.length?`<button class="btn" id="moreBtn">${t().more(num(items.length-shown.length))}</button>`:""}</div>`}
+  +`<div class="list-foot"><span>${t().showing(num(shown.length),num(items.length))}</span>${!cap&&items.length>shown.length?`<button class="btn" id="moreBtn">${t().more(num(items.length-shown.length))}</button>`:""}</div>`}
 function dropdown(kind){const s=stats();const open=state.openDD===kind;
  if(kind==="country"){const sel=s.countries.find(c=>c.code===state.country);
   const q=state.ddSearch.trim().toLowerCase();
@@ -339,8 +425,8 @@ function dashboardHtml(){const s=stats();const maxC=s.countries[0]?.count||1,max
     ${s.protos.map(p=>`<div class="bar-row"><span class="nm"><span>${esc(PROTO_LABEL[p.protocol]||p.protocol)}</span></span><span class="bar-track"><span class="bar-fill" data-w="${Math.round(p.count/maxP*100)}"${state._entering?"":` style="width:${Math.round(p.count/maxP*100)}%"`}></span></span><span class="n">${num(p.count)}</span></div>`).join("")||`<div class="state">${t().loading}</div>`}
    </div>
   </section>
-  <section class="card" style="margin-top:12px"><div class="card-head"><h2>${t().configs}</h2><span><span class="live-dot"></span> ${t().live}${state.updatedAt?" · "+t().updated+": "+esc(String(state.updatedAt).slice(0,10)):""}</span></div>
-   ${listHtml(filtered().slice(0,6).length?filtered().slice(0,6):filtered())}
+  <section class="card" style="margin-top:12px"><div class="card-head"><h2>${t().configs}</h2><span><span class="live-dot"></span> ${t().live}${state.updatedAt?" · "+t().updated+": "+"<bdi dir=\"ltr\">"+esc(String(state.updatedAt).slice(0,10))+"</bdi>":""}</span></div>
+   ${listHtml(filtered(),6)}
   </section></div>`}
 function configsHtml(){return `<div class="view${state._entering?" view-enter":""}"><div class="warn" style="margin-bottom:16px">${icon("warn")}<div><b>${t().warnT}</b>${t().warnB}</div></div>
  <section class="card">${toolbarHtml()}<div id="listWrap">${listHtml(filtered())}</div></section></div>`}
