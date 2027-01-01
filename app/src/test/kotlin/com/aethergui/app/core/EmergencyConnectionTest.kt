@@ -551,11 +551,13 @@ class EmergencyConnectionTest {
         // routes, not just the source list: Tor built-in bridges,
         // Psiphon entries and CDN fronts become race candidates.
         assertTrue(manifest.torBridges.size >= 8)
-        assertTrue(manifest.psiphonServerEntries.isNotEmpty())
+        // Psiphon entries are partitioned anti-enumeration material:
+        // the public manifest must not republish them. The core's
+        // embedded entries and CDN sets carry that route instead.
+        assertTrue(manifest.psiphonServerEntries.isEmpty())
         assertTrue(manifest.psiphonFronts.isNotEmpty())
         val candidates = EmergencyConnection.manifestCandidates(manifest)
         assertTrue(candidates.any { it.torBridgeLines.startsWith("snowflake") })
-        assertTrue(candidates.any { it.psiphonServerEntries.isNotBlank() })
         assertTrue(candidates.any { it.psiphonCdnSni.isNotBlank() })
     }
 
