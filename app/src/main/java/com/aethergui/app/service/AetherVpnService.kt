@@ -131,7 +131,7 @@ class AetherVpnService : VpnService() {
         )
         AutoTuning.publishPlan(plan)
         AetherProcess.append(
-            "[+] auto-tuning: mtu=${plan.mtu} buffer=${plan.hevTcpBufferBytes / 1024}KB (${plan.reason})",
+            "[+] auto-tuning: mtu=${plan.mtu} rx=${plan.rxBufferBytes / 1024}KB tx=${plan.txBufferBytes / 1024}KB shared=${plan.hevTcpBufferBytes / 1024}KB (${plan.reason})",
         )
         val fd = establishTunnel(settings, plan.mtu)
         if (fd == null) {
@@ -512,9 +512,8 @@ class AetherVpnService : VpnService() {
             NetworkRouteMemory.recordFor(NetworkRouteMemory.currentNetworkHash(this))
                 ?.ewmaLatencyMs?.takeIf { it > 0 }
         }.getOrNull()
-        val sessionPeak = ConnectionManager.stats.session.value
-            .let { maxOf(it.peakRx, it.peakTx) }
-            .takeIf { it > 0.0 }
+        val session = ConnectionManager.stats.session.value
+        val sessionPeak = maxOf(session.peakRx, session.peakTx).takeIf { it > 0.0 }
         return AutoTuning.Evidence(
             transport = transport,
             metered = caps?.let {
@@ -527,6 +526,12 @@ class AetherVpnService : VpnService() {
                 ?: advisor.fingerprint?.tcpMs?.takeIf { it > 0 },
             peakBytesPerSec = listOfNotNull(sessionPeak, AutoTuning.peakBytesPerSec())
                 .maxOrNull(),
+            peakDownBytesPerSec = listOfNotNull(
+                session.peakRx.takeIf { it > 0.0 }, AutoTuning.peakDownBytesPerSec(),
+            ).maxOrNull(),
+            peakUpBytesPerSec = listOfNotNull(
+                session.peakTx.takeIf { it > 0.0 }, AutoTuning.peakUpBytesPerSec(),
+            ).maxOrNull(),
             linkDownKbps = caps?.linkDownstreamBandwidthKbps?.takeIf { it > 0 },
             linkUpKbps = caps?.linkUpstreamBandwidthKbps?.takeIf { it > 0 },
             advisorOptimalMtu = advisor.mtu?.optimal

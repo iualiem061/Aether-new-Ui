@@ -88,7 +88,7 @@ class XrayStandardAuditTest {
         )!!
         val grpc = outbound(p)["streamSettings"]!!.jsonObject["grpcSettings"]!!.jsonObject
         // 4 MiB, not the old 512 KiB (~20 Mbps at 200 ms RTT).
-        assertEquals("4194304", grpc["initial_windows_size"]!!.jsonPrimitive.content)
+        assertEquals("8388608", grpc["initial_windows_size"]!!.jsonPrimitive.content)
     }
 
     @Test

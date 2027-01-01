@@ -117,13 +117,13 @@ class AutoTuningDnsTest {
     @Test
     fun bufferFollowsBandwidthDelayProduct() {
         fun buffer(ev: AutoTuning.Evidence) = AutoTuning.bufferBytes(ev)
-        // 50 Mbps peak x 200 ms RTT = 1.25 MB BDP: 2 MiB tier when
-        // RAM allows, capped to 1 MiB on a mid-RAM phone.
+        // 50 Mbps peak x 200 ms RTT = 1.25 MB BDP: 2 MiB tier on
+        // 4 GB+ RAM, capped to 512 KiB on a low-RAM phone.
         val fast = AutoTuning.Evidence(
             rttMs = 200, peakBytesPerSec = 6_250_000.0, totalRamBytes = 8 * gb,
         )
         assertEquals(2_097_152, buffer(fast))
-        assertEquals(1_048_576, buffer(fast.copy(totalRamBytes = 4 * gb)))
+        assertEquals(2_097_152, buffer(fast.copy(totalRamBytes = 4 * gb)))
         assertEquals(524_288, buffer(fast.copy(totalRamBytes = 2 * gb)))
         // Small BDP (8 Mbps x 100 ms = 100 KB) still floors at 1 MiB:
         // evidence sizes buffers up, never below the no-evidence
@@ -132,19 +132,34 @@ class AutoTuningDnsTest {
             rttMs = 100, peakBytesPerSec = 1_000_000.0, totalRamBytes = 8 * gb,
         )))
         // Uplink estimate counts too (not downlink-only sizing).
-        assertEquals(2_097_152, buffer(AutoTuning.Evidence(
+        assertEquals(4_194_304, buffer(AutoTuning.Evidence(
             rttMs = 200, linkDownKbps = 5_000, linkUpKbps = 866_000,
             totalRamBytes = 8 * gb,
         )))
-        // High RTT alone earns 1 MiB (512 KiB at 450 ms caps ~9 Mbps).
-        assertEquals(1_048_576, buffer(AutoTuning.Evidence(
+        // High RTT alone earns 2 MiB (1 MiB at 450 ms caps ~18 Mbps).
+        assertEquals(2_097_152, buffer(AutoTuning.Evidence(
             rttMs = 450, totalRamBytes = 8 * gb,
         )))
-        // Link estimate is only a fallback and capped at 100 Mbps:
+        // Link estimate is only a fallback and capped at 200 Mbps:
         // an 866 Mbps Wi-Fi rate must not size the buffer by itself.
-        assertEquals(2_097_152, buffer(AutoTuning.Evidence(
+        assertEquals(4_194_304, buffer(AutoTuning.Evidence(
             rttMs = 200, linkDownKbps = 866_000, totalRamBytes = 8 * gb,
         )))
+        // Directional peaks size each side by its own BDP; the shared
+        // hop takes the larger side so neither direction bottlenecks.
+        val directional = AutoTuning.plan(
+            8500, false,
+            AutoTuning.Evidence(
+                rttMs = 200,
+                peakDownBytesPerSec = 12_500_000.0,
+                peakUpBytesPerSec = 1_250_000.0,
+                totalRamBytes = 8 * gb,
+            ),
+        )
+        assertEquals(4_194_304, directional.rxBufferBytes)
+        assertEquals(1_048_576, directional.txBufferBytes)
+        assertEquals(4_194_304, directional.hevTcpBufferBytes)
+        assertEquals(4096, directional.xrayBufferKb)
         assertEquals(1_048_576, buffer(AutoTuning.Evidence(
             rttMs = 200, linkDownKbps = 20_000, totalRamBytes = 8 * gb,
         )))

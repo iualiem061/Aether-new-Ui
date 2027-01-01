@@ -502,12 +502,12 @@ object XrayConfig {
                     // the same two fields the parser fills from the link.
                     put("serviceName", p.xrayPath.trimStart('/'))
                     put("multiMode", p.xrayGrpcMultiMode)
-                    // 4 MiB stream window: >65535 keeps the
-                    // Cloudflare GOAWAY workaround, but the old
-                    // 512 KiB was a hard per-stream cap
-                    // (512 KiB / 200 ms RTT ~= 20 Mbps) with the
-                    // dynamic window disabled by this very field.
-                    put("initial_windows_size", 4194304)
+                    // 8 MiB stream window: >65535 keeps the
+                    // Cloudflare GOAWAY workaround, and the window
+                    // must cover the BDP in BOTH directions (4 MiB
+                    // caps one gRPC stream near 80 Mbps at 400 ms
+                    // RTT; dynamic window is disabled by this field).
+                    put("initial_windows_size", 8388608)
                     val authority = hostHeaderFor(p)
                     if (authority.isNotBlank()) put("authority", authority)
                 })

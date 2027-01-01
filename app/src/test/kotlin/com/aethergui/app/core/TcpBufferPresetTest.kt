@@ -2,25 +2,24 @@ package com.aethergui.app.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Core netstack TCP buffer pick: AUTO leaves RX to the core's
- * device tier but overrides its download-biased small TX with the
- * AutoTuning tier; ECO/LARGE are symmetric and reach the core as byte
+ * Core netstack TCP buffer pick: AUTO gives RX and TX each their
+ * measured directional AutoTuning tier; ECO/LARGE are symmetric
+ * and reach the core as byte
  * counts inside the range core v2.5.0 accepts (16 KiB..64 MiB),
  * and the pick must survive the encrypted-backup round-trip.
  */
 class TcpBufferPresetTest {
 
     @Test
-    fun autoKeepsCoreRxButRaisesTx() {
+    fun autoSizesBothDirections() {
         AutoTuning.clearForTest()
         val env = AetherArgs.envFor(Settings(tcpBufferPreset = TcpBufferPreset.AUTO))
-        assertFalse(env.containsKey("AETHER_NETSTACK_TCP_RX"))
-        // No measured evidence: the 1 MiB tier, well above the core
-        // tier table's 128-512 KiB TX that capped upload.
+        // No measured evidence: symmetric 1 MiB floor, well above the
+        // core tier table's download-biased sizes.
+        assertEquals("1048576", env["AETHER_NETSTACK_TCP_RX"])
         assertEquals("1048576", env["AETHER_NETSTACK_TCP_TX"])
     }
 

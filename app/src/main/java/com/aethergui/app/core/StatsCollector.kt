@@ -206,7 +206,7 @@ class StatsCollector(private val context: Context) {
         }
         // Publish the measured peak for AutoTuning's BDP buffer
         // derivation (next connect's plan, SOCKS-mode Xray renders).
-        AutoTuning.recordPeak(maxOf(rxPerSec, txPerSec))
+        AutoTuning.recordDirectionalPeaks(rxPerSec, txPerSec)
         accumulateToday(drx, dtx)
         sampleDirect(vpnActive, drx, dtx, elapsedSec)
         // Per-app sampling is GONE: it scanned every installed package

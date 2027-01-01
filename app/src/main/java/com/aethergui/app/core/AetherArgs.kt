@@ -384,10 +384,9 @@ object AetherArgs {
      *  AETHER_TCP_KEEPALIVE_SECS) - both are only sent when the person picked
      *  a value, so 0 keeps the core's own defaults untouched. The netstack
      *  TCP buffer pick (AETHER_NETSTACK_TCP_RX/_TX, bytes): ECO/LARGE pin
-     *  both sides symmetric; AUTO leaves RX to the core's device tier
-     *  (download unchanged) but overrides the tier table's small TX
-     *  with the measured AutoTuning buffer tier, so upload is not
-     *  capped at a fraction of download on high-RTT exits. */
+     *  both sides symmetric; AUTO gives RX and TX each their measured
+     *  directional AutoTuning BDP tier, so neither download nor upload
+     *  is capped by the core tier table on high-RTT exits. */
     fun envFor(settings: Settings, profile: Profile? = null): Map<String, String> = buildMap {
         if (settings.endpointCooldownSecs > 0) {
             put("AETHER_WG_ENDPOINT_COOLDOWN_SECS", settings.endpointCooldownSecs.toString())
@@ -398,12 +397,21 @@ object AetherArgs {
         if (settings.tcpKeepaliveSecs > 0) {
             put("AETHER_TCP_KEEPALIVE_SECS", settings.tcpKeepaliveSecs.toString())
         }
-        settings.tcpBufferPreset.rxBytes?.let {
-            put("AETHER_NETSTACK_TCP_RX", it.toString())
-        }
-        val txBytes = settings.tcpBufferPreset.txBytes
+        // AUTO is directional and symmetric in opportunity: RX and TX
+        // each get their measured BDP tier (never the core table's
+        // download-biased TX, and never a guessed smaller RX either).
+        val autoRx = AutoTuning.lastPlan?.rxBufferBytes
             ?: (AutoTuning.xrayBufferKb() * 1024)
-        put("AETHER_NETSTACK_TCP_TX", txBytes.toString())
+        val autoTx = AutoTuning.lastPlan?.txBufferBytes
+            ?: (AutoTuning.xrayBufferKb() * 1024)
+        put(
+            "AETHER_NETSTACK_TCP_RX",
+            (settings.tcpBufferPreset.rxBytes ?: autoRx).toString(),
+        )
+        put(
+            "AETHER_NETSTACK_TCP_TX",
+            (settings.tcpBufferPreset.txBytes ?: autoTx).toString(),
+        )
         // Zero Trust team/auth: environment only, never argv (process
         // listings and args logging would expose the secret/token).
         // Blank values stay absent so the core's own prompts/defaults

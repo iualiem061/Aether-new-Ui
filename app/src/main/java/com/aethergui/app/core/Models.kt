@@ -147,15 +147,12 @@ enum class ConnectionPreset { NONE, FAST, STABLE, LOW_POWER }
  * Core netstack TCP buffer pick (Settings → Connection & stability),
  * handed to the core as AETHER_NETSTACK_TCP_RX / _TX in bytes. The
  * receive buffer is also the TCP window each in-tunnel connection
- * advertises, so it caps download speed at window / round-trip time
- * on long paths. AUTO sends nothing: the core sizes both buffers
- * from the device tier (Low 256/128 KiB, Medium 1 MiB/256 KiB,
- * High 2 MiB/512 KiB). That tier table is download-biased: its TX
- * side caps one upload flow near 5-20 Mbps at a 200 ms RTT while
- * download runs several times faster, which is exactly the weak-
- * upload complaint. AUTO therefore keeps the core's RX sizing but
- * overrides TX with the measured AutoTuning tier (512 KiB..2 MiB,
- * RAM-capped, same tier hev/Xray use). ECO pins symmetric Low
+ * advertises, so it caps speed at window / round-trip time on long
+ * paths. The core device tier is download-biased (Low 256/128 KiB,
+ * Medium 1 MiB/256 KiB, High 2 MiB/512 KiB), so AUTO overrides both
+ * sides with measured directional AutoTuning BDP tiers
+ * (512 KiB..4 MiB, RAM-capped; hev/Xray use the larger side).
+ * ECO pins symmetric Low
  * sizes to save memory on weak phones; LARGE is symmetric 4 MiB
  * for fast lines with high latency, at more memory per connection.
  */

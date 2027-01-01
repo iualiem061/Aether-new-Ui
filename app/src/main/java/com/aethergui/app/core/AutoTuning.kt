@@ -51,6 +51,9 @@ object AutoTuning {
         val rttMs: Long? = null,
         /** Measured peak throughput, bytes/sec, either direction. */
         val peakBytesPerSec: Double? = null,
+        /** Directional measured peaks; each side is sized by its own BDP. */
+        val peakDownBytesPerSec: Double? = null,
+        val peakUpBytesPerSec: Double? = null,
         /** Android's link estimate; only a fallback when no peak was measured. */
         val linkDownKbps: Int? = null,
         /** Android's uplink estimate; upload sizing must not be downlink-only. */
@@ -63,7 +66,10 @@ object AutoTuning {
     data class Plan(
         val mtu: Int,
         val mtuExplicit: Boolean,
-        /** hev tcp-buffer-size, bytes. */
+        /** Directional Aether netstack buffers, bytes. */
+        val rxBufferBytes: Int,
+        val txBufferBytes: Int,
+        /** hev tcp-buffer-size, bytes (shared: the larger direction). */
         val hevTcpBufferBytes: Int,
         /** Xray policy bufferSize, KB - the same tier as hev. */
         val xrayBufferKb: Int,
@@ -76,7 +82,7 @@ object AutoTuning {
     const val MAX_MTU = 9000
 
     private const val KIB = 1024
-    private val BUFFER_TIERS = intArrayOf(512 * KIB, 1024 * KIB, 2048 * KIB)
+    private val BUFFER_TIERS = intArrayOf(512 * KIB, 1024 * KIB, 2048 * KIB, 4096 * KIB)
 
     // ------------------------------------------------------------- store --
 
@@ -90,6 +96,8 @@ object AutoTuning {
     /** Measured peak throughput of the running/last session. */
     @Volatile
     private var recordedPeakBytesPerSec: Double = 0.0
+    @Volatile private var recordedPeakDownBytesPerSec: Double = 0.0
+    @Volatile private var recordedPeakUpBytesPerSec: Double = 0.0
 
     fun publishPlan(plan: Plan) {
         lastPlan = plan
@@ -102,20 +110,34 @@ object AutoTuning {
         }
     }
 
+    fun recordDirectionalPeaks(downBytesPerSec: Double, upBytesPerSec: Double) {
+        if (downBytesPerSec.isFinite() && downBytesPerSec > recordedPeakDownBytesPerSec) {
+            recordedPeakDownBytesPerSec = downBytesPerSec
+        }
+        if (upBytesPerSec.isFinite() && upBytesPerSec > recordedPeakUpBytesPerSec) {
+            recordedPeakUpBytesPerSec = upBytesPerSec
+        }
+        recordPeak(maxOf(downBytesPerSec, upBytesPerSec))
+    }
+
     /** A new session re-measures: last session's peak must not size
      *  this session's buffers once sampling has started again. The
      *  connect-time plan is computed BEFORE stats restart, so the
      *  previous peak is still readable exactly when it is needed. */
     fun resetPeak() {
         recordedPeakBytesPerSec = 0.0
+        recordedPeakDownBytesPerSec = 0.0
+        recordedPeakUpBytesPerSec = 0.0
     }
 
     fun peakBytesPerSec(): Double? = recordedPeakBytesPerSec.takeIf { it > 0.0 }
+    fun peakDownBytesPerSec(): Double? = recordedPeakDownBytesPerSec.takeIf { it > 0.0 }
+    fun peakUpBytesPerSec(): Double? = recordedPeakUpBytesPerSec.takeIf { it > 0.0 }
 
     /** Test hook: forget plan + peak so config rendering is pristine. */
     fun clearForTest() {
         lastPlan = null
-        recordedPeakBytesPerSec = 0.0
+        resetPeak()
     }
 
     /**
@@ -130,7 +152,14 @@ object AutoTuning {
         val rtt = medianRttMs(LatencyHistory.samples.value)
         val peak = peakBytesPerSec()
         if (rtt == null && peak == null) return 1024
-        return bufferBytes(Evidence(rttMs = rtt, peakBytesPerSec = peak)) / KIB
+        return bufferBytes(
+            Evidence(
+                rttMs = rtt,
+                peakBytesPerSec = peak,
+                peakDownBytesPerSec = peakDownBytesPerSec(),
+                peakUpBytesPerSec = peakUpBytesPerSec(),
+            ),
+        ) / KIB
     }
 
     /** Median of real RTT samples; null when there is nothing honest. */
@@ -143,7 +172,9 @@ object AutoTuning {
     // -------------------------------------------------------- derivation --
 
     fun plan(settingsMtu: Int, mtuExplicit: Boolean, evidence: Evidence): Plan {
-        val buffer = bufferBytes(evidence)
+        val rxBuffer = directionalBufferBytes(evidence, download = true)
+        val txBuffer = directionalBufferBytes(evidence, download = false)
+        val buffer = maxOf(rxBuffer, txBuffer)
         val mtu = if (mtuExplicit) {
             settingsMtu.coerceIn(MIN_MTU, MAX_MTU)
         } else {
@@ -152,6 +183,8 @@ object AutoTuning {
         return Plan(
             mtu = mtu,
             mtuExplicit = mtuExplicit,
+            rxBufferBytes = rxBuffer,
+            txBufferBytes = txBuffer,
             hevTcpBufferBytes = buffer,
             xrayBufferKb = buffer / KIB,
             reason = describe(evidence, mtuExplicit),
@@ -197,14 +230,25 @@ object AutoTuning {
      * deliberately generous - the tier ceiling and RAM cap keep it
      * honest. No evidence at all = the old RAM tier, unchanged.
      */
-    fun bufferBytes(evidence: Evidence): Int {
+    /** Shared-hop buffer: the larger of the two directional BDPs. */
+    fun bufferBytes(evidence: Evidence): Int = maxOf(
+        directionalBufferBytes(evidence, download = true),
+        directionalBufferBytes(evidence, download = false),
+    )
+
+    fun directionalBufferBytes(evidence: Evidence, download: Boolean): Int {
         val ramCap = ramCapBytes(evidence.totalRamBytes)
-        val peakBps = evidence.peakBytesPerSec
+        val directionalPeak = if (download) {
+            evidence.peakDownBytesPerSec
+        } else {
+            evidence.peakUpBytesPerSec
+        }
+        val peakBps = (directionalPeak ?: evidence.peakBytesPerSec)
             ?.takeIf { it.isFinite() && it > 0.0 }
             ?.times(8.0)
-        val linkBps = listOfNotNull(evidence.linkDownKbps, evidence.linkUpKbps)
-            .filter { it > 0 }.maxOrNull()
-            ?.let { minOf(it.toLong() * 1000L, 100_000_000L).toDouble() }
+        val linkKbps = if (download) evidence.linkDownKbps else evidence.linkUpKbps
+        val linkBps = linkKbps?.takeIf { it > 0 }
+            ?.let { minOf(it.toLong() * 1000L, 200_000_000L).toDouble() }
         val throughputBps = peakBps ?: linkBps
         val rttMs = evidence.rttMs?.takeIf { it > 0 }
         if (throughputBps == null && rttMs == null) {
@@ -219,10 +263,10 @@ object AutoTuning {
         } else {
             0.0
         }
-        // A genuinely high-RTT path earns at least 1 MiB even before a
-        // throughput peak exists: 512 KiB at 450 ms caps one flow
-        // near 9 Mbps, below what most exits deliver.
-        if (effectiveRttMs >= 400) needed = maxOf(needed, (1024 * KIB).toDouble())
+        // A genuinely high-RTT path earns at least 2 MiB when RAM
+        // allows, even before a throughput peak exists: 1 MiB at
+        // 450 ms still caps one flow near 18 Mbps in either direction.
+        if (effectiveRttMs >= 400) needed = maxOf(needed, (2048 * KIB).toDouble())
         val tier = BUFFER_TIERS.firstOrNull { it >= ceil(needed).toLong() }
             ?: BUFFER_TIERS.last()
         // Floor at the no-evidence default: a small computed BDP
@@ -236,13 +280,14 @@ object AutoTuning {
 
     /**
      * RAM ceiling for one flow's buffer (hev task stack carries it,
-     * and many flows multiply it): under 3 GB keeps the old 512 KiB,
-     * 6 GB and up may use 2 MiB when the BDP asks, everything else -
-     * including unknown RAM - the old 1 MiB.
+     * and many flows multiply it): under 3 GB keeps 512 KiB, 4 GB
+     * and up may use 2 MiB when the BDP asks, 8 GB and up may use
+     * 4 MiB on a proven large BDP. Unknown RAM stays at 1 MiB.
      */
     fun ramCapBytes(totalRamBytes: Long): Int = when {
         totalRamBytes in 1 until 3L * 1024 * 1024 * 1024 -> 512 * KIB
-        totalRamBytes >= 6L * 1024 * 1024 * 1024 -> 2048 * KIB
+        totalRamBytes >= 8L * 1024 * 1024 * 1024 -> 4096 * KIB
+        totalRamBytes >= 4L * 1024 * 1024 * 1024 -> 2048 * KIB
         else -> 1024 * KIB
     }
 
@@ -255,7 +300,9 @@ object AutoTuning {
         evidence.peakBytesPerSec?.takeIf { it > 0 }
             ?.let { parts += "peak=${(it * 8 / 1_000_000).toInt()}Mbps" }
         evidence.linkDownKbps?.takeIf { it > 0 }
-            ?.let { parts += "link=${it / 1000}Mbps" }
+            ?.let { parts += "linkDown=${it / 1000}Mbps" }
+        evidence.linkUpKbps?.takeIf { it > 0 }
+            ?.let { parts += "linkUp=${it / 1000}Mbps" }
         evidence.advisorOptimalMtu?.takeIf { it > 0 }
             ?.let { parts += "pathMtu=$it" }
         return parts.joinToString(" ")

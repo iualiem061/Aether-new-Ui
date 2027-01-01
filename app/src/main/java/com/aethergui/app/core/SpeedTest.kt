@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -17,6 +21,8 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URL
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.HttpsURLConnection
 
 /**
@@ -28,14 +34,18 @@ import javax.net.ssl.HttpsURLConnection
  *  - PING: one warm-up zero-byte request (excluded) plus three
  *    measured ones, median time-to-first-byte ([DelayMeasure]);
  *    null when none answered - never 0;
- *  - DOWNLOAD: a warm-up pass the measurement ignores, then a 10 MB pass
- *    with a hard time budget; if the line eats 10 MB in under 3.5 s the
- *    engine adds a 25 MB pass so fast lines are not measured by their
- *    ramp-up, and the reported number is the best sustained pass;
- *  - UPLOAD: mirrors download - 1 MB warm-up, 10 MB measured, 25 MB
- *    when fast, best pass reported, clock starts after the first
- *    chunk is on the wire (handshake excluded, like download's
- *    first byte). The old single 4 MB pass timed the SOCKS/TLS
+ *  - DOWNLOAD: a warm-up pass the measurement ignores, then a 10 MB
+ *    measured pass over four parallel streams (the shape real apps
+ *    use; one flow understates a high-RTT exit), with a hard time
+ *    budget; if the line eats 10 MB in under 3.5 s the engine adds a
+ *    25 MB pass so fast lines are not measured by their ramp-up, and
+ *    the reported number is the best sustained aggregate pass;
+ *  - UPLOAD: mirrors download exactly - 1 MB warm-up, 10 MB over
+ *    four parallel streams, 25 MB when fast, best aggregate pass
+ *    reported, clock starts after the first chunk is on the wire
+ *    (handshake excluded, like download's first byte). Total bytes
+ *    are unchanged by parallelism, so data/battery cost stays bounded.
+ *    The old single 4 MB pass timed the SOCKS/TLS
  *    handshake and never escaped slow-start, so upload read far
  *    below the line's real speed while download looked strong;
  *  - every byte is counted in the read loop, so the LIVE number the gauge
@@ -80,6 +90,8 @@ object SpeedTest {
     private const val UP_BIG_BYTES = 25_000_000L
     private const val PHASE_BUDGET_MS = 8_000L
     private const val LIVE_TICK_MS = 250L
+    /** Parallel measured streams per direction; total bytes unchanged. */
+    internal const val STREAMS = 4
 
     const val ERROR_TUNNEL_REQUIRED = "tunnel-required"
 
@@ -97,7 +109,8 @@ object SpeedTest {
             },
     )
     private var job: Job? = null
-    @Volatile private var activeConn: HttpsURLConnection? = null
+    private val activeConns: MutableSet<HttpsURLConnection> =
+        ConcurrentHashMap.newKeySet()
     @Volatile private var generation: Long = 0
 
     /** True while a run is in flight. */
@@ -134,10 +147,10 @@ object SpeedTest {
 
                 // Warm-up (ignored), then the measured passes.
                 download(proxy, WARMUP_BYTES, measure = false)
-                val first = download(proxy, DOWN_BYTES, measure = true)
+                val first = parallelPass(proxy, DOWN_BYTES, download = true)
                 var best = first
                 if (first > 0 && firstFinishedFast(first, DOWN_BYTES)) {
-                    val big = download(proxy, DOWN_BIG_BYTES, measure = true)
+                    val big = parallelPass(proxy, DOWN_BIG_BYTES, download = true)
                     if (big > best) {
                         best = big
                     }
@@ -145,10 +158,10 @@ object SpeedTest {
                 _state.update { it.copy(downBps = best, progress = 0.65f) }
 
                 upload(proxy, WARMUP_BYTES, measure = false)
-                val firstUp = upload(proxy, UP_BYTES, measure = true)
+                val firstUp = parallelPass(proxy, UP_BYTES, download = false)
                 var up = firstUp
                 if (firstUp > 0 && firstFinishedFast(firstUp, UP_BYTES)) {
-                    val bigUp = upload(proxy, UP_BIG_BYTES, measure = true)
+                    val bigUp = parallelPass(proxy, UP_BIG_BYTES, download = false)
                     if (bigUp > up) up = bigUp
                 }
                 _state.update {
@@ -181,8 +194,8 @@ object SpeedTest {
         generation++
         // Blocking socket I/O ignores coroutine cancellation; closing
         // the connection is what actually stops the transfer.
-        runCatching { activeConn?.disconnect() }
-        activeConn = null
+        activeConns.forEach { runCatching { it.disconnect() } }
+        activeConns.clear()
         job?.cancel()
         job = null
         _state.update {
@@ -208,7 +221,7 @@ object SpeedTest {
         val url = URL("https://$HOST/$path")
         val conn = url.openConnection(proxy)
             as HttpsURLConnection
-        activeConn = conn
+        activeConns += conn
         conn.requestMethod = method
         conn.connectTimeout = 8_000
         conn.readTimeout = 15_000
@@ -220,7 +233,7 @@ object SpeedTest {
             // Chunked stays: a budget-truncated pass must end cleanly
             // with a partial result, which fixed-length streaming
             // cannot do. The old per-chunk flush is gone instead.
-            conn.setChunkedStreamingMode(64 * 1024)
+            conn.setChunkedStreamingMode(128 * 1024)
         }
         return conn
     }
@@ -250,6 +263,7 @@ object SpeedTest {
             } catch (_: Exception) {
                 null
             } finally {
+                activeConns -= conn
                 conn.disconnect()
             }
         }
@@ -269,10 +283,10 @@ object SpeedTest {
             var read = 0L
             var windowStartBytes = 0L
             var windowStartAt = start
-            val buffer = ByteArray(64 * 1024)
+            val buffer = ByteArray(128 * 1024)
             if (conn.responseCode !in 200..299) return 0.0
             conn.inputStream.use { raw ->
-                val stream = BufferedInputStream(raw, 64 * 1024)
+                val stream = BufferedInputStream(raw, 128 * 1024)
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val now = System.nanoTime()
@@ -306,6 +320,7 @@ object SpeedTest {
             val elapsedS = (System.nanoTime() - start) / 1_000_000_000.0
             return if (read > 0 && elapsedS > 0.01) read / elapsedS else 0.0
         } finally {
+            activeConns -= conn
             conn.disconnect()
         }
     }
@@ -320,14 +335,14 @@ object SpeedTest {
     private suspend fun upload(proxy: Proxy, bytes: Long, measure: Boolean): Double {
         val conn = open(proxy, "__up?bytes=$bytes", "POST", bodyBytes = bytes)
         try {
-            val payload = ByteArray(64 * 1024) // zeros are fine - the wire sees bytes
+            val payload = ByteArray(128 * 1024) // zeros are fine - the wire sees bytes
             var start = 0L
             var sent = 0L
             var totalWritten = 0L
             var windowStartBytes = 0L
             var windowStartAt = 0L
             conn.outputStream.use { raw ->
-                val out = BufferedOutputStream(raw, 64 * 1024)
+                val out = BufferedOutputStream(raw, 128 * 1024)
                 while (totalWritten < bytes) {
                     currentCoroutineContext().ensureActive()
                     val now = System.nanoTime()
@@ -371,6 +386,137 @@ object SpeedTest {
             if (totalWritten >= bytes) runCatching { conn.inputStream.use { it.read() } }
             return if (sent > 0 && elapsedS > 0.01) sent / elapsedS else 0.0
         } finally {
+            activeConns -= conn
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * One measured aggregate pass: [STREAMS] concurrent flows split
+     * [bytes] between them, so total data is identical to the old
+     * single-flow pass while neither direction is understated by one
+     * flow's congestion window on a high-RTT exit. Live speed is the
+     * aggregate wire rate; the result is aggregate bytes over the
+     * span from the first stream's first byte/chunk to the last
+     * stream finishing.
+     */
+    private suspend fun parallelPass(proxy: Proxy, bytes: Long, download: Boolean): Double =
+        coroutineScope {
+            val counted = AtomicLong(0)
+            val firstAt = AtomicLong(0)
+            val perStream = bytes / STREAMS
+            val jobs = (0 until STREAMS).map { index ->
+                async(Dispatchers.IO) {
+                    val share = if (index == STREAMS - 1) {
+                        bytes - perStream * (STREAMS - 1)
+                    } else {
+                        perStream
+                    }
+                    if (download) {
+                        downloadStream(proxy, share, counted, firstAt)
+                    } else {
+                        uploadStream(proxy, share, counted, firstAt)
+                    }
+                }
+            }
+            var windowBytes = 0L
+            var windowAt = System.nanoTime()
+            while (jobs.any { it.isActive }) {
+                currentCoroutineContext().ensureActive()
+                delay(LIVE_TICK_MS)
+                val now = System.nanoTime()
+                val total = counted.get()
+                val elapsedWindowMs = (now - windowAt) / 1_000_000
+                if (elapsedWindowMs >= LIVE_TICK_MS && firstAt.get() != 0L) {
+                    val live = (total - windowBytes) * 1000.0 / elapsedWindowMs
+                    windowBytes = total
+                    windowAt = now
+                    _state.update {
+                        it.copy(
+                            phase = if (download) Phase.DOWNLOAD else Phase.UPLOAD,
+                            liveBps = live,
+                            progress = if (download) {
+                                (0.10 + 0.50 * (total.toDouble() / bytes.toDouble()))
+                                    .toFloat().coerceAtMost(0.60f)
+                            } else {
+                                (0.65 + 0.35 * (total.toDouble() / bytes.toDouble()))
+                                    .toFloat().coerceAtMost(1f)
+                            },
+                        )
+                    }
+                }
+            }
+            jobs.awaitAll()
+            val start = firstAt.get()
+            if (start == 0L || counted.get() <= 0) {
+                0.0
+            } else {
+                aggregateBps(counted.get(), (System.nanoTime() - start) / 1_000_000)
+            }
+        }
+
+    internal fun aggregateBps(bytes: Long, elapsedMs: Long): Double =
+        if (bytes > 0 && elapsedMs > 10) bytes * 1000.0 / elapsedMs else 0.0
+
+    private suspend fun downloadStream(
+        proxy: Proxy,
+        bytes: Long,
+        counted: AtomicLong,
+        firstAt: AtomicLong,
+    ) {
+        val conn = open(proxy, "__down?bytes=$bytes", "GET")
+        try {
+            if (conn.responseCode !in 200..299) return
+            val deadline = System.nanoTime() + PHASE_BUDGET_MS * 1_000_000
+            val buffer = ByteArray(128 * 1024)
+            conn.inputStream.use { raw ->
+                val stream = BufferedInputStream(raw, 128 * 1024)
+                while (System.nanoTime() < deadline) {
+                    currentCoroutineContext().ensureActive()
+                    val n = stream.read(buffer)
+                    if (n < 0) break
+                    firstAt.compareAndSet(0, System.nanoTime())
+                    counted.addAndGet(n.toLong())
+                }
+            }
+        } finally {
+            activeConns -= conn
+            conn.disconnect()
+        }
+    }
+
+    private suspend fun uploadStream(
+        proxy: Proxy,
+        bytes: Long,
+        counted: AtomicLong,
+        firstAt: AtomicLong,
+    ) {
+        val conn = open(proxy, "__up?bytes=$bytes", "POST", bodyBytes = bytes)
+        try {
+            val payload = ByteArray(128 * 1024)
+            var written = 0L
+            var started = false
+            var deadline = Long.MAX_VALUE
+            conn.outputStream.use { raw ->
+                val out = BufferedOutputStream(raw, 128 * 1024)
+                while (written < bytes && System.nanoTime() < deadline) {
+                    currentCoroutineContext().ensureActive()
+                    val chunk = minOf(payload.size.toLong(), bytes - written).toInt()
+                    out.write(payload, 0, chunk)
+                    written += chunk
+                    if (!started) {
+                        out.flush()
+                        started = true
+                        firstAt.compareAndSet(0, System.nanoTime())
+                        deadline = System.nanoTime() + PHASE_BUDGET_MS * 1_000_000
+                        continue
+                    }
+                    counted.addAndGet(chunk.toLong())
+                }
+            }
+            if (written >= bytes) runCatching { conn.inputStream.use { it.read() } }
+        } finally {
+            activeConns -= conn
             conn.disconnect()
         }
     }
