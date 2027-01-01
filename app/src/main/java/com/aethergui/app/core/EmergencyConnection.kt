@@ -89,6 +89,16 @@ object EmergencyConnection {
         val urls: List<String> = emptyList(),
     )
 
+    /** One signed Psiphon CDN-front shape: edge IPs + the SNI the
+     *  edge actually serves. This is CDN transit the core already
+     *  speaks (--psiphon-cdn-ips/--psiphon-cdn-sni), not classic
+     *  domain fronting, which major CDNs now reject. */
+    @Serializable
+    data class ManifestPsiphonFront(
+        val cdnIps: String = "",
+        val cdnSni: String = "",
+    )
+
     @Serializable
     data class Manifest(
         val version: Int = 1,
@@ -98,7 +108,47 @@ object EmergencyConnection {
         val manifestMirrors: List<String> = emptyList(),
         val sources: List<ManifestSource> = emptyList(),
         val snis: List<String> = emptyList(),
+        /** Optional signed Tor bridge lines (obfs4/webtunnel/
+         *  snowflake/meek). Bridges are the documented Iran route
+         *  when direct Tor is blocked; private/fresh lines beat the
+         *  built-in ones censors harvest. Empty in older manifests. */
+        val torBridges: List<String> = emptyList(),
+        /** Optional signed Psiphon server entries, so the embedded
+         *  entry list can rotate without an app update. */
+        val psiphonServerEntries: List<String> = emptyList(),
+        /** Optional signed Psiphon CDN fronts, rotated the same way. */
+        val psiphonFronts: List<ManifestPsiphonFront> = emptyList(),
     )
+
+    /** A bridge line the core may be handed: known transport prefix,
+     *  one line, bounded, no option-like tokens, and no private or
+     *  loopback address literal (a signed list must never aim the
+     *  core at the LAN). Pure for unit tests. */
+    internal fun isSafeTorBridgeLine(raw: String): Boolean {
+        val line = raw.trim()
+        if (line.length !in 20..1_024) return false
+        if (line.any { it.code < 0x20 || it.code == 0x7f }) return false
+        val tokens = line.split(Regex("\\s+"))
+        if (tokens.firstOrNull()?.lowercase(Locale.US) !in
+            setOf("obfs4", "webtunnel", "snowflake", "meek", "meek_lite")
+        ) {
+            return false
+        }
+        if (tokens.any { it.startsWith("--") }) return false
+        // Any dotted-quad literal in the line must be public.
+        val ipv4 = Regex("""\d{1,3}(?:\.\d{1,3}){3}""")
+        if (ipv4.findAll(line).any { !isPublicIpv4(it.value) }) return false
+        return true
+    }
+
+    /** Psiphon server entries are opaque encoded blobs; accept only
+     *  bounded printable text without whitespace or option tokens. */
+    internal fun isSafePsiphonEntry(raw: String): Boolean {
+        val entry = raw.trim()
+        return entry.length in 16..8_192 &&
+            entry.none { it.isWhitespace() || it.code < 0x21 || it.code == 0x7f } &&
+            !entry.startsWith("--")
+    }
 
     @Serializable
     private data class ManifestEnvelope(
@@ -239,6 +289,24 @@ object EmergencyConnection {
             manifest.sources.flatMap { it.urls }
         if (urls.isEmpty() || urls.any { !isSafeManifestUrl(it) }) return null
         if (manifest.snis.any { !ConfigBuilder.isHostname(it) }) return null
+        if (manifest.torBridges.size > 16 ||
+            manifest.torBridges.any { !isSafeTorBridgeLine(it) }
+        ) {
+            return null
+        }
+        if (manifest.psiphonServerEntries.size > 32 ||
+            manifest.psiphonServerEntries.any { !isSafePsiphonEntry(it) }
+        ) {
+            return null
+        }
+        if (manifest.psiphonFronts.size > 8 ||
+            manifest.psiphonFronts.any {
+                !ConfigBuilder.isHostname(it.cdnSni) ||
+                    publicIpList(it.cdnIps).isEmpty()
+            }
+        ) {
+            return null
+        }
         manifest
     }.getOrNull()
 
@@ -2932,6 +3000,78 @@ object EmergencyConnection {
         return null to false
     }
 
+    /**
+     * Emergency candidates carried by the signed manifest itself:
+     * fresh Tor bridges, rotated Psiphon server entries and Psiphon
+     * CDN fronts. These are the documented hard-filtering routes
+     * (WebTunnel/obfs4/Snowflake bridges, fronted meek) and they
+     * rotate by re-signing the manifest, no app update needed.
+     * Nothing here is a public/V2Ray config. Pure for unit tests;
+     * invalid entries are dropped, never repaired by guessing.
+     */
+    internal fun manifestCandidates(manifest: Manifest?): List<Profile> {
+        if (manifest == null) return emptyList()
+        val out = mutableListOf<Profile>()
+        manifest.torBridges.filter { isSafeTorBridgeLine(it) }
+            .distinct().take(6).forEachIndexed { index, line ->
+                val transport = line.trim().substringBefore(' ')
+                    .lowercase(Locale.US)
+                out += Profile(
+                    id = UUID.randomUUID().toString(),
+                    name = "Tor · $transport bridge",
+                    method = Method.TOR_ONLY,
+                    torBridges = TorBridges.BRIDGES_FIRST,
+                    torBridgeLines = line.trim(),
+                )
+                if (index == 0) {
+                    // Same bridge under WARP as well: two independent
+                    // shapes, the race decides by real traffic.
+                    out += Profile(
+                        id = UUID.randomUUID().toString(),
+                        name = "Tor · $transport bridge in tunnel",
+                        method = Method.TOR,
+                        h2 = true,
+                        torBridges = TorBridges.BRIDGES_FIRST,
+                        torBridgeLines = line.trim(),
+                    )
+                }
+            }
+        val entries = manifest.psiphonServerEntries
+            .filter { isSafePsiphonEntry(it) }.distinct().take(16)
+        if (entries.isNotEmpty()) {
+            val joined = entries.joinToString("\n")
+            out += Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon · fresh entries",
+                method = Method.PSIPHON_ONLY,
+                psiphonMode = "auto",
+                psiphonServerEntries = joined,
+            )
+            out += Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon · fresh entries · CDN",
+                method = Method.PSIPHON_ONLY,
+                psiphonMode = "cdn",
+                psiphonServerEntries = joined,
+            )
+        }
+        manifest.psiphonFronts.take(6).forEach { front ->
+            val ips = publicIpList(front.cdnIps)
+            if (ips.isEmpty() || !ConfigBuilder.isHostname(front.cdnSni)) {
+                return@forEach
+            }
+            out += Profile(
+                id = UUID.randomUUID().toString(),
+                name = "Psiphon · CDN front · ${front.cdnSni}",
+                method = Method.PSIPHON_ONLY,
+                psiphonMode = "cdn",
+                psiphonCdnIps = ips.joinToString(","),
+                psiphonCdnSni = front.cdnSni,
+            )
+        }
+        return out
+    }
+
     private fun assembleCandidates(
         app: Context,
         manifest: Manifest?,
@@ -2992,6 +3132,17 @@ object EmergencyConnection {
                 origin = Origin.AETHER_LADDER,
                 expectedCountry = candidate.expectedCountry,
                 preserveIdentity = false,
+            )
+        }
+        // Signed-manifest routes first among generated shapes: fresh
+        // bridges/entries/fronts are exactly what a whitelist cut
+        // needs and what built-in lists cannot guarantee.
+        manifestCandidates(manifest).forEachIndexed { index, profile ->
+            out += EmergencyCandidate(
+                profile = profile,
+                origin = Origin.AETHER_LADDER,
+                preserveIdentity = false,
+                score = index,
             )
         }
         val snis = (manifest?.snis?.filter { ConfigBuilder.isHostname(it) }

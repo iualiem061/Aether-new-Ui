@@ -453,6 +453,64 @@ class EmergencyConnectionTest {
     }
 
     @Test
+    fun manifestBridgeEntryAndFrontCandidatesAreCoreOnly() {
+        val manifest = EmergencyConnection.Manifest(
+            version = 1, issuedAt = now, expiresAt = now + 1_000,
+            sources = listOf(
+                EmergencyConnection.ManifestSource(
+                    "s", listOf("https://example.com/c.txt"),
+                ),
+            ),
+            torBridges = listOf(
+                "webtunnel 8.8.4.4:443 ABCDEF0123456789ABCDEF0123456789ABCDEF01 url=https://example.com/secret ver=0.0.1",
+                "obfs4 192.168.1.5:443 ABCDEF0123456789ABCDEF0123456789ABCDEF01 cert=xyz iat-mode=0",
+                "vless 8.8.8.8:443 whatever",
+            ),
+            psiphonServerEntries = listOf("aGVsbG8td29ybGQtc2VydmVyLWVudHJ5"),
+            psiphonFronts = listOf(
+                EmergencyConnection.ManifestPsiphonFront(
+                    cdnIps = "8.8.8.8,192.168.0.1",
+                    cdnSni = "cdn.example.com",
+                ),
+                EmergencyConnection.ManifestPsiphonFront(
+                    cdnIps = "127.0.0.1",
+                    cdnSni = "cdn.example.com",
+                ),
+            ),
+        )
+        val candidates = EmergencyConnection.manifestCandidates(manifest)
+        assertTrue(candidates.isNotEmpty())
+        assertTrue(candidates.all { EmergencyConnection.isEmergencyMethod(it.method) })
+        assertTrue(candidates.none { it.method.xrayFamily })
+        // Private-IP and non-bridge lines are dropped, not repaired.
+        assertTrue(candidates.none { it.torBridgeLines.contains("192.168") })
+        assertTrue(candidates.any { it.torBridgeLines.startsWith("webtunnel") })
+        assertTrue(candidates.any { it.psiphonServerEntries.isNotBlank() })
+        val front = candidates.first { it.psiphonCdnSni == "cdn.example.com" }
+        assertEquals("8.8.8.8", front.psiphonCdnIps)
+    }
+
+    @Test
+    fun signedManifestWithUnsafeBridgeIsRefused() {
+        val pair = keyPair()
+        val publicB64 = Base64.getEncoder().encodeToString(pair.public.encoded)
+        val bad = payload().dropLast(1) +
+            ""","torBridges":["obfs4 127.0.0.1:443 ABCDEF0123456789ABCDEF0123456789ABCDEF01 cert=x"]}"""
+        assertNull(
+            EmergencyConnection.verifyManifest(
+                signedEnvelope(bad, pair), now, publicB64,
+            ),
+        )
+        val good = payload().dropLast(1) +
+            ""","torBridges":["webtunnel 8.8.4.4:443 ABCDEF0123456789ABCDEF0123456789ABCDEF01 url=https://example.com/x ver=0.0.1"]}"""
+        assertNotNull(
+            EmergencyConnection.verifyManifest(
+                signedEnvelope(good, pair), now, publicB64,
+            ),
+        )
+    }
+
+    @Test
     fun shippedManifestVerifiesAgainstPinnedKey() {
         val file = listOf(
             File("../emergency-manifest.json"),
