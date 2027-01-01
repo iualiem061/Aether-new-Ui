@@ -649,13 +649,13 @@ class ScreensScreenshotTest {
     }
 
     @Test
-    fun instagramDialogLight() {
+    fun combinedSocialDialogLight() {
         composeRule.setContent {
             Screen(dark = false, tab = 0) {
-                InstagramFollowPage(onFollow = {}, onDismiss = {})
+                SocialFollowPage(onInstagram = {}, onTelegram = {}, onDismiss = {})
             }
         }
-        captureLastRoot("instagram-light")
+        captureLastRoot("invite-combined-light")
     }
 
     @Test
