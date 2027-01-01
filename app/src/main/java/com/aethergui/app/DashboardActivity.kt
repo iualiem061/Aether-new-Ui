@@ -1032,21 +1032,21 @@ class DashboardActivity : Activity() {
             <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <style>*{box-sizing:border-box}body{margin:0;background:$bg;color:$fg;
             font-family:sans-serif;display:flex;min-height:100vh;align-items:center;
-            justify-content:center;padding:24px;overflow:hidden}
+            justify-content:center;padding:18px;overflow:hidden}
             body:before{content:"";position:fixed;width:420px;height:420px;border-radius:50%;
             background:radial-gradient(circle,$glow,transparent 65%);top:-160px;
             inset-inline-end:-120px;pointer-events:none}
             .card{position:relative;background:$card;border:1px solid $stroke;
-            border-radius:32px;padding:40px 32px 36px;width:100%;max-width:400px;
+            border-radius:24px;padding:24px 22px 22px;width:100%;max-width:340px;
             text-align:center;box-shadow:0 24px 64px rgba(0,0,0,${if (dark) ".45" else ".10"})}
-            .mark{width:64px;height:64px;margin:0 auto 22px;border-radius:50%;
+            .mark{width:48px;height:48px;margin:0 auto 14px;border-radius:50%;
             background:$markBg;display:flex;align-items:center;justify-content:center}
-            .mark svg{width:30px;height:30px;stroke:$accent;fill:none;stroke-width:1.7;
+            .mark svg{width:24px;height:24px;stroke:$accent;fill:none;stroke-width:1.7;
             stroke-linecap:round;stroke-linejoin:round}
-            h1{font-size:23px;font-weight:700;letter-spacing:-.02em;margin:0 0 12px}
-            p{color:$muted;line-height:1.9;margin:0 0 26px;font-size:15px}
+            h1{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0 0 12px}
+            p{color:$muted;line-height:1.75;margin:0 0 18px;font-size:14px}
             a{display:inline-block;background:$accent;color:#fff;text-decoration:none;
-            padding:13px 34px;border-radius:999px;font-size:15px;font-weight:600;
+            padding:10px 26px;border-radius:999px;font-size:14px;font-weight:600;
             box-shadow:0 10px 28px $glow}</style></head>
             <body><div class="card"><div class="mark" aria-hidden="true">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/>
@@ -1058,9 +1058,9 @@ class DashboardActivity : Activity() {
     private fun startPageHtml(): String = internalPage(
         title = label("Internal browser", "مرورگر داخلی", "المتصفح الداخلي"),
         body = label(
-            "Type an address or search above. With proxy mode on, pages load only through the Aether tunnel.",
-            "نشانی یا عبارت جستجو را بالا بنویسید. با حالت پروکسی، صفحه‌ها فقط از داخل تونل Aether بارگذاری می‌شوند.",
-            "اكتب عنوانًا أو بحثًا في الأعلى. مع وضع الوكيل، تُحمَّل الصفحات عبر نفق Aether فقط.",
+            "Type an address or search below. With proxy mode on, pages load only through the Aether tunnel.",
+            "نشانی یا عبارت جستجو را پایین بنویسید. با حالت پروکسی، صفحه‌ها فقط از داخل تونل Aether بارگذاری می‌شوند.",
+            "اكتب عنوانًا أو بحثًا في الأسفل. مع وضع الوكيل، تُحمَّل الصفحات عبر نفق Aether فقط.",
         ),
         action = """<a href="aether://dashboard">${dashboardTitle()}</a>""",
     )
@@ -1539,7 +1539,7 @@ class DashboardActivity : Activity() {
     /** Address pill: inset well inside the dock, accent ring on focus. */
     private fun pillBackground(focused: Boolean): GradientDrawable = rounded(
         color = if (dark) 0xFF0B0B0D.toInt() else 0xFFF0F0F3.toInt(),
-        radiusDp = 25f,
+        radiusDp = 22f,
         strokeColor = if (focused) accent else hairline,
         strokeDp = if (focused) 1.5f else 1f,
     )
@@ -1570,8 +1570,8 @@ class DashboardActivity : Activity() {
         ) { finish() }
         // Tab-track actions are full 44 dp circles beside the track.
         listOf(newTabButton, closeButton).forEach {
-            it.layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)).apply {
-                marginStart = dp(8f)
+            it.layoutParams = LinearLayout.LayoutParams(dp(38f), dp(38f)).apply {
+                marginStart = dp(6f)
             }
         }
 
@@ -1579,13 +1579,13 @@ class DashboardActivity : Activity() {
         tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(5f), dp(5f), dp(5f), dp(5f))
+            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
             clipToPadding = false
         }
         tabScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(48f), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42f), 1f)
             addView(
                 tabStrip,
                 ViewGroup.LayoutParams(
@@ -1597,7 +1597,7 @@ class DashboardActivity : Activity() {
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12f), dp(10f), dp(12f), dp(2f))
+            setPadding(dp(10f), dp(6f), dp(10f), dp(2f))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1608,11 +1608,11 @@ class DashboardActivity : Activity() {
         }
 
         pillIcon = ChromeIconView(this, ChromeIconView.Kind.LOCAL).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(30f), dp(30f))
+            layoutParams = LinearLayout.LayoutParams(dp(22f), dp(22f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addressInput = EditText(this).apply {
-            textSize = 15f
+            textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
             isSingleLine = true
@@ -1657,8 +1657,8 @@ class DashboardActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(7f), 0, dp(10f), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(50f), 1f).apply {
-                marginEnd = dp(8f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(44f), 1f).apply {
+                marginEnd = dp(7f)
             }
             addView(pillIcon)
             addView(addressInput)
@@ -1678,9 +1678,9 @@ class DashboardActivity : Activity() {
         proxyChip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(15f), 0, dp(15f), 0)
+            setPadding(dp(12f), 0, dp(12f), 0)
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(50f),
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44f),
             )
             isClickable = true
             isFocusable = true
@@ -1704,7 +1704,7 @@ class DashboardActivity : Activity() {
         val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8f), 0, 0)
+            setPadding(0, dp(6f), 0, 0)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1728,12 +1728,12 @@ class DashboardActivity : Activity() {
         // pad the bottom), so the address stays visible while typing.
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10f), dp(10f), dp(10f), dp(10f))
+            setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { setMargins(dp(12f), dp(8f), dp(12f), dp(12f)) }
-            elevation = dp(14f).toFloat()
+            ).apply { setMargins(dp(10f), dp(6f), dp(10f), dp(10f)) }
+            elevation = dp(10f).toFloat()
             clipToOutline = true
             addView(addressRow)
             addView(navRow)
@@ -1803,7 +1803,7 @@ class DashboardActivity : Activity() {
         description: String,
         onClick: () -> Unit,
     ): ChromeIconView = ChromeIconView(this, kind).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f))
+        layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
         contentDescription = description
         isClickable = true
         isFocusable = true
@@ -1822,20 +1822,20 @@ class DashboardActivity : Activity() {
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12f), 0, dp(6f), 0)
+                setPadding(dp(10f), 0, dp(5f), 0)
                 layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(38f),
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(34f),
                 ).apply { marginEnd = dp(4f) }
                 // Active tab is a lifted pill; inactive tabs are bare
                 // text on the track - the cleanest possible hierarchy.
                 background = if (active) {
                     rounded(
                         color = if (dark) 0xFF26262A.toInt() else Color.WHITE,
-                        radiusDp = 19f,
+                        radiusDp = 17f,
                         strokeColor = hairline,
                     )
                 } else {
-                    rounded(color = Color.TRANSPARENT, radiusDp = 19f)
+                    rounded(color = Color.TRANSPARENT, radiusDp = 17f)
                 }
                 elevation = if (active) dp(3f).toFloat() else 0f
                 isClickable = true
@@ -1863,7 +1863,7 @@ class DashboardActivity : Activity() {
                 textSize = 13f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                maxWidth = dp(140f)
+                maxWidth = dp(112f)
                 typeface = Typeface.create(
                     "sans-serif-medium",
                     if (active) Typeface.BOLD else Typeface.NORMAL,
@@ -1902,7 +1902,7 @@ class DashboardActivity : Activity() {
                     setOnClickListener { closeTab(tab) }
                 })
             } else {
-                chip.setPadding(dp(12f), 0, dp(14f), 0)
+                chip.setPadding(dp(10f), 0, dp(12f), 0)
             }
             tabStrip.addView(chip)
             if (active) {
@@ -1925,7 +1925,7 @@ class DashboardActivity : Activity() {
 
     private fun tabDisplayTitle(tab: BrowserTab): String = when {
         tab.isDashboard -> dashboardTitle()
-        tab.title.isNotBlank() -> tab.title
+        tab.title.isNotBlank() && tab.title != "about:blank" -> tab.title
         tab.pendingUrl != null || tab.url.startsWith("http") ->
             runCatching { Uri.parse(tab.pendingUrl ?: tab.url).host }
                 .getOrNull()?.takeIf { it.isNotBlank() }
@@ -1951,7 +1951,7 @@ class DashboardActivity : Activity() {
         tabs.forEach { it.webView.setBackgroundColor(page) }
         tabScroll.background = rounded(
             color = if (dark) 0xFF121214.toInt() else 0xFFE9E9ED.toInt(),
-            radiusDp = 24f,
+            radiusDp = 21f,
             strokeColor = hairline,
         )
         dock.background = GradientDrawable(
@@ -1963,7 +1963,7 @@ class DashboardActivity : Activity() {
             },
         ).apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(28f).toFloat()
+            cornerRadius = dp(22f).toFloat()
             setStroke(dp(1f), hairline)
         }
         pill.background = pillBackground(addressInput.hasFocus())
@@ -2096,7 +2096,7 @@ class DashboardActivity : Activity() {
         }
         proxyChip.background = rounded(
             color = if (dark) bg else lightBg,
-            radiusDp = 25f,
+            radiusDp = 22f,
             strokeColor = hairline,
         )
         // While the route is being applied the dot breathes; every
