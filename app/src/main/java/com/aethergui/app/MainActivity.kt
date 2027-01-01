@@ -606,7 +606,7 @@ internal fun SocialFollowPage(
                         Text(stringResource(R.string.about_instagram))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "@aliem061",
+                            text = "\u2066@aliem061\u2069",
                             fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
                         )
                     }
@@ -630,7 +630,7 @@ internal fun SocialFollowPage(
                         Text(stringResource(R.string.about_telegram))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "@batenian_iran",
+                            text = "\u2066@batenian_iran\u2069",
                             fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
                         )
                     }
