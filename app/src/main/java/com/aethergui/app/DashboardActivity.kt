@@ -4,6 +4,7 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -706,6 +707,7 @@ class DashboardActivity : Activity() {
     private lateinit var homeButton: ChromeIconView
     private lateinit var newTabButton: ChromeIconView
     private lateinit var closeButton: ChromeIconView
+    private lateinit var menuButton: ChromeIconView
     private lateinit var proxyChip: LinearLayout
     private lateinit var proxyDot: View
     private lateinit var proxyLabel: TextView
@@ -1568,6 +1570,9 @@ class DashboardActivity : Activity() {
         closeButton = chromeButton(
             ChromeIconView.Kind.CLOSE, label("Close", "بستن", "إغلاق"),
         ) { finish() }
+        menuButton = chromeButton(
+            ChromeIconView.Kind.MENU, label("Menu", "منو", "القائمة"),
+        ) { showBrowserMenu() }
         // Tab-track actions are full 44 dp circles beside the track.
         listOf(newTabButton, closeButton).forEach {
             it.layoutParams = LinearLayout.LayoutParams(dp(38f), dp(38f)).apply {
@@ -1720,6 +1725,8 @@ class DashboardActivity : Activity() {
             addView(reloadButton)
             addView(spacer(1f))
             addView(homeButton)
+            addView(spacer(1f))
+            addView(menuButton)
             addView(spacer(0.5f))
         }
 
@@ -1977,7 +1984,7 @@ class DashboardActivity : Activity() {
         addressInput.setHintTextColor(
             if (dark) 0xFF8E8E94.toInt() else 0xFF8A8A90.toInt(),
         )
-        listOf(backButton, forwardButton, reloadButton, newTabButton, closeButton)
+        listOf(backButton, forwardButton, reloadButton, newTabButton, closeButton, menuButton)
             .forEach {
                 it.iconColor = icon
                 it.background = circleButton(buttonFill, ripple)
@@ -2017,6 +2024,93 @@ class DashboardActivity : Activity() {
         window.decorView.systemUiVisibility = flags
         refreshTabStrip()
         updateChrome()
+    }
+
+    private fun showBrowserMenu() {
+        val tab = activeTab ?: return
+        val desktop = tab.webView.settings.userAgentString?.contains("X11; Linux") == true
+        val items = arrayOf(
+            label("Find in page", "جستجو در صفحه", "بحث في الصفحة"),
+            label("Bookmark this page", "نشان کردن این صفحه", "وضع إشارة مرجعية"),
+            label("Bookmarks", "نشانک‌ها", "الإشارات المرجعية"),
+            if (desktop) label("Mobile site", "نسخه موبایل", "موقع الجوال")
+            else label("Desktop site", "نسخه دسکتاپ", "موقع سطح المكتب"),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(label("Browser", "مرورگر", "المتصفح"))
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showFindDialog(tab)
+                    1 -> bookmarkCurrent(tab)
+                    2 -> showBookmarks()
+                    3 -> toggleDesktopSite(tab, !desktop)
+                }
+            }.show()
+    }
+
+    private fun showFindDialog(tab: BrowserTab) {
+        val input = EditText(this).apply {
+            hint = label("Find in page", "جستجو در صفحه", "بحث في الصفحة")
+            setSingleLine()
+        }
+        AlertDialog.Builder(this)
+            .setTitle(label("Find in page", "جستجو در صفحه", "بحث في الصفحة"))
+            .setView(input)
+            .setPositiveButton(label("Find", "جستجو", "بحث")) { _, _ ->
+                val q = input.text.toString().trim()
+                if (q.isNotEmpty()) tab.webView.findAllAsync(q)
+            }
+            .setNegativeButton(label("Cancel", "لغو", "إلغاء"), null)
+            .show()
+    }
+
+    private fun bookmarks(): MutableList<Pair<String, String>> {
+        val raw = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString(KEY_BOOKMARKS, "").orEmpty()
+        return raw.lineSequence().mapNotNull { line ->
+            val parts = line.split("\t", limit = 2)
+            if (parts.size == 2 && parts[1].startsWith("http")) parts[0] to parts[1] else null
+        }.toMutableList()
+    }
+
+    private fun bookmarkCurrent(tab: BrowserTab) {
+        val url = tab.pendingUrl ?: tab.url
+        if (!url.startsWith("http") || tab.isDashboard) {
+            toast(label("Nothing to bookmark", "صفحه‌ای برای نشان کردن نیست", "لا شيء لوضع إشارة عليه"))
+            return
+        }
+        val list = bookmarks().apply {
+            removeAll { it.second == url }
+            add(0, tabDisplayTitle(tab).replace("\t", " ") to url)
+        }.take(100)
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_BOOKMARKS, list.joinToString("\n") { "${it.first}\t${it.second}" })
+            .apply()
+        toast(label("Bookmarked", "نشان شد", "تمت الإضافة"))
+    }
+
+    private fun showBookmarks() {
+        val list = bookmarks()
+        if (list.isEmpty()) {
+            toast(label("No bookmarks yet", "هنوز نشانکی نیست", "لا إشارات بعد"))
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(label("Bookmarks", "نشانک‌ها", "الإشارات المرجعية"))
+            .setItems(list.map { it.first }.toTypedArray()) { _, which ->
+                openNewTab(list[which].second)
+            }.show()
+    }
+
+    private fun toggleDesktopSite(tab: BrowserTab, desktop: Boolean) {
+        tab.webView.settings.userAgentString = if (desktop) {
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+        } else null
+        tab.webView.settings.loadWithOverviewMode = desktop
+        tab.webView.settings.useWideViewPort = desktop
+        val url = tab.pendingUrl ?: tab.url
+        if (url.startsWith("http") && !tab.isDashboard) queueOrLoad(tab, url)
     }
 
     private fun updateChrome() {
@@ -2291,7 +2385,7 @@ class DashboardActivity : Activity() {
      */
     private class ChromeIconView(context: Context, var kind: Kind) : View(context) {
         enum class Kind {
-            BACK, FORWARD, RELOAD, CLOSE, LOCAL, PLUS, STOP, LOCK, GLOBE, SEARCH
+            BACK, FORWARD, RELOAD, CLOSE, LOCAL, PLUS, STOP, LOCK, GLOBE, SEARCH, MENU
         }
 
         var iconColor: Int = Color.BLACK
@@ -2382,6 +2476,13 @@ class DashboardActivity : Activity() {
                         RectF(cx - 3.2f * d, cy - r, cx + 3.2f * d, cy + r), paint,
                     )
                 }
+                Kind.MENU -> {
+                    paint.style = Paint.Style.FILL
+                    listOf(-6f, 0f, 6f).forEach { dy ->
+                        canvas.drawCircle(cx, cy + dy * d, 1.7f * d, paint)
+                    }
+                    paint.style = Paint.Style.STROKE
+                }
                 Kind.SEARCH -> {
                     canvas.drawCircle(cx - 2f * d, cy - 2f * d, 5.5f * d, paint)
                     canvas.drawLine(
@@ -2398,5 +2499,6 @@ class DashboardActivity : Activity() {
         const val KEY_ACTIVE_TAB = "active_tab"
         const val KEY_TAB_URLS = "tab_urls"
         const val KEY_TAB_TITLES = "tab_titles"
+        const val KEY_BOOKMARKS = "bookmarks"
     }
 }
