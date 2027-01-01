@@ -23,12 +23,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Newspaper
@@ -64,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -467,9 +472,17 @@ internal fun SocialFollowPage(
     val telegramBlue = Color(0xFF229ED9)
     val scheme = MaterialTheme.colorScheme
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Surface(
-            shape = RoundedCornerShape(36.dp),
+            modifier = Modifier
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .fillMaxWidth()
+                .widthIn(max = 392.dp)
+                .heightIn(max = 680.dp),
+            shape = RoundedCornerShape(32.dp),
             color = scheme.surfaceContainerLow,
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
@@ -485,13 +498,13 @@ internal fun SocialFollowPage(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().softAppear(rise = 14.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).softAppear(rise = 14.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(168.dp)
-                        .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
+                        .height(136.dp)
+                        .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                         .background(
                             Brush.linearGradient(
                                 listOf(
@@ -521,7 +534,7 @@ internal fun SocialFollowPage(
                     Box(
                         Modifier
                             .align(Alignment.Center)
-                            .size(width = 196.dp, height = 92.dp)
+                            .size(width = 172.dp, height = 80.dp)
                             .rotate(-8f)
                             .border(
                                 1.dp,
@@ -542,10 +555,10 @@ internal fun SocialFollowPage(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(76.dp)
-                                .clip(RoundedCornerShape(26.dp))
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(igGradient)
-                                .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(26.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(22.dp))
                                 .rotate(-5f),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -553,13 +566,13 @@ internal fun SocialFollowPage(
                                 imageVector = InstagramIcon,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(39.dp),
+                                modifier = Modifier.size(34.dp),
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .offset(x = (-14).dp, y = 8.dp)
-                                .size(76.dp)
+                                .offset(x = (-12).dp, y = 6.dp)
+                                .size(64.dp)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.linearGradient(
@@ -574,7 +587,7 @@ internal fun SocialFollowPage(
                                 imageVector = TelegramIcon,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(48.dp),
+                                modifier = Modifier.size(42.dp),
                             )
                         }
                     }
@@ -584,7 +597,7 @@ internal fun SocialFollowPage(
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 16.dp)
+                            .padding(top = 12.dp)
                             .clip(RoundedCornerShape(50))
                             .background(scheme.surface.copy(alpha = 0.72f))
                             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(50))
@@ -598,7 +611,7 @@ internal fun SocialFollowPage(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 20.dp, start = 24.dp, end = 24.dp)
+                        .padding(top = 18.dp, start = 22.dp, end = 22.dp)
                         .softAppear(delayMillis = 90, rise = 8.dp),
                 )
                 Text(
@@ -608,15 +621,15 @@ internal fun SocialFollowPage(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 7.dp, start = 28.dp, end = 28.dp)
+                        .padding(top = 6.dp, start = 26.dp, end = 26.dp)
                         .softAppear(delayMillis = 150, rise = 8.dp),
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp)
-                        .padding(top = 16.dp)
+                        .padding(horizontal = 18.dp)
+                        .padding(top = 14.dp)
                         .softAppear(delayMillis = 210, rise = 8.dp),
                 ) {
                     InstaChip(Icons.Rounded.Newspaper, stringResource(R.string.insta_chip_news), Modifier.weight(1f))
@@ -627,8 +640,8 @@ internal fun SocialFollowPage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 18.dp),
+                        .padding(horizontal = 18.dp)
+                        .padding(top = 16.dp),
                 ) {
                     SocialDestinationCard(
                         title = stringResource(R.string.about_instagram),
@@ -654,7 +667,7 @@ internal fun SocialFollowPage(
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .padding(top = 6.dp, bottom = 8.dp)
+                        .padding(top = 4.dp, bottom = 10.dp)
                         .softAppear(delayMillis = 390, rise = 6.dp),
                 ) {
                     Text(stringResource(R.string.insta_later), color = scheme.onSurfaceVariant)
@@ -680,32 +693,32 @@ private fun SocialDestinationCard(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(scheme.surfaceContainer)
             .border(
                 1.dp,
                 Brush.horizontalGradient(
                     listOf(accent.copy(alpha = 0.42f), scheme.outlineVariant.copy(alpha = 0.55f)),
                 ),
-                RoundedCornerShape(24.dp),
+                RoundedCornerShape(20.dp),
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .softPressed(interaction)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .size(44.dp)
+                .clip(RoundedCornerShape(15.dp))
                 .background(iconBrush),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
         }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 13.dp),
+                .padding(horizontal = 12.dp),
         ) {
             Text(
                 text = title,
@@ -723,7 +736,7 @@ private fun SocialDestinationCard(
         }
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(accent.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center,
