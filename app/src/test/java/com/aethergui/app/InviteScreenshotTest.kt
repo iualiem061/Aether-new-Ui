@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Real renders of the Instagram and Telegram invite pages for approval. */
+/** Real renders of the one combined Instagram + Telegram invite. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "fa-rIR-w412dp-h915dp-xxhdpi")
@@ -31,7 +31,7 @@ class InviteScreenshotTest {
     val composeRule = createComposeRule()
 
     @Composable
-    private fun Invite(dark: Boolean, content: @Composable () -> Unit) {
+    private fun Invite(dark: Boolean) {
         AetherTheme(
             themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
             dynamicColor = false,
@@ -41,35 +41,29 @@ class InviteScreenshotTest {
                     Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
-                ) { content() }
+                ) {
+                    SocialFollowPage(onInstagram = {}, onTelegram = {}, onDismiss = {})
+                }
             }
         }
     }
 
     private fun capture(name: String) {
-        composeRule.mainClock.advanceTimeBy(700)
+        composeRule.mainClock.advanceTimeBy(800)
         composeRule.onRoot().captureRoboImage("src/test/snapshots/$name.png")
     }
 
     @Test
-    fun instagramInviteLight() {
+    fun combinedInviteLight() {
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            Invite(dark = false) {
-                InstagramFollowPage(onFollow = {}, onDismiss = {})
-            }
-        }
-        capture("invite-instagram-light")
+        composeRule.setContent { Invite(dark = false) }
+        capture("invite-combined-light")
     }
 
     @Test
-    fun telegramInviteDark() {
+    fun combinedInviteDark() {
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            Invite(dark = true) {
-                TelegramFollowPage(onJoin = {}, onDismiss = {})
-            }
-        }
-        capture("invite-telegram-dark")
+        composeRule.setContent { Invite(dark = true) }
+        capture("invite-combined-dark")
     }
 }

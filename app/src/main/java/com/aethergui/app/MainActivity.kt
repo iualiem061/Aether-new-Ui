@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -222,33 +221,15 @@ class MainActivity : AppCompatActivity() {
                 onDispose { }
             }
 
-            // v1.1.5: the Instagram page is a rhythm, not a one-time gate -
-            // it opens on every app entry while today's count is under the
-            // daily cap (three shows a day, counted per calendar day so the
-            // schedule survives restarts). Either button just closes it; the
-            // rhythm, not the user, decides when it returns.
-            var showInstaPage by remember { mutableStateOf(false) }
-            var showTelegramPage by remember { mutableStateOf(false) }
-            var telegramQueued by remember { mutableStateOf(false) }
+            // One combined social invite: Instagram and Telegram live on
+            // the same card, so entry never shows two pages back to back.
+            // It keeps the existing rhythm (at most three shows a day).
+            var showSocialPage by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-                telegramQueued = TelegramPageRhythm.mayShowToday(prefs)
-                if (InstaPageRhythm.mayShowToday(prefs)) {
-                    InstaPageRhythm.countShow(prefs)
-                    showInstaPage = true
-                } else if (telegramQueued) {
-                    TelegramPageRhythm.countShow(prefs)
-                    telegramQueued = false
-                    showTelegramPage = true
-                }
-            }
-            fun closeInstaPage() {
-                showInstaPage = false
-                if (telegramQueued) {
-                    val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-                    TelegramPageRhythm.countShow(prefs)
-                    telegramQueued = false
-                    showTelegramPage = true
+                if (SocialPageRhythm.mayShowToday(prefs)) {
+                    SocialPageRhythm.countShow(prefs)
+                    showSocialPage = true
                 }
             }
 
@@ -330,10 +311,10 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                     // Inside the theme host so the page inherits the palette.
-                    if (showInstaPage) {
-                        InstagramFollowPage(
-                            onFollow = {
-                                closeInstaPage()
+                    if (showSocialPage) {
+                        SocialFollowPage(
+                            onInstagram = {
+                                showSocialPage = false
                                 runCatching {
                                     startActivity(
                                         Intent(
@@ -343,13 +324,8 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 }
                             },
-                            onDismiss = { closeInstaPage() },
-                        )
-                    }
-                    if (showTelegramPage) {
-                        TelegramFollowPage(
-                            onJoin = {
-                                showTelegramPage = false
+                            onTelegram = {
+                                showSocialPage = false
                                 runCatching {
                                     startActivity(
                                         Intent(
@@ -359,7 +335,7 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 }
                             },
-                            onDismiss = { showTelegramPage = false },
+                            onDismiss = { showSocialPage = false },
                         )
                     }
                 }
@@ -469,16 +445,13 @@ class MainActivity : AppCompatActivity() {
 }
 
 /**
- * Instagram invite, new-UI edition: same blob/pill language as the Home
- * hero - a small blue blob header (not a huge gradient block), the white
- * coin on it, the @aliem061 handle as a white pill overlapping the blob's
- * bottom edge like the diagnosis pill, pill chips, a gradient follow pill
- * and the quiet "later" button. Entrance beats keep riding softAppear;
- * no ambient clock loops anymore.
+ * Combined Instagram + Telegram invite. Both destinations are visible on
+ * one card with one Later action, replacing the old back-to-back pages.
  */
 @Composable
-internal fun InstagramFollowPage(
-    onFollow: () -> Unit,
+internal fun SocialFollowPage(
+    onInstagram: () -> Unit,
+    onTelegram: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val igColors = listOf(
@@ -488,8 +461,8 @@ internal fun InstagramFollowPage(
         Color(0xFF515BD4),
     )
     val igGradient = Brush.linearGradient(igColors)
+    val telegramBlue = Color(0xFF229ED9)
     val scheme = MaterialTheme.colorScheme
-    // Same asymmetric blob silhouette as the Home hero, scaled down.
     val blob = remember {
         androidx.compose.foundation.shape.GenericShape { size, _ ->
             val w = size.width
@@ -513,12 +486,8 @@ internal fun InstagramFollowPage(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .softAppear(rise = 14.dp),
+                modifier = Modifier.fillMaxWidth().softAppear(rise = 14.dp),
             ) {
-                // Blob header: blue gradient like the hero, coin on the
-                // visual left, handle pill overlapping the bottom edge.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -532,19 +501,21 @@ internal fun InstagramFollowPage(
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
-                                        Color(0xFFDCEEFF),
+                                        Color(0xFF37AEE2),
                                         Color(0xFF8FC6FF),
-                                        Color(0xFF2B7FFF),
+                                        Color(0xFFDD2A7B),
                                     ),
                                 ),
                             ),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.align(Alignment.Center),
                     ) {
-                        // White coin with an Instagram-gradient ring.
                         Box(
                             modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 22.dp)
-                                .size(72.dp)
+                                .size(68.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
                                 .border(width = 3.dp, brush = igGradient, shape = CircleShape),
@@ -554,211 +525,38 @@ internal fun InstagramFollowPage(
                                 imageVector = InstagramIcon,
                                 contentDescription = null,
                                 tint = Color(0xFFDD2A7B),
-                                modifier = Modifier.size(38.dp),
+                                modifier = Modifier.size(36.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = TelegramIcon,
+                                contentDescription = null,
+                                tint = telegramBlue,
+                                modifier = Modifier.size(46.dp),
                             )
                         }
                     }
-                    // Handle pill overlapping the blob's bottom-left edge,
-                    // like the hero's diagnosis pill.
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 18.dp)
-                            .offset(y = 14.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White)
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AlternateEmail,
-                            contentDescription = null,
-                            tint = Color(0xFFDD2A7B),
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "aliem061",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF0B2A4A),
-                            fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
-                        )
-                    }
                 }
                 Text(
-                    text = stringResource(R.string.insta_page_title),
+                    text = stringResource(R.string.social_page_title),
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     color = scheme.onSurface,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 30.dp, start = 22.dp, end = 22.dp)
+                        .padding(top = 20.dp, start = 22.dp, end = 22.dp)
                         .softAppear(delayMillis = 90, rise = 8.dp),
                 )
                 Text(
-                    text = stringResource(R.string.insta_page_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 7.dp, start = 22.dp, end = 22.dp)
-                        .softAppear(delayMillis = 150, rise = 8.dp),
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 16.dp)
-                        .softAppear(delayMillis = 210, rise = 8.dp),
-                ) {
-                    InstaChip(
-                        icon = Icons.Rounded.Newspaper,
-                        label = stringResource(R.string.insta_chip_news),
-                        modifier = Modifier.weight(1f),
-                    )
-                    InstaChip(
-                        icon = Icons.Rounded.School,
-                        label = stringResource(R.string.insta_chip_guides),
-                        modifier = Modifier.weight(1f),
-                    )
-                    InstaChip(
-                        icon = Icons.Rounded.SupportAgent,
-                        label = stringResource(R.string.insta_chip_support),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                // Follow: a gradient pill (small, like the hero accents),
-                // pressed softly like everything else in the app.
-                val followInteraction = remember { MutableInteractionSource() }
-                Button(
-                    onClick = onFollow,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White,
-                    ),
-                    interactionSource = followInteraction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 20.dp)
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(igGradient)
-                        .softPressed(followInteraction)
-                        .softAppear(delayMillis = 280, rise = 8.dp),
-                ) {
-                    Icon(
-                        imageVector = InstagramIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.insta_follow))
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.softAppear(delayMillis = 340, rise = 6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.insta_later),
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-    }
-}
-
-/** Telegram channel invite, shown beside/after the Instagram invite. */
-@Composable
-internal fun TelegramFollowPage(
-    onJoin: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val telegramBlue = Color(0xFF229ED9)
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = scheme.surfaceContainerLow,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().softAppear(rise = 14.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, top = 14.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(124.dp)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF37AEE2), telegramBlue, Color(0xFF1E96C8)),
-                                ),
-                            ),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 22.dp)
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = TelegramIcon,
-                            contentDescription = null,
-                            tint = telegramBlue,
-                            modifier = Modifier.size(48.dp),
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 18.dp)
-                            .offset(y = 14.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White)
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AlternateEmail,
-                            contentDescription = null,
-                            tint = telegramBlue,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "batenian_iran",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF0B2A4A),
-                            fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.telegram_page_title),
-                    style = MaterialTheme.typography.titleMediumEmphasized,
-                    color = scheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 30.dp, start = 22.dp, end = 22.dp)
-                        .softAppear(delayMillis = 90, rise = 8.dp),
-                )
-                Text(
-                    text = stringResource(R.string.telegram_page_body),
+                    text = stringResource(R.string.social_page_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -779,30 +577,67 @@ internal fun TelegramFollowPage(
                     InstaChip(Icons.Rounded.School, stringResource(R.string.insta_chip_guides), Modifier.weight(1f))
                     InstaChip(Icons.Rounded.SupportAgent, stringResource(R.string.insta_chip_support), Modifier.weight(1f))
                 }
-                val joinInteraction = remember { MutableInteractionSource() }
-                Button(
-                    onClick = onJoin,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = telegramBlue,
-                        contentColor = Color.White,
-                    ),
-                    interactionSource = joinInteraction,
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(top = 20.dp)
-                        .height(52.dp)
-                        .softPressed(joinInteraction)
-                        .softAppear(delayMillis = 280, rise = 8.dp),
+                        .padding(top = 20.dp),
                 ) {
-                    Icon(TelegramIcon, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.telegram_join))
+                    val instagramInteraction = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = onInstagram,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = Color.White,
+                        ),
+                        interactionSource = instagramInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(igGradient)
+                            .softPressed(instagramInteraction)
+                            .softAppear(delayMillis = 280, rise = 8.dp),
+                    ) {
+                        Icon(InstagramIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.about_instagram))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "@aliem061",
+                            fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
+                        )
+                    }
+                    val telegramInteraction = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = onTelegram,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = telegramBlue,
+                            contentColor = Color.White,
+                        ),
+                        interactionSource = telegramInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .softPressed(telegramInteraction)
+                            .softAppear(delayMillis = 330, rise = 8.dp),
+                    ) {
+                        Icon(TelegramIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.about_telegram))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "@batenian_iran",
+                            fontFamily = FontFamily(Font(R.font.jetbrains_mono)),
+                        )
+                    }
                 }
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.softAppear(delayMillis = 340, rise = 6.dp),
+                    modifier = Modifier.softAppear(delayMillis = 390, rise = 6.dp),
                 ) {
                     Text(stringResource(R.string.insta_later), color = scheme.onSurfaceVariant)
                 }
@@ -844,21 +679,19 @@ private fun InstaChip(
 }
 
 /**
- * v1.1.5: the daily show counter for the Instagram page. One show is
- * counted per app entry, at most three per calendar day - the page comes
- * back with every fresh entry while today's count is under the cap, and a
- * new day key resets it at midnight local time. Nothing else is stored;
- * the old once-per-install seen flag is simply ignored.
+ * Daily show counter for the one combined social invite. One show is
+ * counted per app entry, at most three per calendar day. The old
+ * Instagram count is honoured so upgrading does not add extra shows.
  */
-private object InstaPageRhythm {
+private object SocialPageRhythm {
     private const val DAILY_CAP = 3
-    private const val KEY_DATE = "insta_shows_date"
-    private const val KEY_COUNT = "insta_shows_count"
+    private const val KEY_DATE = "social_shows_date"
+    private const val KEY_COUNT = "social_shows_count"
+    private const val OLD_KEY_DATE = "insta_shows_date"
+    private const val OLD_KEY_COUNT = "insta_shows_count"
 
-    /** True while today's counted shows are under the daily cap. */
     fun mayShowToday(prefs: SharedPreferences): Boolean = todayCount(prefs) < DAILY_CAP
 
-    /** Counts one show for today. */
     fun countShow(prefs: SharedPreferences) {
         prefs.edit()
             .putString(KEY_DATE, todayKey())
@@ -866,24 +699,20 @@ private object InstaPageRhythm {
             .apply()
     }
 
-    private fun todayCount(prefs: SharedPreferences): Int =
-        if (prefs.getString(KEY_DATE, null) == todayKey()) prefs.getInt(KEY_COUNT, 0) else 0
-
-    private fun todayKey(): String =
-        java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-}
-
-/** Same daily rhythm as Instagram, counted separately for Telegram. */
-private object TelegramPageRhythm {
-    private const val DAILY_CAP = 3
-    private const val KEY_DATE = "telegram_shows_date"
-    private const val KEY_COUNT = "telegram_shows_count"
-    fun mayShowToday(prefs: SharedPreferences): Boolean = todayCount(prefs) < DAILY_CAP
-    fun countShow(prefs: SharedPreferences) {
-        prefs.edit().putString(KEY_DATE, todayKey()).putInt(KEY_COUNT, todayCount(prefs) + 1).apply()
+    private fun todayCount(prefs: SharedPreferences): Int {
+        val current = if (prefs.getString(KEY_DATE, null) == todayKey()) {
+            prefs.getInt(KEY_COUNT, 0)
+        } else {
+            0
+        }
+        val legacy = if (prefs.getString(OLD_KEY_DATE, null) == todayKey()) {
+            prefs.getInt(OLD_KEY_COUNT, 0)
+        } else {
+            0
+        }
+        return maxOf(current, legacy)
     }
-    private fun todayCount(prefs: SharedPreferences): Int =
-        if (prefs.getString(KEY_DATE, null) == todayKey()) prefs.getInt(KEY_COUNT, 0) else 0
+
     private fun todayKey(): String =
         java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
 }

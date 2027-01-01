@@ -335,6 +335,8 @@
     <string name="telegram_page_title">Join the Telegram channel</string>
     <string name="telegram_page_body">Release news, guides and support are also posted on the Telegram channel.</string>
     <string name="telegram_join">Join channel</string>
+    <string name="social_page_title">Follow us on Instagram and Telegram</string>
+    <string name="social_page_body">Release news, guides and support are posted on both.</string>
     <string name="aurora_mode_animated">Animated</string>
     <string name="aurora_mode_static">Static</string>
     <string name="aurora_mode_off">Off</string>

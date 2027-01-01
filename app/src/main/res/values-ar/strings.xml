@@ -749,6 +749,8 @@
     <string name="telegram_page_title">انضم إلى قناة تيليجرام</string>
     <string name="telegram_page_body">أخبار الإصدارات والأدلة والدعم تُنشر أيضاً على قناة تيليجرام.</string>
     <string name="telegram_join">الانضمام إلى القناة</string>
+    <string name="social_page_title">تابعنا على إنستجرام وتيليجرام</string>
+    <string name="social_page_body">أخبار الإصدارات والأدلة والدعم تُنشر على كليهما.</string>
     <string name="aurora_mode_animated">متحرك</string>
     <string name="aurora_mode_static">ثابت</string>
     <string name="aurora_mode_off">معطل</string>
