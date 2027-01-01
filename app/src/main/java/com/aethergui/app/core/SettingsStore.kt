@@ -297,7 +297,7 @@ class SettingsStore(context: Context) {
         socksPort = prefs.getInt("socks_port", 1819),
         socksBindAll = prefs.getBoolean("socks_bind_all", false),
         dnsServers = prefs.getString("dns_servers", "1.1.1.1,8.8.8.8") ?: "1.1.1.1,8.8.8.8",
-        tunMtu = prefs.getInt("tun_mtu", 8500).coerceIn(576, 9000),
+        tunMtu = prefs.getInt("tun_mtu", 8500).coerceIn(1280, 9000),
         // Pre-flag installs: a stored non-default MTU could only be a
         // deliberate choice, so it reads as explicit; 8500/absent is
         // the factory value and stays auto-tunable.

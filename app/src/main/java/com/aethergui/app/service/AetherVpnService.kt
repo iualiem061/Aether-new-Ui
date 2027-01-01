@@ -127,7 +127,8 @@ class AetherVpnService : VpnService() {
         val plan = AutoTuning.plan(
             settingsMtu = settings.tunMtu,
             mtuExplicit = settings.tunMtuExplicit,
-            evidence = gatherTuningEvidence(),
+            evidence = TuningEvidence.gather(this),
+            bufferPreset = settings.tcpBufferPreset,
         )
         AutoTuning.publishPlan(plan)
         AetherProcess.append(
@@ -418,7 +419,7 @@ class AetherVpnService : VpnService() {
                 .setSession(localized().getString(R.string.app_name))
                 // The AutoTuning plan's MTU (explicit user value or
                 // evidence-derived), identical to the hev yaml's.
-                .setMtu(mtu.coerceIn(576, 9000))
+                .setMtu(mtu.coerceIn(1280, 9000))
                 .addAddress("198.18.0.1", 32)
             // Optional LAN access (Windscribe-style, default off): private
             // IPv4 ranges stay on the local network; everything else and
@@ -468,102 +469,6 @@ class AetherVpnService : VpnService() {
             builder.establish()
         }.getOrNull()
     }
-
-    private fun totalRamBytes(): Long = runCatching {
-        val am = getSystemService(android.app.ActivityManager::class.java)
-        val info = android.app.ActivityManager.MemoryInfo()
-        am?.getMemoryInfo(info)
-        info.totalMem
-    }.getOrDefault(0L)
-
-    private fun writeTunnelConfig(socksPort: Int, plan: AutoTuning.Plan): File {
-        val file = File(cacheDir, "tunnel.yaml")
-        file.writeText(
-            buildHevTunnelYaml(socksPort, plan.mtu, plan.hevTcpBufferBytes),
-        )
-        return file
-    }
-
-    /**
-     * Measured evidence for [AutoTuning], gathered while the TUN does
-     * not exist yet so the underlay caps describe the real network.
-     * Every source is optional; absence degrades to the old defaults,
-     * never to a guess. RTT priority: this network's persisted EWMA
-     * (real tunnel samples) > last session's latency median > the
-     * advisor's direct-TCP median. The advisor's path MTU is used
-     * only when it measured the same transport the phone is on now.
-     */
-    private fun gatherTuningEvidence(): AutoTuning.Evidence {
-        val caps = underlayCaps()
-        val transport = when {
-            caps == null -> AutoTuning.Transport.UNKNOWN
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ->
-                AutoTuning.Transport.WIFI
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ->
-                AutoTuning.Transport.CELLULAR
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) ->
-                AutoTuning.Transport.ETHERNET
-            else -> AutoTuning.Transport.UNKNOWN
-        }
-        val advisor = NetworkAdvisor.state.value
-        val advisorSameTransport = advisor.fingerprint?.networkType
-            ?.equals(transport.name, ignoreCase = true) == true
-        val routeRtt = runCatching {
-            NetworkRouteMemory.recordFor(NetworkRouteMemory.currentNetworkHash(this))
-                ?.ewmaLatencyMs?.takeIf { it > 0 }
-        }.getOrNull()
-        val session = ConnectionManager.stats.session.value
-        val sessionPeak = maxOf(session.peakRx, session.peakTx).takeIf { it > 0.0 }
-        return AutoTuning.Evidence(
-            transport = transport,
-            metered = caps?.let {
-                !it.hasCapability(
-                    android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
-                )
-            },
-            rttMs = routeRtt
-                ?: AutoTuning.medianRttMs(LatencyHistory.samples.value)
-                ?: advisor.fingerprint?.tcpMs?.takeIf { it > 0 },
-            peakBytesPerSec = listOfNotNull(sessionPeak, AutoTuning.peakBytesPerSec())
-                .maxOrNull(),
-            peakDownBytesPerSec = listOfNotNull(
-                session.peakRx.takeIf { it > 0.0 }, AutoTuning.peakDownBytesPerSec(),
-            ).maxOrNull(),
-            peakUpBytesPerSec = listOfNotNull(
-                session.peakTx.takeIf { it > 0.0 }, AutoTuning.peakUpBytesPerSec(),
-            ).maxOrNull(),
-            linkDownKbps = caps?.linkDownstreamBandwidthKbps?.takeIf { it > 0 },
-            linkUpKbps = caps?.linkUpstreamBandwidthKbps?.takeIf { it > 0 },
-            advisorOptimalMtu = advisor.mtu?.optimal
-                ?.takeIf { it > 0 && advisorSameTransport },
-            totalRamBytes = totalRamBytes(),
-        )
-    }
-
-    /** Caps of the real underlay network (never our own VPN transport). */
-    private fun underlayCaps(): android.net.NetworkCapabilities? = runCatching {
-        val cm = getSystemService(android.net.ConnectivityManager::class.java)
-            ?: return@runCatching null
-        cm.allNetworks
-            .mapNotNull { network ->
-                val caps = runCatching { cm.getNetworkCapabilities(network) }
-                    .getOrNull() ?: return@mapNotNull null
-                if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) {
-                    return@mapNotNull null
-                }
-                if (!caps.hasCapability(
-                        android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET,
-                    )
-                ) {
-                    return@mapNotNull null
-                }
-                caps to caps.hasCapability(
-                    android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED,
-                )
-            }
-            .sortedByDescending { it.second }
-            .firstOrNull()?.first
-    }.getOrNull()
 
     // DNS cache/DoH warming (DnsPrefetch): once at connect, then a
     // refresh well inside typical TTLs so the cache and the DoH
@@ -655,6 +560,7 @@ class AetherVpnService : VpnService() {
     private fun stopEverything() {
         if (stopping) return
         stopping = true
+        AutoTuning.clearPlan()
         started = false
         liveNotifJob?.cancel()
         liveNotifJob = null
@@ -749,7 +655,7 @@ internal fun hevTaskStackBytes(tcpBufferBytes: Int): Int = 20_480 + tcpBufferByt
 
 /** The hev-socks5-tunnel yaml. Pure so MTU/buffer/stack are testable. */
 internal fun buildHevTunnelYaml(socksPort: Int, tunMtu: Int, tcpBufferBytes: Int): String {
-    val mtu = tunMtu.coerceIn(576, 9000)
+    val mtu = tunMtu.coerceIn(1280, 9000)
     return """
         tunnel:
           name: tun0
@@ -772,7 +678,7 @@ internal fun buildHevTunnelYaml(socksPort: Int, tunMtu: Int, tcpBufferBytes: Int
           # Long-lived app flows (Telegram MTProto, calls, push)
           # must survive idle gaps: generous read/write timeouts
           # instead of the engine defaults reaping them.
-          tcp-read-write-timeout: 300000
-          udp-read-write-timeout: 120000
+          tcp-read-write-timeout: 600000
+          udp-read-write-timeout: 180000
         """.trimIndent()
 }

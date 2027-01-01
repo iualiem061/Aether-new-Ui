@@ -78,7 +78,7 @@ object AutoTuning {
     )
 
     const val DEFAULT_MTU = 8500
-    const val MIN_MTU = 576
+    const val MIN_MTU = 1280
     const val MAX_MTU = 9000
 
     private const val KIB = 1024
@@ -101,6 +101,12 @@ object AutoTuning {
 
     fun publishPlan(plan: Plan) {
         lastPlan = plan
+    }
+
+    /** A plan belongs to one session/network; never size the next
+     *  session (or SOCKS mode) from a stale VPN plan. */
+    fun clearPlan() {
+        lastPlan = null
     }
 
     /** [StatsCollector] feeds every sampled peak here. */
@@ -171,9 +177,25 @@ object AutoTuning {
 
     // -------------------------------------------------------- derivation --
 
-    fun plan(settingsMtu: Int, mtuExplicit: Boolean, evidence: Evidence): Plan {
-        val rxBuffer = directionalBufferBytes(evidence, download = true)
-        val txBuffer = directionalBufferBytes(evidence, download = false)
+    fun plan(
+        settingsMtu: Int,
+        mtuExplicit: Boolean,
+        evidence: Evidence,
+        bufferPreset: TcpBufferPreset = TcpBufferPreset.AUTO,
+    ): Plan {
+        // One preset decision for every hop (Aether RX/TX, hev, Xray):
+        // ECO really saves memory everywhere, LARGE really lifts the
+        // shared hops too, RAM-capped so many flows cannot balloon.
+        val presetBytes = when (bufferPreset) {
+            TcpBufferPreset.AUTO -> null
+            TcpBufferPreset.ECO -> 256 * KIB
+            TcpBufferPreset.LARGE -> minOf(
+                4096 * KIB,
+                maxOf(ramCapBytes(evidence.totalRamBytes), 2048 * KIB),
+            )
+        }
+        val rxBuffer = presetBytes ?: directionalBufferBytes(evidence, download = true)
+        val txBuffer = presetBytes ?: directionalBufferBytes(evidence, download = false)
         val buffer = maxOf(rxBuffer, txBuffer)
         val mtu = if (mtuExplicit) {
             settingsMtu.coerceIn(MIN_MTU, MAX_MTU)
@@ -200,22 +222,14 @@ object AutoTuning {
      * lossy radio is how "connected, nothing loads" happens.
      */
     fun autoMtu(evidence: Evidence): Int {
-        val advisor = evidence.advisorOptimalMtu?.takeIf { it > 0 }
-        if (advisor != null && advisor < 1250) return 1400
-        var points = 0
-        if (evidence.transport == Transport.CELLULAR) points++
-        if (evidence.metered == true) points++
-        val rtt = evidence.rttMs?.takeIf { it > 0 }
-        if (rtt != null && rtt >= 250) points++
-        if (rtt != null && rtt >= 450) points++
-        val downKbps = evidence.linkDownKbps?.takeIf { it > 0 }
-        if (downKbps != null && downKbps < 10_000) points++
-        if (downKbps != null && downKbps < 3_000) points++
-        if (advisor != null && advisor < 1350) points++
+        // TUN MTU is only the app<->hev hop; hev re-originates TCP, so
+        // cellular/metered/high-RTT alone must not shrink it (that only
+        // multiplies packets, syscalls and CPU). Only a measured path
+        // MTU steps it down, for passed-through UDP datagrams.
+        val advisor = evidence.advisorOptimalMtu?.takeIf { it > 0 } ?: return DEFAULT_MTU
         return when {
-            points >= 4 -> 1400
-            points == 3 -> 2800
-            points == 2 -> 4200
+            advisor < 1250 -> 1400
+            advisor < 1350 -> 2800
             else -> DEFAULT_MTU
         }
     }

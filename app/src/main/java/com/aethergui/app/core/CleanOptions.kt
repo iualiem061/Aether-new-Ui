@@ -62,6 +62,8 @@ object CleanOptions {
             ConnectionPreset.FAST -> settings.copy(
                 connectionPreset = preset,
                 tunMtu = 8500,
+                tunMtuExplicit = true,
+                tcpBufferPreset = TcpBufferPreset.LARGE,
                 autoReconnect = true,
                 quickReconnect = true,
                 // Faster connects: skip the end-to-end data-plane probe.
@@ -76,6 +78,7 @@ object CleanOptions {
             )
             ConnectionPreset.STABLE -> settings.copy(
                 connectionPreset = preset,
+                tcpBufferPreset = TcpBufferPreset.AUTO,
                 autoReconnect = true,
                 quickReconnect = true,
                 strictDataCheck = true,
@@ -91,6 +94,7 @@ object CleanOptions {
             )
             ConnectionPreset.LOW_POWER -> settings.copy(
                 connectionPreset = preset,
+                tcpBufferPreset = TcpBufferPreset.ECO,
                 // Fewer wakeups: rare health polls, lazy keepalives,
                 // no live-speed notification churn, still backdrop.
                 healthCheckSecs = 60,

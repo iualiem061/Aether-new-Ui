@@ -21,6 +21,8 @@ class CleanOptionsTest {
         val applied = CleanOptions.applyPreset(Settings(), ConnectionPreset.FAST)
         assertEquals(ConnectionPreset.FAST, applied.connectionPreset)
         assertEquals(8500, applied.tunMtu)
+        assertTrue(applied.tunMtuExplicit)
+        assertEquals(TcpBufferPreset.LARGE, applied.tcpBufferPreset)
         assertFalse(applied.strictDataCheck)
         assertTrue(applied.quickReconnect)
         assertTrue(applied.autoReconnect)
@@ -45,6 +47,7 @@ class CleanOptionsTest {
         assertFalse(applied.notifSpeed)
         assertTrue(applied.batterySaver)
         assertEquals(AuroraMode.STATIC, applied.auroraMode)
+        assertEquals(TcpBufferPreset.ECO, applied.tcpBufferPreset)
     }
 
     @Test

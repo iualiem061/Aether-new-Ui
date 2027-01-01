@@ -211,7 +211,7 @@ object EncryptedBackup {
         socksPort = socksPort.coerceIn(1, 65535),
         socksBindAll = socksBindAll,
         dnsServers = dnsServers,
-        tunMtu = tunMtu.coerceIn(576, 9000),
+        tunMtu = tunMtu.coerceIn(1280, 9000),
         autoReconnect = autoReconnect,
         autoConnectBoot = autoConnectBoot,
         themeMode = enumOr(themeMode, ThemeMode.SYSTEM),

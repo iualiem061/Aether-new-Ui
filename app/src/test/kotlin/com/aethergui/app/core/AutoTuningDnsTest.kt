@@ -72,7 +72,7 @@ class AutoTuningDnsTest {
         // The person's own number is verbatim, even on a poor line,
         // and still clamped to the offered range.
         assertEquals(8500, AutoTuning.plan(8500, true, poor).mtu)
-        assertEquals(576, AutoTuning.plan(100, true, poor).mtu)
+        assertEquals(1280, AutoTuning.plan(100, true, poor).mtu)
         assertEquals(9000, AutoTuning.plan(99_999, true, poor).mtu)
     }
 
@@ -87,28 +87,22 @@ class AutoTuningDnsTest {
         assertEquals(8500, mtu(AutoTuning.Evidence(
             transport = AutoTuning.Transport.ETHERNET, rttMs = 120,
         )))
-        // Cellular + metered alone: one step down.
-        assertEquals(4200, mtu(AutoTuning.Evidence(
-            transport = AutoTuning.Transport.CELLULAR, metered = true,
-            rttMs = 120, linkDownKbps = 50_000,
-        )))
-        // Plus a measured high RTT: another step.
-        assertEquals(2800, mtu(AutoTuning.Evidence(
-            transport = AutoTuning.Transport.CELLULAR, metered = true,
-            rttMs = 300, linkDownKbps = 50_000,
-        )))
-        // Plus a thin link: smallest tier.
-        assertEquals(1400, mtu(AutoTuning.Evidence(
+        // Cellular/metered/high-RTT/thin-link alone never shrink the
+        // local TUN hop: hev re-originates TCP, so a smaller MTU only
+        // multiplies packets and CPU.
+        assertEquals(8500, mtu(AutoTuning.Evidence(
             transport = AutoTuning.Transport.CELLULAR, metered = true,
             rttMs = 300, linkDownKbps = 2_000,
         )))
-        // A DF-pinged small path MTU jumps straight to 1400 even on Wi-Fi.
+        // Only a measured path MTU steps it down (passed-through UDP).
         assertEquals(1400, mtu(AutoTuning.Evidence(
             transport = AutoTuning.Transport.WIFI, advisorOptimalMtu = 1200,
         )))
-        // A mildly small measured path alone is not enough to step down.
-        assertEquals(8500, mtu(AutoTuning.Evidence(
+        assertEquals(2800, mtu(AutoTuning.Evidence(
             transport = AutoTuning.Transport.WIFI, advisorOptimalMtu = 1300,
+        )))
+        assertEquals(8500, mtu(AutoTuning.Evidence(
+            transport = AutoTuning.Transport.WIFI, advisorOptimalMtu = 1400,
         )))
     }
 
@@ -160,6 +154,18 @@ class AutoTuningDnsTest {
         assertEquals(1_048_576, directional.txBufferBytes)
         assertEquals(4_194_304, directional.hevTcpBufferBytes)
         assertEquals(4096, directional.xrayBufferKb)
+        // Presets apply to every hop, RAM-capped.
+        val eco = AutoTuning.plan(
+            8500, false, fast, bufferPreset = TcpBufferPreset.ECO,
+        )
+        assertEquals(262_144, eco.rxBufferBytes)
+        assertEquals(262_144, eco.txBufferBytes)
+        assertEquals(256, eco.xrayBufferKb)
+        val largeLowRam = AutoTuning.plan(
+            8500, false, fast.copy(totalRamBytes = 2 * gb),
+            bufferPreset = TcpBufferPreset.LARGE,
+        )
+        assertEquals(2_097_152, largeLowRam.hevTcpBufferBytes)
         assertEquals(1_048_576, buffer(AutoTuning.Evidence(
             rttMs = 200, linkDownKbps = 20_000, totalRamBytes = 8 * gb,
         )))

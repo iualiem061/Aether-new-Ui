@@ -880,7 +880,7 @@ fun SettingsScreen(
                                 onValueChange = { raw ->
                                     mtuText = raw.filter(Char::isDigit).take(4)
                                     mtuText.toIntOrNull()?.let { n ->
-                                        if (n in 576..9000) {
+                                        if (n in 1280..9000) {
                                             ConnectionManager.settings.update { s -> s.copy(tunMtu = n) }
                                         }
                                     }

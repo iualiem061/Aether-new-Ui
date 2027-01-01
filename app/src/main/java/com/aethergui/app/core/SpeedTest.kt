@@ -145,8 +145,9 @@ object SpeedTest {
                 currentCoroutineContext().ensureActive()
                 _state.update { it.copy(pingMs = ping, progress = 0.10f) }
 
-                // Warm-up (ignored), then the measured passes.
-                download(proxy, WARMUP_BYTES, measure = false)
+                // Warm-up (ignored) with the same stream count, then
+                // the measured passes.
+                parallelPass(proxy, WARMUP_BYTES, download = true, measure = false)
                 val first = parallelPass(proxy, DOWN_BYTES, download = true)
                 var best = first
                 if (first > 0 && firstFinishedFast(first, DOWN_BYTES)) {
@@ -157,13 +158,16 @@ object SpeedTest {
                 }
                 _state.update { it.copy(downBps = best, progress = 0.65f) }
 
-                upload(proxy, WARMUP_BYTES, measure = false)
+                parallelPass(proxy, WARMUP_BYTES, download = false, measure = false)
                 val firstUp = parallelPass(proxy, UP_BYTES, download = false)
                 var up = firstUp
                 if (firstUp > 0 && firstFinishedFast(firstUp, UP_BYTES)) {
                     val bigUp = parallelPass(proxy, UP_BIG_BYTES, download = false)
                     if (bigUp > up) up = bigUp
                 }
+                // The best measured peaks feed AutoTuning's next plan;
+                // SOCKS-direct speed-test traffic bypasses hev counters.
+                AutoTuning.recordDirectionalPeaks(best, up)
                 _state.update {
                     it.copy(
                         upBps = up,
@@ -400,7 +404,12 @@ object SpeedTest {
      * span from the first stream's first byte/chunk to the last
      * stream finishing.
      */
-    private suspend fun parallelPass(proxy: Proxy, bytes: Long, download: Boolean): Double =
+    private suspend fun parallelPass(
+        proxy: Proxy,
+        bytes: Long,
+        download: Boolean,
+        measure: Boolean = true,
+    ): Double =
         coroutineScope {
             val counted = AtomicLong(0)
             val firstAt = AtomicLong(0)
@@ -427,7 +436,7 @@ object SpeedTest {
                 val now = System.nanoTime()
                 val total = counted.get()
                 val elapsedWindowMs = (now - windowAt) / 1_000_000
-                if (elapsedWindowMs >= LIVE_TICK_MS && firstAt.get() != 0L) {
+                if (measure && elapsedWindowMs >= LIVE_TICK_MS && firstAt.get() != 0L) {
                     val live = (total - windowBytes) * 1000.0 / elapsedWindowMs
                     windowBytes = total
                     windowAt = now

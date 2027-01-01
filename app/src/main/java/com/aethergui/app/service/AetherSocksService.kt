@@ -9,6 +9,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.aethergui.app.R
 import com.aethergui.app.core.AetherProcess
+import com.aethergui.app.core.AutoTuning
 import com.aethergui.app.core.ConnectionManager
 import com.aethergui.app.core.Engines
 import com.aethergui.app.core.Method
@@ -107,7 +108,21 @@ class AetherSocksService : LifecycleService() {
         // In v1.0.15 this mode never showed a single number.
         startLiveNotification()
 
-        val socksPort = ConnectionManager.settings.settings.value.socksPort
+        val settings = ConnectionManager.settings.settings.value
+        // SOCKS mode gets the same measured directional plan as VPN
+        // (RAM/link/RTT/peaks), published before the core renders its
+        // buffers; cleared on stop so no stale plan leaks across modes.
+        val plan = AutoTuning.plan(
+            settingsMtu = settings.tunMtu,
+            mtuExplicit = settings.tunMtuExplicit,
+            evidence = TuningEvidence.gather(this),
+            bufferPreset = settings.tcpBufferPreset,
+        )
+        AutoTuning.publishPlan(plan)
+        AetherProcess.append(
+            "[+] auto-tuning: rx=${plan.rxBufferBytes / 1024}KB tx=${plan.txBufferBytes / 1024}KB shared=${plan.hevTcpBufferBytes / 1024}KB (${plan.reason})",
+        )
+        val socksPort = settings.socksPort
         if (!ConnectionManager.launchCore(this, TrafficMode.SOCKS)) {
             stopEverything()
             return
@@ -361,6 +376,7 @@ class AetherSocksService : LifecycleService() {
     private fun stopEverything() {
         if (stopping) return
         stopping = true
+        AutoTuning.clearPlan()
         started = false
         readyJob?.cancel()
         readyJob = null
