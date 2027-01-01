@@ -45,10 +45,23 @@ separately instead of trusting one probe.
   server entries and Psiphon CDN fronts (edge IPs + served SNI).
   They become Emergency candidates and rotate by re-signing the
   manifest, no app update. Validation refuses private/loopback
-  bridge addresses, option-like tokens and unbounded blobs. The
-  shipped manifest does not contain them yet; the private signing
-  key lives outside the repo, so populating them is a signing step,
-  not a code step.
+  bridge addresses, option-like tokens and unbounded blobs.
+- Populated 2027-01-01: the shipped signed manifest (90-day
+  validity, bundled asset identical) carries 10 Tor bridges, 16
+  Psiphon server entries and 3 Psiphon CDN fronts. Tor lines are
+  only the official built-in set from
+  bridges.torproject.org/moat/circumvention/builtin (2 snowflake,
+  1 meek_lite, 7 obfs4; no WebTunnel, because Tor has no public
+  default WebTunnel bridges and harvested BridgeDB lines are
+  distributed privately on purpose — republishing them would burn
+  them). Psiphon entries are a diverse subset (all fronted-meek
+  entries plus TLS/QUIC/unfronted-meek/inproxy across regions) of
+  Psiphon's own published remote server-list drop, last modified
+  2026-12-30. CDN fronts are the fronting domains those entries
+  name (Fastly/Akamai/Cloudflare) with edge IPs resolved the same
+  day. Rotate by re-running scripts/emergency_manifest.py with
+  fresh inputs before expiry; the private signing key lives
+  outside the repo.
 
 ## Requires external relay/server (not in core, not promised)
 

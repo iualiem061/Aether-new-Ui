@@ -5,9 +5,12 @@ The private key never lives in this repository. Pass its path with
 --key or AETHER_EMERGENCY_MANIFEST_KEY; it is the P-256 key whose
 public half is pinned in EmergencyConnection.MANIFEST_PUBLIC_KEY_B64.
 
-The manifest authenticates the bootstrap source list only. Public
-configs fetched from those sources still have to prove real
-foreign-exit traffic in the app before they can be used.
+The manifest authenticates the bootstrap source list and, when
+supplied, fresh Tor bridges / Psiphon server entries / Psiphon CDN
+fronts for the separate Emergency race. Only legitimately public
+material belongs here: Tor's official built-in bridges (never
+harvested BridgeDB lines, which are distributed privately on
+purpose) and Psiphon's own published server-list drop.
 """
 import argparse
 import base64
@@ -91,12 +94,50 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--key", default=os.environ.get("AETHER_EMERGENCY_MANIFEST_KEY", ""))
     parser.add_argument("--out", default="emergency-manifest.json")
-    parser.add_argument("--days", type=int, default=180)
+    parser.add_argument("--days", type=int, default=90)
+    parser.add_argument("--tor-bridges-file", default="",
+                        help="one bridge line per line (official built-ins)")
+    parser.add_argument("--psiphon-entries-file", default="",
+                        help="one encoded server entry per line")
+    parser.add_argument("--psiphon-fronts-json", default="",
+                        help='JSON list of {"cdnIps": "...", "cdnSni": "..."}')
     args = parser.parse_args()
     if not args.key or not os.path.isfile(args.key):
         print("private key path required (--key or AETHER_EMERGENCY_MANIFEST_KEY)", file=sys.stderr)
         return 2
     now_ms = int(time.time() * 1000)
+    def lines(path):
+        if not path:
+            return []
+        with open(path, encoding="utf-8") as fh:
+            return [ln.strip() for ln in fh if ln.strip()]
+
+    bridges = lines(args.tor_bridges_file)
+    entries = lines(args.psiphon_entries_file)
+    fronts = []
+    if args.psiphon_fronts_json:
+        with open(args.psiphon_fronts_json, encoding="utf-8") as fh:
+            fronts = json.load(fh)
+    # Mirror the app-side bounds so a bad input fails here, not on
+    # every phone that verifies the signed manifest.
+    if len(bridges) > 16 or any(
+        len(b) > 1024 or b.split()[0].lower() not in
+        {"obfs4", "webtunnel", "snowflake", "meek", "meek_lite"}
+        for b in bridges
+    ):
+        print("invalid tor bridges input", file=sys.stderr)
+        return 2
+    if len(entries) > 32 or any(
+        not 16 <= len(e) <= 8192 or any(c.isspace() for c in e)
+        for e in entries
+    ):
+        print("invalid psiphon entries input", file=sys.stderr)
+        return 2
+    if len(fronts) > 8 or any(
+        not f.get("cdnIps") or not f.get("cdnSni") for f in fronts
+    ):
+        print("invalid psiphon fronts input", file=sys.stderr)
+        return 2
     payload = {
         "version": 1,
         "issuedAt": now_ms,
@@ -104,6 +145,9 @@ def main() -> int:
         "manifestMirrors": MIRRORS,
         "sources": SOURCES,
         "snis": ["chatgpt.com", "www.cloudflare.com", "chess.com"],
+        "torBridges": bridges,
+        "psiphonServerEntries": entries,
+        "psiphonFronts": fronts,
     }
     payload_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     with tempfile.NamedTemporaryFile("wb", delete=False) as tmp:

@@ -135,9 +135,21 @@ object EmergencyConnection {
             return false
         }
         if (tokens.any { it.startsWith("--") }) return false
-        // Any dotted-quad literal in the line must be public.
+        // Any dotted-quad literal in the line must be public, except
+        // the documented 192.0.2.0/24 placeholder Tor ships in its
+        // built-in snowflake/meek lines: that address is never dialed
+        // (rendezvous is the url=/fronts= CDN parameters), so refusing
+        // it would refuse Tor's own default bridges.
+        val transport = tokens.first().lowercase(Locale.US)
         val ipv4 = Regex("""\d{1,3}(?:\.\d{1,3}){3}""")
-        if (ipv4.findAll(line).any { !isPublicIpv4(it.value) }) return false
+        if (ipv4.findAll(line).any {
+                !isPublicIpv4(it.value) &&
+                    !(transport in setOf("snowflake", "meek", "meek_lite") &&
+                        it.value.startsWith("192.0.2."))
+            }
+        ) {
+            return false
+        }
         return true
     }
 
@@ -3022,7 +3034,7 @@ object EmergencyConnection {
         if (manifest == null) return emptyList()
         val out = mutableListOf<Profile>()
         manifest.torBridges.filter { isSafeTorBridgeLine(it) }
-            .distinct().take(6).forEachIndexed { index, line ->
+            .distinct().take(10).forEachIndexed { index, line ->
                 val transport = line.trim().substringBefore(' ')
                     .lowercase(Locale.US)
                 out += Profile(

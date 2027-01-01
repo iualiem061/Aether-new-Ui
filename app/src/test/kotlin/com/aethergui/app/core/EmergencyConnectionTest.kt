@@ -508,6 +508,24 @@ class EmergencyConnectionTest {
                 signedEnvelope(good, pair), now, publicB64,
             ),
         )
+        // Tor's built-in snowflake/meek lines carry the documented
+        // 192.0.2.0/24 placeholder, which is never dialed.
+        val snowflake = payload().dropLast(1) +
+            ""","torBridges":["snowflake 192.0.2.3:80 ABCDEF0123456789ABCDEF0123456789ABCDEF01 fingerprint=ABCDEF0123456789ABCDEF0123456789ABCDEF01 url=https://example.com/ fronts=example.com"]}"""
+        assertNotNull(
+            EmergencyConnection.verifyManifest(
+                signedEnvelope(snowflake, pair), now, publicB64,
+            ),
+        )
+        // The same placeholder in an obfs4 line is a real dial target
+        // and stays refused.
+        val obfs4Placeholder = payload().dropLast(1) +
+            ""","torBridges":["obfs4 192.0.2.3:443 ABCDEF0123456789ABCDEF0123456789ABCDEF01 cert=x"]}"""
+        assertNull(
+            EmergencyConnection.verifyManifest(
+                signedEnvelope(obfs4Placeholder, pair), now, publicB64,
+            ),
+        )
     }
 
     @Test
@@ -529,6 +547,16 @@ class EmergencyConnectionTest {
         )
         assertTrue(manifest.sources.all { it.urls.size >= 4 })
         assertTrue(manifest.expiresAt > System.currentTimeMillis())
+        // The shipped manifest must actually carry the emergency
+        // routes, not just the source list: Tor built-in bridges,
+        // Psiphon entries and CDN fronts become race candidates.
+        assertTrue(manifest.torBridges.size >= 8)
+        assertTrue(manifest.psiphonServerEntries.isNotEmpty())
+        assertTrue(manifest.psiphonFronts.isNotEmpty())
+        val candidates = EmergencyConnection.manifestCandidates(manifest)
+        assertTrue(candidates.any { it.torBridgeLines.startsWith("snowflake") })
+        assertTrue(candidates.any { it.psiphonServerEntries.isNotBlank() })
+        assertTrue(candidates.any { it.psiphonCdnSni.isNotBlank() })
     }
 
     @Test
