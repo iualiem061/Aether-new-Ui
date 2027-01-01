@@ -2420,7 +2420,7 @@ object EmergencyConnection {
                     remaining.map { candidate ->
                         ConfigBuilder.Candidate(
                             profile = candidate.profile,
-                            expectedCountry = candidate.expectedCountry,
+                            expectedCountry = "", // any foreign exit wins in emergency
                             requireForeign = true,
                             preserveIdentity = candidate.preserveIdentity,
                         )
@@ -2477,7 +2477,7 @@ object EmergencyConnection {
                 )
                 val started = ConnectionManager.connect(app, priorMode)
                 val sessionExit = if (started && waitConnected()) {
-                    verifySessionExit(winner.expectedCountry)
+                    verifySessionExit(winner.profile, winner.expectedCountry)
                 } else {
                     null
                 }
@@ -2591,8 +2591,17 @@ object EmergencyConnection {
      * when pinned); null when it is home, wrong, or unmeasurable
      * after two provider-ladder attempts.
      */
-    private suspend fun verifySessionExit(expectedCountry: String): String? {
-        val port = ConnectionManager.settings.settings.value.socksPort
+    private suspend fun verifySessionExit(
+        profile: Profile,
+        expectedCountry: String,
+    ): String? {
+        // Tor/Psiphon-in-tunnel exits live on their aux SOCKS ports;
+        // checking the main port would read the WARP exit instead.
+        val port = when (profile.method) {
+            Method.TOR -> AetherArgs.TOR_PROXY_PORT
+            Method.PSIPHON -> AetherArgs.PSIPHON_PROXY_PORT
+            else -> ConnectionManager.settings.settings.value.socksPort
+        }
         repeat(2) { attempt ->
             val info = IpInfoFetcher.fetchAny(port, timeoutMs = 8_000)
             val loc = info?.loc?.trim()?.uppercase(Locale.US).orEmpty()
@@ -3130,7 +3139,7 @@ object EmergencyConnection {
             out += EmergencyCandidate(
                 profile = candidate.profile,
                 origin = Origin.AETHER_LADDER,
-                expectedCountry = candidate.expectedCountry,
+                expectedCountry = "", // any foreign exit wins in emergency
                 preserveIdentity = false,
             )
         }
@@ -3214,8 +3223,7 @@ object EmergencyConnection {
                 method = Method.PSIPHON_ONLY,
                 psiphonRegion = "NL",
             ),
-            expectedCountry = "NL",
-        )
+                    )
         generated(
             Profile(
                 id = UUID.randomUUID().toString(),
@@ -3224,8 +3232,7 @@ object EmergencyConnection {
                 psiphonRegion = "DE",
             ),
             score = 7,
-            expectedCountry = "DE",
-        )
+                    )
         // Psiphon shapes that carried people through whitelist/DPI
         // cuts: fronted meek through CDNs (mode=cdn, one candidate
         // per built-in edge set so one dead CDN cannot fill the
@@ -3373,8 +3380,7 @@ object EmergencyConnection {
                 psiphonRegion = "FR",
             ),
             score = 14,
-            expectedCountry = "FR",
-        )
+                    )
         generated(
             Profile(
                 id = UUID.randomUUID().toString(),
@@ -3383,8 +3389,7 @@ object EmergencyConnection {
                 psiphonRegion = "GB",
             ),
             score = 18,
-            expectedCountry = "GB",
-        )
+                    )
         generated(
             Profile(
                 id = UUID.randomUUID().toString(),
