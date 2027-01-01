@@ -470,6 +470,14 @@ class AetherVpnService : VpnService() {
         }.getOrNull()
     }
 
+    private fun writeTunnelConfig(socksPort: Int, plan: AutoTuning.Plan): File {
+        val file = File(cacheDir, "tunnel.yaml")
+        file.writeText(
+            buildHevTunnelYaml(socksPort, plan.mtu, plan.hevTcpBufferBytes),
+        )
+        return file
+    }
+
     // DNS cache/DoH warming (DnsPrefetch): once at connect, then a
     // refresh well inside typical TTLs so the cache and the DoH
     // connection stay warm for the whole session. Cancelled with
