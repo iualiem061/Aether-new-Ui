@@ -287,6 +287,11 @@
     <string name="conn_tcp_connect_hint">How long the core waits for a through-tunnel connection to open before calling it dead; busier lines want more patience</string>
     <string name="conn_tcp_keepalive">In-tunnel keep-alive beat</string>
     <string name="conn_tcp_keepalive_hint">Idle seconds before the core re-checks the other end of a connection; three unanswered checks close it</string>
+    <string name="conn_tcp_buffer">Download buffer (TCP window)</string>
+    <string name="conn_tcp_buffer_hint">Bigger buffer lifts the download speed ceiling on high-latency paths, but uses more memory per connection; takes effect on the next connection</string>
+    <string name="conn_tcp_buffer_auto">Auto (by device)</string>
+    <string name="conn_tcp_buffer_eco">Eco · 256 KB</string>
+    <string name="conn_tcp_buffer_large">Large · 4 MB</string>
     <string name="conn_core_default_fmt">Core default (%1$d s)</string>
     <!-- v1.1.7, Privacy: hide identifiers in the core log. -->
     <string name="privacy_redact_logs">Hide IPs in logs</string>

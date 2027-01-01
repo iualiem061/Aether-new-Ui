@@ -143,6 +143,23 @@ enum class SubAutoUpdate(val intervalMs: Long) {
 /** One-tap bundle of existing connection settings (see CleanOptions). */
 enum class ConnectionPreset { NONE, FAST, STABLE, LOW_POWER }
 
+/**
+ * Core netstack TCP buffer pick (Settings → Connection & stability),
+ * handed to the core as AETHER_NETSTACK_TCP_RX / _TX in bytes. The
+ * receive buffer is also the TCP window each in-tunnel connection
+ * advertises, so it caps download speed at window / round-trip time
+ * on long paths. AUTO sends nothing: the core sizes both buffers
+ * from the device tier (Low 256/128 KiB, Medium 1 MiB/256 KiB,
+ * High 2 MiB/512 KiB). ECO pins the Low sizes to save memory on
+ * weak phones; LARGE raises the receive side to 4 MiB for fast
+ * lines with high latency, at more memory per connection.
+ */
+enum class TcpBufferPreset(val rxBytes: Int?, val txBytes: Int?) {
+    AUTO(null, null),
+    ECO(256 * 1024, 128 * 1024),
+    LARGE(4 * 1024 * 1024, 512 * 1024),
+}
+
 /** Disconnect automatically this long after a session connects. */
 enum class AutoDisconnect(val durationMs: Long) {
     OFF(0L),

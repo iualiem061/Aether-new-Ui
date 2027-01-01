@@ -286,6 +286,11 @@
     <string name="conn_tcp_connect_hint">چقدر هسته برای باز شدن هر اتصال از داخل تونل صبر می‌کند؛ خطوط شلوغ به صبر بیشتر نیاز دارند</string>
     <string name="conn_tcp_keepalive">ضربان نگه‌داشتن اتصال</string>
     <string name="conn_tcp_keepalive_hint">فاصله‌ی بی‌کاری قبل از اینکه هسته سرپا بودن سمت دیگر اتصال را دوباره بپرسد؛ سه پاس بی‌جواب، اتصال را می‌بندد</string>
+    <string name="conn_tcp_buffer">بافر دانلود (پنجره‌ی TCP)</string>
+    <string name="conn_tcp_buffer_hint">بافر بزرگ‌تر سقف سرعت دانلود را در مسیرهای پرتأخیر بالاتر می‌برد، اما برای هر اتصال حافظه‌ی بیشتری می‌گیرد؛ از اتصال بعدی اعمال می‌شود</string>
+    <string name="conn_tcp_buffer_auto">خودکار (بر اساس گوشی)</string>
+    <string name="conn_tcp_buffer_eco">کم‌مصرف · ۲۵۶ کیلوبایت</string>
+    <string name="conn_tcp_buffer_large">بزرگ · ۴ مگابایت</string>
     <string name="conn_core_default_fmt">پیش‌فرض هسته (%1$d ثانیه)</string>
     <!-- v1.1.7، حریم خصوصی: پنهان‌سازی شناسه‌ها در گزارش هسته. -->
     <string name="privacy_redact_logs">مخفی‌سازی آی‌پی در گزارش‌ها</string>

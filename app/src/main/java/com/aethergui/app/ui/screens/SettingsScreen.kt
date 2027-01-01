@@ -99,6 +99,7 @@ import com.aethergui.app.core.LauncherDisguise
 import com.aethergui.app.core.StealthLauncher
 import com.aethergui.app.core.NavStyle
 import com.aethergui.app.core.PrivacySweep
+import com.aethergui.app.core.TcpBufferPreset
 import com.aethergui.app.core.ThemeMode
 import com.aethergui.app.core.TlsFingerprint
 import com.aethergui.app.core.TrafficMode
@@ -1225,6 +1226,42 @@ fun SettingsScreen(
                                 ConnectionManager.settings.update { s -> s.copy(tcpKeepaliveSecs = key.toInt()) }
                             },
                             supportingText = stringResource(R.string.conn_tcp_keepalive_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    // Core netstack TCP buffers (AETHER_NETSTACK_TCP_RX/_TX):
+                    // the receive buffer is the download window, so a larger
+                    // one lifts the speed ceiling on high-latency paths.
+                    // Auto sends nothing - the core sizes by device tier.
+                    GroupedRow(position = RowPosition.MIDDLE) {
+                        SelectionField(
+                            label = stringResource(R.string.conn_tcp_buffer),
+                            selectedKey = settings.tcpBufferPreset.name,
+                            options = listOf(
+                                DropdownOption(
+                                    TcpBufferPreset.AUTO.name,
+                                    stringResource(R.string.conn_tcp_buffer_auto),
+                                ),
+                                DropdownOption(
+                                    TcpBufferPreset.ECO.name,
+                                    stringResource(R.string.conn_tcp_buffer_eco),
+                                ),
+                                DropdownOption(
+                                    TcpBufferPreset.LARGE.name,
+                                    stringResource(R.string.conn_tcp_buffer_large),
+                                ),
+                            ),
+                            onSelect = { key ->
+                                haptic(ExpressiveHaptic.Tap)
+                                ConnectionManager.settings.update { s ->
+                                    s.copy(
+                                        tcpBufferPreset = runCatching {
+                                            TcpBufferPreset.valueOf(key)
+                                        }.getOrDefault(TcpBufferPreset.AUTO),
+                                    )
+                                }
+                            },
+                            supportingText = stringResource(R.string.conn_tcp_buffer_hint),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

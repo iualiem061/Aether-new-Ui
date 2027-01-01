@@ -123,6 +123,7 @@ object CleanOptions {
             before.startupSecs != after.startupSecs ||
             before.tcpConnectSecs != after.tcpConnectSecs ||
             before.tcpKeepaliveSecs != after.tcpKeepaliveSecs ||
+            before.tcpBufferPreset != after.tcpBufferPreset ||
             before.keepaliveSecs != after.keepaliveSecs ||
             before.quickReconnect != after.quickReconnect ||
             before.healthCheckSecs != after.healthCheckSecs

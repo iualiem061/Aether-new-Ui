@@ -1,9 +1,12 @@
 package com.aethergui.app
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -13,6 +16,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -641,7 +645,10 @@ internal object InternalBrowserLogic {
 
 /**
  * Professional internal browser hosting the localhost dashboard as a
- * pinned first tab plus real multi-tab web browsing:
+ * pinned first tab plus real multi-tab web browsing. Chrome is a slim
+ * tab track on top and one floating glass dock at the bottom (address
+ * pill + proxy chip, then the navigation row) so the page itself
+ * stays the hero and every control is thumb-reachable:
  *
  *  - Every tab is its own live WebView kept in the content frame;
  *    switching only toggles visibility, so pages, scroll, form state
@@ -689,8 +696,7 @@ class DashboardActivity : Activity() {
     private lateinit var tabBar: LinearLayout
     private lateinit var tabStrip: LinearLayout
     private lateinit var tabScroll: HorizontalScrollView
-    private lateinit var toolbar: LinearLayout
-    private lateinit var divider: View
+    private lateinit var dock: LinearLayout
     private lateinit var pill: LinearLayout
     private lateinit var pillIcon: ChromeIconView
     private lateinit var addressInput: EditText
@@ -706,6 +712,13 @@ class DashboardActivity : Activity() {
     private lateinit var banner: TextView
     private lateinit var progress: ProgressLineView
     private lateinit var content: FrameLayout
+
+    // Micro-animation bookkeeping: animate only on a real change, so
+    // the 2.5 s proxy monitor never replays banner/chip motion.
+    private var lastBannerText: String? = null
+    private var lastProxyState: InternalBrowserLogic.ProxyState? = null
+    private var proxyPulse: ObjectAnimator? = null
+    private var pendingTabAnimationId: Int = -1
 
     // Proxy-route state. proxyMode is the user's toggle; the rest is
     // measured reality and is never guessed.
@@ -836,6 +849,7 @@ class DashboardActivity : Activity() {
     }
 
     override fun onDestroy() {
+        proxyPulse?.cancel()
         scope.cancel()
         tabs.forEach { tab ->
             runCatching {
@@ -924,6 +938,7 @@ class DashboardActivity : Activity() {
 
     private fun selectTab(tab: BrowserTab) {
         if (tab !in tabs) return
+        val switching = activeTab != null && activeTab !== tab
         activeTab = tab
         tabs.forEach { it.webView.visibility = if (it === tab) View.VISIBLE else View.GONE }
         // A tab whose route changed while hidden reloads once, on
@@ -939,6 +954,7 @@ class DashboardActivity : Activity() {
             tab.routeStale = false
             tab.webView.reload()
         }
+        if (switching) pendingTabAnimationId = tab.id
         refreshTabStrip()
         updateChrome()
         showProgress(tab.progress)
@@ -995,23 +1011,47 @@ class DashboardActivity : Activity() {
         )
     }
 
+    /**
+     * Start / blocked pages share one premium card: near-black (or
+     * soft light) page, a quiet accent glow, glass card, stroke mark
+     * and one pill action. No extra copy - title, body and the single
+     * action are exactly what the caller already localised.
+     */
     private fun internalPage(title: String, body: String, action: String): String {
         val rtl = resources.configuration.locales[0].language in listOf("fa", "ar")
-        val bg = if (dark) "#1b1b1d" else "#f4f4f5"
-        val fg = if (dark) "#f2f2f4" else "#1b1b1d"
-        val muted = if (dark) "#a7a7ad" else "#5c5c62"
-        val card = if (dark) "#26262a" else "#ffffff"
+        val bg = if (dark) "#030405" else "#f2f2f4"
+        val fg = if (dark) "#f5f5f7" else "#161618"
+        val muted = if (dark) "#a3a3a8" else "#5c5c62"
+        val card = if (dark) "rgba(28,28,31,.72)" else "rgba(255,255,255,.82)"
+        val stroke = if (dark) "rgba(255,255,255,.09)" else "rgba(22,22,24,.08)"
+        val glow = if (dark) "rgba(122,167,217,.20)" else "rgba(56,103,158,.16)"
+        val accent = if (dark) "#7aa7d9" else "#38679e"
+        val markBg = if (dark) "rgba(122,167,217,.14)" else "rgba(56,103,158,.10)"
         return """
             <!doctype html><html dir="${if (rtl) "rtl" else "ltr"}"><head>
             <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <style>body{margin:0;background:$bg;color:$fg;font-family:sans-serif;
-            display:flex;min-height:100vh;align-items:center;justify-content:center}
-            .card{background:$card;border-radius:24px;padding:32px 28px;margin:20px;
-            max-width:420px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.12)}
-            h1{font-size:22px;margin:0 0 12px}p{color:$muted;line-height:1.9;margin:0 0 20px;font-size:15px}
-            a{display:inline-block;background:#38679e;color:#fff;text-decoration:none;
-            padding:12px 26px;border-radius:999px;font-size:15px}</style></head>
-            <body><div class="card"><h1>$title</h1><p>$body</p>$action</div></body></html>
+            <style>*{box-sizing:border-box}body{margin:0;background:$bg;color:$fg;
+            font-family:sans-serif;display:flex;min-height:100vh;align-items:center;
+            justify-content:center;padding:24px;overflow:hidden}
+            body:before{content:"";position:fixed;width:420px;height:420px;border-radius:50%;
+            background:radial-gradient(circle,$glow,transparent 65%);top:-160px;
+            inset-inline-end:-120px;pointer-events:none}
+            .card{position:relative;background:$card;border:1px solid $stroke;
+            border-radius:32px;padding:40px 32px 36px;width:100%;max-width:400px;
+            text-align:center;box-shadow:0 24px 64px rgba(0,0,0,${if (dark) ".45" else ".10"})}
+            .mark{width:64px;height:64px;margin:0 auto 22px;border-radius:50%;
+            background:$markBg;display:flex;align-items:center;justify-content:center}
+            .mark svg{width:30px;height:30px;stroke:$accent;fill:none;stroke-width:1.7;
+            stroke-linecap:round;stroke-linejoin:round}
+            h1{font-size:23px;font-weight:700;letter-spacing:-.02em;margin:0 0 12px}
+            p{color:$muted;line-height:1.9;margin:0 0 26px;font-size:15px}
+            a{display:inline-block;background:$accent;color:#fff;text-decoration:none;
+            padding:13px 34px;border-radius:999px;font-size:15px;font-weight:600;
+            box-shadow:0 10px 28px $glow}</style></head>
+            <body><div class="card"><div class="mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/>
+            <path d="M3 12h18M12 3c2.6 2.6 3.9 5.7 3.9 9S14.6 18.4 12 21c-2.6-2.6-3.9-5.7-3.9-9S9.4 5.6 12 3z"/>
+            </svg></div><h1>$title</h1><p>$body</p>$action</div></body></html>
         """.trimIndent()
     }
 
@@ -1462,6 +1502,48 @@ class DashboardActivity : Activity() {
 
     // ------------------------------------------------------------ chrome
 
+    // ------------------------------------------------- chrome surfaces
+
+    /** One rounded surface; [strokeColor] 0 means no hairline. */
+    private fun rounded(
+        color: Int,
+        radiusDp: Float,
+        strokeColor: Int = 0,
+        strokeDp: Float = 1f,
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(color)
+        if (strokeColor != 0) setStroke(dp(strokeDp), strokeColor)
+    }
+
+    /** Circular icon-button surface with a soft ripple clipped to it. */
+    private fun circleButton(fill: Int, ripple: Int): RippleDrawable {
+        val content = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fill)
+        }
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.WHITE)
+        }
+        return RippleDrawable(ColorStateList.valueOf(ripple), content, mask)
+    }
+
+    private val accent: Int
+        get() = if (dark) 0xFF7AA7D9.toInt() else 0xFF38679E.toInt()
+
+    private val hairline: Int
+        get() = if (dark) 0xFF2A2A2E.toInt() else 0xFFE3E3E8.toInt()
+
+    /** Address pill: inset well inside the dock, accent ring on focus. */
+    private fun pillBackground(focused: Boolean): GradientDrawable = rounded(
+        color = if (dark) 0xFF0B0B0D.toInt() else 0xFFF0F0F3.toInt(),
+        radiusDp = 25f,
+        strokeColor = if (focused) accent else hairline,
+        strokeDp = if (focused) 1.5f else 1f,
+    )
+
     private fun buildChrome(): View {
         backButton = chromeButton(
             ChromeIconView.Kind.BACK, label("Back", "بازگشت", "رجوع"),
@@ -1486,15 +1568,24 @@ class DashboardActivity : Activity() {
         closeButton = chromeButton(
             ChromeIconView.Kind.CLOSE, label("Close", "بستن", "إغلاق"),
         ) { finish() }
+        // Tab-track actions are full 44 dp circles beside the track.
+        listOf(newTabButton, closeButton).forEach {
+            it.layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)).apply {
+                marginStart = dp(8f)
+            }
+        }
 
+        // Slim tab track: one inset rail, active tab lifted out of it.
         tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6f), dp(4f), dp(2f), dp(4f))
+            setPadding(dp(5f), dp(5f), dp(5f), dp(5f))
+            clipToPadding = false
         }
         tabScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(46f), 1f)
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(48f), 1f)
             addView(
                 tabStrip,
                 ViewGroup.LayoutParams(
@@ -1506,8 +1597,10 @@ class DashboardActivity : Activity() {
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12f), dp(10f), dp(12f), dp(2f))
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46f),
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             )
             addView(tabScroll)
             addView(newTabButton)
@@ -1515,16 +1608,16 @@ class DashboardActivity : Activity() {
         }
 
         pillIcon = ChromeIconView(this, ChromeIconView.Kind.LOCAL).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(16f), dp(16f))
+            layoutParams = LinearLayout.LayoutParams(dp(30f), dp(30f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addressInput = EditText(this).apply {
-            textSize = 14f
+            textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
             isSingleLine = true
             background = null
-            setPadding(dp(6f), 0, dp(4f), 0)
+            setPadding(dp(8f), 0, dp(4f), 0)
             hint = label(
                 "Search or type address",
                 "جستجو یا نشانی",
@@ -1553,16 +1646,19 @@ class DashboardActivity : Activity() {
                 }
             }
             setOnFocusChangeListener { _, hasFocus ->
+                // Focus ring + a whisper of lift, nothing that moves
+                // the layout under the user's thumb.
+                pill.background = pillBackground(hasFocus)
+                pill.elevation = dp(if (hasFocus) 4f else 0f).toFloat()
                 if (hasFocus) post { selectAll() } else updateChrome()
             }
         }
         pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12f), 0, dp(6f), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(40f), 1f).apply {
-                marginStart = dp(2f)
-                marginEnd = dp(6f)
+            setPadding(dp(7f), 0, dp(10f), 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(50f), 1f).apply {
+                marginEnd = dp(8f)
             }
             addView(pillIcon)
             addView(addressInput)
@@ -1570,8 +1666,8 @@ class DashboardActivity : Activity() {
         }
 
         proxyDot = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(8f), dp(8f)).apply {
-                marginEnd = dp(6f)
+            layoutParams = LinearLayout.LayoutParams(dp(9f), dp(9f)).apply {
+                marginEnd = dp(7f)
             }
         }
         proxyLabel = TextView(this).apply {
@@ -1582,10 +1678,10 @@ class DashboardActivity : Activity() {
         proxyChip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(12f), 0, dp(12f), 0)
+            setPadding(dp(15f), 0, dp(15f), 0)
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(40f),
-            ).apply { marginEnd = dp(6f) }
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(50f),
+            )
             isClickable = true
             isFocusable = true
             addView(proxyDot)
@@ -1593,36 +1689,69 @@ class DashboardActivity : Activity() {
             setOnClickListener { toggleProxyMode() }
         }
 
-        toolbar = LinearLayout(this).apply {
+        val addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), dp(2f), dp(2f), dp(6f))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(54f),
-            )
-            addView(backButton)
-            addView(forwardButton)
-            addView(reloadButton)
-            addView(homeButton)
-            addView(pill)
-            addView(proxyChip)
-        }
-
-        banner = TextView(this).apply {
-            textSize = 13f
-            setPadding(dp(16f), dp(8f), dp(16f), dp(8f))
-            gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
-            visibility = View.GONE
-            setOnClickListener { activeTab?.let { retryTab(it) } }
+            addView(pill)
+            addView(proxyChip)
         }
-        divider = View(this).apply {
+        // Navigation spread edge to edge under the address, Safari-like:
+        // back / forward / reload-stop / dashboard-home, all 44 dp.
+        val navRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8f), 0, 0)
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(1f),
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             )
+            fun spacer(weight: Float) = View(this@DashboardActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(1f), weight)
+            }
+            addView(spacer(0.5f))
+            addView(backButton)
+            addView(spacer(1f))
+            addView(forwardButton)
+            addView(spacer(1f))
+            addView(reloadButton)
+            addView(spacer(1f))
+            addView(homeButton)
+            addView(spacer(0.5f))
+        }
+
+        // The floating glass dock: page margins on every side, soft
+        // shadow, hairline edge. It sits above the IME (root insets
+        // pad the bottom), so the address stays visible while typing.
+        dock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10f), dp(10f), dp(10f), dp(10f))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(dp(12f), dp(8f), dp(12f), dp(12f)) }
+            elevation = dp(14f).toFloat()
+            clipToOutline = true
+            addView(addressRow)
+            addView(navRow)
+        }
+
+        banner = TextView(this).apply {
+            textSize = 13f
+            setLineSpacing(0f, 1.2f)
+            setPadding(dp(16f), dp(11f), dp(16f), dp(11f))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(dp(12f), dp(8f), dp(12f), dp(2f)) }
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { activeTab?.let { retryTab(it) } }
         }
         progress = ProgressLineView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -1643,10 +1772,9 @@ class DashboardActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
             addView(tabBar)
-            addView(toolbar)
             addView(banner)
-            addView(divider)
             addView(content)
+            addView(dock)
             // Edge-to-edge: chrome paints behind the system bars, no
             // control or page content sits under bars/cutout/keyboard.
             setOnApplyWindowInsetsListener { v, insets ->
@@ -1675,15 +1803,12 @@ class DashboardActivity : Activity() {
         description: String,
         onClick: () -> Unit,
     ): ChromeIconView = ChromeIconView(this, kind).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
+        layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f))
         contentDescription = description
         isClickable = true
         isFocusable = true
-        val attrs = theme.obtainStyledAttributes(
-            intArrayOf(android.R.attr.selectableItemBackgroundBorderless),
-        )
-        background = attrs.getDrawable(0)
-        attrs.recycle()
+        // Circular surface + ripple are painted in applyPalette so
+        // they track dark/light with the rest of the chrome.
         setOnClickListener { onClick() }
     }
 
@@ -1691,32 +1816,28 @@ class DashboardActivity : Activity() {
         if (!::tabStrip.isInitialized) return
         tabStrip.removeAllViews()
         val dark = dark
+        val muted = if (dark) 0xFFA3A3A8.toInt() else 0xFF5C5C62.toInt()
         tabs.forEach { tab ->
             val active = tab === activeTab
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10f), 0, dp(6f), 0)
+                setPadding(dp(12f), 0, dp(6f), 0)
                 layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(36f),
-                ).apply { marginEnd = dp(6f) }
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(12f).toFloat()
-                    setColor(
-                        when {
-                            active && dark -> 0xFF2E3B4D.toInt()
-                            active -> 0xFFDCE9F5.toInt()
-                            dark -> 0xFF26262A.toInt()
-                            else -> 0xFFF0F0F3.toInt()
-                        },
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(38f),
+                ).apply { marginEnd = dp(4f) }
+                // Active tab is a lifted pill; inactive tabs are bare
+                // text on the track - the cleanest possible hierarchy.
+                background = if (active) {
+                    rounded(
+                        color = if (dark) 0xFF26262A.toInt() else Color.WHITE,
+                        radiusDp = 19f,
+                        strokeColor = hairline,
                     )
-                    setStroke(
-                        dp(1f),
-                        if (active) 0xFF38679E.toInt()
-                        else if (dark) 0xFF333338.toInt() else 0xFFE2E2E7.toInt(),
-                    )
+                } else {
+                    rounded(color = Color.TRANSPARENT, radiusDp = 19f)
                 }
+                elevation = if (active) dp(3f).toFloat() else 0f
                 isClickable = true
                 isFocusable = true
                 contentDescription = tabDisplayTitle(tab)
@@ -1724,16 +1845,16 @@ class DashboardActivity : Activity() {
             }
             val iconView: View = when {
                 tab.isDashboard -> ChromeIconView(this, ChromeIconView.Kind.LOCAL).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(15f), dp(15f))
-                    iconColor = if (dark) 0xFF8FB4D9.toInt() else 0xFF38679E.toInt()
+                    layoutParams = LinearLayout.LayoutParams(dp(16f), dp(16f))
+                    iconColor = if (active) accent else muted
                 }
                 tab.favicon != null -> android.widget.ImageView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(dp(16f), dp(16f))
                     setImageBitmap(tab.favicon)
                 }
                 else -> ChromeIconView(this, ChromeIconView.Kind.GLOBE).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(15f), dp(15f))
-                    iconColor = if (dark) 0xFFA7A7AD.toInt() else 0xFF5C5C62.toInt()
+                    layoutParams = LinearLayout.LayoutParams(dp(16f), dp(16f))
+                    iconColor = if (active) accent else muted
                 }
             }
             chip.addView(iconView)
@@ -1742,13 +1863,17 @@ class DashboardActivity : Activity() {
                 textSize = 13f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                maxWidth = dp(132f)
+                maxWidth = dp(140f)
                 typeface = Typeface.create(
                     "sans-serif-medium",
                     if (active) Typeface.BOLD else Typeface.NORMAL,
                 )
                 setTextColor(
-                    if (dark) 0xFFF2F2F4.toInt() else 0xFF1B1B1D.toInt(),
+                    when {
+                        active && dark -> 0xFFF5F5F7.toInt()
+                        active -> 0xFF161618.toInt()
+                        else -> muted
+                    },
                 )
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1758,12 +1883,17 @@ class DashboardActivity : Activity() {
             if (!tab.isDashboard) {
                 chip.addView(TextView(this).apply {
                     text = "×"
-                    textSize = 17f
+                    textSize = 15f
                     gravity = Gravity.CENTER
-                    layoutParams = LinearLayout.LayoutParams(dp(28f), dp(36f))
-                    setTextColor(
-                        if (dark) 0xFFA7A7AD.toInt() else 0xFF5C5C62.toInt(),
-                    )
+                    layoutParams = LinearLayout.LayoutParams(dp(26f), dp(26f))
+                        .apply { marginStart = dp(4f) }
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(
+                            if (dark) 0xFF333338.toInt() else 0xFFECECF0.toInt(),
+                        )
+                    }
+                    setTextColor(muted)
                     contentDescription = label(
                         "Close tab", "بستن برگه", "إغلاق علامة التبويب",
                     )
@@ -1772,7 +1902,7 @@ class DashboardActivity : Activity() {
                     setOnClickListener { closeTab(tab) }
                 })
             } else {
-                chip.setPadding(dp(10f), 0, dp(12f), 0)
+                chip.setPadding(dp(12f), 0, dp(14f), 0)
             }
             tabStrip.addView(chip)
             if (active) {
@@ -1780,6 +1910,14 @@ class DashboardActivity : Activity() {
                     tabScroll.smoothScrollTo(
                         (chip.left - dp(12f)).coerceAtLeast(0), 0,
                     )
+                }
+                // One soft settle on a real tab switch only; rebuilds
+                // for title/favicon stay perfectly still.
+                if (pendingTabAnimationId == tab.id) {
+                    pendingTabAnimationId = -1
+                    chip.scaleX = 0.96f
+                    chip.scaleY = 0.96f
+                    chip.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
                 }
             }
         }
@@ -1795,43 +1933,64 @@ class DashboardActivity : Activity() {
         else -> label("New tab", "برگه جدید", "علامة تبويب جديدة")
     }
 
-    /** Colours track the dashboard page surfaces in light and dark. */
+    /**
+     * Palette from the existing dark flag only. Dark is the app's
+     * near-black neutral (page #030405, soft grey cards, restrained
+     * blue accent - Noir-ish, never blue-tinted rooms); light is soft
+     * grey page with white glass. The dock is a translucent gradient
+     * with a hairline edge so it reads as floating glass over the page.
+     */
     private fun applyPalette() {
         val dark = dark
-        val chrome = if (dark) 0xFF171719.toInt() else Color.WHITE
-        val page = if (dark) 0xFF1B1B1D.toInt() else 0xFFF4F4F5.toInt()
-        val icon = if (dark) 0xFFE8E8EA.toInt() else 0xFF3A3A3E.toInt()
-        root.setBackgroundColor(chrome)
-        tabBar.setBackgroundColor(chrome)
-        toolbar.setBackgroundColor(chrome)
+        val page = if (dark) 0xFF030405.toInt() else 0xFFF2F2F4.toInt()
+        val icon = if (dark) 0xFFF2F2F4.toInt() else 0xFF2A2A2E.toInt()
+        val buttonFill = if (dark) 0xFF232327.toInt() else 0xFFECECF0.toInt()
+        val ripple = if (dark) 0x33FFFFFF else 0x1F000000
+        root.setBackgroundColor(page)
         content.setBackgroundColor(page)
         tabs.forEach { it.webView.setBackgroundColor(page) }
-        divider.setBackgroundColor(
-            if (dark) 0xFF2A2A2E.toInt() else 0xFFE6E6EA.toInt(),
+        tabScroll.background = rounded(
+            color = if (dark) 0xFF121214.toInt() else 0xFFE9E9ED.toInt(),
+            radiusDp = 24f,
+            strokeColor = hairline,
         )
-        pill.background = GradientDrawable().apply {
+        dock.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            if (dark) {
+                intArrayOf(0xF21C1C1F.toInt(), 0xF2111113.toInt())
+            } else {
+                intArrayOf(0xF7FFFFFF.toInt(), 0xF2F7F7F9.toInt())
+            },
+        ).apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(20f).toFloat()
-            setColor(if (dark) 0xFF26262A.toInt() else 0xFFF0F0F3.toInt())
-            setStroke(
-                dp(1f),
-                if (dark) 0xFF333338.toInt() else 0xFFE2E2E7.toInt(),
-            )
+            cornerRadius = dp(28f).toFloat()
+            setStroke(dp(1f), hairline)
+        }
+        pill.background = pillBackground(addressInput.hasFocus())
+        pillIcon.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (dark) 0xFF1E2A38.toInt() else 0xFFDCE9F5.toInt())
         }
         addressInput.setTextColor(
-            if (dark) 0xFFF2F2F4.toInt() else 0xFF1B1B1D.toInt(),
+            if (dark) 0xFFF5F5F7.toInt() else 0xFF161618.toInt(),
         )
         addressInput.setHintTextColor(
             if (dark) 0xFF8E8E94.toInt() else 0xFF8A8A90.toInt(),
         )
-        listOf(
-            backButton, forwardButton, reloadButton, homeButton,
-            newTabButton, closeButton,
-        ).forEach {
-            it.iconColor = icon
-            it.invalidate()
-        }
-        progress.lineColor = if (dark) 0xFF5B8CC0.toInt() else 0xFF38679E.toInt()
+        listOf(backButton, forwardButton, reloadButton, newTabButton, closeButton)
+            .forEach {
+                it.iconColor = icon
+                it.background = circleButton(buttonFill, ripple)
+                it.invalidate()
+            }
+        // Home (the pinned dashboard) carries the accent tint.
+        homeButton.iconColor = accent
+        homeButton.background = circleButton(
+            if (dark) 0xFF1E2A38.toInt() else 0xFFDCE9F5.toInt(), ripple,
+        )
+        homeButton.invalidate()
+        progress.lineColor = accent
+        progress.trackColor = if (dark) 0xFF26262A.toInt() else 0xFFE3E3E8.toInt()
         progress.invalidate()
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
@@ -1892,7 +2051,7 @@ class DashboardActivity : Activity() {
             display.startsWith("http://") -> ChromeIconView.Kind.GLOBE
             else -> ChromeIconView.Kind.SEARCH
         }
-        pillIcon.iconColor = if (dark) 0xFF8FB4D9.toInt() else 0xFF38679E.toInt()
+        pillIcon.iconColor = accent
         pillIcon.invalidate()
         pill.contentDescription = display.ifBlank {
             label("Search or type address", "جستجو یا نشانی", "ابحث أو اكتب عنوانًا")
@@ -1932,11 +2091,30 @@ class DashboardActivity : Activity() {
         proxyDot.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(dotColor)
+            // Soft halo ring in the state's own colour.
+            setStroke(dp(2f), (dotColor and 0x00FFFFFF) or 0x40000000)
         }
-        proxyChip.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(20f).toFloat()
-            setColor(if (dark) bg else lightBg)
+        proxyChip.background = rounded(
+            color = if (dark) bg else lightBg,
+            radiusDp = 25f,
+            strokeColor = hairline,
+        )
+        // While the route is being applied the dot breathes; every
+        // other state is still. Started/stopped only on state change.
+        if (state != lastProxyState) {
+            lastProxyState = state
+            proxyPulse?.cancel()
+            proxyPulse = null
+            proxyDot.alpha = 1f
+            if (state == InternalBrowserLogic.ProxyState.APPLYING) {
+                proxyPulse = ObjectAnimator.ofFloat(proxyDot, View.ALPHA, 1f, 0.35f)
+                    .apply {
+                        duration = 650
+                        repeatMode = ValueAnimator.REVERSE
+                        repeatCount = ValueAnimator.INFINITE
+                        start()
+                    }
+            }
         }
         proxyLabel.text = if (proxyMode) {
             label("Proxy", "پروکسی", "الوكيل")
@@ -2032,11 +2210,22 @@ class DashboardActivity : Activity() {
         }
         if (text.isEmpty()) {
             banner.visibility = View.GONE
+            lastBannerText = null
         } else {
+            val changed = lastBannerText != null && text != lastBannerText
+            lastBannerText = text
             banner.text = text
-            banner.setBackgroundColor(bg)
+            banner.background = rounded(
+                color = bg, radiusDp = 18f, strokeColor = hairline,
+            )
             banner.setTextColor(fg)
             banner.visibility = View.VISIBLE
+            if (changed) {
+                banner.alpha = 0f
+                banner.translationY = -dp(6f).toFloat()
+                banner.animate().alpha(1f).translationY(0f)
+                    .setDuration(220).start()
+            }
         }
     }
 
@@ -2072,17 +2261,24 @@ class DashboardActivity : Activity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    /** Thin determinate loading line pinned under the toolbar. */
+    /** Thin rounded loading line at the top of the page area. */
     private class ProgressLineView(context: Context) : View(context) {
         var fraction: Float = 0f
         var lineColor: Int = Color.BLUE
+        var trackColor: Int = Color.TRANSPARENT
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         override fun onDraw(canvas: Canvas) {
+            val r = height / 2f
+            paint.color = trackColor
+            canvas.drawRoundRect(
+                RectF(0f, 0f, width.toFloat(), height.toFloat()), r, r, paint,
+            )
             if (fraction <= 0f) return
             paint.color = lineColor
-            canvas.drawRect(
-                0f, 0f, width * fraction.coerceIn(0f, 1f), height.toFloat(), paint,
+            canvas.drawRoundRect(
+                RectF(0f, 0f, width * fraction.coerceIn(0f, 1f), height.toFloat()),
+                r, r, paint,
             )
         }
     }
@@ -2116,14 +2312,17 @@ class DashboardActivity : Activity() {
             paint.strokeWidth = (if (kind in listOf(
                     Kind.LOCAL, Kind.LOCK, Kind.GLOBE, Kind.SEARCH,
                 )
-            ) 1.7f else 2f) * d
+            ) 1.7f else 1.9f) * d
             path.reset()
             when (kind) {
                 Kind.BACK, Kind.FORWARD -> {
+                    // Arrow with a shaft, mirrored in RTL.
                     val dir = if ((kind == Kind.BACK) xor rtl) -1f else 1f
-                    path.moveTo(cx - dir * 4f * d, cy - 7.5f * d)
-                    path.lineTo(cx + dir * 4.5f * d, cy)
-                    path.lineTo(cx - dir * 4f * d, cy + 7.5f * d)
+                    path.moveTo(cx - dir * 8f * d, cy)
+                    path.lineTo(cx + dir * 8f * d, cy)
+                    path.moveTo(cx + dir * 2.5f * d, cy - 5.5f * d)
+                    path.lineTo(cx + dir * 8f * d, cy)
+                    path.lineTo(cx + dir * 2.5f * d, cy + 5.5f * d)
                     canvas.drawPath(path, paint)
                 }
                 Kind.RELOAD -> {

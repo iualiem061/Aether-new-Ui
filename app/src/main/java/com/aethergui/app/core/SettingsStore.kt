@@ -161,6 +161,10 @@ data class Settings(
      *  core's own default. Lower = dead paths are noticed sooner;
      *  higher = quiet links stop being probed as often. */
     val tcpKeepaliveSecs: Int = 0,
+    /** Connection & stability: core netstack TCP buffers
+     *  (AETHER_NETSTACK_TCP_RX/_TX). AUTO keeps the core's own
+     *  device-tier sizing; see [TcpBufferPreset]. */
+    val tcpBufferPreset: TcpBufferPreset = TcpBufferPreset.AUTO,
     /** Privacy & security: mask IP addresses and hostnames in the core log
      *  screen - the log stays readable, the identifiers do not. */
     val redactLogs: Boolean = false,
@@ -352,6 +356,7 @@ class SettingsStore(context: Context) {
         healthPingMs = prefs.getInt("health_ping_ms", 400),
         tcpConnectSecs = prefs.getInt("tcp_connect_secs", 0).coerceIn(0, 300),
         tcpKeepaliveSecs = prefs.getInt("tcp_keepalive_secs", 0).coerceIn(0, 600),
+        tcpBufferPreset = enumOr("tcp_buffer_preset", TcpBufferPreset.AUTO),
         redactLogs = prefs.getBoolean("redact_logs", false),
         keepaliveSecs = prefs.getInt("keepalive_secs", 0),
         dailyDataLimitMode = enumOr("daily_data_limit_mode", DailyDataLimitMode.OFF),
@@ -441,6 +446,7 @@ class SettingsStore(context: Context) {
             putInt("health_ping_ms", next.healthPingMs)
             putInt("tcp_connect_secs", next.tcpConnectSecs)
             putInt("tcp_keepalive_secs", next.tcpKeepaliveSecs)
+            putString("tcp_buffer_preset", next.tcpBufferPreset.name)
             putBoolean("redact_logs", next.redactLogs)
             putInt("keepalive_secs", next.keepaliveSecs)
             putString("daily_data_limit_mode", next.dailyDataLimitMode.name)

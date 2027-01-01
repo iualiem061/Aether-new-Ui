@@ -685,6 +685,11 @@
     <string name="conn_tcp_connect_hint">كم ينتظر اللبّ حتى يُفتح اتصال عبر النفق قبل اعتباره ميتًا؛ الخطوط المزدحمة تحتاج صبرًا أكثر</string>
     <string name="conn_tcp_keepalive">نبض الحفاظ على الاتصال داخل النفق</string>
     <string name="conn_tcp_keepalive_hint">ثواني الخمول قبل أن يعيد اللبّ فحص الطرف الآخر للاتصال؛ ثلاثة فحوص بلا رد تغلقه</string>
+    <string name="conn_tcp_buffer">مخزن التنزيل (نافذة TCP)</string>
+    <string name="conn_tcp_buffer_hint">المخزن الأكبر يرفع سقف سرعة التنزيل على المسارات عالية التأخير، لكنه يستهلك ذاكرة أكثر لكل اتصال؛ يسري من الاتصال التالي</string>
+    <string name="conn_tcp_buffer_auto">تلقائي (حسب الجهاز)</string>
+    <string name="conn_tcp_buffer_eco">اقتصادي · 256 كيلوبايت</string>
+    <string name="conn_tcp_buffer_large">كبير · 4 ميغابايت</string>
     <string name="conn_core_default_fmt">افتراضي اللبّ (%1$d ثانية)</string>
     <!-- v1.1.7، الخصوصية: إخفاء المعرفات في سجل النواة. -->
     <string name="privacy_redact_logs">إخفاء عناوين IP في السجلات</string>

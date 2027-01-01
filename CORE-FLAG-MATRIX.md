@@ -125,3 +125,28 @@
 | --wiw-outer | wired UI/args |
 | --wiw-peers | alias of wired option |
 | --wiw-scan | alias of wired option |
+
+## Env-only core knobs (no flag; from the v2.5.0 embedded help)
+
+| Env var | App status |
+|---|---|
+| AETHER_NETSTACK_TCP_RX / _TX | wired: Settings → Connection & stability, download-buffer pick (Auto/Eco/Large, bytes) |
+| AETHER_TCP_CONNECT_SECS / AETHER_TCP_KEEPALIVE_SECS | wired UI/env |
+| AETHER_WG_ENDPOINT_COOLDOWN_SECS | wired UI/env |
+| AETHER_MASQUE_MTU | not exposed (inner MTU; wrong values can break mim/gool hops) |
+| AETHER_MAX_CLIENTS | not exposed (default 512–8192 by tier; already ample) |
+| AETHER_ROUTE_SNIFF / _MS | not exposed (on by default; routing behind TUN needs it) |
+| AETHER_WG_STALE_SECS | not exposed (default 10 s) |
+| AETHER_MASQUE_H2_KEEPALIVE_SECS / _TIMEOUT_SECS | not exposed (defaults 15/20 s) |
+| AETHER_HALF_CLOSE_SECS | not exposed (default 30 s) |
+| AETHER_IRONCLAD_PORT | not exposed (default 80) |
+| AETHER_REPROVISION | not exposed (identity replacement stays on) |
+| AETHER_PSIPHON_READY_SECS | not exposed (default 180 s) |
+| AETHER_TOR_DIRECT_SECS / _STALL_SECS / _BRIDGE_SECS / _COUNTRY / _CHECK / _LOG | not exposed (core defaults) |
+| AETHER_TEAM_ENDPOINT, AETHER_PSIPHON_SPONSOR_ID / _PROPAGATION_CHANNEL_ID / _SERVER_LIST / _INTERFACE | not exposed (internal/credential-shaped) |
+
+Routing: `--route-block` / `--route-direct` are already wired per profile
+(domain/full:/keyword:/regexp:/CIDR/port:/private), so ad-blocking is
+possible via the block list but no ready-made adblock list ships.
+Iran bypass already exists twice: the direct list (e.g. `bank.ir`) and
+Smart Iranian bypass (split-tunnel suggestions for Iranian apps).

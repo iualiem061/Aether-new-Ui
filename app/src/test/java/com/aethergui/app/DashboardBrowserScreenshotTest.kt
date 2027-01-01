@@ -11,10 +11,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Real render of the internal-browser chrome (tab strip, toolbar,
- * address bar, proxy chip/banner) over the pinned dashboard tab.
- * Robolectric's WebView shadow does not paint the page itself, so
- * this pins the native chrome layout, not dashboard content.
+ * Real render of the internal-browser chrome (slim tab track, banner
+ * card, floating glass dock with address pill, proxy chip and the
+ * navigation row) over the pinned dashboard tab, in light Persian
+ * and dark English. Robolectric's WebView shadow does not paint the
+ * page itself, so this pins the native chrome layout, not dashboard
+ * content.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -28,6 +30,17 @@ class DashboardBrowserScreenshotTest {
         shadowOf(Looper.getMainLooper()).idle()
         controller.get().window.decorView
             .captureRoboImage("src/test/snapshots/browser-dashboard-fa.png")
+        controller.pause().stop().destroy()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "en-rUS-night-w412dp-h915dp-xxhdpi")
+    fun browserChromeEnDark() {
+        val controller = Robolectric.buildActivity(DashboardActivity::class.java)
+            .create().start().resume().visible()
+        shadowOf(Looper.getMainLooper()).idle()
+        controller.get().window.decorView
+            .captureRoboImage("src/test/snapshots/browser-dashboard-en-dark.png")
         controller.pause().stop().destroy()
     }
 }
