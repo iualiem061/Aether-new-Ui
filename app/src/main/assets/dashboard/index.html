@@ -37,7 +37,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cu
 .main{flex:1;min-width:0;width:100%;margin-inline-start:248px;display:flex;flex-direction:column}
 .page-head{position:sticky;top:0;z-index:20;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) 16px calc(16px + var(--safe-l));background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
 .head-start{display:flex;gap:10px;align-items:flex-start;min-width:0;flex:1}.head-text{min-width:0;flex:1}#refreshBtn{flex:none}.refresh-label{overflow:hidden;text-overflow:ellipsis}
-.burger{display:none;width:36px;height:36px;flex:none;place-items:center;border:1px solid var(--border);border-radius:7px;background:var(--card)}
+.burger{display:none;width:36px;height:36px;flex:none;place-items:center;border:1px solid var(--border);border-radius:7px;background:var(--card);position:relative;z-index:30;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.burger svg{pointer-events:none}
 .burger svg{width:18px;height:18px}
 .page-head h1{margin:0;font-size:21px;font-weight:650;letter-spacing:-.01em;line-height:1.35;overflow-wrap:break-word}
 .page-head p{margin:2px 0 0;color:var(--muted-fg);font-size:13px;line-height:1.7;overflow-wrap:break-word}
@@ -149,8 +149,8 @@ html[data-theme=dark] .toast{background:#f4f4f5;color:#111}
 .toast.show{opacity:1;transform:none}
 .live-dot{width:8px;height:8px;border-radius:50%;background:var(--success);display:inline-block;animation:pulse 1.8s ease-in-out infinite}
 @media(max-width:900px){
- .sidebar{transform:translateX(105%);visibility:hidden}html[dir=ltr] .sidebar{transform:translateX(-105%)}
- .sidebar.open{transform:none;visibility:visible;box-shadow:0 0 60px rgba(0,0,0,.4);transition:transform .36s var(--ease),box-shadow .36s var(--ease),visibility 0s}
+ .sidebar{transform:translateX(105%);visibility:hidden;pointer-events:none}html[dir=ltr] .sidebar{transform:translateX(-105%)}
+ .sidebar.open{transform:none;visibility:visible;pointer-events:auto;box-shadow:0 0 60px rgba(0,0,0,.4);transition:transform .36s var(--ease),box-shadow .36s var(--ease),visibility 0s}
  .scrim.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .32s ease,visibility 0s}
  .main{margin-inline-start:0}.burger{display:grid}
  .stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.grid2{grid-template-columns:minmax(0,1fr)}
@@ -438,7 +438,7 @@ function render(){const s=stats();const isDash=state.view==="dashboard";
  document.documentElement.dataset.theme=theme;document.title=t().title;
  $("#app").innerHTML=`
  <div class="scrim${state.drawer&&!state._drawerAnimIn?" show":""}" id="scrim"></div>
- <aside class="sidebar${state.drawer&&!state._drawerAnimIn?" open":""}" aria-hidden="${!state.drawer&&innerWidth<=900}">
+ <aside id="dashboardSidebar" class="sidebar${state.drawer&&!state._drawerAnimIn?" open":""}" aria-hidden="${!state.drawer&&innerWidth<=900}">
   <div class="brand"><span class="brand-mark"><img class="logo-on-dark" src="/logo.png" alt="" aria-hidden="true"><img class="logo-on-light" src="/logo-dark.png" alt="" aria-hidden="true"></span><div><b>Aether</b><span>${t().sub}</span></div></div>
   <nav class="nav">
    <div class="nav-label">${t().platform}</div>
@@ -460,7 +460,7 @@ function render(){const s=stats();const isDash=state.view==="dashboard";
  <div class="main">
   <header class="page-head">
    <div class="head-start">
-    <button class="burger" id="burger" aria-label="${t().menu}" aria-expanded="${state.drawer}">${icon("menu")}</button>
+    <button type="button" class="burger" id="burger" aria-label="${t().menu}" aria-controls="dashboardSidebar" aria-expanded="${state.drawer}">${icon("menu")}</button>
     <div class="head-text"><h1>${isDash?t().dashboard:t().title}</h1><p>${isDash?t().dashDesc:t().cfgDesc}</p></div>
    </div>
    <button class="btn primary" id="refreshBtn" ${state.refreshing?"disabled":""}>${icon("refresh",state.refreshing?"spin":"")}<span class="refresh-label">${state.refreshing?t().refreshing:t().refresh}</span></button>
@@ -481,10 +481,14 @@ let toastTimer=null;
 function toast(msg){const el=$("#toast");if(!el)return;el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2600)}
 async function copyText(text){try{await navigator.clipboard.writeText(text);return true}catch(e){const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();return ok}}
 function findConfig(id){return state.items.find(c=>c.id===id)||favorites().find(c=>c.id===id)}
-function openDrawer(){if(state.drawer)return;state.drawer=true;state._drawerAnimIn=true;render();
- requestAnimationFrame(()=>requestAnimationFrame(()=>{state._drawerAnimIn=false;
-  const sb=document.querySelector(".sidebar"),sc=$("#scrim");
-  if(sb)sb.classList.add("open");if(sc)sc.classList.add("show")}))}
+function openDrawer(){state._drawerClosing=false;state.drawer=true;state._drawerAnimIn=true;render();
+ const show=()=>{if(!state.drawer)return;state._drawerAnimIn=false;
+  const sb=document.querySelector(".sidebar"),sc=$("#scrim"),burger=$("#burger");
+  if(sb){sb.classList.add("open");sb.inert=false;sb.setAttribute("aria-hidden","false")}
+  if(sc)sc.classList.add("show");if(burger)burger.setAttribute("aria-expanded","true")};
+ requestAnimationFrame(()=>requestAnimationFrame(show));setTimeout(show,80)}
+function toggleDrawer(){const sb=document.querySelector(".sidebar");
+ if(state.drawer&&sb&&sb.classList.contains("open"))closeDrawer();else openDrawer()}
 function closeDrawer(after){const sb=document.querySelector(".sidebar"),sc=$("#scrim");
  if(!state.drawer||innerWidth>900||!sb){state.drawer=false;document.body.classList.remove("drawer-open");if(after)after();return}
  if(state._drawerClosing)return;state._drawerClosing=true;
@@ -505,7 +509,7 @@ function bind(){
  const dd=$("#ddSearch");if(dd)dd.addEventListener("input",()=>{state.ddSearch=dd.value;render()});
  const si=$("#searchInput");if(si)si.addEventListener("input",()=>{state.search=si.value;state.limit=30;state._keepSearchFocus=true;
    const wrap=$("#listWrap");if(wrap){state._rowsAnim=false;wrap.innerHTML=listHtml(filtered());bindList()} });
- const burger=$("#burger");if(burger)burger.onclick=openDrawer;
+ const burger=$("#burger");if(burger)burger.addEventListener("click",toggleDrawer);
  const scrim=$("#scrim");if(scrim)scrim.onclick=()=>closeDrawer();
  const langBtn=$("#langBtn");if(langBtn)langBtn.onclick=()=>{lang=lang==="fa"?"en":"fa";try{localStorage.setItem("aether-lang",lang)}catch(e){}state._prevViewKey="";render()};
  const themeBtn=$("#themeBtn");if(themeBtn)themeBtn.onclick=()=>{theme=theme==="dark"?"light":"dark";try{localStorage.setItem("aether-theme",theme)}catch(e){}render()};
